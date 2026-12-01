@@ -24,25 +24,25 @@
     "validate": "npm run validate:all && npm run build"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.3.1",
-    "@astrojs/vercel": "^11.0.10",
+    "@astrojs/cloudflare": "^14.4.9",
+    "@astrojs/vercel": "^11.0.22",
     "@iconify-json/heroicons": "^1.2.3",
     "@wocart/storefront": "4.7.0",
     "@wocart/theme": "4.3.0",
-    "astro": "^7.3.2",
+    "astro": "^7.4.13",
     "astro-icon": "^1.1.5",
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitest/ui": "^5.1.0",
-    "fast-check": "^4.6.0",
+    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitest/ui": "^5.1.2",
+    "fast-check": "^4.11.0",
     "happy-dom": "^21.0.4",
     "tailwindcss": "^4.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0",
-    "wrangler": "^4.160.0"
+    "wrangler": "^4.169.0"
   },
   "overrides": {
     "vite": "^8.2.2",
