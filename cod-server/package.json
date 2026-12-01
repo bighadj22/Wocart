@@ -27,32 +27,32 @@
     "test:ci": "vitest --run --coverage --reporter=json --reporter=html"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "^1.7.20",
+    "@better-auth/oauth-provider": "^1.7.28",
     "@cloudflare/workers-oauth-provider": "^0.10.3",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/server": "2.4.0",
-    "@noble/hashes": "^2.3.0",
-    "agents": "^0.33.0",
-    "ai": "^7.0.70",
+    "@noble/hashes": "^2.4.0",
+    "agents": "^0.34.1",
+    "ai": "^7.0.184",
     "better-auth": "^1.7.20",
-    "drizzle-orm": "^0.45.2",
-    "hono": "^4.13.7",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20260820.1",
-    "@hono/zod-openapi": "^1.6.1",
+    "@cloudflare/workers-types": "^5.20261128.1",
+    "@hono/zod-openapi": "^1.6.3",
     "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^26.2.0",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.0",
     "@vitest/ui": "^5.1.0",
     "@wocart/storefront": "^3.0.0",
-    "better-sqlite3": "^13.0.3",
+    "better-sqlite3": "^13.2.0",
     "drizzle-kit": "^0.31.10",
-    "fast-check": "^4.9.0",
+    "fast-check": "^4.11.0",
     "miniflare": "^4.20260730.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0",
-    "wrangler": "^4.125.0"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.0"
   }
 }
