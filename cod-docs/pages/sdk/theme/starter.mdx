@@ -52,6 +52,13 @@ and a store API key.
 npm create wocart-theme@latest my-theme
 ```
 
+The theme and a local Wocart store to build it on, set up and running with
+its API and dashboard, in one command:
+
+```bash
+npm create wocart-theme@latest my-theme -- --store
+```
+
 `pnpm create wocart-theme`, `yarn create wocart-theme` and
 `bun create wocart-theme` work too; the project installs with the package
 manager you run it with. Without a directory, the starter asks for one.
@@ -69,6 +76,7 @@ npm create wocart-theme@latest summer-shop -- --key summer-shop --yes
 | `--key <key>` | The theme key; made from the name by default |
 | `--no-install` | Write the files and install nothing |
 | `--git` | Run `git init` in the project |
+| `--store` | Then set up and start a local Wocart store for the theme, as `npm run store:setup` does |
 | `--yes`, `-y` | Ask nothing and take every default |
 | `--force` | Write into a directory that is not empty; an existing file is never overwritten |
 | `--template <name>` | The template to start from (`default`) |
