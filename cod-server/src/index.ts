@@ -74,7 +74,8 @@ import { createCodMcpHandler } from "@/mcp/server-factory";
 import { authorizeGet, authorizePost } from "@/mcp/authorize";
 import { recordMcpLastUsed } from "@/mcp/last-used";
 import { mcpResourceMetadata } from "@/mcp/resource-metadata";
-import { ALL_SCOPES } from "../../cod-shared/rbac/scopes";
+import { EXTENSIONS, PERMISSIONS, mountExtensionRoutes } from "@/extensions";
+import extensionsRoutes from "@/endpoints/extensions/routes";
 
 // OpenAPIHono extends Hono: existing routes/middleware keep working, and
 // routes registered via app.openapi() validate requests and feed the
@@ -166,6 +167,8 @@ app.route("/api/products", productStockRouter);
 app.route("/api/mcp", mcpManagementRoutes);
 app.route("/api/analytics", analyticsRoutes);
 app.route("/api/abandoned-orders", abandonedOrdersRoutes);
+app.route("/api/extensions", extensionsRoutes);
+mountExtensionRoutes(app, EXTENSIONS);
 
 // 404 handler
 app.notFound((c) => {
@@ -202,7 +205,7 @@ function oauthProviderOptions(env: Env): OAuthProviderOptions<Env> {
     tokenEndpoint: "/oauth/token",
     clientRegistrationEndpoint: "/oauth/register",
     clientIdMetadataDocumentEnabled: true,
-    scopesSupported: ALL_SCOPES,
+    scopesSupported: PERMISSIONS,
     resourceMetadata: mcpResourceMetadata(env.WORKER_SELF_URL),
     accessTokenTTL: 60 * 60,
     refreshTokenTTL: 60 * 60 * 24 * 30,

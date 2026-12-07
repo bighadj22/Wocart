@@ -10,7 +10,7 @@ import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import * as handlers from "./handlers";
-import { ALL_SCOPES, type Scope } from "../../../../cod-shared/rbac/scopes";
+import { PERMISSIONS } from "@/extensions";
 import {
   UserSchema,
   SuccessResponseSchema,
@@ -22,7 +22,7 @@ const jsonContent = <T extends z.ZodType>(schema: T) => ({
   "application/json": { schema },
 });
 
-const scopeSchema = z.enum(ALL_SCOPES as [Scope, ...Scope[]], { message: "Unknown permission" }).openapi({ description: "A permission the platform defines", example: "orders:read" });
+const scopeSchema = z.enum(PERMISSIONS, { message: "Unknown permission" }).openapi({ description: "A permission the platform or one of the store's extensions defines", example: "orders:read" });
 
 const idParams = z.object({
   id: z.string().openapi({ description: "User ID", example: "a1b2c3d4e5f6a7b8a1b2c3d4e5f6a7b8" }),

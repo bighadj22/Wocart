@@ -5,10 +5,10 @@
  */
 
 import { z } from "zod";
-import { ALL_SCOPES, type Scope } from "../../../../cod-shared/rbac/scopes";
+import { PERMISSIONS } from "@/extensions";
 
-/** A permission a member can be given: one the platform defines, never the wildcard. */
-export const scopeSchema = z.enum(ALL_SCOPES as [Scope, ...Scope[]], { message: "Unknown permission" });
+/** A permission a member can be given: one the platform or one of the store's extensions defines, never the wildcard. */
+export const scopeSchema = z.enum(PERMISSIONS, { message: "Unknown permission" });
 
 export const createUserSchema = z.object({
   email: z.string().email("Invalid email format"),
