@@ -1,16 +1,16 @@
 /**
  * The page the build makes around each extension screen (experimental): the
- * chosen frame, sign-in and the page's permission, the screen as one React
- * island, and the extension's own stylesheet. Written to Astro's codegen
- * folder, never to the dashboard's source.
+ * chosen frame, sign-in and the page's permission, and the screen as one
+ * React island. Written to Astro's codegen folder, never to the dashboard's
+ * source. The screen's classes are built into the dashboard's own stylesheet
+ * (`extensionSources`), never into one of their own: two Tailwind builds on
+ * one page override each other's breakpoints.
  */
 import type { DashboardExtension, ExtensionPage } from "./slots";
 
 export interface DashboardFiles {
   /** `src/extensions/runtime/` of the dashboard being built. */
   readonly runtime: string;
-  /** The dashboard's own stylesheet, whose tokens and variants the extension's classes use. */
-  readonly stylesheet: string;
 }
 
 export interface GeneratedPage {
@@ -21,20 +21,14 @@ export interface GeneratedPage {
 
 export interface GeneratedExtension {
   readonly key: string;
-  readonly stylesheet: { readonly name: string; readonly text: string };
   readonly pages: readonly GeneratedPage[];
 }
 
 const quoted = (value: string) => JSON.stringify(value);
 
-/** Only the extension's Tailwind classes, built against the dashboard's tokens and variants. */
-export function extensionStylesheet(dashboardStylesheet: string, sources: readonly string[]): string {
-  return [
-    `@reference ${quoted(dashboardStylesheet)};`,
-    `@import "tailwindcss/utilities.css" layer(utilities) source(none);`,
-    ...sources.map((source) => `@source ${quoted(source)};`),
-    "",
-  ].join("\n");
+/** `#extensions.css`: the folders the dashboard's stylesheet reads extensions' classes from. */
+export function extensionSources(sources: readonly string[]): string {
+  return sources.map((source) => `@source ${quoted(source)};\n`).join("");
 }
 
 function island(key: string, page: ExtensionPage, files: DashboardFiles): string {
@@ -51,11 +45,10 @@ export default function ExtensionPage() {
 `;
 }
 
-function astro(page: ExtensionPage, files: DashboardFiles, islandName: string, stylesheetName: string): string {
+function astro(page: ExtensionPage, files: DashboardFiles, islandName: string): string {
   return `---
 import ExtensionLayout from ${quoted(`${files.runtime}/ExtensionLayout.astro`)};
 import ExtensionPage from ${quoted(`./${islandName}`)};
-import ${quoted(`./${stylesheetName}`)};
 ---
 
 <ExtensionLayout frame=${quoted(page.frame)}>
@@ -64,17 +57,16 @@ import ${quoted(`./${stylesheetName}`)};
 `;
 }
 
-/** Every file of one extension's pages; `sources` are the folders its classes are read from. */
-export function generateExtension(extension: DashboardExtension, files: DashboardFiles, sources: readonly string[]): GeneratedExtension {
+/** Every file of one extension's pages. */
+export function generateExtension(extension: DashboardExtension, files: DashboardFiles): GeneratedExtension {
   const key = extension.passport.key;
-  const stylesheet = { name: "styles.css", text: extensionStylesheet(files.stylesheet, sources) };
   const pages = (extension.pages ?? []).map((page, index) => {
     const islandName = `page-${index}.tsx`;
     return {
       route: page.path,
       island: { name: islandName, text: island(key, page, files) },
-      astro: { name: `page-${index}.astro`, text: astro(page, files, islandName, stylesheet.name) },
+      astro: { name: `page-${index}.astro`, text: astro(page, files, islandName) },
     };
   });
-  return { key, stylesheet, pages };
+  return { key, pages };
 }

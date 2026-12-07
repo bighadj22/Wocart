@@ -8,7 +8,7 @@ import { LOCALES } from "@/i18n/config";
 import { EXTENSION_LANGUAGES, defineExtension } from "../../../cod-shared/extensions/passport";
 import { EXTENSIONS } from "./index";
 import { extensionsIntegration } from "./integration";
-import { extensionStylesheet, generateExtension } from "./pages";
+import { extensionSources, generateExtension } from "./pages";
 import { checkDashboardExtensions, type DashboardExtension, type ExtensionLink, type ExtensionPage } from "./slots";
 
 const words = (text: string) => ({ ar: `${text} (ar)`, en: text, fr: `${text} (fr)` });
@@ -143,6 +143,8 @@ describe("the build", () => {
     expect(resolved(resolve.alias, "#extensions")).toBe("/repo/cod-client-astro/src/extensions/none.ts");
     expect(resolved(resolve.alias, "wocart:dashboard")).toBe(join(runtime, "index.ts"));
     expect(resolved(resolve.alias, "wocart:dashboard/ui")).toBe(join(runtime, "ui.ts"));
+    expect(resolved(resolve.alias, "#extensions.css")).toBe(join(root, "src", "extensions", "none.css"));
+    expect(readFileSync(join(root, "src", "extensions", "none.css"), "utf8")).toBe("");
     expect(readdirSync(codegen)).toEqual(["kept"]);
   });
 
@@ -155,8 +157,8 @@ describe("the build", () => {
       { pattern: "/ext/sales-reports", entrypoint: join(folder, "page-0.astro"), prerender: true },
       { pattern: "/ext/sales-reports/month", entrypoint: join(folder, "page-1.astro"), prerender: true },
     ]);
-    expect(readdirSync(codegen)).toEqual(["sales-reports"]);
-    expect(readdirSync(folder).sort()).toEqual(["page-0.astro", "page-0.tsx", "page-1.astro", "page-1.tsx", "styles.css"]);
+    expect(readdirSync(codegen).sort()).toEqual(["extensions.css", "sales-reports"]);
+    expect(readdirSync(folder).sort()).toEqual(["page-0.astro", "page-0.tsx", "page-1.astro", "page-1.tsx"]);
     expect(readFileSync(join(folder, "page-1.astro"), "utf8")).toContain('<ExtensionLayout frame="full">');
     expect(readFileSync(join(folder, "page-1.tsx"), "utf8")).toContain('import Screen from "/builds/reports/Month.jsx";');
     const { resolve } = updateConfig.mock.calls[0]![0].vite;
@@ -164,13 +166,26 @@ describe("the build", () => {
     expect(resolved(resolve.alias, "#extensions")).toBe("/builds/extensions.ts");
     expect(resolved(resolve.alias, "wocart:dashboard")).toBe(join(runtime, "index.ts"));
     expect(resolved(resolve.alias, "wocart:dashboard/ui")).toBe(join(runtime, "ui.ts"));
+    expect(resolved(resolve.alias, "#extensions.css")).toBe(join(codegen, "extensions.css"));
   });
 
   it("makes nothing for an extension without pages", () => {
-    const { injectRoute, run, codegen } = setup([{ ...reports, pages: [], links: [] }]);
+    const { injectRoute, updateConfig, run, codegen } = setup([{ ...reports, pages: [], links: [] }]);
     run();
     expect(injectRoute).not.toHaveBeenCalled();
     expect(existsSync(codegen)).toBe(false);
+    expect(resolved(updateConfig.mock.calls[0]![0].vite.resolve.alias, "#extensions.css")).toBe(join(root, "src", "extensions", "none.css"));
+  });
+
+  it("gives the dashboard's one stylesheet the classes of every extension's screens", () => {
+    const other: DashboardExtension = {
+      passport: { ...passport, key: "stock-alerts" },
+      pages: [{ path: "/ext/stock-alerts", component: "/builds/alerts/Alerts.tsx", frame: "full", permission: "orders:read" }],
+      sources: ["/builds/alerts", "/builds/kit"],
+    };
+    const { run, codegen } = setup([{ ...reports, sources: ["/builds/kit", "/builds/reports"] }, other]);
+    run();
+    expect(readFileSync(join(codegen, "extensions.css"), "utf8")).toBe(extensionSources(["/builds/kit", "/builds/reports", "/builds/alerts"]));
   });
 
   it("lets the dev server read each extension's project beside the dashboard's own, and styles the package each screen is in", () => {
@@ -191,7 +206,7 @@ describe("the build", () => {
     const { updateConfig, run, codegen } = setup([{ ...reports, pages, links: [] }], join(build, "dashboard-extensions.ts"));
     run();
     expect(updateConfig.mock.calls[0]![0].vite.server.fs.allow).toEqual([workspace, build, repo, loose]);
-    expect(readFileSync(join(codegen, "sales-reports", "styles.css"), "utf8")).toBe(extensionStylesheet(join(root, "src", "styles", "globals.css"), [join(repo, "studio"), loose]));
+    expect(readFileSync(join(codegen, "extensions.css"), "utf8")).toBe(extensionSources([join(repo, "studio"), loose]));
   });
 
   it("styles exactly the folders an extension names when its screens are built from others, and lets the dev server read them", () => {
@@ -203,7 +218,7 @@ describe("the build", () => {
     writeFileSync(join(repo, "edition", "package.json"), "{}");
     const { updateConfig, run, codegen } = setup([{ ...reports, sources: [kit, screen], pages: [{ ...page, component: join(screen, "Design.tsx") }], links: [] }], join(repo, "edition", "extensions.ts"));
     run();
-    expect(readFileSync(join(codegen, "sales-reports", "styles.css"), "utf8")).toBe(extensionStylesheet(join(root, "src", "styles", "globals.css"), [kit, screen]));
+    expect(readFileSync(join(codegen, "extensions.css"), "utf8")).toBe(extensionSources([kit, screen]));
     expect(updateConfig.mock.calls[0]![0].vite.server.fs.allow).toEqual(expect.arrayContaining([kit]));
   });
 
@@ -224,14 +239,13 @@ describe("the build", () => {
 });
 
 describe("the page made around a screen", () => {
-  const files = { runtime: "/dash/src/extensions/runtime", stylesheet: "/dash/src/styles/globals.css" };
-  const generated = generateExtension(reports, files, ["/builds"]);
+  const files = { runtime: "/dash/src/extensions/runtime" };
+  const generated = generateExtension(reports, files);
 
-  it("lays out the page's frame, mounts the screen as one island, and loads the extension's stylesheet", () => {
+  it("lays out the page's frame and mounts the screen as one island, styled by the dashboard's own stylesheet alone", () => {
     expect(generated.pages.map((made) => made.astro.text)).toEqual([0, 1].map((index) => `---
 import ExtensionLayout from "/dash/src/extensions/runtime/ExtensionLayout.astro";
 import ExtensionPage from "./page-${index}.tsx";
-import "./styles.css";
 ---
 
 <ExtensionLayout frame="${index === 0 ? "dashboard" : "full"}">
@@ -254,16 +268,24 @@ export default function ExtensionPage() {
 `);
   });
 
-  it("styles only the extension's classes, with the dashboard's tokens and variants", () => {
-    expect(generated.stylesheet).toEqual({
-      name: "styles.css",
-      text: '@reference "/dash/src/styles/globals.css";\n@import "tailwindcss/utilities.css" layer(utilities) source(none);\n@source "/builds";\n',
-    });
+  it("names the folders the dashboard's stylesheet reads an extension's classes from", () => {
+    expect(extensionSources(["/builds", "/kit"])).toBe('@source "/builds";\n@source "/kit";\n');
   });
 
   it("quotes every path, so a path cannot break out of the generated code", () => {
-    const odd = generateExtension({ ...reports, pages: [{ ...page, component: '/x/a"b\\c.tsx' }] }, files, ['/x/a"b']);
+    const odd = generateExtension({ ...reports, pages: [{ ...page, component: '/x/a"b\\c.tsx' }] }, files);
     expect(odd.pages[0]!.island.text).toContain('import Screen from "/x/a\\"b\\\\c.tsx";');
-    expect(odd.stylesheet.text).toContain('@source "/x/a\\"b";');
+    expect(extensionSources(['/x/a"b'])).toBe('@source "/x/a\\"b";\n');
+  });
+});
+
+describe("the dashboard's stylesheet", () => {
+  const source = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
+
+  it("is one Tailwind build of the dashboard's classes and its extensions', so neither overrides the other's breakpoints", () => {
+    expect(source("../styles/dashboard.css")).toBe('@import "./globals.css";\n@import "#extensions.css";\n');
+    const layout = source("../layouts/BaseLayout.astro");
+    expect(layout).toContain('import "../styles/dashboard.css";');
+    expect(layout).not.toContain("globals.css");
   });
 });
