@@ -1,0 +1,84 @@
+/**
+ * An extension's passport: what it is, who publishes it, the platform
+ * versions it works with, and the permissions it adds. Experimental: the
+ * extension API may change in any release until it is declared stable.
+ *
+ * Extensions join a store only when it is built (`#extensions` in each app).
+ * The build checks every passport and refuses the store if one fails.
+ */
+import { ALL_SCOPES } from "../rbac/scopes";
+import { PLATFORM_VERSION } from "../platform/version";
+import { isRange, isVersion, satisfies } from "./versions";
+
+/** The dashboard's languages: every label an extension shows is given in each. */
+export const EXTENSION_LANGUAGES = ["ar", "en", "fr"] as const;
+export type ExtensionLanguage = (typeof EXTENSION_LANGUAGES)[number];
+export type Localized = Readonly<Record<ExtensionLanguage, string>>;
+
+export interface ExtensionPassport<Key extends string = string, Action extends string = string> {
+  /** Names everything the extension adds: `/api/ext/<key>`, `/ext/<key>`, `<key>:<action>`, `<key>_<tool>`. */
+  readonly key: Key;
+  readonly name: string;
+  /** Semver. */
+  readonly version: string;
+  readonly publisher: string;
+  /** The platform versions it works with: `^x.y.z`, or comparators such as `>=10.3.0 <11.0.0`. */
+  readonly platform: string;
+  /** One line on what it does, shown in the store's list of what is built into it. */
+  readonly about: Localized;
+  /** Each action becomes the permission `<key>:<action>`, given on the Team page. */
+  readonly permissions: Readonly<Record<Action, Localized>>;
+}
+
+export const defineExtension = <const Key extends string, const Action extends string>(
+  passport: ExtensionPassport<Key, Action>,
+): ExtensionPassport<Key, Action> => passport;
+
+export const permissionsOf = (passport: ExtensionPassport): string[] =>
+  Object.keys(passport.permissions).map((action) => `${passport.key}:${action}`);
+
+const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const ACTION = /^[a-z][a-z0-9_]*$/;
+const RESERVED = ["ext", "api", "auth", "store", "admin", "mcp"];
+
+/** Names an extension cannot take: the platform's own routes, and the resource of every core permission (an App's permissions are named by its key). */
+const TAKEN = new Set([...RESERVED, ...ALL_SCOPES.map((scope) => scope.split(":")[0]!)]);
+
+function labelProblems(where: string, label: unknown): string[] {
+  const given = (label ?? {}) as Partial<Record<string, unknown>>;
+  return EXTENSION_LANGUAGES.filter((language) => typeof given[language] !== "string" || (given[language] as string).trim() === "").map(
+    (language) => `${where} has no ${language} text`,
+  );
+}
+
+/** Every reason the build refuses these extensions; empty when it accepts them. */
+export function checkExtensions(passports: readonly ExtensionPassport[], platformVersion: string = PLATFORM_VERSION): string[] {
+  const refusals: string[] = [];
+  const seen = new Set<string>();
+  for (const passport of passports) {
+    const name = `Extension "${passport.key}"`;
+    const refuse = (problem: string) => refusals.push(`${name}: ${problem}`);
+    if (!KEY.test(passport.key) || passport.key.length < 2 || passport.key.length > 32) refuse("its key must be 2–32 lowercase letters, digits and single hyphens, starting with a letter");
+    else if (TAKEN.has(passport.key)) refuse("its key is already the platform's (a route, a permission or an App); choose another");
+    if (seen.has(passport.key)) refuse("two extensions have this key; each needs its own");
+    seen.add(passport.key);
+    if (!passport.name?.trim()) refuse("it has no name");
+    if (!passport.publisher?.trim()) refuse("it has no publisher");
+    if (!isVersion(passport.version ?? "")) refuse(`its version "${passport.version}" is not semver (x.y.z)`);
+    if (!isRange(passport.platform ?? "")) refuse(`its platform range "${passport.platform}" is not one the platform reads (^x.y.z, or comparators such as ">=10.3.0 <11.0.0")`);
+    else if (!satisfies(platformVersion, passport.platform)) refuse(`it works with platform ${passport.platform}, and this is platform ${platformVersion}; update the extension or the store`);
+    for (const problem of labelProblems("its description", passport.about)) refuse(problem);
+    const actions = Object.entries(passport.permissions ?? {});
+    for (const [action, label] of actions) {
+      if (!ACTION.test(action)) refuse(`its permission "${action}" must be lowercase letters, digits and underscores, starting with a letter`);
+      for (const problem of labelProblems(`its permission "${action}"`, label)) refuse(problem);
+    }
+  }
+  return refusals;
+}
+
+/** Throws one error naming every refusal, so a build fails with the whole list. */
+export function assertExtensions(passports: readonly ExtensionPassport[], platformVersion: string = PLATFORM_VERSION): void {
+  const refusals = checkExtensions(passports, platformVersion);
+  if (refusals.length > 0) throw new Error(`The store's extensions were refused:\n- ${refusals.join("\n- ")}`);
+}
