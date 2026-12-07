@@ -1,0 +1,34 @@
+---
+interface Props {
+  locale: string;
+}
+
+const LABELS: Record<string, string> = {
+  ar: "صُنع بواسطة Wocart",
+  fr: "Créé avec Wocart",
+  en: "Built by Wocart",
+};
+
+const { locale } = Astro.props;
+const label = LABELS[locale] ?? LABELS.en;
+---
+
+<p class="built-by-wocart">
+  <a href="https://wocart.store/" lang={locale in LABELS ? locale : "en"}>{label}</a>
+</p>
+
+<style>
+  .built-by-wocart {
+    margin: 0;
+    padding: 0.875rem 1rem;
+    text-align: center;
+    font-size: var(--text-xs);
+    color: var(--clr-text);
+  }
+  .built-by-wocart a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .built-by-wocart a:hover { color: var(--clr-ink); }
+</style>

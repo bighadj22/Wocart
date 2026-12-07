@@ -5,6 +5,8 @@ import Area from "@/theme/components/surface/Area.astro";
 import CartDrawer from "@/theme/components/cart/CartDrawer.astro";
 import MobileNav from "@/theme/components/layout/MobileNav.astro";
 import WhatsAppWidget from "@/theme/components/chat/WhatsAppWidget.astro";
+import BuiltByWocart from "@/theme/components/layout/BuiltByWocart.astro";
+import { builtByWocart } from "@/theme/sdk";
 import { alternateLinks, canonicalUrl, matchStorefrontPath, showsWidgetOn, type WhatsAppPage } from "@wocart/storefront";
 import { storeWhatsApp } from "@/theme/utils/whatsapp";
 import { message } from "@/theme/content/messages";
@@ -107,6 +109,8 @@ const fonts = { body: themeFont(settings.font, BODY_FONT), heading: themeFont(se
     </main>
 
     {footer && <Area area="footer" />}
+
+    {builtByWocart() && <BuiltByWocart locale={locale} />}
 
     {/* One drawer per page, outside the main flow so its fixed positioning is
         never trapped by a transformed ancestor. Rendered only when the cart is
