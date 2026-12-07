@@ -1,13 +1,7 @@
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
-import { useT } from "@/i18n/react";
-import { SCOPE_CATEGORIES } from "../../../../../cod-shared/rbac/scopes";
-import { scopeLabel } from "@/features/team/model";
-
-const CATEGORIES = Object.entries(SCOPE_CATEGORIES) as [string, { scopes: readonly string[] }][];
-
-/** Every permission a member can be given, so a save never sends one the store does not define. */
-export const KNOWN_SCOPES: readonly string[] = CATEGORIES.flatMap(([, category]) => category.scopes);
+import { useLocale, useT } from "@/i18n/react";
+import { permissionGroups } from "@/features/team/model";
 
 /**
  * Every permission, grouped by the part of the store it opens, each a card to
@@ -27,30 +21,32 @@ export function PermissionPicker({
 }) {
   const t = useT("team");
   const apps = useT("apps");
+  const locale = useLocale();
   const toggle = (scopes: readonly string[], on: boolean) =>
     onChange(on ? [...new Set([...selected, ...scopes])] : selected.filter((scope) => !scopes.includes(scope)));
 
   return (
     <div className="space-y-6">
-      {CATEGORIES.map(([key, category]) => {
-        const all = category.scopes.every((scope) => selected.includes(scope));
+      {permissionGroups(t, apps, locale).map(({ key, title, permissions }) => {
+        const scopes = permissions.map((permission) => permission.scope);
+        const all = scopes.every((scope) => selected.includes(scope));
         return (
           <section key={key} aria-labelledby={`scopes-${key}`}>
             <div className="mb-3 flex items-center justify-between gap-3 border-b border-border pb-2">
               <h3 id={`scopes-${key}`} className="text-xs font-semibold text-muted-foreground">
-                {t(`scope_categories.${key}`)}
+                {title}
               </h3>
               <button
                 type="button"
                 disabled={disabled}
-                onClick={() => toggle(category.scopes, !all)}
+                onClick={() => toggle(scopes, !all)}
                 className="text-xs font-semibold text-foreground underline-offset-4 hover:underline disabled:opacity-50 pointer-coarse:py-1"
               >
                 {all ? t("scope_dialog.clear_all") : t("scope_dialog.select_all")}
               </button>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {category.scopes.map((scope) => {
+              {permissions.map(({ scope, label }) => {
                 const checked = selected.includes(scope);
                 const changed = current !== undefined && checked !== current.includes(scope);
                 return (
@@ -70,7 +66,7 @@ export function PermissionPicker({
                       />
                       <span className="min-w-0">
                         <span className={`block truncate text-sm font-semibold ${checked ? "text-foreground" : "text-muted-foreground"}`}>
-                          {scopeLabel(scope, t, apps)}
+                          {label}
                         </span>
                         <span className="block truncate font-mono text-[11px] text-muted-foreground/50" dir="ltr">
                           {scope}

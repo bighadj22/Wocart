@@ -8,6 +8,13 @@
     "read_only": "Vous pouvez voir cette application mais pas la modifier.",
     "field_required": "Ce champ est requis"
   },
+  "built_in": {
+    "title": "Intégré à cette boutique",
+    "subtitle": "Du code avec lequel cette boutique a été construite. Il ne change que lorsque la boutique est reconstruite.",
+    "version": "Version {version}, par {publisher}",
+    "permissions": "Permissions ajoutées",
+    "load_error": "Ce qui est intégré à cette boutique n'a pas pu être chargé."
+  },
   "categories": {
     "marketing": "Marketing",
     "checkout_protection": "Protection de la commande",

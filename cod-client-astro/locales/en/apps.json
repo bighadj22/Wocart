@@ -8,6 +8,13 @@
     "read_only": "You can see this App but not change it.",
     "field_required": "This field is required"
   },
+  "built_in": {
+    "title": "Built into this store",
+    "subtitle": "Code this store was built with. It changes only when the store is rebuilt.",
+    "version": "Version {version}, by {publisher}",
+    "permissions": "Permissions it adds",
+    "load_error": "What is built into this store could not be loaded."
+  },
   "categories": {
     "marketing": "Marketing",
     "checkout_protection": "Checkout protection",

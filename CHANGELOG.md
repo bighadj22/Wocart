@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files and sign-in stay in `~/.wocart/stores/`, readable by the developer
   alone. `create-wocart-theme` 0.12.0 makes a project of Wocart with the new
   theme in `cod-astro/`, ready for it.
+
+- **Extension slots (experimental: the API may change in any release).** A
+  store's build can add its own code without forking: routes under
+  `/api/ext/<key>/`, MCP tools, permissions `<key>:<action>` on the Team page,
+  and dashboard pages under `/ext/<key>/` with a sidebar link. Each extension
+  carries a passport (name, version, publisher, the platform versions it works
+  with, its permissions) that the build checks; a refused extension stops the
+  build or the server's start, never a request. Every route and tool requires
+  a permission and sits behind sign-in. The server lists what is built in at
+  `GET /api/extensions`, and the Apps page shows it under **Built into this
+  store**. With no extension (the default), nothing changes.
+
 - **Meta ads reporting** (migrations 0089, 0090 and 0092; guide:
   https://docs.wocart.store/features/meta-ads). Wocart reads what the
   merchant's Meta ads spent and what Meta counted, and sets it beside the real

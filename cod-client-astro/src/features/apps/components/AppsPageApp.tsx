@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, LayoutGrid } from "lucide-react";
+import { ChevronRight, LayoutGrid, Package } from "lucide-react";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
-import { Alert, NewBadge, PageHeader } from "@/components/ui";
-import { useT } from "@/i18n/react";
-import { listApps } from "@/features/apps/api";
+import { Alert, Badge, NewBadge, PageHeader } from "@/components/ui";
+import { useLocale, useT } from "@/i18n/react";
+import { listApps, listBuiltInExtensions } from "@/features/apps/api";
 import { appsByCategory, mayReadAnApp } from "@/features/apps/model";
 import { AppStatusBadge, AppTile } from "@/features/apps/components/AppMarks";
-import type { AppSummary } from "@/features/apps/types";
+import type { AppSummary, BuiltInExtension } from "@/features/apps/types";
 
 function AppsList() {
   const t = useT("apps");
@@ -81,6 +81,76 @@ function AppsList() {
   );
 }
 
+/** The code this store was built with, beyond the platform, so its owner always sees it. Nothing when there is none. */
+function BuiltIntoStore() {
+  const t = useT("apps");
+  const common = useT("common");
+  const locale = useLocale();
+  const [extensions, setExtensions] = useState<BuiltInExtension[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  async function load() {
+    setFailed(false);
+    try {
+      setExtensions(await listBuiltInExtensions());
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  if (failed)
+    return (
+      <Alert role="alert" tone="critical">
+        <div className="flex-1">
+          <p className="font-semibold">{t("built_in.load_error")}</p>
+          <button type="button" onClick={() => void load()} className="mt-3 text-xs font-semibold underline underline-offset-4">
+            {common("retry")}
+          </button>
+        </div>
+      </Alert>
+    );
+  if (!extensions || extensions.length === 0) return null;
+
+  return (
+    <section aria-labelledby="apps-built-in" className="mt-10">
+      <h2 id="apps-built-in" className="text-xs font-semibold text-muted-foreground">
+        {t("built_in.title")}
+      </h2>
+      <p className="mb-3 mt-1 text-xs text-muted-foreground">{t("built_in.subtitle")}</p>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {extensions.map((extension) => (
+          <li key={extension.key} data-extension={extension.key} className="flex h-full items-start gap-3 rounded-xl bg-card p-4 shadow-card">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
+              <Package size={18} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-foreground">{extension.name}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{t("built_in.version", { version: extension.version, publisher: extension.publisher })}</span>
+              <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{extension.about[locale]}</span>
+              {extension.permissions.length > 0 && (
+                <span className="mt-3 block">
+                  <span className="block text-[11px] font-semibold text-muted-foreground">{t("built_in.permissions")}</span>
+                  <span className="mt-1.5 flex flex-wrap gap-1.5">
+                    {extension.permissions.map(({ permission, label }) => (
+                      <Badge key={permission} tone="neutral">
+                        {label[locale]}
+                      </Badge>
+                    ))}
+                  </span>
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Gated() {
   const t = useT("apps");
   const auth = useT("auth");
@@ -100,7 +170,14 @@ function Gated() {
         badges={<NewBadge label={tN("badge.new")} />}
         subtitle={t("page.subtitle")}
       />
-      {mayReadAnApp((scope) => canScope(identity, scope)) ? <AppsList /> : <Alert tone="critical">{auth("no_access")}</Alert>}
+      {mayReadAnApp((scope) => canScope(identity, scope)) ? (
+        <>
+          <AppsList />
+          <BuiltIntoStore />
+        </>
+      ) : (
+        <Alert tone="critical">{auth("no_access")}</Alert>
+      )}
     </DashboardPage>
   );
 }

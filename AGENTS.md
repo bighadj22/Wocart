@@ -103,6 +103,18 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   shoppers' pages (`no-validator-in-browser.test.ts`).
 - The dashboard reads data only through `src/lib/api.ts`; components never call
   `fetch`, and the dashboard never queries D1 for business data.
+- **Extensions join a build, never a running store** (experimental API).
+  cod-server and the dashboard each import their list from `#extensions`,
+  which is `src/extensions/none.ts` (empty) here; a builder points it at
+  their own list with an `[alias]` table in the server's Wrangler config
+  (`wrangler dev` ignores the `--alias` flag) and `WOCART_EXTENSIONS` for the
+  dashboard. Every extension has a passport
+  (`cod-shared/extensions/passport.ts`) checked against `PLATFORM_VERSION`
+  (`cod-shared/platform/version.ts`, set by each platform release), and adds
+  only routes under `/api/ext/<key>/`, MCP tools named `<key>_…`, permissions
+  `<key>:<action>` and pages under `/ext/<key>/`, each gated by a permission.
+  This repository's list stays empty: Cloud add-ons such as Studio join only
+  through Cloud's own build.
 - Theme editing (text edits, page documents, theme settings) is written by
   Wocart Cloud's editor, which is closed source. This repository only reads
   them; never add theme-writing endpoints or UI here. The one writer is

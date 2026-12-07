@@ -12,7 +12,11 @@ import {
   teamErrorMessage,
   scopeLabel,
   teamScopeCount,
+  knownPermissions,
+  permissionGroups,
 } from "./model";
+import { SCOPE_CATEGORIES } from "../../../../cod-shared/rbac/scopes";
+import type { DashboardExtension } from "@/extensions";
 import type { TeamMember } from "./types";
 
 const member = (overrides: Partial<TeamMember> = {}): TeamMember => ({
@@ -92,5 +96,52 @@ describe("a permission's name on the Team page", () => {
     expect(scopeLabel("whatsapp-button:read", team, apps)).toBe("[names.whatsapp-button]/scope_actions.read");
     expect(scopeLabel("integrations:read", team, apps)).toBe("scope_actions.read");
     expect(scopeLabel("orders:delete", team, apps)).toBe("scope_actions.delete");
+  });
+});
+
+describe("the permissions the Team page offers", () => {
+  const words = (text: string) => ({ ar: `${text} (ar)`, en: text, fr: `${text} (fr)` });
+  const reports: DashboardExtension = {
+    passport: {
+      key: "sales-reports",
+      name: "Sales reports",
+      version: "1.2.0",
+      publisher: "A store's own developer",
+      platform: ">=10.0.0 <11.0.0",
+      about: words("Reports on sales"),
+      permissions: { view: words("See the reports"), export: words("Export the reports") },
+    },
+  };
+  const platformScopes = Object.values(SCOPE_CATEGORIES).flatMap((category) => [...category.scopes]);
+
+  it("are the platform's, grouped and named as before, when the store has no extension", () => {
+    const groups = permissionGroups(t, t, "en", []);
+    expect(groups.map((group) => group.key)).toEqual(Object.keys(SCOPE_CATEGORIES));
+    expect(groups[0]).toEqual({ key: "dashboard", title: "scope_categories.dashboard", permissions: [{ scope: "dashboard:view", label: "scope_actions.view" }] });
+    expect(knownPermissions([])).toEqual(platformScopes);
+    expect(teamScopeCount(member({ role: "admin", scopes: ["*"] }), [])).toBe(platformScopes.length);
+  });
+
+  it("add one group per extension after the platform's, titled with its name and labelled in the member's language", () => {
+    const groups = permissionGroups(t, t, "fr", [reports]);
+    expect(groups.slice(0, -1).map((group) => group.key)).toEqual(Object.keys(SCOPE_CATEGORIES));
+    expect(groups.at(-1)).toEqual({
+      key: "ext-sales-reports",
+      title: "Sales reports",
+      permissions: [
+        { scope: "sales-reports:view", label: "See the reports (fr)" },
+        { scope: "sales-reports:export", label: "Export the reports (fr)" },
+      ],
+    });
+  });
+
+  it("leave out an extension that adds no permission", () => {
+    expect(permissionGroups(t, t, "en", [{ passport: { ...reports.passport, permissions: {} } }]).at(-1)!.key).toBe("settings");
+  });
+
+  it("count an extension's permissions among those a member can be given, and among an admin's", () => {
+    expect(knownPermissions([reports])).toEqual([...platformScopes, "sales-reports:view", "sales-reports:export"]);
+    expect(teamScopeCount(member({ role: "admin", scopes: ["*"] }), [reports])).toBe(platformScopes.length + 2);
+    expect(teamScopeCount(member({ scopes: ["sales-reports:view"] }), [reports])).toBe(1);
   });
 });
