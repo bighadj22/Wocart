@@ -29,6 +29,18 @@ const reports: DashboardExtension = {
   ],
   links: [{ href: "/ext/sales-reports", label: words("Reports"), icon: Package, permission: "sales-reports:view" }],
 };
+type Alias = { find: string | RegExp; replacement: string };
+/** What Vite's alias list turns `name` into (the first entry that matches, as @rollup/plugin-alias reads it), or null. */
+function resolved(alias: readonly Alias[] | Record<string, string>, name: string): string | null {
+  const entries = Array.isArray(alias) ? alias : Object.entries(alias).map(([find, replacement]) => ({ find, replacement }));
+  for (const { find, replacement } of entries) {
+    if (find instanceof RegExp) {
+      if (find.test(name)) return name.replace(find, replacement);
+    } else if (name === find || name.startsWith(`${find}/`)) return replacement + name.slice(find.length);
+  }
+  return null;
+}
+
 const page = reports.pages![0]!;
 const withPage = (change: Partial<ExtensionPage>) => [{ ...reports, pages: [{ ...page, ...change }], links: [] }];
 const withLink = (link: Partial<ExtensionLink>) => [{ ...reports, links: [{ ...reports.links![0]!, ...link }] }];
@@ -114,12 +126,23 @@ describe("the build", () => {
   };
   const runtime = join(root, "src", "extensions", "runtime");
 
+  it("lets screens name only what the dashboard makes public", () => {
+    const { updateConfig, run } = setup([reports]);
+    run();
+    const { alias } = updateConfig.mock.calls[0]![0].vite.resolve;
+    for (const name of ["wocart:dashboard/runtime", "wocart:dashboard/ui/button", "wocart:dashboard/index", "wocart:dashboardx", "#extensions/x", "x/wocart:dashboard", "x/wocart:dashboard/ui", "wocart:dashboard/uix"]) expect(resolved(alias, name)).toBeNull();
+  });
+
   it("adds no page and writes nothing with no extension, and reads the open-source list", () => {
     const { injectRoute, updateConfig, run, codegen } = setup([], "/repo/cod-client-astro/src/extensions/none.ts");
     writeFileSync(join(codegen, "kept"), "");
     run();
     expect(injectRoute).not.toHaveBeenCalled();
-    expect(updateConfig).toHaveBeenCalledWith({ vite: { resolve: { alias: { "#extensions": "/repo/cod-client-astro/src/extensions/none.ts", "wocart:dashboard": join(runtime, "index.ts") } } } });
+    const { resolve } = updateConfig.mock.calls[0]![0].vite;
+    expect(Object.keys(resolve)).toEqual(["alias"]);
+    expect(resolved(resolve.alias, "#extensions")).toBe("/repo/cod-client-astro/src/extensions/none.ts");
+    expect(resolved(resolve.alias, "wocart:dashboard")).toBe(join(runtime, "index.ts"));
+    expect(resolved(resolve.alias, "wocart:dashboard/ui")).toBe(join(runtime, "ui.ts"));
     expect(readdirSync(codegen)).toEqual(["kept"]);
   });
 
@@ -136,7 +159,11 @@ describe("the build", () => {
     expect(readdirSync(folder).sort()).toEqual(["page-0.astro", "page-0.tsx", "page-1.astro", "page-1.tsx", "styles.css"]);
     expect(readFileSync(join(folder, "page-1.astro"), "utf8")).toContain('<ExtensionLayout frame="full">');
     expect(readFileSync(join(folder, "page-1.tsx"), "utf8")).toContain('import Screen from "/builds/reports/Month.jsx";');
-    expect(updateConfig.mock.calls[0]![0].vite.resolve).toEqual({ alias: { "#extensions": "/builds/extensions.ts", "wocart:dashboard": join(runtime, "index.ts") }, dedupe: ["react", "react-dom"] });
+    const { resolve } = updateConfig.mock.calls[0]![0].vite;
+    expect(resolve.dedupe).toEqual(["react", "react-dom", "lucide-react"]);
+    expect(resolved(resolve.alias, "#extensions")).toBe("/builds/extensions.ts");
+    expect(resolved(resolve.alias, "wocart:dashboard")).toBe(join(runtime, "index.ts"));
+    expect(resolved(resolve.alias, "wocart:dashboard/ui")).toBe(join(runtime, "ui.ts"));
   });
 
   it("makes nothing for an extension without pages", () => {
@@ -146,11 +173,12 @@ describe("the build", () => {
     expect(existsSync(codegen)).toBe(false);
   });
 
-  it("lets the dev server read each extension's project beside the dashboard's own, and styles the screens found there", () => {
+  it("lets the dev server read each extension's project beside the dashboard's own, and styles the package each screen is in", () => {
     const repo = join(outside, "cloud");
     const screens = join(repo, "studio", "src", "store");
     mkdirSync(screens, { recursive: true });
     writeFileSync(join(repo, "package.json"), JSON.stringify({ workspaces: ["studio"] }));
+    writeFileSync(join(repo, "studio", "package.json"), JSON.stringify({ name: "studio" }));
     const build = join(outside, "build");
     const loose = join(outside, "loose");
     mkdirSync(build);
@@ -163,7 +191,28 @@ describe("the build", () => {
     const { updateConfig, run, codegen } = setup([{ ...reports, pages, links: [] }], join(build, "dashboard-extensions.ts"));
     run();
     expect(updateConfig.mock.calls[0]![0].vite.server.fs.allow).toEqual([workspace, build, repo, loose]);
-    expect(readFileSync(join(codegen, "sales-reports", "styles.css"), "utf8")).toBe(extensionStylesheet(join(root, "src", "styles", "globals.css"), [repo, loose]));
+    expect(readFileSync(join(codegen, "sales-reports", "styles.css"), "utf8")).toBe(extensionStylesheet(join(root, "src", "styles", "globals.css"), [join(repo, "studio"), loose]));
+  });
+
+  it("styles exactly the folders an extension names when its screens are built from others, and lets the dev server read them", () => {
+    const repo = join(outside, "edition");
+    const screen = join(repo, "edition", "design");
+    const kit = join(outside, "shared-kit", "src");
+    mkdirSync(screen, { recursive: true });
+    mkdirSync(kit, { recursive: true });
+    writeFileSync(join(repo, "edition", "package.json"), "{}");
+    const { updateConfig, run, codegen } = setup([{ ...reports, sources: [kit, screen], pages: [{ ...page, component: join(screen, "Design.tsx") }], links: [] }], join(repo, "edition", "extensions.ts"));
+    run();
+    expect(readFileSync(join(codegen, "sales-reports", "styles.css"), "utf8")).toBe(extensionStylesheet(join(root, "src", "styles", "globals.css"), [kit, screen]));
+    expect(updateConfig.mock.calls[0]![0].vite.server.fs.allow).toEqual(expect.arrayContaining([kit]));
+  });
+
+  it.each([["styles"], ["./src"], [""]])("refuses a stylesheet source that is not an absolute folder: %j", (source) => {
+    expect(checkDashboardExtensions([{ ...reports, sources: [source] }])).toEqual([`Extension "sales-reports", source ${JSON.stringify(source)}: it must be an absolute path`]);
+  });
+
+  it("accepts absolute stylesheet sources", () => {
+    expect(checkDashboardExtensions([{ ...reports, sources: ["/builds/kit/src", "/builds/screens"] }])).toEqual([]);
   });
 
   it("fails with every refusal, and makes nothing", () => {

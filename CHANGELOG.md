@@ -24,7 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and dashboard pages under `/ext/<key>/` with a sidebar link. A page is a
   React screen inside the dashboard's frame or on the whole screen; the build
   makes the page around it, with sign-in, the page's permission and the
-  screen's own styles. Each extension
+  screen's own styles. A screen builds on the dashboard's own components,
+  messages and text rules (`wocart:dashboard/ui`), so it looks and reads like
+  the rest of the dashboard in every language. Each extension
   carries a passport (name, version, publisher, the platform versions it works
   with, its permissions) that the build checks; a refused extension stops the
   build or the server's start, never a request. Every route and tool requires

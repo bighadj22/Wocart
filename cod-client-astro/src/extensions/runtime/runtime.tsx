@@ -5,7 +5,7 @@
  * and the page's permission.
  */
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { Alert, LinkButton } from "@/components/ui";
+import { Alert, ConfirmDialogProvider, LinkButton } from "@/components/ui";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import type { Locale } from "@/i18n/config";
 import { useLocale, useT } from "@/i18n/react";
@@ -64,7 +64,11 @@ function Permitted({ extension, permission, frame, children }: PageProps) {
         )}
       </div>
     );
-  return <ExtensionContext.Provider value={runtime}>{children}</ExtensionContext.Provider>;
+  return (
+    <ExtensionContext.Provider value={runtime}>
+      <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
+    </ExtensionContext.Provider>
+  );
 }
 
 /** Sign-in, then the page's permission, then the screen. */

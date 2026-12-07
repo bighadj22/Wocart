@@ -114,8 +114,13 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   only routes under `/api/ext/<key>/`, MCP tools named `<key>_…`, permissions
   `<key>:<action>` and pages under `/ext/<key>/`, each gated by a permission.
   A page is a React screen in the `dashboard` or `full` frame: the build makes
-  the page around it (sign-in, permission, its own Tailwind classes), and the
-  screen imports only `wocart:dashboard` (`src/extensions/runtime/index.ts`).
+  the page around it (sign-in, permission, its own Tailwind classes, read from
+  the screen's package or the extension's `sources`). A screen imports only
+  `wocart:dashboard` (`src/extensions/runtime/index.ts`: the member, the API)
+  and `wocart:dashboard/ui` (`runtime/ui.ts`: the kit, `notify`, `makeT`);
+  messages show through `notify` and the one `ToastHost`, never a toast
+  library of the extension's own. React and `lucide-react` are the
+  dashboard's own copies (the build dedupes them).
   This repository's list stays empty: Cloud add-ons such as Studio join only
   through Cloud's own build.
 - Theme editing (text edits, page documents, theme settings) is written by

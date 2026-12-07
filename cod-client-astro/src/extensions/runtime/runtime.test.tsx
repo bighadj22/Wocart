@@ -26,6 +26,7 @@ vi.mock("@/lib/api", () => seam);
 
 import { ApiError, useExtension, type ExtensionRuntime } from "./index";
 import { ExtensionRoot } from "./runtime";
+import { useConfirmDialog } from "./ui";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -114,6 +115,32 @@ describe("an extension page", () => {
     );
     expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(mounts).toBe(0);
+  });
+});
+
+describe("the dashboard's dialogs", () => {
+  it("lets the screen ask the member to confirm, as every dashboard page can", async () => {
+    let confirmed: Promise<boolean> | null = null;
+    function Asking() {
+      const confirm = useConfirmDialog();
+      return (
+        <button type="button" data-remove="" onClick={() => (confirmed = confirm({ title: "Remove the hero?", confirmLabel: "Remove", tone: "danger" }))}>
+          Remove
+        </button>
+      );
+    }
+    session.fetchIdentity.mockResolvedValue(member("staff", ["sales-reports:view"]));
+    session.knownIdentity.mockReturnValue(member("staff", ["sales-reports:view"]));
+    await act(async () =>
+      root.render(
+        <ExtensionRoot extension="sales-reports" permission="sales-reports:view" frame="full">
+          <Asking />
+        </ExtensionRoot>,
+      ),
+    );
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-remove]")!.click());
+    expect(confirmed).not.toBeNull();
+    expect(document.body.textContent).toContain("Remove the hero?");
   });
 });
 

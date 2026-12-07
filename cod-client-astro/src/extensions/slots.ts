@@ -5,6 +5,7 @@
  * the Team page. A build that breaks a rule is refused (`astro build` fails),
  * never a page in use.
  */
+import { isAbsolute } from "node:path";
 import type { LucideIcon } from "lucide-react";
 import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 import { EXTENSION_LANGUAGES, checkExtensions, permissionsOf, type ExtensionPassport, type Localized } from "../../../cod-shared/extensions/passport";
@@ -36,6 +37,8 @@ export interface DashboardExtension {
   readonly passport: ExtensionPassport;
   readonly pages?: readonly ExtensionPage[];
   readonly links?: readonly ExtensionLink[];
+  /** Absolute folders whose files hold the Tailwind classes its screens use. Without it, the package each screen's file is in. */
+  readonly sources?: readonly string[];
 }
 
 const STATIC_PATH = /^\/ext(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
@@ -45,8 +48,9 @@ const under = (key: string, path: string) => path === `/ext/${key}` || path.star
 /** Every reason the dashboard refuses these extensions; empty when it accepts them. */
 export function checkDashboardExtensions(extensions: readonly DashboardExtension[]): string[] {
   const refusals = checkExtensions(extensions.map((extension) => extension.passport));
-  for (const { passport, pages = [], links = [] } of extensions) {
+  for (const { passport, pages = [], links = [], sources = [] } of extensions) {
     const name = `Extension "${passport.key}"`;
+    for (const source of sources.filter((source) => !isAbsolute(source))) refusals.push(`${name}, source ${JSON.stringify(source)}: it must be an absolute path`);
     const allowed = new Set<string>([...ALL_SCOPES, ...permissionsOf(passport)]);
     const paths = new Set<string>();
     for (const page of pages) {
