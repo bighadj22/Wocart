@@ -52,6 +52,12 @@ describe("checkExtensions", () => {
     expect(refusalsOf(variant({ key: "a".repeat(32) }))).toEqual([]);
   });
 
+  it("refuses a passport field this platform does not know, rather than ignore what the extension asks for", () => {
+    expect(refusalsOf(variant({ storefront: { blocks: [] } } as Partial<Record<keyof ExtensionPassport, unknown>>))).toEqual([
+      'Extension "sales-reports": its passport declares "storefront", which platform 10.2.0 does not know; it needs a newer platform',
+    ]);
+  });
+
   it("refuses two extensions with one key", () => {
     expect(checkExtensions([reports, reports], "10.2.0")).toEqual([expect.stringContaining("two extensions have this key")]);
   });

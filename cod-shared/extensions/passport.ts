@@ -37,6 +37,7 @@ export const defineExtension = <const Key extends string, const Action extends s
 export const permissionsOf = (passport: ExtensionPassport): string[] =>
   Object.keys(passport.permissions).map((action) => `${passport.key}:${action}`);
 
+const FIELDS = new Set(["key", "name", "version", "publisher", "platform", "about", "permissions"]);
 const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const ACTION = /^[a-z][a-z0-9_]*$/;
 const RESERVED = ["ext", "api", "auth", "store", "admin", "mcp"];
@@ -62,6 +63,9 @@ export function checkExtensions(passports: readonly ExtensionPassport[], platfor
     else if (TAKEN.has(passport.key)) refuse("its key is already the platform's (a route, a permission or an App); choose another");
     if (seen.has(passport.key)) refuse("two extensions have this key; each needs its own");
     seen.add(passport.key);
+    for (const field of Object.keys(passport).filter((field) => !FIELDS.has(field))) {
+      refuse(`its passport declares "${field}", which platform ${platformVersion} does not know; it needs a newer platform`);
+    }
     if (!passport.name?.trim()) refuse("it has no name");
     if (!passport.publisher?.trim()) refuse("it has no publisher");
     if (!isVersion(passport.version ?? "")) refuse(`its version "${passport.version}" is not semver (x.y.z)`);

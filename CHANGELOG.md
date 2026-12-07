@@ -28,8 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   messages and text rules (`wocart:dashboard/ui`), so it looks and reads like
   the rest of the dashboard in every language. Each extension
   carries a passport (name, version, publisher, the platform versions it works
-  with, its permissions) that the build checks; a refused extension stops the
-  build or the server's start, never a request. Every route and tool requires
+  with, its permissions) that the build checks, refusing a field the platform
+  does not know; a refused extension stops the build or the server's start,
+  never a request. Every route and tool requires
   a permission and sits behind sign-in. The server lists what is built in at
   `GET /api/extensions`, and the Apps page shows it under **Built into this
   store**. With no extension (the default), nothing changes.
