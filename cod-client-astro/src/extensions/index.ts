@@ -7,4 +7,4 @@ import type { DashboardExtension } from "./slots";
 
 export const EXTENSIONS: readonly DashboardExtension[] = installed;
 
-export type { DashboardExtension, ExtensionLink } from "./slots";
+export type { DashboardExtension, ExtensionFrame, ExtensionLink, ExtensionPage } from "./slots";

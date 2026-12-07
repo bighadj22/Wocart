@@ -21,7 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Extension slots (experimental: the API may change in any release).** A
   store's build can add its own code without forking: routes under
   `/api/ext/<key>/`, MCP tools, permissions `<key>:<action>` on the Team page,
-  and dashboard pages under `/ext/<key>/` with a sidebar link. Each extension
+  and dashboard pages under `/ext/<key>/` with a sidebar link. A page is a
+  React screen inside the dashboard's frame or on the whole screen; the build
+  makes the page around it, with sign-in, the page's permission and the
+  screen's own styles. Each extension
   carries a passport (name, version, publisher, the platform versions it works
   with, its permissions) that the build checks; a refused extension stops the
   build or the server's start, never a request. Every route and tool requires

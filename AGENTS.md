@@ -113,6 +113,9 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   (`cod-shared/platform/version.ts`, set by each platform release), and adds
   only routes under `/api/ext/<key>/`, MCP tools named `<key>_…`, permissions
   `<key>:<action>` and pages under `/ext/<key>/`, each gated by a permission.
+  A page is a React screen in the `dashboard` or `full` frame: the build makes
+  the page around it (sign-in, permission, its own Tailwind classes), and the
+  screen imports only `wocart:dashboard` (`src/extensions/runtime/index.ts`).
   This repository's list stays empty: Cloud add-ons such as Studio join only
   through Cloud's own build.
 - Theme editing (text edits, page documents, theme settings) is written by
