@@ -88,6 +88,7 @@ function packExtension(name, manifestExtra, sources) {
 const passport = (key, extra = "") => `defineExtension({ key: "${key}", name: "${key}", version: "1.0.0", publisher: "Proof", platform: ">=10.3.0 <11.0.0", about: { ar: "تجربة", en: "Proof", fr: "Preuve" }, permissions: {}${extra} })`;
 
 let contractTarball;
+let notesTarball;
 try {
   step("pack @wocart/extension and the notes example");
   const [contract] = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", temp], { cwd: CONTRACT }));
@@ -98,7 +99,7 @@ try {
   notesManifest.dependencies["@wocart/extension"] = `file:${contractTarball}`;
   writeFileSync(join(notesFolder, "package.json"), JSON.stringify(notesManifest, null, 2));
   const [notesPacked] = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", temp], { cwd: notesFolder }));
-  const notesTarball = join(temp, notesPacked.filename);
+  notesTarball = join(temp, notesPacked.filename);
   console.log(`  ${contract.filename}, ${notesPacked.filename}`);
 
   step("with no folder, check and list say so and change nothing");
@@ -285,6 +286,22 @@ try {
   expectOk(cli("remove", "pinger"), "remove pinger by package name");
   if (read(join(FOLDER, "server.ts")) !== "// Written by npm run extensions; edit the list with add and remove.\n\nexport default [];\n") fail(`the server list is not empty:\n${read(join(FOLDER, "server.ts"))}`);
   if (!expectOk(cli("check"), "check with an empty folder").includes("The store accepts its extensions.")) fail("an empty folder is not accepted");
+
+  step("defaults adds what a new store starts with, once: a default the owner removes stays removed");
+  const withDefaults = (...args) => {
+    try {
+      return { ok: true, out: run("node", [CLI, ...args], { env: { ...env, WOCART_DEFAULT_EXTENSIONS: notesTarball } }) };
+    } catch (error) {
+      return { ok: false, out: `${error.stdout ?? ""}${error.stderr ?? ""}` };
+    }
+  };
+  if (!expectOk(withDefaults("defaults"), "defaults").includes("Added wocart-extension-notes.")) fail("defaults did not add notes");
+  if (!read(join(FOLDER, "server.ts")).includes("wocart-extension-notes/server")) fail("defaults did not list notes");
+  if (JSON.parse(read(join(FOLDER, "package.json"))).wocart?.defaultsAdded !== true) fail("the folder does not record that its defaults were added");
+  expectOk(cli("remove", "notes"), "remove the default notes");
+  if (!expectOk(withDefaults("defaults"), "defaults again").includes("were added before")) fail("defaults ran twice");
+  if (read(join(FOLDER, "server.ts")).includes("notes")) fail("defaults brought back an extension the owner removed");
+  console.log("  added once, recorded; removed stays removed");
 
   console.log("\n✓ npm run extensions adds, checks, refuses, rolls back and removes, and the store builds from its lists");
 } catch (error) {

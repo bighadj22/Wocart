@@ -1,5 +1,5 @@
 /**
- * The store's extensions: `npm run extensions -- add <package> | remove <key or package> | check | list`.
+ * The store's extensions: `npm run extensions -- add <package> | remove <key or package> | check | list | defaults`.
  *
  * They live in `extensions/` at the repository's root, ignored by git, with
  * their own package.json and lockfile. An extension is an npm package whose
@@ -7,6 +7,10 @@
  * lists the store's builds read: `extensions/server.ts` (the server's
  * `#extensions`, through the alias in cod-server/wrangler.toml) and
  * `extensions/dashboard.ts` (the dashboard's, found by its config).
+ *
+ * `defaults` adds what a new store starts with (Studio, `@wocart/studio`),
+ * once: the folder records it, so an extension the owner removes stays
+ * removed.
  *
  * Nothing changes in a live store until it is built and deployed again.
  * Removing an extension keeps its data; deleting that is a separate step.
@@ -16,7 +20,8 @@
  * of React and Lucide the dashboard gives; the secrets each declares (names
  * only, never values); and the build guard on every file it builds from.
  *
- * Folders, for tests: WOCART_EXTENSIONS_DIR, WOCART_SERVER_CONFIG, WOCART_DEV_VARS.
+ * Folders, for tests: WOCART_EXTENSIONS_DIR, WOCART_SERVER_CONFIG, WOCART_DEV_VARS;
+ * and WOCART_DEFAULT_EXTENSIONS, the defaults as specs (comma-separated).
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -32,6 +37,8 @@ const DEV_VARS = resolve(process.env.WOCART_DEV_VARS ?? join(REPO, "cod-server",
 const CONTRACT = join(REPO, "wocart-extension", "package.json");
 const SERVER_LIST = join(FOLDER, "server.ts");
 const DASHBOARD_LIST = join(FOLDER, "dashboard.ts");
+/** What a new store starts with. */
+const DEFAULTS = process.env.WOCART_DEFAULT_EXTENSIONS?.split(",").filter(Boolean) ?? ["@wocart/studio"];
 /** Packages the dashboard gives every screen: one copy, the dashboard's. */
 const SHARED_PEERS = ["react", "react-dom", "lucide-react"];
 
@@ -374,6 +381,18 @@ async function remove(which) {
   say(`Removed ${name}. Its data stays in the store's database until you delete it; build and deploy the store for the removal to take effect.`);
 }
 
+async function defaults() {
+  ensureFolder();
+  const manifest = join(FOLDER, "package.json");
+  if (readJson(manifest).wocart?.defaultsAdded) {
+    say("This store's default extensions were added before: add or remove one by name.");
+    return;
+  }
+  for (const spec of DEFAULTS) await add(spec);
+  const after = readJson(manifest);
+  writeFileSync(manifest, `${JSON.stringify({ ...after, wocart: { ...after.wocart, defaultsAdded: true } }, null, 2)}\n`);
+}
+
 /** The keys an installed package's lists name, read from its passport through the platform's own loading. */
 async function loadedKeysOf(extension) {
   const keep = { server: SERVER_LIST, dashboard: DASHBOARD_LIST };
@@ -400,6 +419,8 @@ async function main([command, argument]) {
       if (!report(await check())) process.exitCode = 1;
       return;
     }
+    case "defaults":
+      return defaults();
     case "list": {
       const extensions = installed();
       if (extensions.length === 0) say("No extensions are installed.");
@@ -407,7 +428,7 @@ async function main([command, argument]) {
       return;
     }
     default:
-      throw new Refused("usage: npm run extensions -- add <package> | remove <key or package> | check | list");
+      throw new Refused("usage: npm run extensions -- add <package> | remove <key or package> | check | list | defaults");
   }
 }
 
