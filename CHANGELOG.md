@@ -35,6 +35,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /api/extensions`, and the Apps page shows it under **Built into this
   store**. With no extension (the default), nothing changes.
 
+- **Extensions for everyone (experimental)** (migrations 0094 and 0095,
+  both additive; guide: https://docs.wocart.store/extensions).
+  - `@wocart/extension` (in `wocart-extension/`, not yet on npm) is the
+    contract an extension builds on: its passport, framework-free server
+    routes and their `ctx`, dashboard pages and links, and `checkPassport`,
+    `checkRoutes` and `checkDashboard` for an author's own tests.
+  - An extension keeps its own data in the store's database, in collections
+    with declared indexes, bound to its key (0094). It reads and changes
+    store data only through the platform's permissions it declares, never
+    team, sign-in or key permissions. A member calling it never gets more
+    than they hold. Its changes record their events with its key (0095).
+    Outside hosts, secrets (`EXT_<KEY>__<NAME>`) and the Media Library are
+    reached only when declared.
+  - `npm run extensions -- add | check | list | remove` keeps a store's
+    extensions in the ignored `extensions/` folder. A refused `add` changes
+    nothing; both deploys run `check` first. The Apps page shows what each
+    extension reaches, personal data marked.
+  - Removing an extension keeps its data.
+
 - **Meta ads reporting** (migrations 0089, 0090 and 0092; guide:
   https://docs.wocart.store/features/meta-ads). Wocart reads what the
   merchant's Meta ads spent and what Meta counted, and sets it beside the real
