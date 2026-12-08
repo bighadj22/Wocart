@@ -78,8 +78,12 @@ function entriesOf(name) {
   return { name, version: manifest.version, root, manifest, server: server ? join(root, server) : null, dashboard: dashboard ? join(root, dashboard) : null };
 }
 
+/** The folder's dependencies that are extensions, or claim to be; the contract itself may be pinned beside them. */
 function installed() {
-  return dependencies().map((name) => entriesOf(name) ?? { name, notExtension: true });
+  const contract = readJson(CONTRACT).name;
+  return dependencies()
+    .filter((name) => name !== contract)
+    .map((name) => entriesOf(name) ?? { name, notExtension: true });
 }
 
 function writeLists(extensions) {

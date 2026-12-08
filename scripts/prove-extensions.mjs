@@ -131,6 +131,13 @@ try {
   const checked = expectOk(cli("check"), "check");
   if (!checked.includes("notes 0.1.0 (server + dashboard)")) fail(`check does not show notes on both sides:\n${checked}`);
 
+  step("pin the contract beside notes: never listed as an extension, never refused");
+  run("npm", ["install", "--save-exact", "--no-audit", "--no-fund", contractTarball], { cwd: FOLDER });
+  if (!expectOk(cli("add", notesTarball), "add notes with the contract pinned").includes("The store accepts its extensions.")) fail("the store refused notes beside the pinned contract");
+  for (const list of ["server.ts", "dashboard.ts"]) if (read(join(FOLDER, list)).includes("@wocart/extension")) fail(`${list} lists the contract as an extension:\n${read(join(FOLDER, list))}`);
+  if (expectOk(cli("list"), "list with the contract pinned").includes("@wocart/extension")) fail("list names the contract as an extension");
+  if (!expectOk(cli("check"), "check with the contract pinned").includes("The store accepts its extensions.")) fail("check refused the pinned contract");
+
   if (builds) {
     step("build the store's server from the folder's list (wrangler deploy --dry-run)");
     const serverOut = join(temp, "server-out");
