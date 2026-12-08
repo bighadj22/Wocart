@@ -11,7 +11,7 @@
  *   node scripts/prove-extensions.mjs [--keep] [--no-builds]
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -161,7 +161,13 @@ try {
       try {
         run("npx", ["astro", "build", "--outDir", out], { cwd: DASHBOARD, env: { ...process.env, DEPLOY_TARGET: target, WOCART_EXTENSIONS: join(FOLDER, "dashboard.ts"), PUBLIC_API_URL: "https://api.example.test" } });
         const all = [...files(out), ...(target === "vercel" && existsSync(vercelOutput) ? files(vercelOutput) : [])];
-        built = { page: all.some((file) => /[/\\]ext[/\\]notes[/\\]index\.html$/.test(file)), scripts: all.filter((file) => file.endsWith(".js")).map((file) => readFileSync(file, "utf8")).join("\n") };
+        const browser = all.filter((file) => /[/\\]_astro[/\\]/.test(file));
+        built = {
+          page: all.some((file) => /[/\\]ext[/\\]notes[/\\]index\.html$/.test(file)),
+          scripts: all.filter((file) => file.endsWith(".js")).map((file) => readFileSync(file, "utf8")).join("\n"),
+          browser: browser.filter((file) => file.endsWith(".js")).map((file) => readFileSync(file, "utf8")).join("\n"),
+          sources: browser.filter((file) => /\.[jt]sx?$/.test(file) && !file.endsWith(".js")),
+        };
       } catch (error) {
         buildError = error;
       } finally {
@@ -173,6 +179,9 @@ try {
       if (buildError) fail(`the dashboard did not build for ${target} with the folder's extensions:\n${buildError.stdout}${buildError.stderr}`);
       if (!built.page) fail(`the ${target} dashboard has no /ext/notes page`);
       for (const marker of ["data-extension-notes", "Aucune note pour l'instant"]) if (!built.scripts.includes(marker)) fail(`the ${target} dashboard's scripts lack notes' "${marker}"`);
+      if (!built.browser.includes("data-extension-notes")) fail(`the ${target} dashboard's browser scripts lack notes' screen`);
+      for (const marker of ["fileURLToPath", FOLDER, realpathSync(FOLDER), "NotesScreen.tsx", "data:application/octet-stream"]) if (built.browser.includes(marker)) fail(`the ${target} dashboard's browser scripts carry notes' descriptor ("${marker}"): it runs at build time only`);
+      if (built.sources.length > 0) fail(`the ${target} dashboard ships source files to the browser: ${built.sources.join(", ")}`);
       console.log(`  /ext/notes is built for ${target}`);
     }
   }

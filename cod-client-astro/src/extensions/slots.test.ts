@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { Package } from "lucide-react";
+import { NotebookPen, Package } from "lucide-react";
 import { LOCALES } from "@/i18n/config";
 import { EXTENSION_LANGUAGES, defineExtension } from "../../../cod-shared/extensions/passport";
 import { EXTENSIONS } from "./index";
-import { extensionsIntegration, type ScreenGuard } from "./integration";
-import { extensionSources, generateExtension } from "./pages";
+import { extensionsIntegration, lucideIconName, type ScreenGuard } from "./integration";
+import { browserList, extensionSources, generateExtension } from "./pages";
 import { checkDashboardExtensions, type DashboardExtension, type ExtensionLink, type ExtensionPage } from "./slots";
 
 const words = (text: string) => ({ ar: `${text} (ar)`, en: text, fr: `${text} (fr)` });
@@ -157,23 +157,26 @@ describe("the build", () => {
       { pattern: "/ext/sales-reports", entrypoint: join(folder, "page-0.astro"), prerender: true },
       { pattern: "/ext/sales-reports/month", entrypoint: join(folder, "page-1.astro"), prerender: true },
     ]);
-    expect(readdirSync(codegen).sort()).toEqual(["extensions.css", "sales-reports"]);
+    expect(readdirSync(codegen).sort()).toEqual(["extensions.css", "extensions.ts", "sales-reports"]);
     expect(readdirSync(folder).sort()).toEqual(["page-0.astro", "page-0.tsx", "page-1.astro", "page-1.tsx"]);
     expect(readFileSync(join(folder, "page-1.astro"), "utf8")).toContain('<ExtensionLayout frame="full">');
     expect(readFileSync(join(folder, "page-1.tsx"), "utf8")).toContain('import Screen from "/builds/reports/Month.jsx";');
     const { resolve } = updateConfig.mock.calls[0]![0].vite;
     expect(resolve.dedupe).toEqual(["react", "react-dom", "lucide-react"]);
-    expect(resolved(resolve.alias, "#extensions")).toBe("/builds/extensions.ts");
+    expect(resolved(resolve.alias, "#extensions")).toBe(join(codegen, "extensions.ts"));
+    expect(readFileSync(join(codegen, "extensions.ts"), "utf8")).toBe(browserList([reports], lucideIconName).text);
     expect(resolved(resolve.alias, "wocart:dashboard")).toBe(join(runtime, "index.ts"));
     expect(resolved(resolve.alias, "wocart:dashboard/ui")).toBe(join(runtime, "ui.ts"));
     expect(resolved(resolve.alias, "#extensions.css")).toBe(join(codegen, "extensions.css"));
   });
 
-  it("makes nothing for an extension without pages", async () => {
+  it("makes no page for an extension without pages, and still gives the browser its permissions", async () => {
     const { injectRoute, updateConfig, run, codegen } = setup([{ ...reports, pages: [], links: [] }]);
     await run();
     expect(injectRoute).not.toHaveBeenCalled();
-    expect(existsSync(codegen)).toBe(false);
+    expect(readdirSync(codegen)).toEqual(["extensions.ts"]);
+    expect(resolved(updateConfig.mock.calls[0]![0].vite.resolve.alias, "#extensions")).toBe(join(codegen, "extensions.ts"));
+    expect(readFileSync(join(codegen, "extensions.ts"), "utf8")).toContain('"permissions":{"view":');
     expect(resolved(updateConfig.mock.calls[0]![0].vite.resolve.alias, "#extensions.css")).toBe(join(root, "src", "extensions", "none.css"));
   });
 
@@ -252,6 +255,14 @@ describe("the build", () => {
     expect(checkDashboardExtensions([{ ...reports, sources: ["/builds/kit/src", "/builds/screens"] }])).toEqual([]);
   });
 
+  it("refuses a link whose icon is not one of Lucide's, and makes nothing", async () => {
+    const drawn = Object.assign(() => null, { displayName: "MyLogo" });
+    const { injectRoute, run, codegen } = setup(withLink({ icon: drawn as unknown as typeof Package }));
+    await expect(run()).rejects.toThrow(/extensions were refused:\n- Extension "sales-reports", link \/ext\/sales-reports: its icon must be one of lucide-react's icons/);
+    expect(injectRoute).not.toHaveBeenCalled();
+    expect(readdirSync(codegen)).toEqual([]);
+  });
+
   it("fails with every refusal, and makes nothing", async () => {
     const { injectRoute, run, codegen } = setup(withPage({ path: "/orders", component: "/x/Page.astro" }));
     await expect(run()).rejects.toThrow(/extensions were refused:\n- .*page \/orders: it must be.*\n- .*its component must be a \.tsx or \.jsx file/);
@@ -298,6 +309,53 @@ export default function ExtensionPage() {
     const odd = generateExtension({ ...reports, pages: [{ ...page, component: '/x/a"b\\c.tsx' }] }, files);
     expect(odd.pages[0]!.island.text).toContain('import Screen from "/x/a\\"b\\\\c.tsx";');
     expect(extensionSources(['/x/a"b'])).toBe('@source "/x/a\\"b";\n');
+  });
+});
+
+describe("the browser's list of extensions", () => {
+  const descriptor = {
+    ...reports,
+    passport: { ...passport, permissions: { view: { ...words("See the reports"), de: "Berichte" } }, hosts: ["api.example.com"], secrets: { TOKEN: words("The token") } },
+    links: [
+      { href: "/ext/sales-reports", label: { ...words("Reports"), de: "Berichte" }, icon: Package, permission: "sales-reports:view" },
+      { href: "/ext/sales-reports/month", label: words("Month"), icon: NotebookPen, permission: "orders:read" },
+    ],
+    sources: ["/builds/reports"],
+  } as unknown as DashboardExtension;
+
+  it("is data and Lucide icons by name: no descriptor, screen path, source folder or passport field the browser does not show", () => {
+    const { text, refusals } = browserList([descriptor, { ...reports, passport: { ...passport, key: "plain", permissions: {} }, links: [] }], lucideIconName);
+    expect(refusals).toEqual([]);
+    expect(text).toBe(`import { NotebookPen, Package } from "lucide-react";
+
+export default [
+  { passport: {"key":"sales-reports","name":"Sales reports","permissions":{"view":{"ar":"See the reports (ar)","en":"See the reports","fr":"See the reports (fr)"}}}, links: [{ href: "/ext/sales-reports", label: {"ar":"Reports (ar)","en":"Reports","fr":"Reports (fr)"}, icon: Package, permission: "sales-reports:view" }, { href: "/ext/sales-reports/month", label: {"ar":"Month (ar)","en":"Month","fr":"Month (fr)"}, icon: NotebookPen, permission: "orders:read" }] },
+  { passport: {"key":"plain","name":"Sales reports","permissions":{}}, links: [] },
+];
+`);
+  });
+
+  it("is the empty list with no extension", () => {
+    expect(browserList([], lucideIconName)).toEqual({ text: "export default [\n];\n", refusals: [] });
+  });
+
+  it("quotes every value, so a label cannot break out of the generated code", () => {
+    const { text } = browserList(withLink({ href: '/ext/x"y', label: { ar: '"', en: "</script>`${x}`", fr: "\\" } }), lucideIconName);
+    expect(text).toContain('{ href: "/ext/x\\"y", label: {"ar":"\\"","en":"</script>`${x}`","fr":"\\\\"}, icon: Package,');
+  });
+});
+
+describe("lucideIconName", () => {
+  it("names a Lucide icon, from the dashboard's copy or another one", () => {
+    expect(lucideIconName(Package)).toBe("Package");
+    expect(lucideIconName(NotebookPen)).toBe("NotebookPen");
+    expect(lucideIconName({ $$typeof: Symbol.for("react.forward_ref"), displayName: "Palette" })).toBe("Palette");
+  });
+
+  it("refuses anything else", () => {
+    for (const icon of [null, undefined, "Package", () => null, { displayName: "MyLogo" }, { displayName: "Icon" }, { displayName: "createLucideIcon" }, { displayName: "Package, x" }, { displayName: "constructor" }, { displayName: "toString" }]) {
+      expect(lucideIconName(icon)).toBeNull();
+    }
   });
 });
 

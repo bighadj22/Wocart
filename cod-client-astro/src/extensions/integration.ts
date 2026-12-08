@@ -1,7 +1,7 @@
 /**
  * The dashboard's extensions at build time: checked, a page made around each
- * screen (`./pages`), `#extensions` pointed at the build's own list so the
- * sidebar and the Team page read the same extensions, `#extensions.css` at
+ * screen (`./pages`), `#extensions` pointed at the list the build writes for
+ * the browser (`browserList`: data, never a descriptor's code), `#extensions.css` at
  * the folders of their classes, which the dashboard's one stylesheet reads,
  * and `wocart:dashboard` and `wocart:dashboard/ui` at what screens may use. The dev server reads
  * only the files Vite allows;
@@ -13,9 +13,10 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
+import * as lucide from "lucide-react";
 import { searchForWorkspaceRoot } from "vite";
 import { guardExtension } from "../../../scripts/extension-guard.mjs";
-import { extensionSources, generateExtension } from "./pages";
+import { browserList, extensionSources, generateExtension } from "./pages";
 import { checkDashboardExtensions, type DashboardExtension } from "./slots";
 
 const projectOf = (folder: string) => searchForWorkspaceRoot(folder);
@@ -33,6 +34,14 @@ export type ScreenGuard = (screen: string) => Promise<string[]>;
 
 const guardScreen: ScreenGuard = (screen) => guardExtension({ entry: screen, side: "screen" });
 
+const lucideExports = lucide as unknown as Record<string, { displayName?: unknown } | undefined>;
+
+/** The name the dashboard's Lucide exports `icon` under, or null when it is not one of Lucide's icons. */
+export function lucideIconName(icon: unknown): string | null {
+  const name = icon && (typeof icon === "object" || typeof icon === "function") ? (icon as { displayName?: unknown }).displayName : undefined;
+  return typeof name === "string" && lucideExports[name]?.displayName === name ? name : null;
+}
+
 export function extensionsIntegration(extensions: readonly DashboardExtension[], module: string, guard: ScreenGuard = guardScreen): AstroIntegration {
   return {
     name: "wocart-extensions",
@@ -43,22 +52,27 @@ export function extensionsIntegration(extensions: readonly DashboardExtension[],
           const screens = [...new Set(extensions.flatMap((extension) => (extension.pages ?? []).map((page) => page.component)))];
           for (const screen of screens) refusals.push(...(await guard(screen)));
         }
+        const browser = browserList(extensions, lucideIconName);
+        if (refusals.length === 0) refusals.push(...browser.refusals);
         if (refusals.length > 0) throw new Error(`The dashboard's extensions were refused:\n- ${refusals.join("\n- ")}`);
         const root = fileURLToPath(config.root);
         const runtime = join(root, "src", "extensions", "runtime");
+        const codegen = extensions.length > 0 ? fileURLToPath(createCodegenDir()) : null;
+        const list = codegen ? join(codegen, "extensions.ts") : module;
         const alias = [
-          { find: /^#extensions$/, replacement: module },
+          { find: /^#extensions$/, replacement: list },
           { find: /^wocart:dashboard$/, replacement: join(runtime, "index.ts") },
           { find: /^wocart:dashboard\/ui$/, replacement: join(runtime, "ui.ts") },
         ];
         const styles = (replacement: string) => [...alias, { find: /^#extensions\.css$/, replacement }];
         const noStyles = join(root, "src", "extensions", "none.css");
-        if (extensions.length === 0) {
+        if (!codegen) {
           updateConfig({ vite: { resolve: { alias: styles(noStyles) } } });
           return;
         }
-        const codegen = fileURLToPath(createCodegenDir());
         rmSync(codegen, { recursive: true, force: true });
+        mkdirSync(codegen, { recursive: true });
+        writeFileSync(list, browser.text);
         const files = { runtime };
         const read: string[] = [];
         const classes: string[] = [];

@@ -8,7 +8,8 @@
 import { isAbsolute } from "node:path";
 import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 import { checkExtensions } from "../../../cod-shared/extensions/passport";
-import { checkDashboard, type DashboardExtension } from "../../../wocart-extension/src/dashboard";
+import { checkDashboard, type DashboardExtension, type ExtensionLink } from "../../../wocart-extension/src/dashboard";
+import type { ExtensionPassport } from "../../../wocart-extension/src/passport";
 
 export {
   EXTENSION_FRAMES,
@@ -17,6 +18,12 @@ export {
   type ExtensionLink,
   type ExtensionPage,
 } from "../../../wocart-extension/src/dashboard";
+
+/** What the browser has of an extension: its name, its permissions and its sidebar links. Its descriptor runs only in the build. */
+export interface BrowserExtension {
+  readonly passport: Pick<ExtensionPassport, "key" | "name" | "permissions">;
+  readonly links?: readonly ExtensionLink[];
+}
 
 /** Every reason the dashboard refuses these extensions; empty when it accepts them. */
 export function checkDashboardExtensions(extensions: readonly DashboardExtension[]): string[] {

@@ -3,7 +3,9 @@
  * `/ext/<key>/` that the build makes around each screen, sidebar links shown
  * only to members holding their permission, and its permissions on the Team
  * page. A screen imports only `wocart:dashboard` and `wocart:dashboard/ui`
- * from the dashboard (typed by `@wocart/extension/client`).
+ * from the dashboard (typed by `@wocart/extension/client`). This descriptor
+ * runs only in the build, in Node: the browser gets its links and
+ * permissions as data.
  */
 import type { LucideIcon } from "lucide-react";
 import { type ExtensionPassport, type Localized } from "./passport.js";
@@ -23,6 +25,7 @@ export interface ExtensionLink {
     /** One of the extension's pages. */
     readonly href: string;
     readonly label: Localized;
+    /** One of lucide-react's icons: the dashboard shows its own copy of it, by name. */
     readonly icon: LucideIcon;
     /** Shown only to members holding it (admins see every link). */
     readonly permission: string;

@@ -6,6 +6,7 @@
  * (`extensionSources`), never into one of their own: two Tailwind builds on
  * one page override each other's breakpoints.
  */
+import { EXTENSION_LANGUAGES, type Localized } from "../../../wocart-extension/src/passport";
 import type { DashboardExtension, ExtensionPage } from "./slots";
 
 export interface DashboardFiles {
@@ -69,4 +70,28 @@ export function generateExtension(extension: DashboardExtension, files: Dashboar
     };
   });
   return { key, pages };
+}
+
+const labels = (label: Localized) => Object.fromEntries(EXTENSION_LANGUAGES.map((language) => [language, label[language]]));
+
+/**
+ * The browser's `#extensions`: each extension's key, name, permissions and
+ * sidebar links as data, the icons imported by name from the dashboard's
+ * Lucide. Its descriptor never reaches the browser.
+ */
+export function browserList(extensions: readonly DashboardExtension[], iconName: (icon: unknown) => string | null): { text: string; refusals: string[] } {
+  const refusals: string[] = [];
+  const icons = new Set<string>();
+  const entries = extensions.map(({ passport, links = [] }) => {
+    const shown = links.map((link) => {
+      const icon = iconName(link.icon);
+      if (!icon) refusals.push(`Extension "${passport.key}", link ${link.href}: its icon must be one of lucide-react's icons`);
+      else icons.add(icon);
+      return `{ href: ${quoted(link.href)}, label: ${JSON.stringify(labels(link.label))}, icon: ${icon}, permission: ${quoted(link.permission)} }`;
+    });
+    const permissions = Object.fromEntries(Object.entries(passport.permissions).map(([action, label]) => [action, labels(label)]));
+    return `  { passport: ${JSON.stringify({ key: passport.key, name: passport.name, permissions })}, links: [${shown.join(", ")}] },\n`;
+  });
+  const imports = icons.size > 0 ? `import { ${[...icons].sort().join(", ")} } from "lucide-react";\n\n` : "";
+  return { text: `${imports}export default [\n${entries.join("")}];\n`, refusals };
 }

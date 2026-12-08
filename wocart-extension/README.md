@@ -44,6 +44,8 @@ export default defineServerExtension({
 - `@wocart/extension`: the passport, server routes, `ctx` and its data,
   `ExtensionError`, and `checkPassport` / `checkRoutes` for your own tests.
 - `@wocart/extension/dashboard`: pages and sidebar links, and `checkDashboard`.
+  A dashboard descriptor runs only in the build, in Node; the browser gets its
+  links and permissions as data, and a link's icon is one of `lucide-react`'s.
 - `@wocart/extension/client`: the types of `wocart:dashboard` and
   `wocart:dashboard/ui`, the two modules a screen imports from the dashboard.
 
