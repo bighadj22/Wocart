@@ -161,7 +161,7 @@ export async function extensionContext({ passport, env, member, origin, fetch: s
   const scopes = new Set(member ? [...granted].filter((scope) => hasPermission([...member.scopes], scope)) : granted);
   const data = extensionData(getDb(env.DB), scopes, {
     author: {
-      actor: member ? { kind: "staff", id: member.id, name: member.name } : { kind: "system", id: null, name: null },
+      actor: member ? { kind: origin === "agent" ? "agent" : "staff", id: member.id, name: member.name } : { kind: "system", id: null, name: null },
       origin,
       extension: passport.key,
     },

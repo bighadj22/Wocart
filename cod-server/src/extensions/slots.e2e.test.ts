@@ -41,8 +41,8 @@ const summary: RouteDefinition = {
   handler: (c) => c.json({ total: 42 }, 200),
 };
 
-const reports: ServerExtension = { passport, routes: [summary] };
-const withRoute = (route: Partial<RouteDefinition>): ServerExtension => ({ passport, routes: [{ ...summary, ...route } as RouteDefinition] });
+const reports: ServerExtension = { passport, internalRoutes: [summary] };
+const withRoute = (route: Partial<RouteDefinition>): ServerExtension => ({ passport, internalRoutes: [{ ...summary, ...route } as RouteDefinition] });
 
 let d1: TestD1;
 
@@ -156,7 +156,7 @@ describe("a route is refused before the server starts", () => {
     const refusals = checkServerExtensions([
       {
         passport: { ...passport, version: "1" },
-        routes: [{ ...summary, auth: "public" }],
+        internalRoutes: [{ ...summary, auth: "public" }],
         tools: [{ name: "getSummary", title: "Summary", description: "The summary", requires: ["sales-reports:view"], risk: "read", input: {}, execute: async () => ({}) }],
       },
     ]);

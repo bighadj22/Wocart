@@ -4,25 +4,22 @@
  * its extension's own), and declares its risk; it reaches an AI agent only
  * when the signed-in member holds every permission it requires, through the
  * same registry, validation, rate limit and audit trail as the platform's tools.
+ * It runs with the extension's `ctx`, acting for that member as their agent.
  */
 import { tool } from "ai";
 import { z } from "zod";
 import type { ToolAnnotations } from "@modelcontextprotocol/server";
 import type { AppDb } from "@/db";
 import type { Env } from "@/types/env";
-import type { McpProps } from "@/mcp/props";
+import { actorOf, type McpProps } from "@/mcp/props";
 import { toolOutput } from "@/lib/tool-output-schema";
 import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 import { permissionsOf, type ExtensionPassport } from "../../../cod-shared/extensions/passport";
+import { extensionContext, redactSecrets, type ExtensionContext } from "./context";
+import { extensionFailure } from "./routes";
 
 /** `read` changes nothing; `write` changes the store; `destructive` deletes or cannot be undone. */
 export type ToolRisk = "read" | "write" | "destructive";
-
-export interface ExtensionToolContext {
-  readonly db: AppDb;
-  readonly env: Env;
-  readonly props: McpProps;
-}
 
 export interface ExtensionTool<Input extends z.ZodRawShape = z.ZodRawShape> {
   /** `<key>_<name>`: letters and digits after the underscore. */
@@ -41,7 +38,7 @@ export interface ExtensionTool<Input extends z.ZodRawShape = z.ZodRawShape> {
   /** What a successful call returns besides `success: true`. */
   readonly output?: z.ZodRawShape;
   /** Gets the input already validated; returns `{ ...payload }`, or `{ success: false, error }` for a failure the agent can act on. */
-  readonly execute: (input: z.infer<z.ZodObject<Input>>, context: ExtensionToolContext) => Promise<Record<string, unknown>>;
+  readonly execute: (input: z.infer<z.ZodObject<Input>>, ctx: ExtensionContext) => Promise<Record<string, unknown>>;
 }
 
 export const defineExtensionTool = <Input extends z.ZodRawShape>(definition: ExtensionTool<Input>): ExtensionTool => definition as unknown as ExtensionTool;
@@ -89,7 +86,13 @@ function annotationsOf(definition: ExtensionTool): ToolAnnotations {
   };
 }
 
-function asAgentTool(definition: ExtensionTool, context: ExtensionToolContext) {
+/** The `ctx` a tool runs with: the extension's, for the member who connected the agent. */
+export function toolContext(passport: ExtensionPassport, env: Env, props: McpProps): Promise<ExtensionContext> {
+  const actor = actorOf(props);
+  return extensionContext({ passport, env, origin: "agent", member: { id: actor.id, name: actor.name, email: props.email, role: actor.role, scopes: actor.scopes } });
+}
+
+function asAgentTool(definition: ExtensionTool, passport: ExtensionPassport, env: Env, props: McpProps) {
   const input = z.object(definition.input);
   return tool({
     description: definition.description,
@@ -97,19 +100,25 @@ function asAgentTool(definition: ExtensionTool, context: ExtensionToolContext) {
     execute: async (args: unknown) => {
       const parsed = input.safeParse(args);
       if (!parsed.success) return { success: false, error: `Invalid input: ${parsed.error.issues.map((issue) => `${issue.path.join(".") || "input"}: ${issue.message}`).join("; ")}` };
-      const result = await definition.execute(parsed.data, context);
-      return { success: true, ...result };
+      try {
+        const result = await definition.execute(parsed.data, await toolContext(passport, env, props));
+        if (result?.success === false) return { success: false, error: redactSecrets(passport, env, String(result.error)) };
+        return { success: true, ...result };
+      } catch (error) {
+        return { success: false, error: extensionFailure(passport, env, error, `tool ${definition.name}`).message };
+      }
     },
   });
 }
 
 /** The extensions' share of each table the MCP server reads by tool name. */
 export function extensionToolTables(extensions: readonly WithTools[]) {
-  const definitions = extensions.flatMap((extension) => extension.tools ?? []);
+  const owned = extensions.flatMap(({ passport, tools = [] }) => tools.map((definition) => ({ passport, definition })));
+  const definitions = owned.map(({ definition }) => definition);
   return {
-    registry: definitions.map((definition) => ({
+    registry: owned.map(({ passport, definition }) => ({
       requires: [...definition.requires],
-      build: (db: AppDb, env: Env, props: McpProps) => ({ [definition.name]: asAgentTool(definition, { db, env, props }) }),
+      build: (_db: AppDb, env: Env, props: McpProps) => ({ [definition.name]: asAgentTool(definition, passport, env, props) }),
     })),
     inputs: Object.fromEntries(definitions.map((definition) => [definition.name, definition.input])) as Record<string, z.ZodRawShape>,
     outputs: Object.fromEntries(definitions.map((definition) => [definition.name, toolOutput(definition.output ?? {})])) as Record<string, z.ZodType>,

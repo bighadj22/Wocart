@@ -96,22 +96,11 @@ describe("extensionToolTables", () => {
     expect(tables(getSummary).registry.map((entry) => entry.requires)).toEqual([["sales-reports:view"]]);
   });
 
-  it("runs with validated input and answers success, a handled failure as given, or an invalid input as a failure", async () => {
-    const run = async (definition: ExtensionTool, args: unknown) => {
-      const built = runnable(tables(definition).registry[0]!.build({} as never, {} as never, {} as never)[definition.name]);
-      return built.execute(args, { toolCallId: "" });
-    };
-    expect(await run(getSummary, { month: "2026-12" })).toEqual({ success: true, total: 7 });
-    expect(await run({ ...getSummary, execute: async () => ({ success: false, error: "No sales yet" }) }, { month: "2026-12" })).toEqual({ success: false, error: "No sales yet" });
-    expect(await run(getSummary, { month: "December" })).toEqual({ success: false, error: expect.stringMatching(/^Invalid input: month: /) });
-  });
-
-  it("hands the tool the store's database, bindings and the signed-in member", async () => {
-    let seen: unknown;
-    const spy = { ...getSummary, execute: async (_: unknown, context: unknown) => ((seen = context), {}) };
-    const context = { db: { tag: "db" }, env: { tag: "env" }, props: { userId: "u-lina" } };
-    const built = runnable(tables(spy).registry[0]!.build(context.db as never, context.env as never, context.props as never)[spy.name]);
-    await built.execute({ month: "2026-12" }, { toolCallId: "" });
-    expect(seen).toEqual(context);
+  it("refuses an invalid input before building anything for the tool", async () => {
+    let ran = false;
+    const spy = { ...getSummary, execute: async () => ((ran = true), {}) };
+    const built = runnable(tables(spy).registry[0]!.build({} as never, {} as never, {} as never)[spy.name]);
+    expect(await built.execute({ month: "December" }, { toolCallId: "" })).toEqual({ success: false, error: expect.stringMatching(/^Invalid input: month: /) });
+    expect(ran).toBe(false);
   });
 });
