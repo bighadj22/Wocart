@@ -83,7 +83,9 @@ npm run setup
 
 It installs everything, creates a local store, starts the API and the
 dashboard in the background, points every theme in `cod-astro/` at the
-store, and prints the dashboard's address and sign-in. The store's files and
+store, and prints the dashboard's address and sign-in. The store starts with
+Studio, the theme editor: **Design** in the dashboard edits the theme you run
+with `npm run dev`. The store's files and
 sign-in stay outside the checkout, in `~/.wocart/stores/`, readable by you
 alone. `npm run store:stop` and `npm run store:start` stop and restart it.
 
@@ -97,6 +99,7 @@ alone. `npm run store:stop` and `npm run store:start` stop and restart it.
 | Know what is not done yet | [Limitations](https://docs.wocart.store/self-hosting/limitations) |
 | Understand how it fits together | [Architecture](https://docs.wocart.store/architecture) |
 | Build a theme | [Theme SDK](https://docs.wocart.store/sdk/theme) |
+| Add code or Studio to a store | [Extend your store](https://docs.wocart.store/extensions) |
 | Build a storefront | [Storefront SDK](https://docs.wocart.store/sdk/storefront) |
 | Call the API | [API reference](https://docs.wocart.store/api) |
 
@@ -118,6 +121,8 @@ Build your own storefront or theme on the same SDKs Theme-00 uses.
 | [![@wocart/storefront](https://img.shields.io/npm/v/@wocart/storefront?label=%40wocart%2Fstorefront&color=6D28D9)](https://www.npmjs.com/package/@wocart/storefront) | The storefront SDK: typed catalog reads, basket, checkout, phone verification and order tracking, with Astro adapters |
 | [![@wocart/theme](https://img.shields.io/npm/v/@wocart/theme?label=%40wocart%2Ftheme&color=6D28D9)](https://www.npmjs.com/package/@wocart/theme) | The theme contract: component definitions, JSON page documents, and a reference Astro renderer |
 | [![create-wocart-theme](https://img.shields.io/npm/v/create-wocart-theme?label=create-wocart-theme&color=6D28D9)](https://www.npmjs.com/package/create-wocart-theme) | Starts a new project: Wocart, with your theme in place of Theme-00 |
+| [![@wocart/extension](https://img.shields.io/npm/v/@wocart/extension?label=%40wocart%2Fextension&color=6D28D9)](https://www.npmjs.com/package/@wocart/extension) | The extension contract (experimental): server routes, dashboard pages and permissions built into a store |
+| [![@wocart/studio](https://img.shields.io/npm/v/@wocart/studio?label=%40wocart%2Fstudio&color=6D28D9)](https://www.npmjs.com/package/@wocart/studio) | Studio, the theme editor, as an extension: free to use, published compiled (not open source) |
 
 ```sh
 npm create wocart-theme@latest my-shop
@@ -134,6 +139,7 @@ npm run setup
 | `cod-shared/` | Schema, queries, permissions and error codes shared by both |
 | `cod-astro/theme-00/` | The reference storefront theme |
 | `cod-docs/` | The documentation site, in English, French and Arabic |
+| `wocart-extension/` | The source of `@wocart/extension`, with an example extension |
 
 ```sh
 npm ci                      # every workspace, from the repo root

@@ -200,9 +200,10 @@ function studio() {
   const folder = join(ROOT, "extensions");
   if (existsSync(join(folder, "package.json"))) install(folder, "the store's extensions");
   console.log("\nAdding the store's default extensions (Studio, the theme editor)…");
-  const added = spawnSync(process.execPath, [join(ROOT, "scripts", "extensions.mjs"), "defaults"], { cwd: ROOT, stdio: "inherit" });
+  const added = spawnSync(process.execPath, [join(ROOT, "scripts", "extensions.mjs"), "defaults"], { cwd: ROOT, encoding: "utf8" });
   if (added.status !== 0) {
-    console.log("Studio was not added (read the output above); the store works without it. To add it later: npm run extensions -- defaults, then npm run setup.");
+    console.log(`${added.stdout ?? ""}${added.stderr ?? ""}`.trim());
+    console.log("Studio was not added (read the lines above); the store works without it. To add it later: npm run extensions -- defaults, then npm run setup.");
     return null;
   }
   const command = join(folder, "node_modules", "@wocart", "studio", "bin", "wocart-studio.mjs");
@@ -210,6 +211,7 @@ function studio() {
   const keys = join(STATE, "studio-keys");
   const made = spawnSync(process.execPath, [command, "keys", "--out", keys, "--server-vars", join(STATE, "extensions.env")], { cwd: ROOT, stdio: "ignore" });
   if (made.status !== 0) fail("Making Studio's preview keys failed. Run npm run setup again.");
+  console.log("✔ Studio is in the store, with its preview keys.");
   return readFileSync(join(keys, "preview-key.json"), "utf8").trim();
 }
 
