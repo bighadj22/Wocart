@@ -93,7 +93,13 @@ for the migrations this store has not applied yet.
    if `cod-astro/theme-00/.vercel/` is present, the dashboard on Vercel if
    `cod-client-astro/.vercel/project.json` is present; otherwise on
    Cloudflare. Confirm with the developer; ask when unsure.
-7. **The rollback point:**
+7. **Extensions built into the store:** `ls extensions 2>/dev/null`. The
+   folder is not in git: it exists only in the checkout the store is
+   deployed from. If the dashboard's **Apps → Built into this store** lists
+   extensions but this checkout has no `extensions/` folder, stop: a deploy
+   from here would build the store without them. Find the checkout that has
+   it, or ask the developer.
+8. **The rollback point:**
 
    ```bash
    git rev-parse --short HEAD | tee ~/.wocart-update-old-head
@@ -135,6 +141,7 @@ Back up the configuration and the database **outside** the repository:
 BK="$HOME/.wocart-backups/$(date +%Y%m%d-%H%M%S)" && mkdir -p "$BK"
 cp .env cod-server/wrangler.toml cod-client-astro/wrangler.toml "$BK/"
 for f in cod-server/.dev.vars cod-client-astro/.dev.vars cod-astro/theme-00/.dev.vars; do [ -f "$f" ] && cp "$f" "$BK/$(echo $f | tr / _)"; done
+[ -d extensions ] && tar -cf "$BK/extensions.tar" --exclude node_modules extensions
 (cd cod-server && node scripts/d1.mjs export --remote --output "$BK/database.sql")
 ls -la "$BK"
 ```
@@ -149,6 +156,22 @@ If it refuses, the checkout has commits of its own
 (`git log --oneline origin/main..HEAD`): stop and let the developer decide; do
 not force. Reinstall what step 1 flagged: `npm ci` at the root, and
 `(cd cod-astro/theme-00 && npm ci)`.
+
+If the store has an `extensions/` folder (step 0.7), check it against the
+new platform:
+
+```bash
+(cd extensions && npm ci)
+npm run extensions -- check
+```
+
+`check` names every extension the new platform refuses (most often: it
+works with an older platform range) and every secret not set, by name. A
+refused extension blocks both deploys. Tell the developer which one and why;
+they choose: update it (`npm run extensions -- add <package>@<version>`, a
+newer version from its publisher) or remove it
+(`npm run extensions -- remove <key>`; its data stays in the database).
+Never edit the folder by hand.
 
 ## Step 3 — Bring the configuration up to the new templates
 
@@ -211,6 +234,7 @@ Releases that ask for something new, with what to do (details for each:
 | `REVIEW_RATE_LIMITER` | add it; secret `REVIEW_UPLOAD_SECRET` (`openssl rand -hex 32`) |
 | `MEDIA_HOST`, `MEDIA_DELIVERY`, `MEDIA_ORIGIN` | images stored before this release are on R2: `MEDIA_HOST = "r2"`, `MEDIA_DELIVERY = "cloudflare"`, and the bucket's domain as `MEDIA_ORIGIN` (`cod-docs/pages/self-hosting/media.mdx`) |
 | a new KV namespace binding | `npx wrangler kv namespace create <prefix>-<name>`, bind its ID |
+| an extension's secret (`npm run extensions -- check` names `EXT_<KEY>__<NAME>` as not set) | ask the developer for the value (it is the extension's, from its publisher); set it on the API server only |
 
 For a new secret, ask for (or generate) the value and set it on the right
 Worker, from a `chmod 600` file outside the repository:
@@ -382,6 +406,7 @@ A failed build means no deploy: report it and stop.
 | The storefront | the home page shows the store's products |
 | A test order on the storefront | it appears in the dashboard |
 | `node scripts/d1.mjs migrations list --remote` (in `cod-server`) | nothing pending |
+| With extensions: **Apps → Built into this store** | each extension, at the version `npm run extensions -- list` shows |
 
 Then the CORS check: the API must answer the dashboard's address back. Any
 other value means that address is missing from `ALLOWED_ORIGINS`.
@@ -458,6 +483,7 @@ member signs in once more on the new address.
 
 | Problem | Cause | Fix |
 | --- | --- | --- |
+| A deploy stops with "The store refuses its extensions" or names an extension | `npm run extensions -- check` (each deploy runs it first) refused one | Step 2's extension check: update or remove that extension, never bypass the check |
 | `git merge --ff-only` refuses | The checkout has commits of its own | Let the developer decide; never force |
 | Sign-in or a screen answers 500 after the update | Code deployed before its migration | Step 5, then redeploy the API |
 | A new feature fails with "not set" or `MEDIA_NOT_CONFIGURED` | A setting or secret from step 4 is missing | Add it on the right Worker, redeploy |

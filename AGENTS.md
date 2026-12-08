@@ -116,10 +116,16 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   `fetch`, and the dashboard never queries D1 for business data.
 - **Extensions join a build, never a running store** (experimental API).
   cod-server and the dashboard each import their list from `#extensions`,
-  which is `src/extensions/none.ts` (empty) here; a builder points it at
-  their own list with an `[alias]` table in the server's Wrangler config
-  (`wrangler dev` ignores the `--alias` flag) and `WOCART_EXTENSIONS` for the
-  dashboard. Every extension has a passport
+  which is `src/extensions/none.ts` (empty) until `npm run extensions -- add`
+  writes `extensions/server.ts` and `extensions/dashboard.ts`: the server
+  reads its list through an `[alias]` table it adds to
+  `cod-server/wrangler.toml` (`wrangler dev` ignores the `--alias` flag; the
+  top-level alias also applies to `--env production`), the dashboard reads
+  `extensions/dashboard.ts` when it exists, or `WOCART_EXTENSIONS`. A
+  dashboard descriptor runs only in the build, in Node: the browser's
+  `#extensions` is the data list the build writes (`browserList` in
+  `src/extensions/pages.ts`), so client code never imports a descriptor.
+  Every extension has a passport
   (`cod-shared/extensions/passport.ts`) checked against `PLATFORM_VERSION`
   (`cod-shared/platform/version.ts`, set by each platform release), and adds
   only routes under `/api/ext/<key>/`, MCP tools named `<key>_…`, permissions
@@ -132,8 +138,8 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   messages show through `notify` and the one `ToastHost`, never a toast
   library of the extension's own. React and `lucide-react` are the
   dashboard's own copies (the build dedupes them).
-  This repository's list stays empty: Cloud add-ons such as Studio join only
-  through Cloud's own build.
+  `extensions/` is gitignored, so this repository commits no extension;
+  Cloud adds Studio through its own extensions folder.
 - Theme editing (text edits, page documents, theme settings) is written by
   Wocart Cloud's editor, which is closed source. This repository only reads
   them; never add theme-writing endpoints or UI here. The one writer is
@@ -158,6 +164,11 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   secrets, storage), with no team, sign-in or key scope ever; `GET
   /api/extensions` and the Apps page show all of it. Secrets are
   `EXT_<KEY>__<NAME>`; never print their values.
+- `npm run extensions -- check` runs in both `predeploy` scripts; never
+  bypass it in a deploy. A link's icon is one of `lucide-react`'s (the
+  browser list imports it by name).
+- `@wocart/extension` is not on npm until the owner publishes it; the
+  platform imports its source.
 - Removing an extension keeps its data.
 
 ## Domain rules

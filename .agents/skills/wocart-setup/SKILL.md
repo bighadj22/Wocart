@@ -502,6 +502,31 @@ notifications and reviews. Carriers are added under delivery companies;
 Yalidine and ZR Express each need their webhook secret. Offer them after
 step 9, never set them up unasked. Guides: `cod-docs/pages/features/`.
 
+## Extensions (only when the developer asks)
+
+An extension is code the developer chooses to build into their store: API
+routes, dashboard pages, permissions for the **Team** page. Add one only
+when they name it; never one they did not choose. Guide:
+`cod-docs/pages/extensions.mdx`.
+
+```bash
+npm run extensions -- add <package, tarball or folder>
+npm run extensions -- check
+```
+
+- `add` refuses an extension this platform does not accept and then changes
+  nothing. Read its message to the developer.
+- `check` names each secret an extension needs as `EXT_<KEY>__<NAME>`. Ask the
+  developer for each value, and set it on the API server the way step 7 sets
+  secrets: `npx wrangler secret put EXT_<KEY>__<NAME> --env production < ~/.wocart-secret`.
+- Then redeploy the API server, then the dashboard (step 7's commands). Both
+  deploys run `check` first.
+- Verify: **Apps → Built into this store** lists it, with what it reaches.
+  Tell the developer what it can see (an extension that sees customers'
+  personal data is marked there).
+- `extensions/` is not in git. Tell the developer that this folder must stay
+  with the checkout they deploy from, and add it to the hand-over backup.
+
 ## Running locally
 
 ```bash
