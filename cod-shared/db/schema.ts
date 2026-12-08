@@ -2755,3 +2755,31 @@ export const marketingDailyAssets = sqliteTable("marketing_daily_assets", {
   video3sViews: integer("video_3s_views").notNull(),
   fetchedAt: text("fetched_at").notNull(),
 }, (t) => [primaryKey({ columns: [t.platform, t.adId, t.day, t.assetKey] }), index("marketing_daily_assets_day").on(t.platform, t.day)]);
+
+// ─── Extension data (0094) ────────────────────────────────────────────────────
+// What an extension built into the store keeps: JSON documents keyed by the
+// extension's key, which the platform supplies, and the indexes the platform
+// built from each extension's declarations. Read and written only through
+// cod-shared/extensions/storage.ts.
+export const extensionData = sqliteTable("extension_data", {
+  extensionKey: text("extension_key").notNull(),
+  collection: text("collection").notNull(),
+  id: text("id").notNull(),
+  data: text("data").notNull(),
+  revision: text("revision").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.extensionKey, t.collection, t.id] }),
+  index("extension_data_created_idx").on(t.extensionKey, t.collection, t.createdAt, t.id),
+  index("extension_data_updated_idx").on(t.extensionKey, t.collection, t.updatedAt, t.id),
+]);
+
+export const extensionIndexes = sqliteTable("extension_indexes", {
+  name: text("name").primaryKey(),
+  extensionKey: text("extension_key").notNull(),
+  collection: text("collection").notNull(),
+  fields: text("fields").notNull(),
+  isUnique: integer("is_unique", { mode: "boolean" }).notNull().default(false),
+  createdAt: text("created_at").notNull(),
+}, (t) => [index("extension_indexes_owner_idx").on(t.extensionKey, t.collection)]);
