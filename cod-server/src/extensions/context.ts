@@ -9,7 +9,8 @@ import { getDb } from "@/db";
 import type { Env } from "@/types/env";
 import type { AuthUser } from "@/types";
 import { getStore } from "../../../cod-shared/queries/stores";
-import { mediaDelivery, type MediaDelivery } from "../../../cod-shared/media/delivery";
+import { mediaDelivery } from "../../../cod-shared/media/delivery";
+import type { ExtensionContext } from "../../../wocart-extension/src/context";
 import { hasPermission } from "../../../cod-shared/rbac/utils";
 import { grantedScopes, hostAllowed, secretBinding } from "../../../cod-shared/extensions/access";
 import type { ExtensionPassport } from "../../../cod-shared/extensions/passport";
@@ -33,39 +34,7 @@ const refuse = (code: ExtensionAccessCode, message: string): never => {
   throw new ExtensionAccessError(code, message);
 };
 
-export interface ExtensionMember {
-  readonly id: string;
-  readonly name: string;
-  readonly email: string;
-  /** Whether the member holds this permission: the platform's, or one of an extension's. */
-  can(permission: string): boolean;
-}
-
-export interface ExtensionStoreInfo {
-  readonly id: string;
-  readonly name: string;
-  readonly domain: string | null;
-  readonly media: MediaDelivery;
-}
-
-export interface ExtensionContext {
-  readonly extension: { readonly key: string; readonly version: string };
-  readonly store: ExtensionStoreInfo;
-  /** The member it acts for, or `null` for a scheduled job or an incoming call. */
-  readonly member: ExtensionMember | null;
-  /** The platform scopes it may use now: its own, and the member's too when there is one. */
-  readonly scopes: readonly string[];
-  readonly urls: { readonly dashboard: string; readonly api: string };
-  readonly storage?: ExtensionStorage;
-  /** The store's data its scopes open, each area only with its scope. */
-  readonly data?: ExtensionData;
-  /** A secret it declared; throws when it is not set, naming where to set it. */
-  readonly secret?: (name: string) => string;
-  /** `fetch` to the hosts it declared, over https; every redirect is checked again. */
-  readonly fetch?: (url: string | URL, init?: RequestInit) => Promise<Response>;
-  /** The whole store database: only with `storeDb`. */
-  readonly db?: D1Database;
-}
+export type { ExtensionContext, ExtensionMember, ExtensionStoreInfo } from "../../../wocart-extension/src/context";
 
 export interface ContextMember {
   readonly id: string;

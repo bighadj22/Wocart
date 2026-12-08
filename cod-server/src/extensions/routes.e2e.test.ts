@@ -22,6 +22,9 @@ import { BODY_LIMITS, ExtensionError, checkRoutes, type ExtensionRoute } from ".
 import type { RouteDefinition } from "@/lib/route-builder";
 import { extensionsRouter } from "@/endpoints/extensions/routes";
 
+const anotherCopy = `${new URL("../../../wocart-extension/src/routes.ts", import.meta.url).pathname}?another-copy`;
+const copy = (await import(/* @vite-ignore */ anotherCopy)) as typeof import("./routes");
+
 const words = (text: string) => ({ ar: text, en: text, fr: text });
 const T = "2026-12-08T08:00:00.000Z";
 const TOKEN = "tok_live_9f8e7d6c5b4a";
@@ -72,6 +75,9 @@ const ROUTES: ExtensionRoute[] = [
   route({ method: "GET", path: "/raw", handle: () => new Response("plain", { status: 202, headers: { "x-notes": "1" } }) }),
   route({ method: "GET", path: "/crash", handle: (_, ctx) => Promise.reject(new Error(`partner refused ${ctx.secret!("TOKEN")}`)) }),
   route({ method: "GET", path: "/taken", handle: (_, ctx) => Promise.reject(new ExtensionError(409, "NOTE_TAKEN", `taken with ${ctx.secret!("TOKEN")}`)) }),
+  route({ method: "GET", path: "/copied", handle: () => Promise.reject(new copy.ExtensionError(404, "NOTE_GONE", "no such note")) }),
+  route({ method: "GET", path: "/forged", handle: () => Promise.reject(Object.defineProperty(Object.assign(new Error("all is well"), { status: 200, code: "FINE" }), Symbol.for("wocart.extension-error"), { value: true })) }),
+  route({ method: "GET", path: "/named", handle: () => Promise.reject(Object.assign(new Error("only named like one"), { name: "ExtensionError", status: 404, code: "NOTE_GONE" })) }),
   route({ method: "GET", path: "/bad-code", handle: () => Promise.reject(new ExtensionError(422, "lower", "said in a code no one reads")) }),
   route({ method: "GET", path: "/unique", handle: async (_, ctx) => ({ body: await ctx.storage!.collection("elsewhere").get("x") }) }),
   route({ method: "GET", path: "/bad-id", handle: async (_, ctx) => ({ body: await ctx.data!.orders!.get("") }) }),
@@ -204,6 +210,18 @@ describe("what a route throws", () => {
     expect(await call("/api/ext/notes/bad-code", "cod_lina")).toMatchObject({ status: 422, body: { code: "EXTENSION_FAILED", error: "said in a code no one reads" } });
   });
 
+  it("reaches the caller from an ExtensionError of another copy of the contract, as an installed extension throws one", async () => {
+    expect(copy.ExtensionError).not.toBe(ExtensionError);
+    expect(await call("/api/ext/notes/copied", "cod_lina")).toMatchObject({ status: 404, body: { error: "no such note", code: "NOTE_GONE", category: "BUSINESS_LOGIC" } });
+  });
+
+  it("is a failure when it only looks like an ExtensionError, or carries a status an ExtensionError never has", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await call("/api/ext/notes/named", "cod_lina")).toMatchObject({ status: 500, body: { error: "The extension failed", code: "EXTENSION_FAILED" } });
+    expect(await call("/api/ext/notes/forged", "cod_lina")).toMatchObject({ status: 500, body: { error: "The extension failed", code: "EXTENSION_FAILED" } });
+    logged.mockRestore();
+  });
+
   it("is the platform's refusal, in a registered code, when storage or store data refuse", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await call("/api/ext/notes/unique", "cod_lina")).toMatchObject({ status: 500, body: { code: "EXTENSION_UNDECLARED_COLLECTION", category: "SYSTEM" } });
@@ -277,7 +295,7 @@ describe("the API's description", () => {
 });
 
 describe("routes refused before the server starts", () => {
-  const allowed = new Set<string>([...ALL_SCOPES, "notes:view", "notes:write"]);
+  const allowed = ALL_SCOPES;
   const handle = () => ({});
   const refusals = (r: Partial<ExtensionRoute>) => checkRoutes(passport, [{ method: "GET", path: "/x", permission: "notes:view", handle, ...r } as ExtensionRoute], allowed);
 

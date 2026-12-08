@@ -16,6 +16,7 @@ import { orders } from "@/db/schema";
 import { SCOPES } from "../../../cod-shared/rbac/scopes";
 import { ORDER_STATUSES, isOrderStatus, statusMovedOn, type OrderStatus } from "../../../cod-shared/orders/lifecycle";
 import { orderSnapshot, type OrderSnapshot } from "../../../cod-shared/events/snapshots";
+import type { ExtensionData, OrdersData, SeenOrderSnapshot, StatusChange } from "../../../wocart-extension/src/data";
 import type { Author } from "../../../cod-shared/events/actor";
 import { updateOrderStatus } from "../../../cod-shared/queries/orders";
 import { getOrderShipment } from "../../../cod-shared/shipments/queries";
@@ -41,38 +42,13 @@ const fail = (code: ExtensionDataCode, message: string): never => {
 
 export const DATA_PAGE_SIZE = 100;
 
-export interface DataPage<T> {
-  items: T[];
-  /** Pass it back for the next page; null on the last one. */
-  cursor: string | null;
-}
-
-/** What a change needs of the order it changes: the order as the extension read it. */
-export type SeenOrderSnapshot = Pick<OrderSnapshot, "id" | "status" | "unansweredCalls">;
-
-export type StatusChange =
-  | { ok: true; order: OrderSnapshot }
-  | { ok: false; reason: "not_found" | "changed" | "has_shipment" }
-  | { ok: false; reason: "not_allowed"; allowed: readonly OrderStatus[] };
-
-export interface OrdersData {
-  get(id: string): Promise<OrderSnapshot | null>;
-  /** Newest first, archived ones included. */
-  list(query?: { status?: OrderStatus; limit?: number; cursor?: string | null }): Promise<DataPage<OrderSnapshot>>;
-  /** With `orders:update`: moves the order on by its lifecycle, only if it is still as `seen` says. */
-  setStatus?(seen: SeenOrderSnapshot, status: OrderStatus): Promise<StatusChange>;
-}
+export type { DataPage, ExtensionData, OrdersData, SeenOrderSnapshot, StatusChange } from "../../../wocart-extension/src/data";
 
 /** Who a change is made by: the member or the system, through the extension. */
 export interface DataAuthor {
   readonly author: Author & { extension: string };
   /** The member, for the store's activity log; null for the system. */
   readonly member: Pick<AuthUser, "id" | "name" | "role"> | null;
-}
-
-export interface ExtensionData {
-  /** With `orders:read`. */
-  readonly orders?: OrdersData;
 }
 
 const ID = /^[^\u0000-\u001f\u007f]{1,128}$/;

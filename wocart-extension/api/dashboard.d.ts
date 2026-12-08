@@ -1,0 +1,43 @@
+/**
+ * What an extension adds to the store's dashboard (experimental): pages under
+ * `/ext/<key>/` that the build makes around each screen, sidebar links shown
+ * only to members holding their permission, and its permissions on the Team
+ * page. A screen imports only `wocart:dashboard` and `wocart:dashboard/ui`
+ * from the dashboard (typed by `@wocart/extension/client`).
+ */
+import type { LucideIcon } from "lucide-react";
+import { type ExtensionPassport, type Localized } from "./passport.js";
+export declare const EXTENSION_FRAMES: readonly ["dashboard", "full"];
+/** `dashboard`: inside the sidebar and top bar. `full`: the whole screen. */
+export type ExtensionFrame = (typeof EXTENSION_FRAMES)[number];
+export interface ExtensionPage {
+    /** `/ext/<key>`, or a static path under it: pages are prerendered, so details go in the query string. */
+    readonly path: string;
+    /** The absolute path of a `.tsx` or `.jsx` module whose default export is a React component that takes no props. */
+    readonly component: string;
+    readonly frame: ExtensionFrame;
+    /** Members without it see the dashboard's "no access" message, and the screen never mounts. */
+    readonly permission: string;
+}
+export interface ExtensionLink {
+    /** One of the extension's pages. */
+    readonly href: string;
+    readonly label: Localized;
+    readonly icon: LucideIcon;
+    /** Shown only to members holding it (admins see every link). */
+    readonly permission: string;
+}
+export interface DashboardExtension {
+    readonly passport: ExtensionPassport;
+    readonly pages?: readonly ExtensionPage[];
+    readonly links?: readonly ExtensionLink[];
+    /** Absolute folders whose files hold the Tailwind classes its screens use. Without it, the package each screen's file is in. */
+    readonly sources?: readonly string[];
+}
+export declare const defineDashboardExtension: <const Extension extends DashboardExtension>(extension: Extension) => Extension;
+/**
+ * Every reason these pages and links are refused, each naming the extension;
+ * empty when they are accepted. With the platform's scopes, a permission must
+ * be one of them or one the passport declares.
+ */
+export declare function checkDashboard(extension: DashboardExtension, platformScopes?: readonly string[]): string[];

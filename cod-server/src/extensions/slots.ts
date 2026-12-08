@@ -41,7 +41,7 @@ export function checkExtensionRoutes(extensions: readonly ServerExtension[]): st
   const refusals: string[] = [];
   for (const { passport, routes = [], internalRoutes = [] } of extensions) {
     const allowed = new Set<string>([...ALL_SCOPES, ...permissionsOf(passport)]);
-    refusals.push(...checkRoutes(passport, routes, allowed));
+    refusals.push(...checkRoutes(passport, routes, ALL_SCOPES));
     const taken = new Set(routes.map((route) => shapeOf(String(route.method), String(route.path))));
     for (const route of internalRoutes) {
       const name = `Extension "${passport.key}", ${route.method.toUpperCase()} ${route.path}`;

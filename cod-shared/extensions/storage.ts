@@ -14,8 +14,10 @@
  */
 
 import { BUILT_IN_FIELDS, COLLECTION, FIELD, STORAGE_LIMITS, checkStorageDeclaration, fieldsOf, type BuiltInField, type CollectionDeclaration, type StorageDeclaration } from "./storage-declaration";
+import type { Change, ExtensionCollection, ExtensionStorage, Page, Query, Range, Scalar, StoredDocument, Swap, Where } from "./storage-declaration";
 
 export { BUILT_IN_FIELDS, STORAGE_LIMITS, checkStorageDeclaration, type CollectionDeclaration, type IndexDeclaration, type StorageDeclaration } from "./storage-declaration";
+export type { Change, ExtensionCollection, ExtensionStorage, Page, Query, Range, Scalar, StoredDocument, Swap, Where } from "./storage-declaration";
 
 const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
@@ -160,71 +162,6 @@ function checkedIndexName(name: string): string {
 }
 
 /* ── Documents ────────────────────────────────────────────────────────────── */
-
-export interface StoredDocument<T> {
-  id: string;
-  data: T;
-  revision: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type Scalar = string | number | boolean | null;
-export interface Range {
-  gt?: string | number;
-  gte?: string | number;
-  lt?: string | number;
-  lte?: string | number;
-}
-export type Where = Readonly<Record<string, Scalar | Range>>;
-
-export interface Query {
-  where?: Where;
-  orderBy?: { field: string; direction?: "asc" | "desc" };
-  /** 1 to 100; 50 when not given. */
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface Page<T> {
-  items: StoredDocument<T>[];
-  /** Pass it back for the next page; null on the last one. */
-  cursor: string | null;
-}
-
-export interface Change {
-  where?: Where;
-  set?: Readonly<Record<string, unknown>>;
-  add?: Readonly<Record<string, number>>;
-}
-
-export type Swap<T> = { ok: true; document: StoredDocument<T> } | { ok: false; current: StoredDocument<T> | null };
-
-export interface ExtensionCollection<T> {
-  get(id: string): Promise<StoredDocument<T> | null>;
-  getMany(ids: readonly string[]): Promise<Map<string, StoredDocument<T>>>;
-  /** Creates or replaces the document, whatever its revision. */
-  put(id: string, data: T): Promise<StoredDocument<T>>;
-  putMany(items: readonly { id: string; data: T }[]): Promise<StoredDocument<T>[]>;
-  /** Writes only if the document is still at `expectedRevision`; `null`: only if there is none yet. */
-  compareAndSet(id: string, expectedRevision: string | null, data: T): Promise<Swap<T>>;
-  delete(id: string): Promise<boolean>;
-  compareAndDelete(id: string, expectedRevision: string): Promise<boolean>;
-  /**
-   * Changes fields in place, in one write, only if the document still matches
-   * `where`: `set` writes values, `add` adds whole numbers (negative to take
-   * away) to whole-number fields, a missing one counting as 0. No index is
-   * needed: the document is found by its id.
-   */
-  updateIf(id: string, change: Change): Promise<Swap<T>>;
-  deleteMany(ids: readonly string[]): Promise<number>;
-  query(query?: Query): Promise<Page<T>>;
-  count(where?: Where): Promise<number>;
-}
-
-export interface ExtensionStorage {
-  collection<T = Record<string, unknown>>(name: string): ExtensionCollection<T>;
-}
 
 interface Row {
   id: string;

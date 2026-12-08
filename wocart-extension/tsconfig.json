@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": { "noEmit": true, "rootDir": ".", "jsx": "react-jsx", "types": ["./client.d.ts"], "paths": { "@wocart/extension": ["./src/index.ts"], "@wocart/extension/dashboard": ["./src/dashboard.ts"] } },
+  "include": ["src", "client.d.ts", "test/**/*.ts", "test/**/*.tsx"]
+}
