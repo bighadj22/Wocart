@@ -56,6 +56,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Studio, the theme editor, is `@wocart/studio` on npm: free to use,
     published compiled. `npm run extensions -- defaults` adds it to a new
     store once; `npx @wocart/studio keys` makes its preview key pair.
+    `npm run setup` does both, gives each theme the public key and sets the
+    store's address to `localhost:4321`.
 
 - **Meta ads reporting** (migrations 0089, 0090 and 0092; guide:
   https://docs.wocart.store/features/meta-ads). Wocart reads what the
@@ -122,6 +124,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A local store's domain** may be `localhost` or `127.0.0.1`, with a port
+  (Settings → General → Storefront domain), so Studio finds a storefront run
+  on this machine.
 - A local API server on the template's `http://localhost` address answered
   500 to every request: the OAuth library accepts only https issuers.
 - Translations: switching a product's description from one language to
