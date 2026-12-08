@@ -8,6 +8,7 @@
  */
 import { ALL_SCOPES } from "../rbac/scopes";
 import { PLATFORM_VERSION } from "../platform/version";
+import { checkStorageDeclaration, type StorageDeclaration } from "./storage-declaration";
 import { isRange, isVersion, satisfies } from "./versions";
 
 /** The dashboard's languages: every label an extension shows is given in each. */
@@ -28,6 +29,8 @@ export interface ExtensionPassport<Key extends string = string, Action extends s
   readonly about: Localized;
   /** Each action becomes the permission `<key>:<action>`, given on the Team page. */
   readonly permissions: Readonly<Record<Action, Localized>>;
+  /** Its own data: collections, and the fields it searches each by (`./storage`). Kept in the store's database, bound to its key. */
+  readonly storage?: StorageDeclaration;
 }
 
 export const defineExtension = <const Key extends string, const Action extends string>(
@@ -37,7 +40,7 @@ export const defineExtension = <const Key extends string, const Action extends s
 export const permissionsOf = (passport: ExtensionPassport): string[] =>
   Object.keys(passport.permissions).map((action) => `${passport.key}:${action}`);
 
-const FIELDS = new Set(["key", "name", "version", "publisher", "platform", "about", "permissions"]);
+const FIELDS = new Set(["key", "name", "version", "publisher", "platform", "about", "permissions", "storage"]);
 const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const ACTION = /^[a-z][a-z0-9_]*$/;
 const RESERVED = ["ext", "api", "auth", "store", "admin", "mcp"];
@@ -77,6 +80,7 @@ export function checkExtensions(passports: readonly ExtensionPassport[], platfor
       if (!ACTION.test(action)) refuse(`its permission "${action}" must be lowercase letters, digits and underscores, starting with a letter`);
       for (const problem of labelProblems(`its permission "${action}"`, label)) refuse(problem);
     }
+    for (const problem of checkStorageDeclaration(passport.storage)) refuse(problem);
   }
   return refusals;
 }

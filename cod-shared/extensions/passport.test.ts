@@ -58,6 +58,14 @@ describe("checkExtensions", () => {
     ]);
   });
 
+  it("accepts the data an extension declares, and refuses a declaration the platform cannot build", () => {
+    expect(refusalsOf(variant({ storage: { sales: { indexes: ["day", ["product", "day"]], unique: ["orderId"] } } }))).toEqual([]);
+    expect(refusalsOf(variant({ storage: { "sales'": {}, sales: { indexes: ["id"] } } }))).toEqual([
+      'Extension "sales-reports": its collection "sales\'" must be lowercase letters, digits and underscores, starting with a letter, at most 64',
+      'Extension "sales-reports": its collection "sales": "id" is the platform\'s own field; it is searchable without an index',
+    ]);
+  });
+
   it("refuses two extensions with one key", () => {
     expect(checkExtensions([reports, reports], "10.2.0")).toEqual([expect.stringContaining("two extensions have this key")]);
   });
