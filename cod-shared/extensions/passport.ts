@@ -8,6 +8,7 @@
  */
 import { ALL_SCOPES } from "../rbac/scopes";
 import { PLATFORM_VERSION } from "../platform/version";
+import { checkAccessDeclaration } from "./access";
 import { checkStorageDeclaration, type StorageDeclaration } from "./storage-declaration";
 import { isRange, isVersion, satisfies } from "./versions";
 
@@ -31,6 +32,14 @@ export interface ExtensionPassport<Key extends string = string, Action extends s
   readonly permissions: Readonly<Record<Action, Localized>>;
   /** Its own data: collections, and the fields it searches each by (`./storage`). Kept in the store's database, bound to its key. */
   readonly storage?: StorageDeclaration;
+  /** The platform's scopes it reads and writes store data with (`./access`); a writing scope includes its reading. Some are never given. */
+  readonly scopes?: readonly string[];
+  /** The outside hosts it calls; any other is refused. */
+  readonly hosts?: readonly string[];
+  /** The secrets it needs, each with what it is for; read from `EXT_<KEY>__<NAME>`, never in code. */
+  readonly secrets?: Readonly<Record<string, Localized>>;
+  /** The whole store database: only for an extension Wocart trusts, and shown to the owner as such. */
+  readonly storeDb?: true;
 }
 
 export const defineExtension = <const Key extends string, const Action extends string>(
@@ -40,7 +49,7 @@ export const defineExtension = <const Key extends string, const Action extends s
 export const permissionsOf = (passport: ExtensionPassport): string[] =>
   Object.keys(passport.permissions).map((action) => `${passport.key}:${action}`);
 
-const FIELDS = new Set(["key", "name", "version", "publisher", "platform", "about", "permissions", "storage"]);
+const FIELDS = new Set(["key", "name", "version", "publisher", "platform", "about", "permissions", "storage", "scopes", "hosts", "secrets", "storeDb"]);
 const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const ACTION = /^[a-z][a-z0-9_]*$/;
 const RESERVED = ["ext", "api", "auth", "store", "admin", "mcp"];
@@ -81,6 +90,10 @@ export function checkExtensions(passports: readonly ExtensionPassport[], platfor
       for (const problem of labelProblems(`its permission "${action}"`, label)) refuse(problem);
     }
     for (const problem of checkStorageDeclaration(passport.storage)) refuse(problem);
+    for (const problem of checkAccessDeclaration(passport)) refuse(problem);
+    if (passport.secrets && typeof passport.secrets === "object" && !Array.isArray(passport.secrets)) {
+      for (const [secret, label] of Object.entries(passport.secrets)) for (const problem of labelProblems(`its secret "${secret}"`, label)) refuse(problem);
+    }
   }
   return refusals;
 }
