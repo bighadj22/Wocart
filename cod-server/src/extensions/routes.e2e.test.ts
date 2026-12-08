@@ -20,6 +20,7 @@ import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 import { assertServerExtensions, checkExtensionRoutes, mountExtensionRoutes, type ServerExtension } from "./slots";
 import { BODY_LIMITS, ExtensionError, checkRoutes, type ExtensionRoute } from "./routes";
 import type { RouteDefinition } from "@/lib/route-builder";
+import { extensionsRouter } from "@/endpoints/extensions/routes";
 
 const words = (text: string) => ({ ar: text, en: text, fr: text });
 const T = "2026-12-08T08:00:00.000Z";
@@ -226,6 +227,37 @@ describe("what a route throws", () => {
     expect(await call("/api/ext/notes/odd-status", "cod_lina")).toMatchObject({ status: 500, body: { code: "EXTENSION_FAILED" } });
     expect(logged.mock.calls.map((args) => args.join(" ")).join("\n")).toContain("A route answered status 99");
     logged.mockRestore();
+  });
+});
+
+describe("what the store lists as built in", () => {
+  it("names everything the extension reaches: its data with personal data marked, hosts, secrets set or not but never their values, storage, routes", async () => {
+    const declares: ServerExtension = { passport: { ...passport, scopes: ["orders:update", "products:read"], hosts: ["api.partner.dz", "*.cdn.partner.dz"], storage: { notes: { indexes: ["order", ["order", "createdAt"]], unique: ["ref"] } } }, routes: ROUTES.slice(0, 1) };
+    const list = async () => ((await (await extensionsRouter([declares]).request("/", {}, env)).json()) as { data: Record<string, unknown>[] }).data[0]!;
+    const listed = await list();
+    expect(listed.access).toEqual({
+      scopes: [
+        { scope: "orders:update", declared: true, personalData: false },
+        { scope: "orders:read", declared: false, personalData: true },
+        { scope: "products:read", declared: true, personalData: false },
+      ],
+      personalData: true,
+      hosts: ["api.partner.dz", "*.cdn.partner.dz"],
+      secrets: [{ name: "TOKEN", label: words("The partner's token"), binding: "EXT_NOTES__TOKEN", set: true }],
+      storage: [{ collection: "notes", indexes: [["order"], ["order", "createdAt"]], unique: [["ref"]] }],
+      storeDb: false,
+    });
+    expect(listed.routes).toEqual([{ method: "GET", path: "/api/ext/notes/notes/:id", permission: "notes:view" }]);
+    expect(JSON.stringify(listed)).not.toContain(TOKEN);
+    const saved = env;
+    env = { ...env, EXT_NOTES__TOKEN: "" };
+    try {
+      expect(((await list()).access as { secrets: { set: boolean }[] }).secrets[0]!.set).toBe(false);
+    } finally {
+      env = saved;
+    }
+    const trusted = { passport: { ...passport, storeDb: true as const } };
+    expect((((await (await extensionsRouter([trusted]).request("/", {}, env)).json()) as { data: { access: { storeDb: boolean } }[] }).data[0]!.access.storeDb)).toBe(true);
   });
 });
 

@@ -135,7 +135,7 @@ describe("a store built with an extension", () => {
   });
 
   it("lists it as built into the store", async () => {
-    const res = await extensionsRoutes.request("/");
+    const res = await extensionsRoutes.request("/", {}, { DB: d1.raw });
     expect(((await res.json()) as any).data.map((extension: { key: string; version: string }) => `${extension.key}@${extension.version}`)).toEqual(["sales-reports@1.2.0"]);
   });
 });

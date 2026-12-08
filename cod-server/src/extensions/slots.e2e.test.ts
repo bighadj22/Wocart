@@ -185,6 +185,9 @@ describe("what is built into the store", () => {
             { permission: "sales-reports:view", label: words("See the reports") },
             { permission: "sales-reports:export", label: words("Export the reports") },
           ],
+          access: { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false },
+          routes: [{ method: "GET", path: "/api/ext/sales-reports/summary", permission: "sales-reports:view" }],
+          tools: [],
         },
       ],
     });
