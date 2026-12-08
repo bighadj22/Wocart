@@ -19,7 +19,7 @@
  * Folders, for tests: WOCART_EXTENSIONS_DIR, WOCART_SERVER_CONFIG, WOCART_DEV_VARS.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -197,7 +197,10 @@ export default {
     return (await import(`${pathToFileURL(outfile).href}?at=${Date.now()}`)).default;
   } catch (error) {
     const detail = error?.errors?.map((message) => `${message.location?.file ?? ""}: ${message.text}`).join("\n  ") ?? String(error?.stack ?? error);
-    throw new Refused(`the extensions could not be loaded:\n  ${detail}`);
+    const store = realpathSync(FOLDER);
+    const linked = [...new Set((error?.errors ?? []).filter((message) => message.text?.startsWith("Could not resolve") && message.location?.file).map((message) => dirname(resolve(message.location.file))))].filter((folder) => !`${folder}${sep}`.startsWith(`${store}${sep}`));
+    const hint = linked.map((folder) => `\n  ${shown(folder)} is a folder npm linked into the store, so its imports resolve from that folder: run npm install there, or add the tarball npm pack makes of it`).join("");
+    throw new Refused(`the extensions could not be loaded:\n  ${detail}${hint}`);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

@@ -13,7 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
@@ -212,6 +212,15 @@ try {
   unchanged = state();
   expectRefused(cli("add", broken), "an extension that cannot be loaded", "the extensions could not be loaded", "broken was not added");
   expectUnchanged(unchanged, "a refused broken extension");
+
+  step("refuse a folder whose own dependencies are not installed, say why, and roll it back");
+  const linkedFolder = join(temp, "packages", "linked-notes");
+  cpSync(join(CONTRACT, "examples", "notes"), linkedFolder, { recursive: true, filter: (source) => !source.includes(`${sep}node_modules`) });
+  const linkedManifest = JSON.parse(readFileSync(join(linkedFolder, "package.json"), "utf8"));
+  writeFileSync(join(linkedFolder, "package.json"), JSON.stringify({ ...linkedManifest, name: "linked-notes", dependencies: { "@wocart/extension": `file:${contractTarball}` } }, null, 2));
+  unchanged = state();
+  expectRefused(cli("add", linkedFolder), "a linked folder without its dependencies", 'Could not resolve "@wocart/extension"', "is a folder npm linked into the store, so its imports resolve from that folder: run npm install there", "linked-notes was not added");
+  expectUnchanged(unchanged, "a refused linked folder");
 
   step("refuse an extension whose dashboard screen reaches Node, and roll it back");
   const peeker = packExtension(
