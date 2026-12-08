@@ -96,7 +96,7 @@ function ExtensionReach({ extension }: { extension: BuiltInExtension }) {
   const team = useT("team");
   const locale = useLocale();
   const { access, routes, tools } = extension;
-  const reachesOutside = access.scopes.length > 0 || access.hosts.length > 0 || access.secrets.length > 0 || access.storeDb;
+  const reachesOutside = access.scopes.length > 0 || access.hosts.length > 0 || access.secrets.length > 0 || access.storeDb || access.media !== null;
   return (
     <div data-extension-reach={extension.key}>
       {access.storeDb && (
@@ -149,6 +149,13 @@ function ExtensionReach({ extension }: { extension: BuiltInExtension }) {
               )}
             </span>
           ))}
+        </ReachGroup>
+      )}
+      {access.media && (
+        <ReachGroup title={t("built_in.media")}>
+          <span className="text-xs text-foreground" data-reach="media">
+            {t("built_in.media_note")}
+          </span>
         </ReachGroup>
       )}
       {access.storage.length > 0 && (

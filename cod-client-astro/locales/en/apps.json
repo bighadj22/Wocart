@@ -28,7 +28,9 @@
     "own_only": "It reaches nothing beyond its own data.",
     "details": "Technical details",
     "routes": "API routes",
-    "tools": "AI tools"
+    "tools": "AI tools",
+    "media": "The store's images",
+    "media_note": "It sees the store's images and uploads new ones."
   },
   "categories": {
     "marketing": "Marketing",

@@ -34,6 +34,10 @@ export interface ExtensionPassport<Key extends string = string, Action extends s
     readonly secrets?: Readonly<Record<string, Localized>>;
     /** The whole store database: only for an extension Wocart trusts, and shown to the owner as such. */
     readonly storeDb?: true;
+    /** The store's Media Library (`ctx.media`): its images, and uploads behind the permission `<key>:<upload>`. */
+    readonly media?: {
+        readonly upload: NoInfer<Action>;
+    };
 }
 export declare const defineExtension: <const Key extends string, const Action extends string>(passport: ExtensionPassport<Key, Action>) => ExtensionPassport<Key, Action>;
 export declare const permissionsOf: (passport: ExtensionPassport) => string[];

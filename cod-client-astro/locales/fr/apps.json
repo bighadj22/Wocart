@@ -28,7 +28,9 @@
     "own_only": "Elle n'accède à rien d'autre que ses propres données.",
     "details": "Détails techniques",
     "routes": "Routes de l'API",
-    "tools": "Outils IA"
+    "tools": "Outils IA",
+    "media": "Les images de la boutique",
+    "media_note": "Elle voit les images de la boutique et en ajoute de nouvelles."
   },
   "categories": {
     "marketing": "Marketing",

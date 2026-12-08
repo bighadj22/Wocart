@@ -43,6 +43,10 @@ const ExtensionSchema = z
       secrets: z.array(z.object({ name: z.string(), label: LocalizedSchema, binding: z.string().openapi({ description: "Where the store sets it", example: "EXT_SALES_REPORTS__TOKEN" }), set: z.boolean() })),
       storage: z.array(z.object({ collection: z.string(), indexes: z.array(z.array(z.string())), unique: z.array(z.array(z.string())) })),
       storeDb: z.boolean().openapi({ description: "It holds the whole store database: only for an extension Wocart trusts" }),
+      media: z
+        .object({ upload: z.string().openapi({ example: "lookbook:edit" }) })
+        .nullable()
+        .openapi({ description: "The store's Media Library: its images, and uploads behind this permission; null when it does not use it" }),
     }),
     routes: z.array(z.object({ method: z.string(), path: z.string().openapi({ example: "/api/ext/sales-reports/summary" }), permission: z.string() })),
     tools: z.array(z.object({ name: z.string(), requires: z.array(z.string()), risk: z.string() })),
@@ -67,6 +71,7 @@ function accessOf({ passport }: ServerExtension, env: Env) {
       unique: unique.map((index) => [...fieldsOf(index)]),
     })),
     storeDb: passport.storeDb === true,
+    media: passport.media ? { upload: `${passport.key}:${passport.media.upload}` } : null,
   };
 }
 

@@ -37,6 +37,8 @@ export interface ExtensionPassport<Key extends string = string, Action extends s
   readonly secrets?: Readonly<Record<string, Localized>>;
   /** The whole store database: only for an extension Wocart trusts, and shown to the owner as such. */
   readonly storeDb?: true;
+  /** The store's Media Library (`ctx.media`): its images, and uploads behind the permission `<key>:<upload>`. */
+  readonly media?: { readonly upload: NoInfer<Action> };
 }
 
 export const defineExtension = <const Key extends string, const Action extends string>(
@@ -55,7 +57,7 @@ export interface PlatformFacts {
   scopeProblem(scope: string): string | null;
 }
 
-export const PASSPORT_FIELDS: readonly string[] = ["key", "name", "version", "publisher", "platform", "about", "permissions", "storage", "scopes", "hosts", "secrets", "storeDb"];
+export const PASSPORT_FIELDS: readonly string[] = ["key", "name", "version", "publisher", "platform", "about", "permissions", "storage", "scopes", "hosts", "secrets", "storeDb", "media"];
 const FIELDS = new Set(PASSPORT_FIELDS);
 const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const ACTION = /^[a-z][a-z0-9_]*$/;
@@ -166,6 +168,11 @@ export function checkPassport(passport: ExtensionPassport, platform?: PlatformFa
   for (const problem of checkAccessDeclaration(passport, platform ? (scope) => platform.scopeProblem(scope) : undefined)) refuse(problem);
   if (isRecord(passport.secrets)) {
     for (const [secret, label] of Object.entries(passport.secrets)) for (const problem of labelProblems(`its secret "${secret}"`, label)) refuse(problem);
+  }
+  const media: unknown = passport.media;
+  if (media !== undefined) {
+    if (!isRecord(media) || Object.keys(media).some((field) => field !== "upload")) refuse('its media is { upload: "<one of its permissions>" }');
+    else if (typeof media.upload !== "string" || !Object.hasOwn(passport.permissions ?? {}, media.upload)) refuse(`its media uploads behind "${String(media.upload)}", which is not one of its permissions`);
   }
   return refusals;
 }

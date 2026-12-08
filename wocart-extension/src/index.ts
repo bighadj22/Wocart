@@ -39,6 +39,7 @@ export {
   type Where,
 } from "./storage.js";
 export * from "./data.js";
+export * from "./media.js";
 export * from "./context.js";
 export * from "./routes.js";
 export * from "./server.js";

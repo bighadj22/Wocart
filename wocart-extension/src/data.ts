@@ -5,6 +5,7 @@
  * service receives, so they hold across releases and never show the store's
  * own columns, costs or internals.
  */
+import type { MediaImage } from "./media.js";
 
 export const ORDER_STATUSES = ["new", "confirmed", "unreachable", "preparing", "ready", "cancelled"] as const;
 /** An order's processing. Delivery belongs to its shipment. */
@@ -101,7 +102,51 @@ export interface OrdersData {
   setStatus?(seen: SeenOrderSnapshot, status: OrderStatus): Promise<StatusChange>;
 }
 
+/** One image of a landing page, in its order. */
+export interface LandingPageImage extends MediaImage {
+  id: string;
+  landingPageId: string;
+  altText: string | null;
+  source: "upload" | "ai";
+  position: number;
+  createdAt: string;
+}
+
+/** A landing page as a designer composes it; an archived one is never given. */
+export interface LandingPageView {
+  id: string;
+  slug: string;
+  name: string;
+  status: "draft" | "published";
+  /** Its address on the storefront. */
+  path: string;
+  /** Pixels between its images. */
+  imageGap: number;
+  images: LandingPageImage[];
+}
+
+/** The most pixels between a landing page's images. */
+export const MAX_LANDING_IMAGE_GAP = 200;
+
+/**
+ * Landing pages: read with `landing_pages:read`, changed with
+ * `landing_pages:manage`. A page that is not there (or archived) is refused
+ * with an `ExtensionError` 404; an image order that does not name each of
+ * the page's images once with a 409 `LANDING_IMAGES_CHANGED`.
+ */
+export interface LandingPagesData {
+  get(id: string): Promise<LandingPageView | null>;
+  setImageGap?(id: string, gap: number): Promise<LandingPageView>;
+  /** A ready image of the store's Media Library, added at `position` (1 is first; the end by default). */
+  addImage?(id: string, image: { mediaKey: string; altText?: string | null; position?: number }): Promise<LandingPageView>;
+  reorderImages?(id: string, imageIds: readonly string[]): Promise<LandingPageView>;
+  /** Removes the image; its file is released once nothing in the store shows it. */
+  removeImage?(id: string, imageId: string): Promise<LandingPageView>;
+}
+
 export interface ExtensionData {
   /** With `orders:read`. */
   readonly orders?: OrdersData;
+  /** With `landing_pages:read`. */
+  readonly landingPages?: LandingPagesData;
 }

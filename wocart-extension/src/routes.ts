@@ -25,7 +25,7 @@ export interface ExtensionRequest {
   /** The query string, first value of each name. */
   readonly query: Readonly<Record<string, string>>;
   readonly headers: Headers;
-  /** The JSON value (`body: "json"`), the bytes (`"bytes"`), or null (`"none"`). */
+  /** The JSON value (`body: "json"`, null when the request has no body), the bytes (`"bytes"`), or null (`"none"`). */
   readonly body: unknown;
 }
 
@@ -58,7 +58,9 @@ const BRAND = Symbol.for("wocart.extension-error");
 
 /**
  * An answer an extension gives on purpose: its status, code and message reach
- * the caller as they are. Any other error the route throws reaches the caller
+ * the caller as they are, filed as the platform files its own (400 and 422
+ * VALIDATION, 403 AUTHENTICATION, the rest BUSINESS_LOGIC). Any other error
+ * the route throws reaches the caller
  * only as "The extension failed". The platform knows it by a mark it carries,
  * not by its class, so one from another copy of this package counts the same.
  */

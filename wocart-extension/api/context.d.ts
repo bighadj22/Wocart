@@ -6,6 +6,7 @@
  * anyone more than they have.
  */
 import type { ExtensionData } from "./data.js";
+import type { ExtensionMedia } from "./media.js";
 import type { ExtensionStorage } from "./storage.js";
 export interface ExtensionMember {
     readonly id: string;
@@ -36,6 +37,7 @@ export interface ExtensionContext {
     readonly member: ExtensionMember | null;
     /** The platform scopes it may use now: its own, and the member's too when there is one. */
     readonly scopes: readonly string[];
+    /** The origins of the store's dashboard and API, e.g. `https://admin.maison.dz`: no path, no trailing slash. */
     readonly urls: {
         readonly dashboard: string;
         readonly api: string;
@@ -50,4 +52,6 @@ export interface ExtensionContext {
     readonly fetch?: (url: string | URL, init?: RequestInit) => Promise<Response>;
     /** With `storeDb`: the store's whole D1 database (Cloudflare's `D1Database`). */
     readonly db?: unknown;
+    /** With `media`: the store's Media Library. */
+    readonly media?: ExtensionMedia;
 }

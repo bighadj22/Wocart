@@ -81,6 +81,11 @@ describe("an extension's ctx", () => {
     expect(ctx.urls).toEqual({ dashboard: "https://admin.shop.dz", api: "https://api.shop.dz" });
   });
 
+  it("gives the dashboard's and the API's origins, as a store configures them: sign-in under /api/auth, the API with a trailing slash", async () => {
+    const ctx = await contextOf(FULL, agent, { BETTER_AUTH_URL: "https://admin.shop.dz/api/auth", WORKER_SELF_URL: "https://api.shop.dz/" });
+    expect(ctx.urls).toEqual({ dashboard: "https://admin.shop.dz", api: "https://api.shop.dz" });
+  });
+
   it("cannot be changed by the extension's code to reach more", async () => {
     const ctx = await contextOf(BARE);
     expect(() => Object.assign(ctx, { db: d1.raw })).toThrow(TypeError);

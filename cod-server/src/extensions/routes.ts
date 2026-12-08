@@ -17,6 +17,9 @@ import type { ExtensionPassport } from "../../../cod-shared/extensions/passport"
 import { BODY_LIMITS, isExtensionError, type BodyMode, type ExtensionReply, type ExtensionRoute } from "../../../wocart-extension/src/routes";
 import { ExtensionAccessError, extensionContext, redactSecrets, type ExtensionContext } from "./context";
 import { ExtensionDataError } from "./data";
+import { extensionLibrary } from "./media";
+import { mediaAppError } from "@/lib/media";
+import { MediaError } from "../../../cod-shared/media/errors";
 
 export {
   BODY_LIMITS,
@@ -48,19 +51,54 @@ const extensionCode = (code: string): ErrorCode => (ERROR_CODES as Record<string
 const STORAGE_STATUS: Partial<Record<string, number>> = { UNIQUE: 409, TOO_LARGE: 413, UNDECLARED_COLLECTION: 500, INDEX_MISSING: 503, INDEX_FAILED: 500 };
 const ACCESS_STATUS: Partial<Record<string, number>> = { SECRET_MISSING: 503 };
 
+/** The category of an extension's refusal, as the platform files its own: a request it cannot take is VALIDATION, a member who may not is AUTHENTICATION. */
+const refusalCategory = (status: number): ErrorCategory =>
+  status === 400 || status === 422 ? ERROR_CATEGORIES.VALIDATION : status === 403 ? ERROR_CATEGORIES.AUTHENTICATION : ERROR_CATEGORIES.BUSINESS_LOGIC;
+
 /** What the caller is told for an error the handler threw. Only an `ExtensionError` or a platform refusal says more than "it failed". */
 function failureOf(error: unknown): ExtensionFailure {
-  if (isExtensionError(error)) return failure(error.status, CODE.test(error.code) ? error.code : ERROR_CODES.EXTENSION_FAILED, error.status === 403 ? ERROR_CATEGORIES.AUTHENTICATION : ERROR_CATEGORIES.BUSINESS_LOGIC, error.message);
+  if (isExtensionError(error)) return failure(error.status, CODE.test(error.code) ? error.code : ERROR_CODES.EXTENSION_FAILED, refusalCategory(error.status), error.message);
   if (error instanceof ExtensionStorageError) {
     const status = STORAGE_STATUS[error.code] ?? 400;
     return failure(status, extensionCode(error.code), status >= 500 ? ERROR_CATEGORIES.SYSTEM : ERROR_CATEGORIES.VALIDATION, error.message);
   }
   if (error instanceof ExtensionDataError) return failure(400, extensionCode(error.code), ERROR_CATEGORIES.VALIDATION, error.message);
+  if (error instanceof MediaError) {
+    const answer = mediaAppError(error);
+    return failure(answer.statusCode, answer.code, answer.category, error.message);
+  }
   if (error instanceof ExtensionAccessError) {
     const status = ACCESS_STATUS[error.code] ?? 500;
     return failure(status, status === 503 ? ERROR_CODES.EXTENSION_NOT_CONFIGURED : ERROR_CODES.EXTENSION_FAILED, ERROR_CATEGORIES.SYSTEM, status === 503 ? error.message : "The extension failed");
   }
   return failure(500, ERROR_CODES.EXTENSION_FAILED, ERROR_CATEGORIES.SYSTEM, "The extension failed");
+}
+
+/** The route the platform mounts for an extension that declares `media`: where a browser relays an upload's bytes, behind its upload permission. */
+export const MEDIA_RELAY_PATH = "/media/uploads/:id/content";
+
+export function mediaRelayRoute(passport: ExtensionPassport): RouteDefinition | null {
+  if (!passport.media) return null;
+  return {
+    method: "put",
+    path: MEDIA_RELAY_PATH.replace(":id", "{id}"),
+    auth: { scope: `${passport.key}:${passport.media.upload}` },
+    summary: "A relayed upload's bytes, for a media host the store's server keeps files on",
+    operationId: `ext_${passport.key}_media_relay`.replace(/[^a-zA-Z0-9]+/g, "_"),
+    tags: [passport.name],
+    params: z.object({ id: z.string().max(64) }),
+    bodyContent: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
+    responses: { 200: { description: "Received" } },
+    handler: async (c: Context<AppContext>) => {
+      try {
+        await extensionLibrary(c.env, passport.key).receive(c.req.param("id")!, c.req.raw.body);
+      } catch (error) {
+        if (error instanceof MediaError) throw mediaAppError(error);
+        throw error;
+      }
+      return c.json({ success: true, data: null }, 200);
+    },
+  };
 }
 
 /** What the caller is told of an error the extension's code threw, its secrets hidden; one the caller is not told about is logged, its secrets hidden too. */
@@ -78,9 +116,6 @@ async function readBody(c: Context<AppContext>, mode: BodyMode, limit: number): 
   const declared = Number(c.req.header("content-length") ?? "0");
   const tooLarge = failure(413, ERROR_CODES.EXTENSION_REQUEST_TOO_LARGE, ERROR_CATEGORIES.VALIDATION, `The body is larger than ${limit} bytes`);
   if (Number.isFinite(declared) && declared > limit) return { ok: false, failure: tooLarge };
-  if (mode === "json" && !/^application\/json\b/i.test(c.req.header("content-type") ?? "")) {
-    return { ok: false, failure: failure(415, ERROR_CODES.EXTENSION_UNSUPPORTED_BODY, ERROR_CATEGORIES.VALIDATION, "The body must be application/json") };
-  }
   const stream = c.req.raw.body;
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -104,6 +139,10 @@ async function readBody(c: Context<AppContext>, mode: BodyMode, limit: number): 
     offset += chunk.byteLength;
   }
   if (mode === "bytes") return { ok: true, body: bytes };
+  if (size === 0) return { ok: true, body: null };
+  if (!/^application\/json\b/i.test(c.req.header("content-type") ?? "")) {
+    return { ok: false, failure: failure(415, ERROR_CODES.EXTENSION_UNSUPPORTED_BODY, ERROR_CATEGORIES.VALIDATION, "The body must be application/json") };
+  }
   try {
     return { ok: true, body: JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes)) };
   } catch {

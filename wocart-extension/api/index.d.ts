@@ -9,6 +9,7 @@
 export { ACCESS_LIMITS, EXTENSION_LANGUAGES, checkPassport, defineExtension, hostAllowed, permissionsOf, secretBinding, type ExtensionLanguage, type ExtensionPassport, type Localized, type PlatformFacts, } from "./passport.js";
 export { BUILT_IN_FIELDS, STORAGE_LIMITS, checkStorageDeclaration, type BuiltInField, type Change, type CollectionDeclaration, type ExtensionCollection, type ExtensionStorage, type IndexDeclaration, type Page, type Query, type Range, type Scalar, type StorageDeclaration, type StoredDocument, type Swap, type Where, } from "./storage.js";
 export * from "./data.js";
+export * from "./media.js";
 export * from "./context.js";
 export * from "./routes.js";
 export * from "./server.js";

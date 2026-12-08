@@ -71,6 +71,7 @@ const ROUTES: ExtensionRoute[] = [
     },
   }),
   route({ method: "PUT", path: "/files/:name", permission: "notes:write", body: "bytes", maxBytes: 16, handle: (request) => ({ body: { bytes: (request.body as Uint8Array).byteLength } }) }),
+  route({ method: "POST", path: "/echo", permission: "notes:write", body: "json", handle: (request) => ({ body: { received: request.body === undefined ? "undefined" : request.body } }) }),
   route({ method: "DELETE", path: "/notes/:id", permission: "notes:write", handle: async (request, ctx) => (await ctx.storage!.collection("notes").delete(request.params.id!), { status: 204 }) }),
   route({ method: "GET", path: "/raw", handle: () => new Response("plain", { status: 202, headers: { "x-notes": "1" } }) }),
   route({ method: "GET", path: "/crash", handle: (_, ctx) => Promise.reject(new Error(`partner refused ${ctx.secret!("TOKEN")}`)) }),
@@ -175,6 +176,15 @@ describe("a framework-free route", () => {
     expect((await call("/api/ext/notes/notes/n1", "cod_lina", { method: "POST", body: '{"text":"hi"}' })).status).toBe(415);
   });
 
+  it("gives a JSON route null when the request has no body, whatever its content type says", async () => {
+    expect(await call("/api/ext/notes/echo", "cod_lina", { method: "POST" })).toMatchObject({ status: 200, body: { received: null } });
+    expect(await call("/api/ext/notes/echo", "cod_lina", { method: "POST", headers: { "content-type": "application/json" } })).toMatchObject({ status: 200, body: { received: null } });
+    expect(await call("/api/ext/notes/echo", "cod_lina", { method: "POST", body: "", headers: { "content-type": "text/plain" } })).toMatchObject({ status: 200, body: { received: null } });
+    expect(await call("/api/ext/notes/echo", "cod_lina", json("null"))).toMatchObject({ status: 200, body: { received: null } });
+    expect(await call("/api/ext/notes/echo", "cod_lina", json('{"a":1}'))).toMatchObject({ status: 200, body: { received: { a: 1 } } });
+    expect((await call("/api/ext/notes/echo", "cod_lina", { method: "POST", body: " ", headers: { "content-type": "application/json" } })).body).toMatchObject({ code: "EXTENSION_INVALID_JSON" });
+  });
+
   it("refuses a body over its limit, whether it says its length or streams it", async () => {
     const said = await call("/api/ext/notes/notes/n1", "cod_lina", json(JSON.stringify({ text: "x".repeat(64) })));
     expect(said).toMatchObject({ status: 413, body: { code: "EXTENSION_REQUEST_TOO_LARGE" } });
@@ -207,7 +217,7 @@ describe("what a route throws", () => {
 
   it("reaches the caller as the extension said it, secrets hidden, when it is an ExtensionError", async () => {
     expect((await call("/api/ext/notes/taken", "cod_lina")).body).toEqual({ error: "taken with [secret]", code: "NOTE_TAKEN", category: "BUSINESS_LOGIC" });
-    expect(await call("/api/ext/notes/bad-code", "cod_lina")).toMatchObject({ status: 422, body: { code: "EXTENSION_FAILED", error: "said in a code no one reads" } });
+    expect(await call("/api/ext/notes/bad-code", "cod_lina")).toMatchObject({ status: 422, body: { code: "EXTENSION_FAILED", error: "said in a code no one reads", category: "VALIDATION" } });
   });
 
   it("reaches the caller from an ExtensionError of another copy of the contract, as an installed extension throws one", async () => {
@@ -264,6 +274,7 @@ describe("what the store lists as built in", () => {
       secrets: [{ name: "TOKEN", label: words("The partner's token"), binding: "EXT_NOTES__TOKEN", set: true }],
       storage: [{ collection: "notes", indexes: [["order"], ["order", "createdAt"]], unique: [["ref"]] }],
       storeDb: false,
+      media: null,
     });
     expect(listed.routes).toEqual([{ method: "GET", path: "/api/ext/notes/notes/:id", permission: "notes:view" }]);
     expect(JSON.stringify(listed)).not.toContain(TOKEN);

@@ -12,7 +12,7 @@ import { openApiValidationHook } from "@/openapi/validation-hook";
 import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 import { checkExtensions, permissionsOf, type ExtensionPassport } from "../../../cod-shared/extensions/passport";
 import { checkExtensionTools, type ExtensionTool } from "./tools";
-import { checkRoutes, platformRoute, type ExtensionRoute } from "./routes";
+import { MEDIA_RELAY_PATH, checkRoutes, mediaRelayRoute, platformRoute, type ExtensionRoute } from "./routes";
 
 export interface ServerExtension {
   readonly passport: ExtensionPassport;
@@ -43,6 +43,7 @@ export function checkExtensionRoutes(extensions: readonly ServerExtension[]): st
     const allowed = new Set<string>([...ALL_SCOPES, ...permissionsOf(passport)]);
     refusals.push(...checkRoutes(passport, routes, ALL_SCOPES));
     const taken = new Set(routes.map((route) => shapeOf(String(route.method), String(route.path))));
+    if (passport.media && taken.has(shapeOf("put", MEDIA_RELAY_PATH))) refusals.push(`Extension "${passport.key}", PUT ${MEDIA_RELAY_PATH}: the platform mounts this route for an extension that declares media; choose another path`);
     for (const route of internalRoutes) {
       const name = `Extension "${passport.key}", ${route.method.toUpperCase()} ${route.path}`;
       const required = requiredPermissions(route.auth);
@@ -76,9 +77,10 @@ export function assertServerExtensions(extensions: readonly ServerExtension[]): 
 /** Mounts checked extensions' routes on the signed-in API (`assertServerExtensions` first). */
 export function mountExtensionRoutes(app: OpenAPIHono<AppContext>, extensions: readonly ServerExtension[]): void {
   for (const { passport, routes = [], internalRoutes = [] } of extensions) {
-    if (routes.length === 0 && internalRoutes.length === 0) continue;
+    const relay = mediaRelayRoute(passport);
+    if (routes.length === 0 && internalRoutes.length === 0 && !relay) continue;
     const router = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
-    for (const definition of [...routes.map((route) => platformRoute(passport, route)), ...internalRoutes]) {
+    for (const definition of [...routes.map((route) => platformRoute(passport, route)), ...internalRoutes, ...(relay ? [relay] : [])]) {
       const built = defineRoute({ ...definition, tags: definition.tags ?? [passport.name] });
       router.openapi(built.route, built.handler, built.validationHook);
     }

@@ -17,6 +17,8 @@ import type { ExtensionPassport } from "../../../cod-shared/extensions/passport"
 import { extensionStorage, type ExtensionStorage } from "../../../cod-shared/extensions/storage";
 import type { Origin } from "../../../cod-shared/events/actor";
 import { extensionData, type ExtensionData } from "./data";
+import { extensionMedia } from "./media";
+import { mediaDeliveryOf, mediaOf } from "@/lib/media";
 
 export type ExtensionAccessCode = "SECRET_UNDECLARED" | "SECRET_MISSING" | "HOST_UNDECLARED" | "NOT_HTTPS" | "TOO_MANY_REDIRECTS";
 
@@ -123,6 +125,8 @@ export function redactSecrets(passport: ExtensionPassport, env: Env, text: strin
   return secretValues(passport, env).reduce((result, value) => result.split(value).join("[secret]"), text);
 }
 
+const originOf = (value: string | undefined): string => (value && URL.canParse(value) ? new URL(value).origin : (value ?? ""));
+
 export async function extensionContext({ passport, env, member, origin, fetch: send = fetch }: ContextInput): Promise<ExtensionContext> {
   const store = await getStore(getDb(env.DB));
   if (!store) throw new Error(`Extension "${passport.key}": this store has no store row; run its setup first`);
@@ -135,7 +139,7 @@ export async function extensionContext({ passport, env, member, origin, fetch: s
       extension: passport.key,
     },
     member: member ? { id: member.id, name: member.name, role: member.role } : null,
-  });
+  }, { delivery: mediaDeliveryOf(env), library: () => mediaOf(env) });
   const context: ExtensionContext = {
     extension: Object.freeze({ key: passport.key, version: passport.version }),
     store: Object.freeze({ id: store.id, name: store.name, domain: store.domain ?? null, media: mediaDelivery(env.MEDIA_DELIVERY, env.MEDIA_ORIGIN) }),
@@ -143,12 +147,13 @@ export async function extensionContext({ passport, env, member, origin, fetch: s
       ? Object.freeze({ id: member.id, name: member.name, email: member.email, can: (permission: string) => hasPermission([...member.scopes], permission) })
       : null,
     scopes: Object.freeze([...scopes]),
-    urls: Object.freeze({ dashboard: env.BETTER_AUTH_URL, api: env.WORKER_SELF_URL }),
+    urls: Object.freeze({ dashboard: originOf(env.BETTER_AUTH_URL), api: originOf(env.WORKER_SELF_URL) }),
     ...(Object.keys(data).length > 0 ? { data } : {}),
     ...(passport.storage ? { storage: extensionStorage(env.DB, passport.key, passport.storage) } : {}),
     ...(passport.secrets && Object.keys(passport.secrets).length > 0 ? { secret: secretReader(passport, env) } : {}),
     ...(passport.hosts && passport.hosts.length > 0 ? { fetch: guardedFetch([...passport.hosts], passport.key, send) } : {}),
     ...(passport.storeDb === true ? { db: env.DB } : {}),
+    ...(passport.media ? { media: extensionMedia(env, passport.key) } : {}),
   };
   return Object.freeze(context);
 }

@@ -16,7 +16,22 @@ import { orders } from "@/db/schema";
 import { SCOPES } from "../../../cod-shared/rbac/scopes";
 import { ORDER_STATUSES, isOrderStatus, statusMovedOn, type OrderStatus } from "../../../cod-shared/orders/lifecycle";
 import { orderSnapshot, type OrderSnapshot } from "../../../cod-shared/events/snapshots";
-import type { ExtensionData, OrdersData, SeenOrderSnapshot, StatusChange } from "../../../wocart-extension/src/data";
+import { MAX_LANDING_IMAGE_GAP, type ExtensionData, type LandingPagesData, type LandingPageView, type OrdersData, type SeenOrderSnapshot, type StatusChange } from "../../../wocart-extension/src/data";
+import { ExtensionError } from "../../../wocart-extension/src/routes";
+import type { MediaDelivery } from "../../../cod-shared/media/delivery";
+import type { MediaLibrary } from "../../../cod-shared/media/library";
+import { MediaError } from "../../../cod-shared/media/errors";
+import {
+  addLandingPageImage,
+  deleteLandingPageImage,
+  getLandingPageImage,
+  getLandingPageImages,
+  getLandingPageRow,
+  landingImageOrderProblem,
+  reorderLandingPageImages,
+  updateLandingPage,
+} from "../../../cod-shared/queries/landing-pages";
+import { mediaRefusal } from "./media";
 import type { Author } from "../../../cod-shared/events/actor";
 import { updateOrderStatus } from "../../../cod-shared/queries/orders";
 import { getOrderShipment } from "../../../cod-shared/shipments/queries";
@@ -42,7 +57,7 @@ const fail = (code: ExtensionDataCode, message: string): never => {
 
 export const DATA_PAGE_SIZE = 100;
 
-export type { DataPage, ExtensionData, OrdersData, SeenOrderSnapshot, StatusChange } from "../../../wocart-extension/src/data";
+export type { DataPage, ExtensionData, LandingPagesData, LandingPageView, OrdersData, SeenOrderSnapshot, StatusChange } from "../../../wocart-extension/src/data";
 
 /** Who a change is made by: the member or the system, through the extension. */
 export interface DataAuthor {
@@ -127,9 +142,97 @@ function ordersData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor): Ord
   };
 }
 
+/** What landing pages need of the store's media: how browsers fetch it, and its library (a ready check, releasing a file). */
+export interface DataMedia {
+  readonly delivery: MediaDelivery;
+  library(): MediaLibrary;
+}
+
+const LANDING_NOT_FOUND = () => new ExtensionError(404, "LANDING_PAGE_NOT_FOUND", "Landing page not found");
+
+function landingPagesData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor, media: DataMedia): LandingPagesData {
+  const page = async (id: string) => {
+    const row = await getLandingPageRow(db, checkId(id));
+    return row && row.status !== "archived" ? row : null;
+  };
+  const view = async (row: NonNullable<Awaited<ReturnType<typeof page>>>): Promise<LandingPageView> => ({
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    status: row.status as LandingPageView["status"],
+    path: `/lp/${row.slug}`,
+    imageGap: row.imageGap,
+    images: await getLandingPageImages(db, row.id, media.delivery),
+  });
+  const existing = async (id: string) => (await page(id)) ?? (() => { throw LANDING_NOT_FOUND(); })();
+  const changed = async (id: string, what: string) => {
+    if (by.member) await logActivity(db, by.member, ACTIONS.LANDING_PAGE_UPDATED, { type: "landing_page", id }, { changed: what, extension: by.author.extension });
+  };
+  const refusing = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (error) {
+      throw mediaRefusal(error);
+    }
+  };
+  const manage: Omit<Required<LandingPagesData>, "get"> = {
+    async setImageGap(id, gap) {
+      if (!Number.isInteger(gap) || gap < 0 || gap > MAX_LANDING_IMAGE_GAP) fail("INVALID_QUERY", `The gap between images is a whole number of pixels from 0 to ${MAX_LANDING_IMAGE_GAP}`);
+      const row = await existing(id);
+      await updateLandingPage(db, row.id, { imageGap: gap });
+      await changed(row.id, "image_gap");
+      return view({ ...row, imageGap: gap });
+    },
+    async addImage(id, image) {
+      if (!image || typeof image !== "object" || typeof image.mediaKey !== "string") fail("INVALID_QUERY", "An image names a ready mediaKey of the store's Media Library");
+      const altText = image.altText ?? null;
+      if (altText !== null && (typeof altText !== "string" || altText.length > 300)) fail("INVALID_QUERY", "Alt text is at most 300 characters");
+      if (image.position !== undefined && (!Number.isInteger(image.position) || image.position < 1)) fail("INVALID_QUERY", "A position is a whole number from 1");
+      const row = await existing(id);
+      const file = await refusing(() => media.library().ready(image.mediaKey));
+      await addLandingPageImage(db, row.id, { mediaKey: file.key, altText, position: image.position, width: file.width, height: file.height }, media.delivery);
+      await changed(row.id, "images");
+      return view(row);
+    },
+    async reorderImages(id, imageIds) {
+      if (!Array.isArray(imageIds) || imageIds.length < 1 || imageIds.length > 200 || !imageIds.every((imageId) => typeof imageId === "string" && imageId.length <= 64)) {
+        fail("INVALID_QUERY", "An order lists every image's id, 1 to 200 of them");
+      }
+      const row = await existing(id);
+      const current = await getLandingPageImages(db, row.id, media.delivery);
+      if (landingImageOrderProblem(current.map((image) => image.id), imageIds)) throw new ExtensionError(409, "LANDING_IMAGES_CHANGED", "An order names each of the page's images once, and no other");
+      await reorderLandingPageImages(db, row.id, [...imageIds], media.delivery);
+      await changed(row.id, "images");
+      return view(row);
+    },
+    async removeImage(id, imageId) {
+      const row = await existing(id);
+      const image = await getLandingPageImage(db, row.id, checkId(imageId));
+      if (!image) throw new ExtensionError(404, "LANDING_IMAGE_NOT_FOUND", "Image not found");
+      await deleteLandingPageImage(db, row.id, image.id);
+      try {
+        await media.library().release([image.mediaKey]);
+      } catch (error) {
+        if (!(error instanceof MediaError)) throw error;
+        console.error(`[extension ${by.author.extension}] image ${image.id} of landing page ${row.id}: its file is not released now (${error.reason}); the sweep forgets it`);
+      }
+      await changed(row.id, "images");
+      return view(row);
+    },
+  };
+  return {
+    async get(id) {
+      const row = await page(id);
+      return row ? view(row) : null;
+    },
+    ...(scopes.has(SCOPES.LANDING_PAGES_MANAGE) ? manage : {}),
+  };
+}
+
 /** The store data these scopes open; the scopes are the ones both the extension and its member hold. */
-export function extensionData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor): ExtensionData {
+export function extensionData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor, media?: DataMedia): ExtensionData {
   return Object.freeze({
     ...(scopes.has(SCOPES.ORDERS_READ) ? { orders: Object.freeze(ordersData(db, scopes, by)) } : {}),
+    ...(media && scopes.has(SCOPES.LANDING_PAGES_READ) ? { landingPages: Object.freeze(landingPagesData(db, scopes, by, media)) } : {}),
   });
 }

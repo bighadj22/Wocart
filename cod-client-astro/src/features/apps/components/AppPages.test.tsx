@@ -119,7 +119,7 @@ describe("the Apps page", () => {
   it("shows what each extension built into the store reaches: store data, personal data, hosts, secrets, its own data, the whole database", async () => {
     const words = (en: string) => ({ ar: en, en, fr: en });
     const base = { version: "1.0.0", publisher: "Acme", platform: ">=10.0.0 <11.0.0", about: words("About"), permissions: [], routes: [], tools: [] };
-    const none = { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false };
+    const none = { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false, media: null };
     server.extensions = [
       {
         ...base,
@@ -139,11 +139,13 @@ describe("the Apps page", () => {
           ],
           storage: [{ collection: "pings", indexes: [["at"]], unique: [] }],
           storeDb: false,
+          media: { upload: "pinger:edit" },
         },
         routes: [{ method: "GET", path: "/api/ext/pinger", permission: "pinger:view" }],
         tools: [{ name: "pinger_send", requires: ["pinger:view"], risk: "low" }],
       },
       { ...base, key: "quiet", name: "Quiet", access: none },
+      { ...base, key: "pictures", name: "Pictures", access: { ...none, media: { upload: "pictures:upload" } } },
       { ...base, key: "design", name: "Design", access: { ...none, storeDb: true } },
     ];
     await open(<AppsPageApp />, identity("admin", []));
@@ -159,9 +161,13 @@ describe("the Apps page", () => {
     expect(pinger.textContent).toContain("Its own data");
     expect(pinger.textContent).toContain("pings");
     expect(pinger.querySelector('[data-reach="store-db"]')).toBeNull();
+    expect(pinger.querySelector('[data-reach="media"]')!.textContent).toBe("It sees the store's images and uploads new ones.");
+    expect(reach("quiet").querySelector('[data-reach="media"]')).toBeNull();
     expect(pinger.querySelector("details")!.textContent).toContain("GET /api/ext/pinger · pinger:view");
     expect(pinger.querySelector("details")!.textContent).toContain("pinger_send · pinger:view");
     expect(pinger.textContent).not.toContain("It reaches nothing beyond its own data.");
+
+    expect(reach("pictures").textContent).not.toContain("It reaches nothing beyond its own data.");
 
     const quiet = reach("quiet");
     expect(quiet.textContent).toBe("It reaches nothing beyond its own data.");

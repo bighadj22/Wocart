@@ -28,6 +28,7 @@ export interface BuiltInExtension {
     secrets: Array<{ name: string; label: Localized; binding: string; set: boolean }>;
     storage: Array<{ collection: string; indexes: string[][]; unique: string[][] }>;
     storeDb: boolean;
+    media: { upload: string } | null;
   };
   routes: Array<{ method: string; path: string; permission: string }>;
   tools: Array<{ name: string; requires: string[]; risk: string }>;
