@@ -30,7 +30,7 @@ const FULL = defineExtension({
 });
 const ENV = (extra: Record<string, string> = {}) =>
   ({ DB: d1.raw, BETTER_AUTH_URL: "https://admin.shop.dz", WORKER_SELF_URL: "https://api.shop.dz", BETTER_AUTH_SECRET: "platform-secret-value", MEDIA_DELIVERY: "direct", MEDIA_ORIGIN: "https://media.shop.dz", ...extra }) as unknown as Env;
-const agent: ContextMember = { id: "u1", name: "Amina", email: "amina@shop.dz", scopes: [SCOPES.ORDERS_READ, SCOPES.PRODUCTS_READ, "affiliates:view"] };
+const agent: ContextMember = { id: "u1", name: "Amina", email: "amina@shop.dz", role: "staff" as const, scopes: [SCOPES.ORDERS_READ, SCOPES.PRODUCTS_READ, "affiliates:view"] };
 
 type Call = { url: string; init: RequestInit };
 const fakeFetch = (answers: Response[]) => {
@@ -51,7 +51,7 @@ const code = async (promise: Promise<unknown>) => {
   return "resolved";
 };
 const contextOf = (passport: ExtensionPassport, member: ContextMember | null = agent, extra: Record<string, string> = {}, send?: typeof fetch) =>
-  extensionContext({ passport, env: ENV(extra), member, ...(send ? { fetch: send } : {}) });
+  extensionContext({ passport, env: ENV(extra), member, origin: "dashboard", ...(send ? { fetch: send } : {}) });
 
 beforeAll(async () => {
   d1 = await createTestD1();

@@ -2284,6 +2284,8 @@ export const businessEvents = sqliteTable("business_events", {
   data: text("data").notNull(),
   /** When its Deliveries were created; null while it waits to be fanned out (migration 0060). */
   fannedOutAt: text("fanned_out_at"),
+  /** The extension that made the change on the actor's behalf; null for the platform's own (migration 0095). */
+  extensionKey: text("extension_key"),
 }, (t) => ({
   unfanned: index("business_events_unfanned").on(t.seq).where(sql`fanned_out_at IS NULL`),
   byOrder: index("business_events_order").on(t.orderId, t.seq),

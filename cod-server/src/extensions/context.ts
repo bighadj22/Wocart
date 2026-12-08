@@ -7,12 +7,14 @@
  */
 import { getDb } from "@/db";
 import type { Env } from "@/types/env";
+import type { AuthUser } from "@/types";
 import { getStore } from "../../../cod-shared/queries/stores";
 import { mediaDelivery, type MediaDelivery } from "../../../cod-shared/media/delivery";
 import { hasPermission } from "../../../cod-shared/rbac/utils";
 import { grantedScopes, hostAllowed, secretBinding } from "../../../cod-shared/extensions/access";
 import type { ExtensionPassport } from "../../../cod-shared/extensions/passport";
 import { extensionStorage, type ExtensionStorage } from "../../../cod-shared/extensions/storage";
+import type { Origin } from "../../../cod-shared/events/actor";
 import { extensionData, type ExtensionData } from "./data";
 
 export type ExtensionAccessCode = "SECRET_UNDECLARED" | "SECRET_MISSING" | "HOST_UNDECLARED" | "NOT_HTTPS" | "TOO_MANY_REDIRECTS";
@@ -69,6 +71,7 @@ export interface ContextMember {
   readonly id: string;
   readonly name: string;
   readonly email: string;
+  readonly role: AuthUser["role"];
   readonly scopes: readonly string[];
 }
 
@@ -76,6 +79,8 @@ export interface ContextInput {
   readonly passport: ExtensionPassport;
   readonly env: Env;
   readonly member: ContextMember | null;
+  /** The surface the request came through: the dashboard, the API, an AI agent, a schedule. */
+  readonly origin: Origin;
   readonly fetch?: typeof fetch;
 }
 
@@ -149,12 +154,19 @@ export function redactSecrets(passport: ExtensionPassport, env: Env, text: strin
   return secretValues(passport, env).reduce((result, value) => result.split(value).join("[secret]"), text);
 }
 
-export async function extensionContext({ passport, env, member, fetch: send = fetch }: ContextInput): Promise<ExtensionContext> {
+export async function extensionContext({ passport, env, member, origin, fetch: send = fetch }: ContextInput): Promise<ExtensionContext> {
   const store = await getStore(getDb(env.DB));
   if (!store) throw new Error(`Extension "${passport.key}": this store has no store row; run its setup first`);
   const granted = grantedScopes(passport.scopes ?? []);
   const scopes = new Set(member ? [...granted].filter((scope) => hasPermission([...member.scopes], scope)) : granted);
-  const data = extensionData(getDb(env.DB), scopes);
+  const data = extensionData(getDb(env.DB), scopes, {
+    author: {
+      actor: member ? { kind: "staff", id: member.id, name: member.name } : { kind: "system", id: null, name: null },
+      origin,
+      extension: passport.key,
+    },
+    member: member ? { id: member.id, name: member.name, role: member.role } : null,
+  });
   const context: ExtensionContext = {
     extension: Object.freeze({ key: passport.key, version: passport.version }),
     store: Object.freeze({ id: store.id, name: store.name, domain: store.domain ?? null, media: mediaDelivery(env.MEDIA_DELIVERY, env.MEDIA_ORIGIN) }),
