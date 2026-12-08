@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Extensions for everyone (experimental)** (migrations 0094 and 0095,
   both additive; guide: https://docs.wocart.store/extensions).
-  - `@wocart/extension` (in `wocart-extension/`, not yet on npm) is the
+  - `@wocart/extension` (on npm; its source in `wocart-extension/`) is the
     contract an extension builds on: its passport, framework-free server
     routes and their `ctx`, dashboard pages and links, and `checkPassport`,
     `checkRoutes` and `checkDashboard` for an author's own tests.
@@ -53,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     nothing; both deploys run `check` first. The Apps page shows what each
     extension reaches, personal data marked.
   - Removing an extension keeps its data.
+  - Studio, the theme editor, is `@wocart/studio` on npm: free to use,
+    published compiled. `npm run extensions -- defaults` adds it to a new
+    store once; `npx @wocart/studio keys` makes its preview key pair.
 
 - **Meta ads reporting** (migrations 0089, 0090 and 0092; guide:
   https://docs.wocart.store/features/meta-ads). Wocart reads what the

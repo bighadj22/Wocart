@@ -142,6 +142,7 @@ BK="$HOME/.wocart-backups/$(date +%Y%m%d-%H%M%S)" && mkdir -p "$BK"
 cp .env cod-server/wrangler.toml cod-client-astro/wrangler.toml "$BK/"
 for f in cod-server/.dev.vars cod-client-astro/.dev.vars cod-astro/theme-00/.dev.vars; do [ -f "$f" ] && cp "$f" "$BK/$(echo $f | tr / _)"; done
 [ -d extensions ] && tar -cf "$BK/extensions.tar" --exclude node_modules extensions
+[ -d .wocart-studio-keys ] && cp -R .wocart-studio-keys "$BK/studio-keys"
 (cd cod-server && node scripts/d1.mjs export --remote --output "$BK/database.sql")
 ls -la "$BK"
 ```
@@ -172,6 +173,14 @@ they choose: update it (`npm run extensions -- add <package>@<version>`, a
 newer version from its publisher) or remove it
 (`npm run extensions -- remove <key>`; its data stays in the database).
 Never edit the folder by hand.
+
+**Studio.** New stores start with Studio (`@wocart/studio`, the theme
+editor). A store that never had it (no `"defaultsAdded"` in
+`extensions/package.json`) does not get it from an update: tell the
+developer it exists, and only if they want it, follow the wocart-setup
+skill's **Studio, added by default** section (`npm run extensions --
+defaults`, its keys, the storefront domain). A store that has it: `check`
+covers it like any extension.
 
 ## Step 3 — Bring the configuration up to the new templates
 

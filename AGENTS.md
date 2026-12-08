@@ -138,11 +138,13 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   messages show through `notify` and the one `ToastHost`, never a toast
   library of the extension's own. React and `lucide-react` are the
   dashboard's own copies (the build dedupes them).
-  `extensions/` is gitignored, so this repository commits no extension;
-  Cloud adds Studio through its own extensions folder.
+  `extensions/` is gitignored, so this repository commits no extension.
+  `npm run extensions -- defaults` adds what a new store starts with,
+  Studio (`@wocart/studio`), once.
 - Theme editing (text edits, page documents, theme settings) is written by
-  Wocart Cloud's editor, which is closed source. This repository only reads
-  them; never add theme-writing endpoints or UI here. The one writer is
+  Studio, `@wocart/studio`: an extension, free to use, published compiled,
+  its source closed. This repository only reads them; never add
+  theme-writing endpoints or UI here. The one writer is
   `cod-server/scripts/theme-store.mjs document`, into a local theme store's
   test data only.
 
@@ -167,8 +169,9 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
 - `npm run extensions -- check` runs in both `predeploy` scripts; never
   bypass it in a deploy. A link's icon is one of `lucide-react`'s (the
   browser list imports it by name).
-- `@wocart/extension` is not on npm until the owner publishes it; the
-  platform imports its source.
+- `@wocart/extension` is on npm; the platform imports its source from
+  `wocart-extension/`. A change to the contract is published as a new
+  version before an extension can use it.
 - Removing an extension keeps its data.
 
 ## Domain rules

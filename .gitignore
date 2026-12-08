@@ -28,6 +28,7 @@ Thumbs.db
 !/cod-astro/theme-00/
 /wocart-sdk/
 /extensions/
+/.wocart-studio-keys/
 /.agents/internal-skills/
 /.agents/skills/*
 !/.agents/skills/wocart-setup/

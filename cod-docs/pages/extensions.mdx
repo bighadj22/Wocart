@@ -13,8 +13,8 @@ own data, the store's data through the platform's permissions, the outside
 hosts it names and the secrets it needs.
 
 <Callout type="caution" title="Experimental">
-The contract, `@wocart/extension`, is at 0.x: it may change in any minor
-version until it is declared stable. It lives in the repository's
+The contract, `@wocart/extension` on npm, is at 0.x: it may change in any
+minor version until it is declared stable. Its source is the repository's
 `wocart-extension/` folder, and `wocart-extension/examples/notes` is a whole
 extension built on it alone.
 </Callout>
@@ -78,6 +78,47 @@ hosts it calls, its secrets (set or not, never the value) and the Media
 Library. An extension that can see customers' or members' names, phone
 numbers, addresses or emails is marked. `GET /api/extensions` gives the same
 list.
+
+## Studio, the theme editor
+
+Studio, `@wocart/studio` on npm, is the extension that adds **Design** to the
+dashboard: the merchant edits the storefront's pages, sections, settings and
+text, sees a preview, then publishes. A new store starts with it:
+
+```bash
+npm run extensions -- defaults
+```
+
+`defaults` adds Studio once and records it in `extensions/package.json`. A
+store that removes it (`npm run extensions -- remove design`) keeps it
+removed. Studio is free to use under its own licence; it is published
+compiled, not as open source.
+
+Studio signs each preview with a private key, and the storefront checks it
+with the public one. Its command makes the pair:
+
+```bash
+npx @wocart/studio keys --out .wocart-studio-keys \
+  --server-vars cod-server/.dev.vars \
+  --storefront-vars cod-astro/theme-00/.dev.vars
+```
+
+| Where | Name | Value |
+| --- | --- | --- |
+| API server | `EXT_DESIGN__PREVIEW_SIGNING_KEY` | `.wocart-studio-keys/preview-signing-key.json` |
+| Storefront | `WOCART_PREVIEW_KEY` | `.wocart-studio-keys/preview-key.json` |
+
+The private key is written only to files its owner alone can read, and never
+printed. Git ignores `.wocart-studio-keys/`. For the live store, from
+`cod-server`:
+
+```bash
+npx wrangler secret put EXT_DESIGN__PREVIEW_SIGNING_KEY --env production < ../.wocart-studio-keys/preview-signing-key.json
+```
+
+and give the storefront `WOCART_PREVIEW_KEY` as a secret on its host. Studio
+reads the theme it edits from the storefront, so set **Settings → General →
+Storefront domain** (for a local store, `localhost:4322`).
 
 ## Write an extension
 
