@@ -8,6 +8,7 @@ import {
   STALE_INDEX_MS,
   STORAGE_LIMITS,
   checkStorageDeclaration,
+  deleteExtensionData,
   extensionStorage,
   plannedIndexes,
   querySqlForPlan,
@@ -22,7 +23,7 @@ const NOTES: StorageDeclaration = {
   notes: { indexes: ["tag", ["tag", "score"], "score"], unique: ["slug"] },
   drafts: {},
 };
-const AFFILIATES: StorageDeclaration = { notes: { indexes: ["tag"] } };
+const AFFILIATES: StorageDeclaration = { notes: { indexes: ["tag"], unique: ["slug"] } };
 
 beforeAll(async () => {
   d1 = await createTestD1();
@@ -123,6 +124,10 @@ describe("an extension's documents", () => {
     expect(await code(collection.put("x", cyclic))).toBe("INVALID_DATA");
     expect(await code(collection.put("x", { big: 1n } as never))).toBe("INVALID_DATA");
     expect(await code(collection.put("x", { t: "x".repeat(STORAGE_LIMITS.documentBytes) }))).toBe("TOO_LARGE");
+    await expect(collection.put("x", { t: "ب".repeat(STORAGE_LIMITS.documentBytes / 2) })).rejects.toThrow(/at most 262144 bytes as JSON; this document is 262152$/);
+    expect((await collection.put("x", { t: "ب".repeat(STORAGE_LIMITS.documentBytes / 2 - 8) })).id).toBe("x");
+    expect(await code(collection.put("x", { toJSON: () => [1] }))).toBe("INVALID_DATA");
+    expect(await code(collection.put("x", { toJSON: () => undefined }))).toBe("INVALID_DATA");
     for (const id of ["", "i".repeat(129), "line\nbreak", 7]) expect(await code(collection.put(id as never, {}))).toBe("INVALID_ID");
     expect((await collection.put("i".repeat(128), {})).id).toHaveLength(128);
   });
@@ -141,9 +146,92 @@ describe("an extension's documents", () => {
     expect(stale).toMatchObject({ ok: false, current: { data: { balance: 10 } } });
     expect(await collection.compareAndDelete("wallet", revision)).toBe(false);
     expect(await collection.compareAndSet("gone", "any", { balance: 1 })).toEqual({ ok: false, current: null });
+    for (const revision of [undefined, 5, "", "r".repeat(65)]) {
+      expect(await code(collection.compareAndSet("wallet", revision as never, { balance: 1 }))).toBe("INVALID_REVISION");
+      expect(await code(collection.compareAndDelete("wallet", revision as never))).toBe("INVALID_REVISION");
+    }
     const current = await collection.get("wallet");
     expect(await collection.compareAndDelete("wallet", current!.revision)).toBe(true);
     expect(await collection.get("wallet")).toBeNull();
+  });
+});
+
+describe("a guarded change", () => {
+  type Stock = { left?: number | string; sold?: number; name?: string; slug?: string; big?: string };
+
+  it("never sells what is not left, however many change it at once", async () => {
+    await reset();
+    const stock = notes().collection<Stock>("drafts");
+    const before = await stock.put("tee", { left: 2 });
+    const sales = await Promise.all(Array.from({ length: 6 }, () => stock.updateIf("tee", { where: { left: { gte: 1 } }, add: { left: -1, sold: 1 } })));
+    expect(sales.filter((sale) => sale.ok)).toHaveLength(2);
+    const after = await stock.get("tee");
+    expect(after?.data).toEqual({ left: 0, sold: 2 });
+    expect(after?.revision).not.toBe(before.revision);
+    expect(after?.createdAt).toBe(before.createdAt);
+    expect(sales.find((sale) => !sale.ok)).toMatchObject({ ok: false, current: { data: { left: 0 } } });
+    expect(await stock.updateIf("missing", { add: { left: 1 } })).toEqual({ ok: false, current: null });
+  });
+
+  it("sets fields and counts in one write, keeping the rest of the document", async () => {
+    await reset();
+    const stock = notes().collection<Stock>("drafts");
+    await stock.put("tee", { left: 5, name: "Tee" });
+    const changed = await stock.updateIf("tee", { where: { name: "Tee", left: { gt: 0, lte: 5 } }, set: { name: "Shirt", slug: "shirt" }, add: { left: 3 } });
+    expect(changed).toMatchObject({ ok: true, document: { data: { left: 8, name: "Shirt", slug: "shirt" } } });
+    expect(await stock.updateIf("tee", { where: { name: "Tee" }, set: { name: "Again" } })).toMatchObject({ ok: false, current: { data: { name: "Shirt" } } });
+    expect((await stock.updateIf("tee", { set: { name: null, tags: ["a", { b: 1 }] } })).ok).toBe(true);
+    expect((await stock.get("tee"))?.data).toEqual({ left: 8, name: null, slug: "shirt", tags: ["a", { b: 1 }] });
+  });
+
+  it("adds only whole numbers to whole numbers, within safe bounds", async () => {
+    await reset();
+    const stock = notes().collection<Stock>("drafts");
+    await stock.put("text", { left: "2" });
+    await stock.put("fraction", { left: 1.5 } as never);
+    await stock.put("edge", { left: Number.MAX_SAFE_INTEGER });
+    for (const id of ["text", "fraction", "edge"]) expect((await stock.updateIf(id, { add: { left: 1 } })).ok).toBe(false);
+    expect((await stock.get("text"))?.data).toEqual({ left: "2" });
+    expect((await stock.updateIf("edge", { add: { left: -1 } })).ok).toBe(true);
+    for (const amount of [1.5, NaN, Infinity, 2 ** 53, "1"]) expect(await code(stock.updateIf("edge", { add: { left: amount as never } }))).toBe("INVALID_QUERY");
+  });
+
+  it("refuses a change it cannot make safely", async () => {
+    await reset();
+    const stock = notes().collection<Stock>("drafts");
+    await stock.put("tee", { left: 1 });
+    expect(await code(stock.updateIf("tee", {}))).toBe("INVALID_QUERY");
+    expect(await code(stock.updateIf("tee", { set: {}, add: {} }))).toBe("INVALID_QUERY");
+    expect(await code(stock.updateIf("tee", { set: { left: 1 }, add: { left: 1 } }))).toBe("INVALID_QUERY");
+    expect(await code(stock.updateIf("tee", { set: { "left') --": 1 } }))).toBe("INVALID_QUERY");
+    expect(await code(stock.updateIf("tee", { add: { "a.b": 1 } }))).toBe("INVALID_QUERY");
+    expect(await code(stock.updateIf("tee", { where: { "x') OR 1=1 --": 1 }, set: { name: "x" } }))).toBe("INVALID_QUERY");
+    expect(await code(stock.updateIf("tee", { where: { left: { gte: undefined } }, add: { left: -1 } }))).toBe("INVALID_QUERY");
+    expect(await code(stock.updateIf("tee", { set: { name: () => 1 } as never }))).toBe("INVALID_DATA");
+    expect(await code(stock.updateIf("tee", { set: { name: 1n } as never }))).toBe("INVALID_DATA");
+    expect(await code(stock.updateIf("tee", { set: { name: "x" }, extra: 1 } as never))).toBe("INVALID_QUERY");
+    expect(await code(stock.updateIf("tee", null as never))).toBe("INVALID_QUERY");
+    expect(await code(stock.updateIf("bad\nid", { set: { name: "x" } }))).toBe("INVALID_ID");
+    const many = Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`f${i}`, i]));
+    expect(await code(stock.updateIf("tee", { set: many }))).toBe("TOO_MANY");
+    expect(await code(stock.updateIf("tee", { set: { big: "x".repeat(STORAGE_LIMITS.documentBytes) } }))).toBe("TOO_LARGE");
+    expect((await stock.get("tee"))?.data).toEqual({ left: 1 });
+    const half = STORAGE_LIMITS.documentBytes / 2;
+    await stock.put("half", { big: "x".repeat(half) });
+    expect(await code(stock.updateIf("half", { set: { name: "y".repeat(half) } }))).toBe("TOO_LARGE");
+    expect((await stock.get("half"))?.data).toEqual({ big: "x".repeat(half) });
+  });
+
+  it("keeps unique fields unique, and never touches another extension's document", async () => {
+    await reset();
+    const mine = notes().collection<Stock>("notes");
+    const theirs = extensionStorage(d1.raw, "affiliates", AFFILIATES).collection<Stock>("notes");
+    await mine.put("one", { slug: "summer" });
+    await mine.put("two", { slug: "winter" });
+    await theirs.put("two", { left: 1 });
+    expect(await code(mine.updateIf("two", { set: { slug: "summer" } }))).toBe("UNIQUE");
+    expect((await mine.updateIf("two", { add: { left: 5 } })).ok).toBe(true);
+    expect((await theirs.get("two"))?.data).toEqual({ left: 1 });
   });
 });
 
@@ -229,6 +317,12 @@ describe("searching", () => {
     expect((await refusal({ where: { score: {} } })).code).toBe("INVALID_QUERY");
     expect((await refusal({ where: { score: { gt: true } as never } })).code).toBe("INVALID_QUERY");
     expect((await refusal({ where: { tag: ["x"] as never } })).code).toBe("INVALID_QUERY");
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expect((await refusal({ where: { score: bad } })).code).toBe("INVALID_QUERY");
+      expect((await refusal({ where: { score: { gt: bad } } })).code).toBe("INVALID_QUERY");
+    }
+    expect((await refusal({ where: { score: { gte: undefined } } })).code).toBe("INVALID_QUERY");
+    expect((await refusal({ where: null as never })).code).toBe("INVALID_QUERY");
     expect((await refusal({ where: { id: "a" } })).code).toBe("UNINDEXED_QUERY");
     expect((await refusal({ orderBy: { field: "tag", direction: "up" as never } })).code).toBe("INVALID_QUERY");
     for (const limit of [0, 101, 1.5]) expect((await refusal({ limit })).code).toBe("INVALID_QUERY");
@@ -266,6 +360,25 @@ describe("searching", () => {
     expect(await code(collection.query({ cursor: "not-a-cursor" }))).toBe("INVALID_CURSOR");
     expect(await code(collection.query({ cursor: btoa(JSON.stringify({ o: "id", d: "asc", v: { x: 1 }, i: "a" })) }))).toBe("INVALID_CURSOR");
     expect(await code(collection.query({ cursor: btoa(JSON.stringify({ o: "id", d: "asc", v: "a" })) }))).toBe("INVALID_CURSOR");
+    expect(await code(collection.query({ cursor: btoa(JSON.stringify({ o: "id", d: "asc", v: "a".repeat(5000), i: "a" })) }))).toBe("INVALID_CURSOR");
+  });
+
+  it("keeps every cursor short, even when it stops on a long value", async () => {
+    await reset();
+    const collection = notes().collection<{ tag: string }>("notes");
+    await collection.putMany(["a", "b", "c"].map((letter, i) => ({ id: `long-${i}`, data: { tag: letter.repeat(10_000) } })));
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await collection.query({ orderBy: { field: "tag", direction: "desc" }, limit: 1, cursor });
+      seen.push(...page.items.map((item) => item.id));
+      cursor = page.cursor;
+      if (cursor) expect(cursor.length).toBeLessThanOrEqual(4096);
+    } while (cursor);
+    expect(seen).toEqual(["long-2", "long-1", "long-0"]);
+    const first = await collection.query({ orderBy: { field: "tag" }, limit: 1 });
+    await collection.delete("long-0");
+    expect(await code(collection.query({ orderBy: { field: "tag" }, limit: 1, cursor: first.cursor }))).toBe("INVALID_CURSOR");
   });
 
   it("keeps a unique field unique within the collection only", async () => {
@@ -306,6 +419,45 @@ describe("every search runs on an index", () => {
       expect(detail, JSON.stringify(shape)).toMatch(/USING (COVERING )?INDEX|USING PRIMARY KEY/);
       expect(detail, JSON.stringify(shape)).not.toMatch(/SCAN extension_data(?! USING)|USE TEMP B-TREE/);
     }
+  });
+});
+
+describe("every statement the storage sends", () => {
+  it("finds its rows through an index: no scan, no sort, writes and deletion included", async () => {
+    await reset();
+    const sent = new Set<string>();
+    const spy = new Proxy(d1.raw, {
+      get(target, property) {
+        if (property === "prepare") return (sql: string) => (sent.add(sql), target.prepare(sql));
+        const value = Reflect.get(target, property);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    await syncExtensionIndexes(spy, "notes", NOTES);
+    const collection = extensionStorage(spy, "notes", NOTES).collection<{ tag?: string; left?: number }>("notes");
+    const first = await collection.put("a", { tag: "x".repeat(5000), left: 1 });
+    await collection.putMany([{ id: "b", data: { tag: "y" } }]);
+    await collection.get("a");
+    await collection.getMany(["a", "b"]);
+    await collection.compareAndSet("c", null, {});
+    const swapped = await collection.compareAndSet("a", first.revision, { tag: "x".repeat(5000), left: 1 });
+    await collection.updateIf("a", { where: { left: { gte: 1 }, tag: "z" }, set: { tag: "t" }, add: { left: -1 } });
+    const page = await collection.query({ orderBy: { field: "tag", direction: "desc" }, limit: 1 });
+    await collection.query({ orderBy: { field: "tag", direction: "desc" }, limit: 1, cursor: page.cursor });
+    await collection.count({ tag: "y" });
+    await collection.compareAndDelete("a", swapped.ok ? swapped.document.revision : "");
+    await collection.delete("b");
+    await collection.deleteMany(["c"]);
+    await deleteExtensionData(spy, "notes", "drafts");
+    await deleteExtensionData(spy, "nobody");
+    for (const sql of sent) {
+      if (/^\s*(CREATE|DROP)\b/.test(sql)) continue;
+      const binds = Math.max(0, ...[...sql.matchAll(/\?(\d+)/g)].map((match) => Number(match[1])));
+      const { results } = await d1.raw.prepare(`EXPLAIN QUERY PLAN ${sql}`).bind(...Array.from({ length: binds }, () => "x")).all<{ detail: string }>();
+      const detail = results.map((row) => row.detail).join(" | ");
+      expect(detail, sql).not.toMatch(/SCAN extension_(data|indexes)(?! USING)|USE TEMP B-TREE/);
+    }
+    expect(sent.size).toBeGreaterThan(15);
   });
 });
 
@@ -363,5 +515,38 @@ describe("the indexes the platform builds", () => {
       expect((error as Error).message).toMatch(/unique index \[code\] on "codes".*share a value/);
     }
     expect(await code(syncExtensionIndexes(d1.raw, "coupons", { "co'des": {} } as never))).toBe("INVALID_QUERY");
+  });
+});
+
+describe("deleting an extension's data", () => {
+  const indexNames = async () =>
+    (await d1.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'extidx_%'").all<{ name: string }>()).results.map((row) => row.name);
+
+  it("deletes one collection, or all of one extension's documents and indexes, and nothing else", async () => {
+    await reset();
+    const mine = notes();
+    for (let start = 0; start < 1200; start += 100) {
+      await mine.collection("drafts").putMany(Array.from({ length: 100 }, (_, i) => ({ id: `d${start + i}`, data: { i } })));
+    }
+    await mine.collection("notes").put("kept", { tag: "x" });
+    await extensionStorage(d1.raw, "affiliates", AFFILIATES).collection("notes").put("theirs", { tag: "x" });
+    const theirIndexes = (await plannedIndexes("affiliates", AFFILIATES)).map((index) => index.name);
+
+    expect(await deleteExtensionData(d1.raw, "notes", "drafts")).toEqual({ documents: 1200, indexes: [] });
+    expect(await mine.collection("drafts").count()).toBe(0);
+    expect(await mine.collection("notes").count()).toBe(1);
+
+    const all = await deleteExtensionData(d1.raw, "notes");
+    expect(all.documents).toBe(1);
+    expect(all.indexes.sort()).toEqual((await plannedIndexes("notes", NOTES)).map((index) => index.name).sort());
+    const left = await indexNames();
+    for (const name of all.indexes) expect(left).not.toContain(name);
+    for (const name of theirIndexes) expect(left).toContain(name);
+    expect((await d1.raw.prepare("SELECT COUNT(*) AS n FROM extension_indexes WHERE extension_key = 'notes'").first<{ n: number }>())?.n).toBe(0);
+    expect(await extensionStorage(d1.raw, "affiliates", AFFILIATES).collection("notes").count({ tag: "x" })).toBe(1);
+
+    expect(await code(deleteExtensionData(d1.raw, "x'; DROP TABLE orders; --"))).toBe("INVALID_QUERY");
+    expect(await code(deleteExtensionData(d1.raw, "notes", "a'b"))).toBe("INVALID_QUERY");
+    await syncExtensionIndexes(d1.raw, "notes", NOTES);
   });
 });

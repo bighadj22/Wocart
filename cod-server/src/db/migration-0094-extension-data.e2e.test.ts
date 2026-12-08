@@ -44,7 +44,7 @@ describe("migration 0094: extension data", () => {
     await expect(put("notes", "notes", "n1", '{"text":"again"}')).rejects.toThrow(/UNIQUE|PRIMARY/);
   });
 
-  it("stores only a JSON object, never larger than 256 KiB", async () => {
+  it("stores only a JSON object, never larger than 256 KiB of UTF-8", async () => {
     await expect(put("notes", "notes", "bad-json", "{not json")).rejects.toThrow(/CHECK/);
     await expect(put("notes", "notes", "array", "[1,2]")).rejects.toThrow(/CHECK/);
     await expect(put("notes", "notes", "string", '"text"')).rejects.toThrow(/CHECK/);
@@ -53,6 +53,24 @@ describe("migration 0094: extension data", () => {
     const largest = JSON.stringify({ t: "x".repeat(262_144 - 8) });
     expect(largest.length).toBe(262_144);
     await put("notes", "notes", "largest", largest);
+    await expect(put("notes", "notes", "arabic", JSON.stringify({ t: "ب".repeat(131_072) }))).rejects.toThrow(/CHECK/);
+    await put("notes", "notes", "arabic", JSON.stringify({ t: "ب".repeat(131_068) }));
+  });
+
+  it("refuses a change that keeps the revision or moves the document", async () => {
+    await put("notes", "notes", "guarded", '{"n":1}', "r1");
+    const change = (set: string) => run(`UPDATE extension_data SET ${set} WHERE extension_key = 'notes' AND collection = 'notes' AND id = 'guarded'`);
+    await expect(change(`data = '{"n":2}'`)).rejects.toThrow(/new revision/);
+    await expect(change(`data = '{"n":2}', revision = 'r1'`)).rejects.toThrow(/new revision/);
+    for (const moved of ["extension_key = 'affiliates'", "collection = 'drafts'", "id = 'other'", "created_at = 'later'"]) {
+      await expect(change(`${moved}, revision = 'r9'`)).rejects.toThrow(/new revision/);
+    }
+    await expect(
+      run(`INSERT INTO extension_data (extension_key, collection, id, data, revision, created_at, updated_at) VALUES ('notes', 'notes', 'guarded', '{}', 'r1', ?1, ?1)
+           ON CONFLICT (extension_key, collection, id) DO UPDATE SET data = excluded.data`, T),
+    ).rejects.toThrow(/new revision/);
+    await change(`data = '{"n":2}', revision = 'r2', updated_at = 'later'`);
+    expect(await rows("SELECT data, revision, created_at FROM extension_data WHERE id = 'guarded'")).toEqual([{ data: '{"n":2}', revision: "r2", created_at: T }]);
   });
 
   it("refuses keys, collections, ids and revisions out of bounds", async () => {

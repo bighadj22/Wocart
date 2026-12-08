@@ -25,6 +25,7 @@ export type StorageErrorCode =
   | "INVALID_QUERY"
   | "INVALID_CURSOR"
   | "INVALID_ID"
+  | "INVALID_REVISION"
   | "INVALID_DATA"
   | "TOO_LARGE"
   | "TOO_MANY"
@@ -57,10 +58,15 @@ const fieldExpression = (field: string): string => {
 const BUILT_IN_COLUMN: Record<BuiltInField, string> = { id: "id", createdAt: "created_at", updatedAt: "updated_at" };
 const expressionOf = (field: string): string => (field in BUILT_IN_COLUMN ? BUILT_IN_COLUMN[field as BuiltInField] : fieldExpression(field));
 
+function keyScope(key: string): string {
+  if (typeof key !== "string" || !KEY.test(key) || key.length < 2 || key.length > 32) fail("INVALID_QUERY", `"${key}" is not an extension key`);
+  return `extension_key = '${key}'`;
+}
+
 function scope(key: string, collection: string): string {
-  if (!KEY.test(key) || key.length < 2 || key.length > 32) fail("INVALID_QUERY", `"${key}" is not an extension key`);
-  if (!COLLECTION.test(collection)) fail("INVALID_QUERY", `"${collection}" is not a collection name`);
-  return `extension_key = '${key}' AND collection = '${collection}'`;
+  const owner = keyScope(key);
+  if (typeof collection !== "string" || !COLLECTION.test(collection)) fail("INVALID_QUERY", `"${collection}" is not a collection name`);
+  return `${owner} AND collection = '${collection}'`;
 }
 
 export interface PlannedIndex {
@@ -186,6 +192,12 @@ export interface Page<T> {
   cursor: string | null;
 }
 
+export interface Change {
+  where?: Where;
+  set?: Readonly<Record<string, unknown>>;
+  add?: Readonly<Record<string, number>>;
+}
+
 export type Swap<T> = { ok: true; document: StoredDocument<T> } | { ok: false; current: StoredDocument<T> | null };
 
 export interface ExtensionCollection<T> {
@@ -198,6 +210,13 @@ export interface ExtensionCollection<T> {
   compareAndSet(id: string, expectedRevision: string | null, data: T): Promise<Swap<T>>;
   delete(id: string): Promise<boolean>;
   compareAndDelete(id: string, expectedRevision: string): Promise<boolean>;
+  /**
+   * Changes fields in place, in one write, only if the document still matches
+   * `where`: `set` writes values, `add` adds whole numbers (negative to take
+   * away) to whole-number fields, a missing one counting as 0. No index is
+   * needed: the document is found by its id.
+   */
+  updateIf(id: string, change: Change): Promise<Swap<T>>;
   deleteMany(ids: readonly string[]): Promise<number>;
   query(query?: Query): Promise<Page<T>>;
   count(where?: Where): Promise<number>;
@@ -223,18 +242,33 @@ function checkId(id: unknown): string {
   return id as string;
 }
 
+const byteLength = (text: string): number => new TextEncoder().encode(text).byteLength;
+
+function json(value: unknown, what: string): string {
+  let text: unknown;
+  try {
+    text = JSON.stringify(value);
+  } catch {
+    return fail("INVALID_DATA", `${what} must be JSON: no cycles, no BigInt`);
+  }
+  if (typeof text !== "string") fail("INVALID_DATA", `${what} must be JSON`);
+  const size = byteLength(text as string);
+  if (size > STORAGE_LIMITS.documentBytes) fail("TOO_LARGE", `A document is at most ${STORAGE_LIMITS.documentBytes} bytes as JSON; ${what.toLowerCase()} is ${size}`);
+  return text as string;
+}
+
 function serialize(data: unknown): string {
   if (!data || typeof data !== "object" || Array.isArray(data) || Object.getPrototypeOf(data) !== Object.prototype) {
     fail("INVALID_DATA", "A document is a plain JSON object");
   }
-  let text: string;
-  try {
-    text = JSON.stringify(data);
-  } catch {
-    return fail("INVALID_DATA", "A document must be JSON: no cycles, no BigInt");
-  }
-  if (text.length > STORAGE_LIMITS.documentBytes) fail("TOO_LARGE", `A document is at most ${STORAGE_LIMITS.documentBytes} characters as JSON; this one is ${text.length}`);
+  const text = json(data, "This document");
+  if (!text.startsWith("{")) fail("INVALID_DATA", "A document is a plain JSON object");
   return text;
+}
+
+function checkRevision(revision: unknown): string {
+  if (typeof revision !== "string" || revision.length < 1 || revision.length > 64) fail("INVALID_REVISION", "A revision is the one a read returned");
+  return revision as string;
 }
 
 const document = <T>(row: Row): StoredDocument<T> => ({ id: row.id, data: JSON.parse(row.data) as T, revision: row.revision, createdAt: row.createdAt, updatedAt: row.updatedAt });
@@ -274,23 +308,57 @@ interface Plan {
   index: Candidate;
 }
 
-/** Where a query may go: equality on an index's leading fields, then at most one range or sort on the next. */
-function plan(indexes: readonly Candidate[], where: Where, orderBy: Query["orderBy"]): Plan {
+const isPlain = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
+const finite = (value: unknown): value is string | number => typeof value === "string" || (typeof value === "number" && Number.isFinite(value));
+
+interface Conditions {
+  equal: [string, Scalar][];
+  ranged: [string, Range][];
+}
+
+function parseWhere(where: unknown): Conditions {
+  if (!isPlain(where)) fail("INVALID_QUERY", "A where is an object of fields");
   const equal: [string, Scalar][] = [];
   const ranged: [string, Range][] = [];
-  for (const [field, value] of Object.entries(where)) {
+  for (const [field, value] of Object.entries(where as Record<string, unknown>)) {
     if (!FIELD.test(field)) fail("INVALID_QUERY", `"${field}" is not a field name`);
     if (isRange(value)) {
       const operators = Object.keys(value);
       if (operators.length === 0 || operators.some((operator) => !(operator in RANGE_OPERATORS))) fail("INVALID_QUERY", `"${field}": a range uses gt, gte, lt and lte`);
-      for (const bound of Object.values(value)) if (typeof bound !== "string" && typeof bound !== "number") fail("INVALID_QUERY", `"${field}": a range bound is a string or a number`);
+      for (const bound of Object.values(value)) if (!finite(bound)) fail("INVALID_QUERY", `"${field}": a range bound is a string or a finite number`);
       ranged.push([field, value]);
-    } else if (value === null || ["string", "number", "boolean"].includes(typeof value)) {
+    } else if (value === null || typeof value === "boolean" || finite(value)) {
       equal.push([field, value as Scalar]);
     } else {
-      fail("INVALID_QUERY", `"${field}": search for a string, a number, a boolean, null or a range`);
+      fail("INVALID_QUERY", `"${field}": search for a string, a finite number, a boolean, null or a range`);
     }
   }
+  return { equal, ranged };
+}
+
+function conditionsOf({ equal, ranged }: Conditions, binds: (string | number | null)[]): string[] {
+  const conditions: string[] = [];
+  for (const [field, value] of equal) {
+    if (value === null) conditions.push(`${expressionOf(field)} IS NULL`);
+    else {
+      binds.push(bindable(value));
+      conditions.push(`${expressionOf(field)} = ?${binds.length}`);
+    }
+  }
+  for (const [field, range] of ranged) {
+    for (const [operator, bound] of Object.entries(range) as [keyof Range, string | number][]) {
+      binds.push(bound);
+      conditions.push(`${expressionOf(field)} ${RANGE_OPERATORS[operator]} ?${binds.length}`);
+    }
+  }
+  return conditions;
+}
+
+/** Where a query may go: equality on an index's leading fields, then at most one range or sort on the next. */
+function plan(indexes: readonly Candidate[], where: Where, orderBy: Query["orderBy"]): Plan {
+  const parsed = parseWhere(where);
+  const { equal, ranged } = parsed;
   if (ranged.length > 1) fail("INVALID_QUERY", "A query has at most one range");
   const direction = orderBy?.direction ?? "asc";
   if (direction !== "asc" && direction !== "desc") fail("INVALID_QUERY", "A direction is asc or desc");
@@ -309,41 +377,39 @@ function plan(indexes: readonly Candidate[], where: Where, orderBy: Query["order
     fail("UNINDEXED_QUERY", `No declared index searches by [${asked.join(", ")}]: declare one whose fields start with ${[...equalFields].map((field) => `"${field}"`).join(", ") || "nothing"}${next ? ` followed by "${next}"` : ""}`);
   }
   const order = next ?? (chosen!.fields.length > equalFields.size ? chosen!.fields[equalFields.size]! : "id");
-  const conditions: string[] = [];
   const binds: (string | number | null)[] = [];
-  for (const [field, value] of equal) {
-    if (value === null) conditions.push(`${expressionOf(field)} IS NULL`);
-    else {
-      binds.push(bindable(value));
-      conditions.push(`${expressionOf(field)} = ?${binds.length}`);
-    }
-  }
-  for (const [field, range] of ranged) {
-    for (const [operator, bound] of Object.entries(range) as [keyof Range, string | number][]) {
-      binds.push(bound);
-      conditions.push(`${expressionOf(field)} ${RANGE_OPERATORS[operator]} ?${binds.length}`);
-    }
-  }
+  const conditions = conditionsOf(parsed, binds);
   return { conditions, binds, order, direction, index: chosen! };
 }
 
+/** Where a page ended: the sort value and id of its last document, or, when that value is too long to carry, only the id (`a`). */
 interface Cursor {
   o: string;
   d: "asc" | "desc";
-  v: string | number | null;
+  v?: string | number | null;
+  a?: 1;
   i: string;
 }
 
-const encodeCursor = (cursor: Cursor): string => btoa(JSON.stringify(cursor)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export const MAX_CURSOR_LENGTH = 4096;
+
+const base64url = (cursor: Cursor): string => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(cursor)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+function encodeCursor(cursor: Cursor): string {
+  const full = base64url(cursor);
+  return full.length <= MAX_CURSOR_LENGTH ? full : base64url({ o: cursor.o, d: cursor.d, a: 1, i: cursor.i });
+}
 
 function decodeCursor(text: string, order: string, direction: "asc" | "desc"): Cursor {
+  if (typeof text !== "string" || text.length > MAX_CURSOR_LENGTH) fail("INVALID_CURSOR", "This cursor is not one a query returned");
   let cursor: Cursor;
   try {
-    cursor = JSON.parse(atob(text.replace(/-/g, "+").replace(/_/g, "/"))) as Cursor;
+    cursor = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0)))) as Cursor;
   } catch {
     return fail("INVALID_CURSOR", "This cursor is not one a query returned");
   }
-  if (!cursor || typeof cursor !== "object" || typeof cursor.i !== "string" || !("v" in cursor) || (cursor.v !== null && !["string", "number"].includes(typeof cursor.v))) {
+  const anchored = !!cursor && cursor.a === 1 && !("v" in cursor);
+  if (!cursor || typeof cursor !== "object" || typeof cursor.i !== "string" || (!anchored && (!("v" in cursor) || (cursor.v !== null && !["string", "number"].includes(typeof cursor.v))))) {
     fail("INVALID_CURSOR", "This cursor is not one a query returned");
   }
   if (cursor.o !== order || cursor.d !== direction) fail("INVALID_CURSOR", "This cursor belongs to a query sorted another way");
@@ -356,7 +422,7 @@ function after(expression: string, direction: "asc" | "desc", cursor: Cursor, bi
   const id = `?${binds.length}`;
   const beyond = direction === "asc" ? ">" : "<";
   if (expression === "id") return `id ${beyond} ${id}`;
-  if (cursor.v === null) return direction === "asc" ? `((${expression} IS NULL AND id > ${id}) OR ${expression} IS NOT NULL)` : `(${expression} IS NULL AND id < ${id})`;
+  if (cursor.v === null || cursor.v === undefined) return direction === "asc" ? `((${expression} IS NULL AND id > ${id}) OR ${expression} IS NOT NULL)` : `(${expression} IS NULL AND id < ${id})`;
   binds.push(cursor.v);
   const value = `?${binds.length}`;
   const tie = `(${expression} = ${value} AND id ${beyond} ${id})`;
@@ -376,10 +442,19 @@ interface Statement {
   positioned: boolean;
 }
 
-async function selectStatement(key: string, collection: string, indexes: readonly Candidate[], query: Query, limit: number): Promise<Statement> {
-  const { conditions, binds, order, direction, index } = plan(indexes, query.where ?? {}, query.orderBy);
+type Anchor = (id: string, expression: string) => Promise<string | number | null>;
+
+async function selectStatement(key: string, collection: string, indexes: readonly Candidate[], query: Query, limit: number, anchor?: Anchor): Promise<Statement> {
+  const { conditions, binds, order, direction, index } = plan(indexes, query.where === undefined ? {} : query.where, query.orderBy);
   const expression = expressionOf(order);
-  if (query.cursor) conditions.push(after(expression, direction, decodeCursor(query.cursor, order, direction), binds));
+  if (query.cursor) {
+    const cursor = decodeCursor(query.cursor, order, direction);
+    if (cursor.a === 1) {
+      if (!anchor) fail("INVALID_CURSOR", "This cursor needs the store's data");
+      cursor.v = await anchor!(cursor.i, expression);
+    }
+    conditions.push(after(expression, direction, cursor, binds));
+  }
   const sort = direction === "asc" ? "ASC" : "DESC";
   const orderBy = expression === "id" ? `id ${sort}` : `${expression} ${sort}, id ${sort}`;
   const positioned = expression !== "id";
@@ -411,6 +486,7 @@ export function extensionStorage(d1: D1Database, key: string, storage: StorageDe
       const select = (condition: string) => `SELECT ${COLUMNS} FROM extension_data WHERE ${inScope} AND ${condition}`;
       const uniqueFailure = (error: unknown): never => {
         if (/UNIQUE constraint failed: index/i.test(String(error))) fail("UNIQUE", `A document of "${name}" already has this value where the collection keeps it unique`);
+        if (/CHECK constraint failed/i.test(String(error))) fail("TOO_LARGE", `A document is at most ${STORAGE_LIMITS.documentBytes} bytes as JSON; this change makes it larger`);
         throw error;
       };
       const write = (id: string, text: string, revision: string, at: string) =>
@@ -456,6 +532,7 @@ export function extensionStorage(d1: D1Database, key: string, storage: StorageDe
         async compareAndSet(id, expectedRevision, data) {
           const text = serialize(data);
           checkId(id);
+          if (expectedRevision !== null) checkRevision(expectedRevision);
           const at = now().toISOString();
           const revision = crypto.randomUUID();
           const row =
@@ -479,7 +556,7 @@ export function extensionStorage(d1: D1Database, key: string, storage: StorageDe
           return meta.changes > 0;
         },
         async compareAndDelete(id, expectedRevision) {
-          const { meta } = await d1.prepare(`DELETE FROM extension_data WHERE ${inScope} AND id = ?1 AND revision = ?2`).bind(checkId(id), expectedRevision).run();
+          const { meta } = await d1.prepare(`DELETE FROM extension_data WHERE ${inScope} AND id = ?1 AND revision = ?2`).bind(checkId(id), checkRevision(expectedRevision)).run();
           return meta.changes > 0;
         },
         async deleteMany(ids) {
@@ -492,10 +569,44 @@ export function extensionStorage(d1: D1Database, key: string, storage: StorageDe
             .run();
           return meta.changes;
         },
+        async updateIf(id, change) {
+          checkId(id);
+          const { where, set, add } = parseChange(change);
+          const binds: (string | number | null)[] = [];
+          const pairs: string[] = [];
+          const guards = conditionsOf(where, binds);
+          for (const [field, text] of set) {
+            binds.push(text);
+            pairs.push(`'$.${field}', json(?${binds.length})`);
+          }
+          for (const [field, amount] of add) {
+            const path = `'$.${field}'`;
+            const lower = Math.max(Number.MIN_SAFE_INTEGER, Number.MIN_SAFE_INTEGER - amount);
+            const upper = Math.min(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER - amount);
+            binds.push(amount);
+            pairs.push(`${path}, coalesce(json_extract(data, ${path}), 0) + CAST(?${binds.length} AS INTEGER)`);
+            guards.push(`(json_type(data, ${path}) IS NULL OR json_type(data, ${path}) IN ('null', 'integer'))`, `coalesce(json_extract(data, ${path}), 0) BETWEEN ${lower} AND ${upper}`);
+          }
+          binds.push(crypto.randomUUID(), now().toISOString(), id);
+          const [revision, at, row] = [binds.length - 2, binds.length - 1, binds.length];
+          const updated = await d1
+            .prepare(`UPDATE extension_data SET data = json_set(data, ${pairs.join(", ")}), revision = ?${revision}, updated_at = ?${at} WHERE ${[inScope, `id = ?${row}`, ...guards].join(" AND ")} RETURNING ${COLUMNS}`)
+            .bind(...binds)
+            .first<Row>()
+            .catch(uniqueFailure);
+          if (updated) return { ok: true, document: document<T>(updated) };
+          const current = await one(id);
+          return { ok: false, current: current ? document<T>(current) : null };
+        },
         async query(query = {}) {
           const limit = query.limit ?? 50;
           if (!Number.isInteger(limit) || limit < 1 || limit > STORAGE_LIMITS.pageSize) fail("INVALID_QUERY", `A page holds 1 to ${STORAGE_LIMITS.pageSize} documents`);
-          const { sql, binds, order, direction, positioned } = await selectStatement(key, name, indexes, query, limit);
+          const anchor: Anchor = async (id, expression) => {
+            const row = await d1.prepare(`SELECT ${expression} AS position FROM extension_data WHERE ${inScope} AND id = ?1`).bind(checkId(id)).first<{ position: string | number | null }>();
+            if (!row) fail("INVALID_CURSOR", "The document this page ended on is gone; start the search again");
+            return row!.position;
+          };
+          const { sql, binds, order, direction, positioned } = await selectStatement(key, name, indexes, query, limit, anchor);
           const { results } = await d1.prepare(sql).bind(...binds).all<Row & { position?: string | number | null }>().catch(missingIndex(key));
           const items = results.slice(0, limit);
           const last = items.at(-1);
@@ -514,6 +625,61 @@ export function extensionStorage(d1: D1Database, key: string, storage: StorageDe
       return collection;
     },
   };
+}
+
+const MAX_CHANGED_FIELDS = 16;
+const MAX_GUARDED_FIELDS = 8;
+
+function parseChange(change: unknown): { where: Conditions; set: [string, string][]; add: [string, number][] } {
+  if (!isPlain(change) || Object.keys(change).some((key) => !["where", "set", "add"].includes(key))) fail("INVALID_QUERY", "A change is { where?, set?, add? }");
+  const { where = {}, set = {}, add = {} } = change as Change;
+  if (!isPlain(set) || !isPlain(add)) fail("INVALID_QUERY", "set and add are objects of fields");
+  const setEntries = Object.entries(set);
+  const addEntries = Object.entries(add);
+  const total = setEntries.length + addEntries.length;
+  if (total === 0) fail("INVALID_QUERY", "A change sets or adds at least one field");
+  if (total > MAX_CHANGED_FIELDS || Object.keys(where).length > MAX_GUARDED_FIELDS) fail("TOO_MANY", `A change sets or adds at most ${MAX_CHANGED_FIELDS} fields, under at most ${MAX_GUARDED_FIELDS} conditions`);
+  for (const [field] of [...setEntries, ...addEntries]) if (!FIELD.test(field)) fail("INVALID_QUERY", `"${field}" is not a field name`);
+  for (const [field, amount] of addEntries) {
+    if (Object.hasOwn(set, field)) fail("INVALID_QUERY", `"${field}" is both set and added to`);
+    if (!Number.isSafeInteger(amount)) fail("INVALID_QUERY", `"${field}": add a whole number`);
+  }
+  return {
+    where: parseWhere(where),
+    set: setEntries.map(([field, value]) => [field, json(value, `The value of "${field}"`)]),
+    add: addEntries as [string, number][],
+  };
+}
+
+export interface DeletedData {
+  documents: number;
+  indexes: string[];
+}
+
+const DELETE_CHUNK = 500;
+
+/**
+ * Deletes an extension's documents, all of them or one collection's, and the
+ * indexes built for them. Only for a removal the store's owner confirmed:
+ * removing an extension keeps its data.
+ */
+export async function deleteExtensionData(d1: D1Database, key: string, collection?: string): Promise<DeletedData> {
+  const where = collection === undefined ? keyScope(key) : scope(key, collection);
+  const { results } = await d1
+    .prepare(`SELECT name FROM extension_indexes WHERE extension_key = ?1${collection === undefined ? "" : " AND collection = ?2"}`)
+    .bind(...(collection === undefined ? [key] : [key, collection]))
+    .all<{ name: string }>();
+  const indexes = results.map((row) => checkedIndexName(row.name));
+  for (const name of indexes) {
+    await d1.batch([d1.prepare(`DROP INDEX IF EXISTS ${name}`), d1.prepare("DELETE FROM extension_indexes WHERE name = ?1").bind(name)]);
+  }
+  let documents = 0;
+  for (;;) {
+    const { meta } = await d1.prepare(`DELETE FROM extension_data WHERE rowid IN (SELECT rowid FROM extension_data WHERE ${where} LIMIT ${DELETE_CHUNK})`).run();
+    documents += meta.changes;
+    if (meta.changes < DELETE_CHUNK) break;
+  }
+  return { documents, indexes };
 }
 
 /** The SQL a query runs, for tests that read its plan. */
