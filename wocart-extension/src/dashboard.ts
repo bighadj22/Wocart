@@ -17,7 +17,7 @@ export type ExtensionFrame = (typeof EXTENSION_FRAMES)[number];
 export interface ExtensionPage {
   /** `/ext/<key>`, or a static path under it: pages are prerendered, so details go in the query string. */
   readonly path: string;
-  /** The absolute path of a `.tsx` or `.jsx` module whose default export is a React component that takes no props. */
+  /** The absolute path of a module whose default export is a React component that takes no props: `.tsx` or `.jsx` source, or `.js`/`.mjs` compiled. */
   readonly component: string;
   readonly frame: ExtensionFrame;
   /** Members without it see the dashboard's "no access" message, and the screen never mounts. */
@@ -45,7 +45,7 @@ export interface DashboardExtension {
 export const defineDashboardExtension = <const Extension extends DashboardExtension>(extension: Extension): Extension => extension;
 
 const STATIC_PATH = /^\/ext(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
-const COMPONENT = /\.[jt]sx$/;
+const COMPONENT = /\.(?:[jt]sx|m?js)$/;
 const SCOPE = /^[a-z][a-z0-9_-]*:[a-z][a-z0-9_]*$/;
 const under = (key: string, path: string) => path === `/ext/${key}` || path.startsWith(`/ext/${key}/`);
 
@@ -69,7 +69,7 @@ export function checkDashboard(extension: DashboardExtension, platformScopes?: r
     else if (!STATIC_PATH.test(page.path)) refusals.push(`${where}: its path must be static, lowercase letters, digits and hyphens between slashes`);
     if (paths.has(page.path)) refusals.push(`${where}: another page has this path`);
     paths.add(page.path);
-    if (typeof page.component !== "string" || !COMPONENT.test(page.component)) refusals.push(`${where}: its component must be a .tsx or .jsx file`);
+    if (typeof page.component !== "string" || !COMPONENT.test(page.component)) refusals.push(`${where}: its component must be a .tsx, .jsx, .js or .mjs file`);
     if (!(EXTENSION_FRAMES as readonly unknown[]).includes(page.frame)) refusals.push(`${where}: its frame must be ${EXTENSION_FRAMES.join(" or ")}`);
     if (!allowed(page.permission)) refusals.push(`${where}: "${page.permission}" is neither the platform's nor one this extension declares`);
   }

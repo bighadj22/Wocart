@@ -76,12 +76,16 @@ describe("checkDashboardExtensions", () => {
     },
   );
 
+  it.each([["/x/Page.tsx"], ["/x/Page.jsx"], ["/x/dist/Page.js"], ["/x/dist/Page.mjs"]])("accepts a screen at %s, source or compiled", (component) => {
+    expect(checkDashboardExtensions(withPage({ component }))).toEqual([]);
+  });
+
   it("refuses two pages on one path", () => {
     expect(checkDashboardExtensions([{ ...reports, pages: [page, { ...page, frame: "full" }] }])).toEqual(['Extension "sales-reports", page /ext/sales-reports: another page has this path']);
   });
 
-  it.each([["/x/Page.astro"], ["/x/Page.ts"], ["/x/page.tsx.map"]])("refuses a component at %s, not a .tsx or .jsx file", (component) => {
-    expect(checkDashboardExtensions(withPage({ component }))).toEqual(['Extension "sales-reports", page /ext/sales-reports: its component must be a .tsx or .jsx file']);
+  it.each([["/x/Page.astro"], ["/x/Page.ts"], ["/x/page.tsx.map"], ["/x/Page.cjs"], ["/x/Page.js.map"], ["/x/Page.mjsx"]])("refuses a component at %s, not a screen module", (component) => {
+    expect(checkDashboardExtensions(withPage({ component }))).toEqual(['Extension "sales-reports", page /ext/sales-reports: its component must be a .tsx, .jsx, .js or .mjs file']);
   });
 
   it("refuses a frame it does not know", () => {
@@ -265,7 +269,7 @@ describe("the build", () => {
 
   it("fails with every refusal, and makes nothing", async () => {
     const { injectRoute, run, codegen } = setup(withPage({ path: "/orders", component: "/x/Page.astro" }));
-    await expect(run()).rejects.toThrow(/extensions were refused:\n- .*page \/orders: it must be.*\n- .*its component must be a \.tsx or \.jsx file/);
+    await expect(run()).rejects.toThrow(/extensions were refused:\n- .*page \/orders: it must be.*\n- .*its component must be a \.tsx, \.jsx, \.js or \.mjs file/);
     expect(injectRoute).not.toHaveBeenCalled();
     expect(readdirSync(codegen)).toEqual([]);
   });

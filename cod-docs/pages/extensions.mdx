@@ -252,8 +252,9 @@ the links and permissions as data, never the file.
 
 - A page's `path` is `/ext/<key>` or a static path under it; pages are
   prerendered, so details go in the query string.
-- `component` is the absolute path of a `.tsx` or `.jsx` file whose default
-  export is a React component that takes no props.
+- `component` is the absolute path of a file whose default export is a
+  React component that takes no props: `.tsx` or `.jsx` source, or `.js` or
+  `.mjs` compiled, so an extension can ship built code.
 - `frame` is `dashboard` (inside the sidebar and top bar) or `full` (the whole
   screen).
 - A member without the page's `permission` sees the dashboard's "no access"

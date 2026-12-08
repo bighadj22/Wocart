@@ -15,7 +15,7 @@ export type ExtensionFrame = (typeof EXTENSION_FRAMES)[number];
 export interface ExtensionPage {
     /** `/ext/<key>`, or a static path under it: pages are prerendered, so details go in the query string. */
     readonly path: string;
-    /** The absolute path of a `.tsx` or `.jsx` module whose default export is a React component that takes no props. */
+    /** The absolute path of a module whose default export is a React component that takes no props: `.tsx` or `.jsx` source, or `.js`/`.mjs` compiled. */
     readonly component: string;
     readonly frame: ExtensionFrame;
     /** Members without it see the dashboard's "no access" message, and the screen never mounts. */
