@@ -1,0 +1,24 @@
+{
+  "name": "wocart-extension-notes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An example Wocart extension: notes kept in its own storage, three routes and a dashboard page.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./server": "./src/server.ts",
+    "./dashboard": "./src/dashboard.ts"
+  },
+  "dependencies": {
+    "@wocart/extension": "^0.1.0"
+  },
+  "peerDependencies": {
+    "lucide-react": ">=1.0.0",
+    "react": ">=19"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "typescript": "6.0.3"
+  }
+}
