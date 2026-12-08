@@ -13,6 +13,7 @@ import { hasPermission } from "../../../cod-shared/rbac/utils";
 import { grantedScopes, hostAllowed, secretBinding } from "../../../cod-shared/extensions/access";
 import type { ExtensionPassport } from "../../../cod-shared/extensions/passport";
 import { extensionStorage, type ExtensionStorage } from "../../../cod-shared/extensions/storage";
+import { extensionData, type ExtensionData } from "./data";
 
 export type ExtensionAccessCode = "SECRET_UNDECLARED" | "SECRET_MISSING" | "HOST_UNDECLARED" | "NOT_HTTPS" | "TOO_MANY_REDIRECTS";
 
@@ -54,6 +55,8 @@ export interface ExtensionContext {
   readonly scopes: readonly string[];
   readonly urls: { readonly dashboard: string; readonly api: string };
   readonly storage?: ExtensionStorage;
+  /** The store's data its scopes open, each area only with its scope. */
+  readonly data?: ExtensionData;
   /** A secret it declared; throws when it is not set, naming where to set it. */
   readonly secret?: (name: string) => string;
   /** `fetch` to the hosts it declared, over https; every redirect is checked again. */
@@ -151,6 +154,7 @@ export async function extensionContext({ passport, env, member, fetch: send = fe
   if (!store) throw new Error(`Extension "${passport.key}": this store has no store row; run its setup first`);
   const granted = grantedScopes(passport.scopes ?? []);
   const scopes = new Set(member ? [...granted].filter((scope) => hasPermission([...member.scopes], scope)) : granted);
+  const data = extensionData(getDb(env.DB), scopes);
   const context: ExtensionContext = {
     extension: Object.freeze({ key: passport.key, version: passport.version }),
     store: Object.freeze({ id: store.id, name: store.name, domain: store.domain ?? null, media: mediaDelivery(env.MEDIA_DELIVERY, env.MEDIA_ORIGIN) }),
@@ -159,6 +163,7 @@ export async function extensionContext({ passport, env, member, fetch: send = fe
       : null,
     scopes: Object.freeze([...scopes]),
     urls: Object.freeze({ dashboard: env.BETTER_AUTH_URL, api: env.WORKER_SELF_URL }),
+    ...(Object.keys(data).length > 0 ? { data } : {}),
     ...(passport.storage ? { storage: extensionStorage(env.DB, passport.key, passport.storage) } : {}),
     ...(passport.secrets && Object.keys(passport.secrets).length > 0 ? { secret: secretReader(passport, env) } : {}),
     ...(passport.hosts && passport.hosts.length > 0 ? { fetch: guardedFetch([...passport.hosts], passport.key, send) } : {}),

@@ -70,7 +70,7 @@ describe("an extension's ctx", () => {
     for (const part of ["storage", "secret", "fetch", "db"]) expect(part in bare).toBe(false);
     expect(bare.scopes).toEqual([]);
     const full = await contextOf(FULL);
-    expect(Object.keys(full).sort()).toEqual(["db", "extension", "fetch", "member", "scopes", "secret", "storage", "store", "urls"]);
+    expect(Object.keys(full).sort()).toEqual(["data", "db", "extension", "fetch", "member", "scopes", "secret", "storage", "store", "urls"]);
     expect(full.db).toBe(d1.raw);
   });
 
