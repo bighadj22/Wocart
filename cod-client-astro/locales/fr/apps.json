@@ -13,7 +13,22 @@
     "subtitle": "Du code avec lequel cette boutique a été construite. Il ne change que lorsque la boutique est reconstruite.",
     "version": "Version {version}, par {publisher}",
     "permissions": "Permissions ajoutées",
-    "load_error": "Ce qui est intégré à cette boutique n'a pas pu être chargé."
+    "load_error": "Ce qui est intégré à cette boutique n'a pas pu être chargé.",
+    "store_data": "Données de la boutique qu'elle lit et modifie",
+    "personal_data": "données personnelles",
+    "personal_data_note": "Elle peut voir des données personnelles : noms, numéros de téléphone, adresses ou e-mails.",
+    "hosts": "Services externes qu'elle appelle",
+    "secrets": "Secrets dont elle a besoin",
+    "secret_set": "Défini",
+    "secret_missing": "Non défini",
+    "secret_where": "À définir sous",
+    "storage": "Ses propres données",
+    "store_db": "Toute la base de données de la boutique",
+    "store_db_note": "Elle peut lire et modifier tout ce que contient la boutique. Seules les extensions de confiance de Wocart y ont accès.",
+    "own_only": "Elle n'accède à rien d'autre que ses propres données.",
+    "details": "Détails techniques",
+    "routes": "Routes de l'API",
+    "tools": "Outils IA"
   },
   "categories": {
     "marketing": "Marketing",

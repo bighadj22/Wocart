@@ -13,7 +13,22 @@
     "subtitle": "Code this store was built with. It changes only when the store is rebuilt.",
     "version": "Version {version}, by {publisher}",
     "permissions": "Permissions it adds",
-    "load_error": "What is built into this store could not be loaded."
+    "load_error": "What is built into this store could not be loaded.",
+    "store_data": "Store data it reads and changes",
+    "personal_data": "personal data",
+    "personal_data_note": "It can see personal data: names, phone numbers, addresses or emails.",
+    "hosts": "Outside services it calls",
+    "secrets": "Secrets it needs",
+    "secret_set": "Set",
+    "secret_missing": "Not set",
+    "secret_where": "Set it as",
+    "storage": "Its own data",
+    "store_db": "The whole store database",
+    "store_db_note": "It can read and change everything in the store. Only extensions Wocart trusts are given this.",
+    "own_only": "It reaches nothing beyond its own data.",
+    "details": "Technical details",
+    "routes": "API routes",
+    "tools": "AI tools"
   },
   "categories": {
     "marketing": "Marketing",

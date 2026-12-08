@@ -17,6 +17,7 @@ const server = vi.hoisted(() => ({
   apps: [] as Array<{ key: string; category: string; status: string }>,
   turnstile: null as null | Record<string, unknown>,
   consumers: [] as unknown[],
+  extensions: [] as unknown[],
   calls: [] as Array<{ method: string; path: string }>,
 }));
 vi.mock("@/lib/api", () => ({
@@ -25,6 +26,7 @@ vi.mock("@/lib/api", () => ({
     const method = init.method ?? "GET";
     server.calls.push({ method, path });
     if (method === "GET" && path === "/api/apps") return { success: true, data: server.apps };
+    if (method === "GET" && path === "/api/extensions") return { success: true, data: server.extensions };
     if (method === "GET" && path === "/api/apps/turnstile") return { success: true, data: server.turnstile };
     if (method === "DELETE" && path === "/api/apps/turnstile") {
       server.turnstile = null;
@@ -63,6 +65,7 @@ beforeEach(() => {
   server.apps = ALL_APPS.map((app) => ({ ...app }));
   server.turnstile = { ...TURNSTILE };
   server.consumers = [];
+  server.extensions = [];
   server.calls = [];
   notifications.success.mockClear();
   host = document.createElement("div");
@@ -111,6 +114,62 @@ describe("the Apps page", () => {
     await open(<AppsPageApp />, identity("staff", ["turnstile:read"]));
     expect(Array.from(host.querySelectorAll("a[data-app]")).map((card) => card.getAttribute("data-app"))).toEqual(["turnstile"]);
     expect(Array.from(host.querySelectorAll("h2")).map((h) => h.textContent)).toEqual(["Checkout protection"]);
+  });
+
+  it("shows what each extension built into the store reaches: store data, personal data, hosts, secrets, its own data, the whole database", async () => {
+    const words = (en: string) => ({ ar: en, en, fr: en });
+    const base = { version: "1.0.0", publisher: "Acme", platform: ">=10.0.0 <11.0.0", about: words("About"), permissions: [], routes: [], tools: [] };
+    const none = { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false };
+    server.extensions = [
+      {
+        ...base,
+        key: "pinger",
+        name: "Pinger",
+        access: {
+          scopes: [
+            { scope: "orders:update", declared: true, personalData: false },
+            { scope: "orders:read", declared: false, personalData: true },
+            { scope: "products:read", declared: true, personalData: false },
+          ],
+          personalData: true,
+          hosts: ["api.partner.dz"],
+          secrets: [
+            { name: "TOKEN", label: words("Partner token"), binding: "EXT_PINGER__TOKEN", set: false },
+            { name: "REGION", label: words("Region"), binding: "EXT_PINGER__REGION", set: true },
+          ],
+          storage: [{ collection: "pings", indexes: [["at"]], unique: [] }],
+          storeDb: false,
+        },
+        routes: [{ method: "GET", path: "/api/ext/pinger", permission: "pinger:view" }],
+        tools: [{ name: "pinger_send", requires: ["pinger:view"], risk: "low" }],
+      },
+      { ...base, key: "quiet", name: "Quiet", access: none },
+      { ...base, key: "design", name: "Design", access: { ...none, storeDb: true } },
+    ];
+    await open(<AppsPageApp />, identity("admin", []));
+    const reach = (key: string) => host.querySelector(`[data-extension-reach="${key}"]`)!;
+
+    const pinger = reach("pinger");
+    expect(pinger.querySelector('[data-reach="personal-data"]')!.textContent).toBe("It can see personal data: names, phone numbers, addresses or emails.");
+    const scopes = Array.from(pinger.querySelectorAll("p")).find((title) => title.textContent === "Store data it reads and changes")!.nextElementSibling!;
+    expect(Array.from(scopes.children).map((badge) => badge.textContent)).toEqual(["Orders · Update", "Orders · Read (personal data)", "Products · Read"]);
+    expect(pinger.textContent).toContain("api.partner.dz");
+    expect(pinger.querySelector('[data-secret="TOKEN"]')!.textContent).toBe("Partner tokenNot setSet it as EXT_PINGER__TOKEN");
+    expect(pinger.querySelector('[data-secret="REGION"]')!.textContent).toBe("RegionSet");
+    expect(pinger.textContent).toContain("Its own data");
+    expect(pinger.textContent).toContain("pings");
+    expect(pinger.querySelector('[data-reach="store-db"]')).toBeNull();
+    expect(pinger.querySelector("details")!.textContent).toContain("GET /api/ext/pinger · pinger:view");
+    expect(pinger.querySelector("details")!.textContent).toContain("pinger_send · pinger:view");
+    expect(pinger.textContent).not.toContain("It reaches nothing beyond its own data.");
+
+    const quiet = reach("quiet");
+    expect(quiet.textContent).toBe("It reaches nothing beyond its own data.");
+
+    const design = reach("design");
+    expect(design.querySelector('[data-reach="store-db"]')!.textContent).toBe("The whole store databaseIt can read and change everything in the store. Only extensions Wocart trusts are given this.");
+    expect(design.querySelector('[data-reach="personal-data"]')).toBeNull();
+    expect(design.textContent).not.toContain("It reaches nothing beyond its own data.");
   });
 
   it("stays shut, asking nothing of the server, for a member who may see no App", async () => {

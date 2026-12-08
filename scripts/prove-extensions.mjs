@@ -1,0 +1,269 @@
+/**
+ * Proves `npm run extensions` on a store's real files, in one temporary
+ * folder: the contract and the notes example packed as npm would publish
+ * them, added to an extensions folder, built into the store's server
+ * (Wrangler) and dashboard (Astro) from the lists it writes, then every
+ * refusal: a package that is no extension, one whose code reaches the
+ * store's, a passport the platform refuses, a server config pointing
+ * elsewhere, and a missing alias. Each refused add must leave the folder as
+ * it was. Fails on the first step that does not hold.
+ *
+ *   node scripts/prove-extensions.mjs [--keep] [--no-builds]
+ */
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = fileURLToPath(new URL("..", import.meta.url));
+const CONTRACT = join(REPO, "wocart-extension");
+const SERVER = join(REPO, "cod-server");
+const DASHBOARD = join(REPO, "cod-client-astro");
+const CLI = join(REPO, "scripts", "extensions.mjs");
+const temp = mkdtempSync(join(tmpdir(), "wocart-extensions-proof-"));
+const keep = process.argv.includes("--keep");
+const builds = !process.argv.includes("--no-builds");
+
+const FOLDER = join(temp, "extensions");
+const CONFIG = join(temp, "wrangler.toml");
+const DEV_VARS = join(temp, ".dev.vars");
+const env = { ...process.env, WOCART_EXTENSIONS_DIR: FOLDER, WOCART_SERVER_CONFIG: CONFIG, WOCART_DEV_VARS: DEV_VARS };
+
+const step = (name) => console.log(`\n▸ ${name}`);
+const run = (command, args, options = {}) => execFileSync(command, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", ...options });
+function fail(message) {
+  console.error(`\n✗ ${message}`);
+  if (!keep) rmSync(temp, { recursive: true, force: true });
+  process.exit(1);
+}
+const files = (folder) => readdirSync(folder, { recursive: true }).map((name) => join(folder, String(name))).filter((file) => statSync(file).isFile());
+const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : null);
+
+function cli(...args) {
+  try {
+    return { ok: true, out: run("node", [CLI, ...args], { env }) };
+  } catch (error) {
+    return { ok: false, out: `${error.stdout ?? ""}${error.stderr ?? ""}` };
+  }
+}
+function expectOk(result, what) {
+  if (!result.ok) fail(`${what} failed:\n${result.out}`);
+  return result.out;
+}
+function expectRefused(result, what, ...phrases) {
+  if (result.ok) fail(`${what} was accepted:\n${result.out}`);
+  for (const phrase of phrases) if (!result.out.includes(phrase)) fail(`${what} was refused without saying "${phrase}":\n${result.out}`);
+  console.log(`  refused: ${result.out.trim().split("\n").find((line) => phrase(line, phrases)) ?? result.out.trim().split("\n")[0]}`);
+}
+const phrase = (line, phrases) => phrases.some((text) => line.includes(text));
+
+const state = () => ({ manifest: read(join(FOLDER, "package.json")), lock: read(join(FOLDER, "package-lock.json")), server: read(join(FOLDER, "server.ts")), dashboard: read(join(FOLDER, "dashboard.ts")), config: read(CONFIG) });
+function expectUnchanged(before, what) {
+  const after = state();
+  for (const key of Object.keys(before)) if (before[key] !== after[key]) fail(`${what} changed ${key}`);
+}
+
+function writeConfig(extra = "") {
+  writeFileSync(
+    CONFIG,
+    readFileSync(join(SERVER, "wrangler.toml.example"), "utf8")
+      .replace(/^main = "src\/index\.ts"$/m, `main = ${JSON.stringify(join(SERVER, "src", "index.ts"))}`)
+      .replace(/^(\s*)migrations_dir = "src\/db\/migrations"$/m, `$1migrations_dir = ${JSON.stringify(join(SERVER, "src", "db", "migrations"))}`) + extra,
+  );
+}
+
+/** A small extension package, written as JavaScript and packed, depending on the packed contract. */
+function packExtension(name, manifestExtra, sources) {
+  const folder = join(temp, "packages", name);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "package.json"), JSON.stringify({ name, version: "1.0.0", type: "module", dependencies: { "@wocart/extension": `file:${contractTarball}` }, ...manifestExtra }, null, 2));
+  for (const [path, text] of Object.entries(sources)) {
+    mkdirSync(join(folder, path, ".."), { recursive: true });
+    writeFileSync(join(folder, path), text);
+  }
+  const [packed] = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", temp], { cwd: folder }));
+  return join(temp, packed.filename);
+}
+const passport = (key, extra = "") => `defineExtension({ key: "${key}", name: "${key}", version: "1.0.0", publisher: "Proof", platform: ">=10.3.0 <11.0.0", about: { ar: "تجربة", en: "Proof", fr: "Preuve" }, permissions: {}${extra} })`;
+
+let contractTarball;
+try {
+  step("pack @wocart/extension and the notes example");
+  const [contract] = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", temp], { cwd: CONTRACT }));
+  contractTarball = join(temp, contract.filename);
+  const notesFolder = join(temp, "notes");
+  cpSync(join(CONTRACT, "examples", "notes"), notesFolder, { recursive: true, filter: (source) => !source.includes("node_modules") });
+  const notesManifest = JSON.parse(readFileSync(join(notesFolder, "package.json"), "utf8"));
+  notesManifest.dependencies["@wocart/extension"] = `file:${contractTarball}`;
+  writeFileSync(join(notesFolder, "package.json"), JSON.stringify(notesManifest, null, 2));
+  const [notesPacked] = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", temp], { cwd: notesFolder }));
+  const notesTarball = join(temp, notesPacked.filename);
+  console.log(`  ${contract.filename}, ${notesPacked.filename}`);
+
+  step("with no folder, check and list say so and change nothing");
+  writeConfig();
+  const config = read(CONFIG);
+  if (!expectOk(cli("check"), "check with no folder").includes("No extensions are installed.")) fail("check with no folder did not say so");
+  if (!expectOk(cli("list"), "list with no folder").includes("No extensions are installed.")) fail("list with no folder did not say so");
+  if (existsSync(FOLDER)) fail("check created the extensions folder");
+  expectRefused(cli("remove", "notes"), "remove with nothing installed", "no extension is installed");
+  if (read(CONFIG) !== config) fail("check changed the server config");
+
+  step("add notes: installed, both lists written, the alias added to the server config");
+  const added = expectOk(cli("add", notesTarball), "add notes");
+  if (!added.includes("Added wocart-extension-notes.")) fail(`add did not say what it added:\n${added}`);
+  if (!added.includes("The store accepts its extensions.")) fail(`add did not report the check:\n${added}`);
+  for (const [list, line] of [["server.ts", 'import extension0 from "wocart-extension-notes/server";'], ["dashboard.ts", 'import extension0 from "wocart-extension-notes/dashboard";']]) {
+    const text = read(join(FOLDER, list));
+    if (!text?.includes(line) || !text.includes("export default [extension0];")) fail(`${list} is not the list of notes:\n${text}`);
+  }
+  if (!read(CONFIG).endsWith('\n[alias]\n"#extensions" = "./extensions/server.ts"\n')) fail(`the alias was not added:\n${read(CONFIG).slice(-200)}`);
+  if (existsSync(join(FOLDER, ".check"))) fail("the check left its bundle behind");
+
+  step("add notes again: nothing changes");
+  const before = state();
+  if (!expectOk(cli("add", notesTarball), "add notes again").includes("was already installed")) fail("a second add did not say notes was already installed");
+  expectUnchanged(before, "a second add");
+
+  step("list and check");
+  if (!expectOk(cli("list"), "list").includes("wocart-extension-notes 0.1.0")) fail("list does not name notes");
+  const checked = expectOk(cli("check"), "check");
+  if (!checked.includes("notes 0.1.0 (server + dashboard)")) fail(`check does not show notes on both sides:\n${checked}`);
+
+  if (builds) {
+    step("build the store's server from the folder's list (wrangler deploy --dry-run)");
+    const serverOut = join(temp, "server-out");
+    try {
+      run("npx", ["wrangler", "deploy", "--dry-run", "--outdir", serverOut, "--config", CONFIG], { cwd: SERVER });
+    } catch (error) {
+      fail(`the server did not build with the folder's extensions:\n${error.stdout}${error.stderr}`);
+    }
+    const bundle = files(serverOut).filter((file) => file.endsWith(".js")).map((file) => readFileSync(file, "utf8")).join("\n");
+    for (const marker of ["NOTE_CHANGED", "Someone changed this note since you read it"]) if (!bundle.includes(marker)) fail(`the server bundle lacks notes' "${marker}"`);
+    console.log("  notes is in the server bundle");
+
+    for (const target of ["cloudflare", "vercel"]) {
+      step(`build the store's dashboard from the folder's list (astro build, ${target})`);
+      const out = join(temp, `dashboard-${target}`);
+      const vercelOutput = join(DASHBOARD, ".vercel", "output");
+      const setAside = join(temp, "vercel-output-before");
+      if (target === "vercel" && existsSync(vercelOutput)) renameSync(vercelOutput, setAside);
+      let built;
+      let buildError;
+      try {
+        run("npx", ["astro", "build", "--outDir", out], { cwd: DASHBOARD, env: { ...process.env, DEPLOY_TARGET: target, WOCART_EXTENSIONS: join(FOLDER, "dashboard.ts"), PUBLIC_API_URL: "https://api.example.test" } });
+        const all = [...files(out), ...(target === "vercel" && existsSync(vercelOutput) ? files(vercelOutput) : [])];
+        built = { page: all.some((file) => /[/\\]ext[/\\]notes[/\\]index\.html$/.test(file)), scripts: all.filter((file) => file.endsWith(".js")).map((file) => readFileSync(file, "utf8")).join("\n") };
+      } catch (error) {
+        buildError = error;
+      } finally {
+        if (target === "vercel") {
+          rmSync(vercelOutput, { recursive: true, force: true });
+          if (existsSync(setAside)) renameSync(setAside, vercelOutput);
+        }
+      }
+      if (buildError) fail(`the dashboard did not build for ${target} with the folder's extensions:\n${buildError.stdout}${buildError.stderr}`);
+      if (!built.page) fail(`the ${target} dashboard has no /ext/notes page`);
+      for (const marker of ["data-extension-notes", "Aucune note pour l'instant"]) if (!built.scripts.includes(marker)) fail(`the ${target} dashboard's scripts lack notes' "${marker}"`);
+      console.log(`  /ext/notes is built for ${target}`);
+    }
+  }
+
+  step("refuse a package that is not an extension, and leave the folder as it was");
+  const plain = packExtension("plain-package", { exports: { ".": "./index.js" } }, { "index.js": "export const plain = 1;\n" });
+  let unchanged = state();
+  expectRefused(cli("add", plain), "adding a plain package", "plain-package: not a Wocart extension", "nothing was added");
+  expectUnchanged(unchanged, "a refused plain package");
+
+  step("check refuses a package put in the folder by hand that is not an extension");
+  run("npm", ["install", "--no-audit", "--no-fund", plain], { cwd: FOLDER });
+  expectRefused(cli("check"), "check with a plain package in the folder", "plain-package: it is not a Wocart extension");
+  run("npm", ["uninstall", "--no-audit", "--no-fund", "plain-package"], { cwd: FOLDER });
+
+  step("refuse an extension whose code reaches the store's own, and roll it back");
+  const reacher = packExtension(
+    "reacher",
+    { exports: { "./server": "./server.js" } },
+    { "server.js": `import { defineExtension, defineServerExtension } from "@wocart/extension";\nimport { ALL_SCOPES } from ${JSON.stringify(join(REPO, "cod-shared", "rbac", "scopes.ts"))};\nexport default defineServerExtension({ passport: ${passport("reacher")}, routes: [] });\nexport { ALL_SCOPES };\n` },
+  );
+  unchanged = state();
+  expectRefused(cli("add", reacher), "an extension reaching the store's code", "reacher: server.js imports", "it is outside the extension's own files", "reacher was not added");
+  expectUnchanged(unchanged, "a refused reacher");
+
+  step("refuse an extension that cannot be loaded, and roll it back");
+  const broken = packExtension("broken", { exports: { "./server": "./server.js" } }, { "server.js": "export default (;\n" });
+  unchanged = state();
+  expectRefused(cli("add", broken), "an extension that cannot be loaded", "the extensions could not be loaded", "broken was not added");
+  expectUnchanged(unchanged, "a refused broken extension");
+
+  step("refuse an extension whose dashboard screen reaches Node, and roll it back");
+  const peeker = packExtension(
+    "peeker",
+    { exports: { "./dashboard": "./dashboard.js" }, peerDependencies: { react: ">=19" } },
+    {
+      "dashboard.js": `import { fileURLToPath } from "node:url";\nimport { defineExtension } from "@wocart/extension";\nimport { defineDashboardExtension } from "@wocart/extension/dashboard";\nexport default defineDashboardExtension({ passport: ${passport("peeker").replace("permissions: {}", 'permissions: { view: { ar: "رؤية", en: "View", fr: "Voir" } }')}, pages: [{ path: "/ext/peeker", component: fileURLToPath(new URL("./Screen.jsx", import.meta.url)), frame: "dashboard", permission: "peeker:view" }] });\n`,
+      "Screen.jsx": 'import { readFileSync } from "node:fs";\nexport default function Screen() {\n  return <pre>{String(readFileSync)}</pre>;\n}\n',
+    },
+  );
+  unchanged = state();
+  expectRefused(cli("add", peeker), "a screen that imports Node", 'peeker: Screen.jsx imports "node:fs"', "peeker was not added");
+  expectUnchanged(unchanged, "a refused peeker");
+
+  step("refuse a passport the platform refuses (the key notes already has), and roll it back");
+  const twin = packExtension("twin-notes", { exports: { "./server": "./server.js" } }, { "server.js": `import { defineExtension, defineServerExtension } from "@wocart/extension";\nexport default defineServerExtension({ passport: ${passport("notes")}, routes: [] });\n` });
+  unchanged = state();
+  expectRefused(cli("add", twin), "a second extension keyed notes", "notes", "twin-notes was not added");
+  expectUnchanged(unchanged, "a refused twin");
+
+  step("refuse an extension that bundles its own React, and roll it back");
+  const ownReact = packExtension("own-react", { exports: { "./server": "./server.js" }, dependencies: { "@wocart/extension": `file:${contractTarball}`, react: "19.2.0" } }, { "server.js": `import { defineExtension, defineServerExtension } from "@wocart/extension";\nexport default defineServerExtension({ passport: ${passport("own-react")}, routes: [] });\n` });
+  unchanged = state();
+  expectRefused(cli("add", ownReact), "an extension with React as a dependency", "own-react: has react as a dependency; it must be a peer dependency");
+  expectUnchanged(unchanged, "a refused own-react");
+
+  step("add an extension with secrets: accepted, with a note naming each unset secret (never a value)");
+  const pinger = packExtension(
+    "pinger",
+    { exports: { "./server": "./server.js" } },
+    { "server.js": `import { defineExtension, defineServerExtension } from "@wocart/extension";\nexport default defineServerExtension({ passport: ${passport("pinger", ', hosts: ["api.example.com"], secrets: { API_KEY: { ar: "المفتاح", en: "The key", fr: "La clé" }, REGION: { ar: "المنطقة", en: "The region", fr: "La région" } }')}, routes: [] });\n` },
+  );
+  writeFileSync(DEV_VARS, "EXT_PINGER__REGION=proof-value-not-printed\n");
+  const withSecrets = expectOk(cli("add", pinger), "add pinger");
+  if (!withSecrets.includes("pinger: not set in") || !withSecrets.includes("EXT_PINGER__API_KEY") || withSecrets.includes("EXT_PINGER__REGION") || withSecrets.includes("proof-value-not-printed")) fail(`the secrets note is wrong:\n${withSecrets}`);
+  if (!read(join(FOLDER, "server.ts")).includes('import extension0 from "pinger/server";\nimport extension1 from "wocart-extension-notes/server";') || read(join(FOLDER, "dashboard.ts")).includes("pinger")) fail("pinger is not on the server's list alone");
+  console.log("  note: EXT_PINGER__API_KEY is not set; EXT_PINGER__REGION is, and no value is printed");
+
+  step("check refuses a server config that points #extensions elsewhere, and add refuses to touch it");
+  const good = read(CONFIG);
+  writeFileSync(CONFIG, good.replace('"#extensions" = "./extensions/server.ts"', '"#extensions" = "./somewhere-else.ts"'));
+  expectRefused(cli("check"), "check with a foreign alias", 'does not point "#extensions" at');
+  const quiet = packExtension("quiet", { exports: { "./server": "./server.js" } }, { "server.js": `import { defineExtension, defineServerExtension } from "@wocart/extension";\nexport default defineServerExtension({ passport: ${passport("quiet")}, routes: [] });\n` });
+  unchanged = state();
+  expectRefused(cli("add", quiet), "add with a foreign alias", 'points "#extensions" at', "change it by hand", "quiet was not added");
+  expectUnchanged(unchanged, "an add under a foreign alias");
+
+  writeFileSync(CONFIG, good.replace('"#extensions" = "./extensions/server.ts"', '"#extensions" = "extensions/server.ts"'));
+  expectRefused(cli("check"), "check with an alias Wrangler reads as a package", 'does not point "#extensions" at');
+  writeFileSync(CONFIG, good);
+
+  step("check refuses a server config without the alias while a server extension is installed");
+  writeFileSync(CONFIG, good.replace('\n[alias]\n"#extensions" = "./extensions/server.ts"\n', "\n"));
+  expectRefused(cli("check"), "check without the alias", "the server would build without its extensions");
+  writeFileSync(CONFIG, good);
+
+  step("remove by key, then by package name: the lists follow, the data is said to stay");
+  const removed = expectOk(cli("remove", "notes"), "remove notes by key");
+  if (!removed.includes("Removed wocart-extension-notes.") || !removed.includes("Its data stays")) fail(`remove did not say what it did:\n${removed}`);
+  if (read(join(FOLDER, "server.ts")).includes("notes") || read(join(FOLDER, "dashboard.ts")).includes("notes")) fail("notes is still on a list");
+  expectRefused(cli("remove", "notes"), "removing notes twice", 'no installed extension is "notes"');
+  expectOk(cli("remove", "pinger"), "remove pinger by package name");
+  if (read(join(FOLDER, "server.ts")) !== "// Written by npm run extensions; edit the list with add and remove.\n\nexport default [];\n") fail(`the server list is not empty:\n${read(join(FOLDER, "server.ts"))}`);
+  if (!expectOk(cli("check"), "check with an empty folder").includes("The store accepts its extensions.")) fail("an empty folder is not accepted");
+
+  console.log("\n✓ npm run extensions adds, checks, refuses, rolls back and removes, and the store builds from its lists");
+} catch (error) {
+  fail(error instanceof Error ? (error.stack ?? error.message) : String(error));
+}
+if (keep) console.log(`kept ${temp}`);
+else rmSync(temp, { recursive: true, force: true });

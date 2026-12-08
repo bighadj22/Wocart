@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { defineConfig, envField, passthroughImageService } from "astro/config";
@@ -51,7 +52,8 @@ const devConfig = process.env.WOCART_DASHBOARD_CONFIG;
 if (!["cloudflare", "vercel"].includes(deployTarget)) {
   throw new Error(`DEPLOY_TARGET must be "cloudflare" or "vercel", not "${deployTarget}".`);
 }
-const extensionsModule = resolve(process.env.WOCART_EXTENSIONS ?? fileURLToPath(new URL("./src/extensions/none.ts", import.meta.url)));
+const storeExtensions = fileURLToPath(new URL("../extensions/dashboard.ts", import.meta.url));
+const extensionsModule = resolve(process.env.WOCART_EXTENSIONS ?? (existsSync(storeExtensions) ? storeExtensions : fileURLToPath(new URL("./src/extensions/none.ts", import.meta.url))));
 const { default: extensions } = await import(/* @vite-ignore */ pathToFileURL(extensionsModule).href);
 
 const adapter =

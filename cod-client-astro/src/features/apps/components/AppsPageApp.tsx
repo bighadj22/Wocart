@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight, LayoutGrid, Package } from "lucide-react";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
 import { Alert, Badge, NewBadge, PageHeader } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
 import { listApps, listBuiltInExtensions } from "@/features/apps/api";
-import { appsByCategory, mayReadAnApp } from "@/features/apps/model";
+import { appsByCategory, mayReadAnApp, storeDataLabel } from "@/features/apps/model";
 import { AppStatusBadge, AppTile } from "@/features/apps/components/AppMarks";
 import type { AppSummary, BuiltInExtension } from "@/features/apps/types";
 
@@ -81,6 +81,119 @@ function AppsList() {
   );
 }
 
+function ReachGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mt-3">
+      <p className="text-[11px] font-semibold text-muted-foreground">{title}</p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">{children}</div>
+    </div>
+  );
+}
+
+/** Everything an extension reaches beyond its own code, as its passport declares it and the store enforces it; personal data and the whole database said plainly. */
+function ExtensionReach({ extension }: { extension: BuiltInExtension }) {
+  const t = useT("apps");
+  const team = useT("team");
+  const locale = useLocale();
+  const { access, routes, tools } = extension;
+  const reachesOutside = access.scopes.length > 0 || access.hosts.length > 0 || access.secrets.length > 0 || access.storeDb;
+  return (
+    <div data-extension-reach={extension.key}>
+      {access.storeDb && (
+        <Alert tone="critical" className="mt-3 text-xs">
+          <span data-reach="store-db">
+            <span className="block font-semibold">{t("built_in.store_db")}</span>
+            <span className="block">{t("built_in.store_db_note")}</span>
+          </span>
+        </Alert>
+      )}
+      {access.personalData && (
+        <Alert tone="warning" className="mt-3 text-xs">
+          <span data-reach="personal-data">{t("built_in.personal_data_note")}</span>
+        </Alert>
+      )}
+      {access.scopes.length > 0 && (
+        <ReachGroup title={t("built_in.store_data")}>
+          {access.scopes.map(({ scope, personalData }) => (
+            <Badge key={scope} tone={personalData ? "warning" : "neutral"}>
+              {storeDataLabel(scope, team, t)}
+              {personalData && <span className="sr-only"> ({t("built_in.personal_data")})</span>}
+            </Badge>
+          ))}
+        </ReachGroup>
+      )}
+      {access.hosts.length > 0 && (
+        <ReachGroup title={t("built_in.hosts")}>
+          {access.hosts.map((host) => (
+            <code key={host} dir="ltr" className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground">
+              {host}
+            </code>
+          ))}
+        </ReachGroup>
+      )}
+      {access.secrets.length > 0 && (
+        <ReachGroup title={t("built_in.secrets")}>
+          {access.secrets.map((secret) => (
+            <span key={secret.name} className="flex flex-wrap items-center gap-1.5 text-xs text-foreground" data-secret={secret.name}>
+              {secret.label[locale]}
+              <Badge tone={secret.set ? "success" : "warning"} size="sm">
+                {secret.set ? t("built_in.secret_set") : t("built_in.secret_missing")}
+              </Badge>
+              {!secret.set && (
+                <span className="text-[11px] text-muted-foreground">
+                  {t("built_in.secret_where")}{" "}
+                  <code dir="ltr" className="font-mono">
+                    {secret.binding}
+                  </code>
+                </span>
+              )}
+            </span>
+          ))}
+        </ReachGroup>
+      )}
+      {access.storage.length > 0 && (
+        <ReachGroup title={t("built_in.storage")}>
+          {access.storage.map(({ collection }) => (
+            <code key={collection} dir="ltr" className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground">
+              {collection}
+            </code>
+          ))}
+        </ReachGroup>
+      )}
+      {!reachesOutside && <span className="mt-3 block text-xs text-muted-foreground">{t("built_in.own_only")}</span>}
+      {(routes.length > 0 || tools.length > 0) && (
+        <details className="mt-3 text-xs">
+          <summary className="cursor-pointer font-semibold text-muted-foreground">{t("built_in.details")}</summary>
+          {routes.length > 0 && (
+            <span className="mt-2 block">
+              <span className="block text-[11px] font-semibold text-muted-foreground">{t("built_in.routes")}</span>
+              <ul dir="ltr" className="mt-1 space-y-0.5 font-mono text-[11px] text-foreground">
+                {routes.map((route) => (
+                  <li key={`${route.method} ${route.path}`}>
+                    {route.method} {route.path} <span className="text-muted-foreground">· {route.permission}</span>
+                  </li>
+                ))}
+              </ul>
+            </span>
+          )}
+          {tools.length > 0 && (
+            <span className="mt-2 block">
+              <span className="block text-[11px] font-semibold text-muted-foreground">{t("built_in.tools")}</span>
+              <ul dir="ltr" className="mt-1 space-y-0.5 font-mono text-[11px] text-foreground">
+                {tools.map((tool) => (
+                  <li key={tool.name}>
+                    {tool.name} <span className="text-muted-foreground">· {tool.requires.join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </span>
+          )}
+        </details>
+      )}
+    </div>
+  );
+}
+
 /** The code this store was built with, beyond the platform, so its owner always sees it. Nothing when there is none. */
 function BuiltIntoStore() {
   const t = useT("apps");
@@ -127,7 +240,7 @@ function BuiltIntoStore() {
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
               <Package size={18} aria-hidden="true" />
             </span>
-            <span className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-foreground">{extension.name}</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">{t("built_in.version", { version: extension.version, publisher: extension.publisher })}</span>
               <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{extension.about[locale]}</span>
@@ -143,7 +256,8 @@ function BuiltIntoStore() {
                   </span>
                 </span>
               )}
-            </span>
+              <ExtensionReach extension={extension} />
+            </div>
           </li>
         ))}
       </ul>

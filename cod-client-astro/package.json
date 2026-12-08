@@ -11,6 +11,7 @@
     "build": "astro build && node scripts/after-build.mjs",
     "preview": "astro preview",
     "check": "astro check",
+    "predeploy": "node ../scripts/extensions.mjs check",
     "deploy": "node scripts/deploy.mjs",
     "verify-shells": "node scripts/verify-shells.mjs",
     "seed:admin": "node scripts/seed-admin.mjs",

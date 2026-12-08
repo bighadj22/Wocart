@@ -106,6 +106,9 @@ describe("the Apps page", () => {
     platform: ">=10.0.0 <11.0.0",
     about: words("Reports on sales"),
     permissions: [{ permission: "sales-reports:view", label: words("See the reports") }],
+    access: { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false },
+    routes: [],
+    tools: [],
   };
   const section = () => host.querySelector('section[aria-labelledby="apps-built-in"]');
 

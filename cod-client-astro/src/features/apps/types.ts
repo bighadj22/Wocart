@@ -20,6 +20,17 @@ export interface BuiltInExtension {
   platform: string;
   about: Localized;
   permissions: Array<{ permission: string; label: Localized }>;
+  /** What it reaches beyond its own code: store data, outside hosts, secrets, its own collections, the whole database. */
+  access: {
+    scopes: Array<{ scope: string; declared: boolean; personalData: boolean }>;
+    personalData: boolean;
+    hosts: string[];
+    secrets: Array<{ name: string; label: Localized; binding: string; set: boolean }>;
+    storage: Array<{ collection: string; indexes: string[][]; unique: string[][] }>;
+    storeDb: boolean;
+  };
+  routes: Array<{ method: string; path: string; permission: string }>;
+  tools: Array<{ name: string; requires: string[]; risk: string }>;
 }
 
 /** What every App's page body is given by the App Page around it. */

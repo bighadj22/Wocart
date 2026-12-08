@@ -19,6 +19,12 @@ renaming would break existing stores; keep them.
 - `cod-astro/theme-00/` — the reference storefront theme. It installs
   `@wocart/storefront` and `@wocart/theme` from npm like any outside theme and
   has its own lockfile. Read `cod-astro/theme-00/AGENTS.md` before editing it.
+- `wocart-extension/` — `@wocart/extension`, the contract every extension
+  builds on (Apache-2.0, experimental 0.x), with its own lockfile. The
+  platform imports its source by relative path, as it imports `cod-shared`.
+  `examples/notes` is an extension built on the package alone.
+- `extensions/` — a store's own extensions, gitignored, with its own
+  lockfile; managed only by `npm run extensions`.
 - `cod-docs/` — the developer site (Zudoku), in English, French and Arabic, with
   its own lockfile. Read `cod-docs/README.md` before editing it.
 
@@ -40,6 +46,11 @@ cd cod-client-astro && npm run dev  # astro dev on :4321
 
 cd cod-astro/theme-00 && npm ci && npm test && npx astro check
 cd cod-docs && npm ci && npm run typecheck && npm run check:i18n
+
+cd wocart-extension && npm ci && npm run typecheck && npm test
+node wocart-extension/scripts/prove-notes.mjs   # notes built into the real server and dashboard
+npm run extensions -- add <package> | remove <key> | check | list
+node scripts/prove-extensions.mjs               # the command on real files, with real builds
 ```
 
 First local run: `cd cod-server && npm run db:setup:local`, then
@@ -128,6 +139,26 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   them; never add theme-writing endpoints or UI here. The one writer is
   `cod-server/scripts/theme-store.mjs document`, into a local theme store's
   test data only.
+
+## Extensions (experimental)
+
+- **The contract is written once**, in `wocart-extension/src`. `cod-shared`
+  and the apps re-export it and add only the platform's facts (its scopes,
+  the keys it keeps, its version); never copy a type or a check out of it.
+- **A change to the package's public surface is reviewed:** its test fails
+  until `npm run api:accept` (in `wocart-extension`) records the new
+  `api/*.d.ts`.
+- **An extension imports only** `@wocart/extension`, the dashboard's
+  `wocart:dashboard` and `wocart:dashboard/ui` (screens only), its own files
+  and the packages its package.json depends on. `scripts/extension-guard.mjs`
+  enforces it in the dashboard build and in `npm run extensions -- check`,
+  which both deploys run first. React, react-dom and lucide-react are peers:
+  one copy, the dashboard's.
+- **An extension reaches only what its passport declares** (scopes, hosts,
+  secrets, storage), with no team, sign-in or key scope ever; `GET
+  /api/extensions` and the Apps page show all of it. Secrets are
+  `EXT_<KEY>__<NAME>`; never print their values.
+- Removing an extension keeps its data.
 
 ## Domain rules
 

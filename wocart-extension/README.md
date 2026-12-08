@@ -56,4 +56,29 @@ code.
 A whole extension, its storage, routes and a dashboard page, is in the
 repository's `wocart-extension/examples/notes`.
 
+## Building an extension into a store
+
+An extension is an npm package whose package.json exports `./server` (a
+`defineServerExtension`), `./dashboard` (a `defineDashboardExtension`), or
+both. A store keeps its extensions in its `extensions/` folder, which only
+this command changes:
+
+```sh
+npm run extensions -- add <package, tarball or folder>
+npm run extensions -- check
+npm run extensions -- list
+npm run extensions -- remove <key or package>
+```
+
+`add` installs the package, runs the store's own checks on it, and leaves the
+folder as it was if any refuses it. `check` reports the platform version, the
+contract version, React and Lucide against the dashboard's, the build guard,
+and each declared secret that is not set (its name, never a value). The
+store's server and dashboard deploys run `check` first. A secret is set as
+`EXT_<KEY>__<NAME>`: `wrangler secret put` for the live store,
+`cod-server/.dev.vars` locally.
+
+Nothing changes in a live store until it is built and deployed again.
+Removing an extension keeps its data.
+
 Licensed under Apache-2.0.
