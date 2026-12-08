@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { Package } from "lucide-react";
 import { LOCALES } from "@/i18n/config";
 import { EXTENSION_LANGUAGES, defineExtension } from "../../../cod-shared/extensions/passport";
 import { EXTENSIONS } from "./index";
-import { extensionsIntegration } from "./integration";
+import { extensionsIntegration, type ScreenGuard } from "./integration";
 import { extensionSources, generateExtension } from "./pages";
 import { checkDashboardExtensions, type DashboardExtension, type ExtensionLink, type ExtensionPage } from "./slots";
 
@@ -114,29 +114,29 @@ describe("the build", () => {
   const outside = mkdtempSync(join(tmpdir(), "wocart-extensions-"));
   afterAll(() => rmSync(outside, { recursive: true, force: true }));
   let runs = 0;
-  const setup = (extensions: readonly DashboardExtension[], module = "/builds/extensions.ts") => {
+  const setup = (extensions: readonly DashboardExtension[], module = "/builds/extensions.ts", guard: ScreenGuard | null = async () => []) => {
     const injectRoute = vi.fn();
     const updateConfig = vi.fn();
     const codegen = join(outside, `codegen-${++runs}`);
     mkdirSync(codegen);
     const createCodegenDir = () => pathToFileURL(`${codegen}/`);
-    const hook = extensionsIntegration(extensions, module).hooks["astro:config:setup"]!;
-    const run = () => (hook as (options: unknown) => void)({ config: { root: dashboard }, createCodegenDir, injectRoute, updateConfig });
+    const hook = extensionsIntegration(extensions, module, guard ?? undefined).hooks["astro:config:setup"]!;
+    const run = () => (hook as (options: unknown) => Promise<void>)({ config: { root: dashboard }, createCodegenDir, injectRoute, updateConfig });
     return { injectRoute, updateConfig, run, codegen };
   };
   const runtime = join(root, "src", "extensions", "runtime");
 
-  it("lets screens name only what the dashboard makes public", () => {
+  it("lets screens name only what the dashboard makes public", async () => {
     const { updateConfig, run } = setup([reports]);
-    run();
+    await run();
     const { alias } = updateConfig.mock.calls[0]![0].vite.resolve;
     for (const name of ["wocart:dashboard/runtime", "wocart:dashboard/ui/button", "wocart:dashboard/index", "wocart:dashboardx", "#extensions/x", "x/wocart:dashboard", "x/wocart:dashboard/ui", "wocart:dashboard/uix"]) expect(resolved(alias, name)).toBeNull();
   });
 
-  it("adds no page and writes nothing with no extension, and reads the open-source list", () => {
+  it("adds no page and writes nothing with no extension, and reads the open-source list", async () => {
     const { injectRoute, updateConfig, run, codegen } = setup([], "/repo/cod-client-astro/src/extensions/none.ts");
     writeFileSync(join(codegen, "kept"), "");
-    run();
+    await run();
     expect(injectRoute).not.toHaveBeenCalled();
     const { resolve } = updateConfig.mock.calls[0]![0].vite;
     expect(Object.keys(resolve)).toEqual(["alias"]);
@@ -148,10 +148,10 @@ describe("the build", () => {
     expect(readdirSync(codegen)).toEqual(["kept"]);
   });
 
-  it("makes a page around each screen, prerendered like every dashboard page, from a fresh folder", () => {
+  it("makes a page around each screen, prerendered like every dashboard page, from a fresh folder", async () => {
     const { injectRoute, updateConfig, run, codegen } = setup([reports], "/builds/extensions.ts");
     writeFileSync(join(codegen, "stale.astro"), "");
-    run();
+    await run();
     const folder = join(codegen, "sales-reports");
     expect(injectRoute.mock.calls.map(([route]) => route)).toEqual([
       { pattern: "/ext/sales-reports", entrypoint: join(folder, "page-0.astro"), prerender: true },
@@ -169,26 +169,26 @@ describe("the build", () => {
     expect(resolved(resolve.alias, "#extensions.css")).toBe(join(codegen, "extensions.css"));
   });
 
-  it("makes nothing for an extension without pages", () => {
+  it("makes nothing for an extension without pages", async () => {
     const { injectRoute, updateConfig, run, codegen } = setup([{ ...reports, pages: [], links: [] }]);
-    run();
+    await run();
     expect(injectRoute).not.toHaveBeenCalled();
     expect(existsSync(codegen)).toBe(false);
     expect(resolved(updateConfig.mock.calls[0]![0].vite.resolve.alias, "#extensions.css")).toBe(join(root, "src", "extensions", "none.css"));
   });
 
-  it("gives the dashboard's one stylesheet the classes of every extension's screens", () => {
+  it("gives the dashboard's one stylesheet the classes of every extension's screens", async () => {
     const other: DashboardExtension = {
       passport: { ...passport, key: "stock-alerts" },
       pages: [{ path: "/ext/stock-alerts", component: "/builds/alerts/Alerts.tsx", frame: "full", permission: "orders:read" }],
       sources: ["/builds/alerts", "/builds/kit"],
     };
     const { run, codegen } = setup([{ ...reports, sources: ["/builds/kit", "/builds/reports"] }, other]);
-    run();
+    await run();
     expect(readFileSync(join(codegen, "extensions.css"), "utf8")).toBe(extensionSources(["/builds/kit", "/builds/reports", "/builds/alerts"]));
   });
 
-  it("lets the dev server read each extension's project beside the dashboard's own, and styles the package each screen is in", () => {
+  it("lets the dev server read each extension's project beside the dashboard's own, and styles the package each screen is in", async () => {
     const repo = join(outside, "cloud");
     const screens = join(repo, "studio", "src", "store");
     mkdirSync(screens, { recursive: true });
@@ -204,12 +204,12 @@ describe("the build", () => {
       { ...page, path: "/ext/sales-reports/month", component: join(loose, "Month.tsx") },
     ];
     const { updateConfig, run, codegen } = setup([{ ...reports, pages, links: [] }], join(build, "dashboard-extensions.ts"));
-    run();
+    await run();
     expect(updateConfig.mock.calls[0]![0].vite.server.fs.allow).toEqual([workspace, build, repo, loose]);
     expect(readFileSync(join(codegen, "extensions.css"), "utf8")).toBe(extensionSources([join(repo, "studio"), loose]));
   });
 
-  it("styles exactly the folders an extension names when its screens are built from others, and lets the dev server read them", () => {
+  it("styles exactly the folders an extension names when its screens are built from others, and lets the dev server read them", async () => {
     const repo = join(outside, "edition");
     const screen = join(repo, "edition", "design");
     const kit = join(outside, "shared-kit", "src");
@@ -217,7 +217,7 @@ describe("the build", () => {
     mkdirSync(kit, { recursive: true });
     writeFileSync(join(repo, "edition", "package.json"), "{}");
     const { updateConfig, run, codegen } = setup([{ ...reports, sources: [kit, screen], pages: [{ ...page, component: join(screen, "Design.tsx") }], links: [] }], join(repo, "edition", "extensions.ts"));
-    run();
+    await run();
     expect(readFileSync(join(codegen, "extensions.css"), "utf8")).toBe(extensionSources([kit, screen]));
     expect(updateConfig.mock.calls[0]![0].vite.server.fs.allow).toEqual(expect.arrayContaining([kit]));
   });
@@ -226,13 +226,35 @@ describe("the build", () => {
     expect(checkDashboardExtensions([{ ...reports, sources: [source] }])).toEqual([`Extension "sales-reports", source ${JSON.stringify(source)}: it must be an absolute path`]);
   });
 
-  it("accepts absolute stylesheet sources", () => {
+  it("guards each screen's imports once, and makes nothing when the guard refuses one", async () => {
+    const guarded: string[] = [];
+    const guard: ScreenGuard = async (screen) => {
+      guarded.push(screen);
+      return screen.endsWith("Month.jsx") ? [`reports: ${screen} imports "../../cod-server/src/db": it is outside the extension's own files`] : [];
+    };
+    const { injectRoute, run, codegen } = setup([reports], "/builds/extensions.ts", guard);
+    await expect(run()).rejects.toThrow(/extensions were refused:\n- reports: \/builds\/reports\/Month\.jsx imports "\.\.\/\.\.\/cod-server\/src\/db"/);
+    expect(guarded.sort()).toEqual(reports.pages!.map((page) => page.component).sort());
+    expect(injectRoute).not.toHaveBeenCalled();
+    expect(readdirSync(codegen)).toEqual([]);
+  });
+
+  it("guards screens with the guard every build uses: an import of the store's own code is refused", async () => {
+    const screen = join(outside, "screen-package", "Screen.tsx");
+    mkdirSync(dirname(screen), { recursive: true });
+    writeFileSync(join(outside, "screen-package", "package.json"), JSON.stringify({ name: "screen-package", dependencies: { "@wocart/extension": "0.1.0" } }));
+    writeFileSync(screen, 'export { apiFetch } from "@/lib/api";\n');
+    const { run } = setup([{ ...reports, pages: [{ ...reports.pages![0]!, component: screen }], links: [] }], "/builds/extensions.ts", null);
+    await expect(run()).rejects.toThrow(/screen-package: Screen\.tsx imports "@\/lib\/api": it is the store's own code/);
+  });
+
+  it("accepts absolute stylesheet sources", async () => {
     expect(checkDashboardExtensions([{ ...reports, sources: ["/builds/kit/src", "/builds/screens"] }])).toEqual([]);
   });
 
-  it("fails with every refusal, and makes nothing", () => {
+  it("fails with every refusal, and makes nothing", async () => {
     const { injectRoute, run, codegen } = setup(withPage({ path: "/orders", component: "/x/Page.astro" }));
-    expect(run).toThrow(/extensions were refused:\n- .*page \/orders: it must be.*\n- .*its component must be a \.tsx or \.jsx file/);
+    await expect(run()).rejects.toThrow(/extensions were refused:\n- .*page \/orders: it must be.*\n- .*its component must be a \.tsx or \.jsx file/);
     expect(injectRoute).not.toHaveBeenCalled();
     expect(readdirSync(codegen)).toEqual([]);
   });

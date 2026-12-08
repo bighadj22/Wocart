@@ -14,6 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
 import { searchForWorkspaceRoot } from "vite";
+import { guardExtension } from "../../../scripts/extension-guard.mjs";
 import { extensionSources, generateExtension } from "./pages";
 import { checkDashboardExtensions, type DashboardExtension } from "./slots";
 
@@ -27,12 +28,21 @@ function packageOf(file: string): string {
   }
 }
 
-export function extensionsIntegration(extensions: readonly DashboardExtension[], module: string): AstroIntegration {
+/** Every import of an extension's screen that the build refuses (`scripts/extension-guard.mjs`). */
+export type ScreenGuard = (screen: string) => Promise<string[]>;
+
+const guardScreen: ScreenGuard = (screen) => guardExtension({ entry: screen, side: "screen" });
+
+export function extensionsIntegration(extensions: readonly DashboardExtension[], module: string, guard: ScreenGuard = guardScreen): AstroIntegration {
   return {
     name: "wocart-extensions",
     hooks: {
-      "astro:config:setup": ({ config, createCodegenDir, injectRoute, updateConfig }) => {
+      "astro:config:setup": async ({ config, createCodegenDir, injectRoute, updateConfig }) => {
         const refusals = checkDashboardExtensions(extensions);
+        if (refusals.length === 0) {
+          const screens = [...new Set(extensions.flatMap((extension) => (extension.pages ?? []).map((page) => page.component)))];
+          for (const screen of screens) refusals.push(...(await guard(screen)));
+        }
         if (refusals.length > 0) throw new Error(`The dashboard's extensions were refused:\n- ${refusals.join("\n- ")}`);
         const root = fileURLToPath(config.root);
         const runtime = join(root, "src", "extensions", "runtime");
