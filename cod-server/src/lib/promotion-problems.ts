@@ -20,7 +20,10 @@ const OFFER_WORDS: Record<Exclude<OfferWriteProblem["reason"], "conflict">, stri
 /** Why an offer was refused, in words an agent acts on. */
 export function offerProblemWords(problem: OfferWriteProblem): string {
   if (problem.reason === "conflict") {
-    return `The offer "${problem.offerName}" (${problem.offerId}) already applies to this product at that time, and a product has one live offer at a time. Change or end that offer with updateOffer, set this one's startsAt after it ends, or create this one with status "inactive".`;
+    const later = problem.endsAt
+      ? `set this one's startsAt after ${problem.endsAt}, when that offer ends`
+      : "give that offer an endsAt with updateOffer (it has no end date) and start this one after it";
+    return `The offer "${problem.offerName}" (${problem.offerId}) already applies to this product at that time, and a product has one live offer at a time. Change that offer or set its status "inactive" with updateOffer, ${later}, or create this one with status "inactive".`;
   }
   return OFFER_WORDS[problem.reason];
 }
@@ -46,6 +49,6 @@ const COUPON_WORDS: Record<Exclude<CouponWriteProblem["reason"], "code_taken">, 
 
 /** Why a coupon was refused, in words an agent acts on. */
 export function couponProblemWords(problem: CouponWriteProblem): string {
-  if (problem.reason === "code_taken") return `Coupon ${problem.couponId} already has this code: pick another code, or change that coupon with updateCoupon.`;
+  if (problem.reason === "code_taken") return `The code "${problem.code}" is already coupon ${problem.couponId}'s: pick another code, or change that coupon with updateCoupon.`;
   return COUPON_WORDS[problem.reason];
 }

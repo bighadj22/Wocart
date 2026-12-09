@@ -47,7 +47,7 @@ export const TRANSLATION_WRITE_SCOPES = [...new Set(Object.values(RESOURCES).map
 
 const fieldsLine = RESOURCE_NAMES.map((name) => `${name}: ${Object.keys(TRANSLATABLE[name]).join(", ")}`).join("; ");
 
-const resourceSchema = z.enum(RESOURCE_NAMES).describe('What is translated: product, category (a product group), collection, offer, menuItem, or store (its search title and description and its currency symbol; id "store")');
+const resourceSchema = z.enum(RESOURCE_NAMES).describe('What is translated: product, category (a product group), collection, offer, menuItem, or store (its search title and description and its currency symbol; id "store"; its name is the same in every language and is set by updateStoreSettings)');
 
 export const getTranslationsSchema = z.strictObject({
   resource: resourceSchema,
@@ -118,11 +118,13 @@ export const getTranslationTools = (db: ReturnType<typeof getDb>, env: Env, prop
         const parsed = translateContentSchema.safeParse(args ?? {});
         if (!parsed.success) return { success: false, error: `Invalid arguments: ${issues(parsed.error)}. Expected: resource (${RESOURCE_NAMES.join("|")}), id, locale (${STORE_LOCALES.join("|")}), values (field → text).` };
         const { resource, id, locale, values } = parsed.data;
+        if (resource === "store" && "name" in values) return { success: false, error: `The store's name is one name in every language: change it with updateStoreSettings (name). The store's translatable fields are ${Object.keys(TRANSLATABLE.store).join(", ")}. Nothing was saved.` };
         const opened = await open(resource, id, "write");
         if ("error" in opened) return { success: false, error: opened.error };
         try {
           await patchTranslations(db, mediaDeliveryOf(env), { resource, label: opened.spec.label, record: opened.record, store: opened.store }, locale, values);
         } catch (error) {
+          if (error instanceof AppError && error.message.includes("is not a translatable field")) return { success: false, error: `${error.message}. Its fields are ${Object.keys(TRANSLATABLE[resource]).join(", ")}${resource === "product" ? ', and variant options keyed option:["Color"] or option:["Color","Red"]' : ""}. Nothing was saved.` };
           if (error instanceof AppError) return { success: false, error: `${error.message}. Nothing was saved.` };
           throw error;
         }

@@ -32,10 +32,10 @@ export const getStorePageSchema = z.strictObject({ page: pageRef });
 export const writeStorePageSchema = z.strictObject({
   page: pageRef,
   language,
-  title: z.string().trim().min(1).max(200),
-  bodyHtml,
-  metaTitle: z.string().trim().max(200).nullable().optional(),
-  metaDescription: z.string().trim().max(300).nullable().optional(),
+  title: z.string().trim().min(1).max(200).optional().describe("Leave it out to keep the title this language has"),
+  bodyHtml: bodyHtml.optional().describe("The page's whole text in this language as HTML (<h2>/<h3>, <p>, <ul>/<ol>, <strong>, <em>, <a href>); leave it out to keep the text this language has"),
+  metaTitle: z.string().trim().max(200).nullable().optional().describe("The search title in this language; leave it out to keep it, null to clear it"),
+  metaDescription: z.string().trim().max(300).nullable().optional().describe("The search description in this language; leave it out to keep it, null to clear it"),
 });
 export const createStorePageSchema = z.strictObject({
   slug: slugSchema.describe("Its address: /pages/<slug>; lowercase latin letters, digits and hyphens"),
@@ -144,24 +144,37 @@ export const getStorePageTools = (db: ReturnType<typeof getDb>, env: Env, props:
 
     writeStorePage: tool({
       description:
-        "Write one language of a text page: its title and its whole text (bodyHtml replaces the text in that language; the other languages keep theirs). Write each language natively, saying the same thing. " +
+        "Write one language of a text page: its title, its whole text (bodyHtml replaces the text in that language), its search title and description. Send only what changes: a field left out keeps its value, and the other languages keep theirs. " +
+        "Write each language natively, saying the same thing. Every link in the text opens in a new tab. " +
         "Legal pages state facts about the store (delivery times, returns, who runs it): write only what the merchant confirmed, and put the facts in saveLegalProfile so resetStorePageText can rebuild the standard text from them.",
       inputSchema: z.object({}).passthrough(),
       execute: async (args) => {
         const parsed = writeStorePageSchema.safeParse(args ?? {});
-        if (!parsed.success) return { success: false, error: `Invalid arguments: ${issues(parsed.error)}. Expected: page, language (${PAGE_LOCALES.join("|")}), title, bodyHtml; optional metaTitle, metaDescription. Nothing was saved.` };
-        const open = await opened(parsed.data.page);
+        if (!parsed.success) return { success: false, error: `Invalid arguments: ${issues(parsed.error)}. Expected: page, language (${PAGE_LOCALES.join("|")}) and any of title, bodyHtml, metaTitle, metaDescription. Nothing was saved.` };
+        const { page: ref, language: locale, ...changes } = parsed.data;
+        if (Object.keys(changes).length === 0) return { success: false, error: "Send at least one of: title, bodyHtml, metaTitle, metaDescription. Nothing was saved." };
+        const open = await opened(ref);
         if ("error" in open) return { success: false, error: open.error };
-        const { page: _page, language: locale, ...text } = parsed.data;
+        const current = (await detail(open.store.id, open.page.id)).texts[locale];
+        const title = changes.title ?? current?.title;
+        const body = changes.bodyHtml ?? current?.bodyHtml;
+        if (!title || !body) return { success: false, error: `${open.page.slug} has no text in ${locale} yet: send its title and bodyHtml. Nothing was saved.` };
+        const text = {
+          title,
+          bodyHtml: body,
+          metaTitle: changes.metaTitle !== undefined ? changes.metaTitle : (current?.metaTitle ?? null),
+          metaDescription: changes.metaDescription !== undefined ? changes.metaDescription : (current?.metaDescription ?? null),
+        };
         await queries.saveTranslation(db, open.store.id, open.page.id, locale as PageLocale, text, delivery());
         await logActivity(db, actor, ACTIONS.STORE_PAGE_TRANSLATION_SAVED, { type: "store_page", id: open.page.id, label: text.title }, { locale, via: "mcp" });
-        return { success: true, page: await detail(open.store.id, open.page.id), message: `"${text.title}" saved in ${locale}.` };
+        return { success: true, page: await detail(open.store.id, open.page.id), message: `${open.page.slug} in ${locale}: ${Object.keys(changes).join(", ")} saved.` };
       },
     }),
 
     createStorePage: tool({
       description:
         "Create the merchant's own text page (about us, size guide…) in one language, at /pages/<slug>; write its other languages with writeStorePage. " +
+        "It starts as a draft shoppers do not see: publish it with updateStorePageSettings (status \"published\") once its languages are written. " +
         "Link it from a menu with saveMenuItems ({type: \"page\", ref: \"<slug>\"}) or from the footer with showInFooter.",
       inputSchema: z.object({}).passthrough(),
       execute: async (args) => {
@@ -173,18 +186,18 @@ export const getStorePageTools = (db: ReturnType<typeof getDb>, env: Env, props:
         if (await queries.slugExists(db, store.id, rest.slug)) return { success: false, error: `Another page already has the slug "${rest.slug}": write that one with writeStorePage, or pick another slug. Nothing was created.` };
         const page = await queries.createCustomPage(db, store.id, { ...rest, locale: locale as PageLocale }, delivery());
         await logActivity(db, actor, ACTIONS.STORE_PAGE_CREATED, { type: "store_page", id: page.id, label: rest.title }, { slug: rest.slug, kind: "custom", via: "mcp" });
-        return { success: true, page: await detail(store.id, page.id), message: `Page "${rest.title}" created at /pages/${rest.slug}.` };
+        return { success: true, page: await detail(store.id, page.id), message: `Page "${rest.title}" created at /pages/${rest.slug} as a draft: shoppers see it once updateStorePageSettings sets status "published".` };
       },
     }),
 
     updateStorePageSettings: tool({
-      description: "Publish or hide a text page (status), link it in the footer or not (showInFooter), change its order (position) or its address (slug).",
+      description: "Publish or hide a text page (status), link it in the footer or not (showInFooter), change its order (position) or its address (slug). Its title, text and search title and description are per language: writeStorePage sets them.",
       inputSchema: z.object({}).passthrough(),
       execute: async (args) => {
         const parsed = updateStorePageSettingsSchema.safeParse(args ?? {});
-        if (!parsed.success) return { success: false, error: `Invalid arguments: ${issues(parsed.error)}. Expected: page and any of slug, status (published|draft), showInFooter, position. Nothing was changed.` };
+        if (!parsed.success) return { success: false, error: `Invalid arguments: ${issues(parsed.error)}. Expected: page and any of slug, status (published|draft), showInFooter, position (a title or search text is per language: writeStorePage with page, language and only the fields that change). Nothing was changed.` };
         const { page: ref, ...changes } = parsed.data;
-        if (Object.keys(changes).length === 0) return { success: false, error: "Send at least one of: slug, status, showInFooter, position." };
+        if (Object.keys(changes).length === 0) return { success: false, error: "Send at least one of: slug, status, showInFooter, position (a title or search text is per language: writeStorePage sets it). Nothing was changed." };
         const open = await opened(ref);
         if ("error" in open) return { success: false, error: open.error };
         if (changes.slug && (await queries.slugExists(db, open.store.id, changes.slug, open.page.id))) return { success: false, error: `Another page already has the slug "${changes.slug}". Nothing was changed.` };
@@ -237,9 +250,15 @@ export const getStorePageTools = (db: ReturnType<typeof getDb>, env: Env, props:
         const min = parsed.data.deliveryMinDays ?? current?.deliveryMinDays ?? 2;
         const max = parsed.data.deliveryMaxDays ?? current?.deliveryMaxDays ?? 7;
         if (min > max) return { success: false, error: `deliveryMinDays (${min}) cannot be more than deliveryMaxDays (${max}). Nothing was saved.` };
-        const profile = await upsertLegalProfile(db, store.id, parsed.data);
+        const kept = current ? (({ storeId: _store, updatedAt: _updated, ...facts }) => facts)(current) : {};
+        const profile = await upsertLegalProfile(db, store.id, { ...kept, ...parsed.data });
         await logActivity(db, actor, ACTIONS.STORE_LEGAL_PROFILE_UPDATED, { type: "store_page", id: store.id }, { fields: Object.keys(parsed.data), via: "mcp" });
-        return { success: true, profile, message: `Saved: ${Object.keys(parsed.data).join(", ")}. Rebuild each legal page with resetStorePageText for it to state these facts.` };
+        const unset = [
+          ...(["legalName", "rcNumber", "nif", "address", "contactEmail", "contactPhone"] as const).filter((key) => !profile[key]),
+          ...(profile.returnWindowDays === 0 ? ["returnWindowDays (0: the legal pages say no returns are offered)"] : []),
+        ];
+        const ask = unset.length ? ` Still the defaults, to confirm with the merchant: ${unset.join(", ")}.` : "";
+        return { success: true, profile, message: `Saved: ${Object.keys(parsed.data).join(", ")}.${ask} Rebuild each legal page with resetStorePageText for it to state these facts.` };
       },
     }),
   };

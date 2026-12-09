@@ -64,13 +64,34 @@ describe("text pages and the legal profile", () => {
     expect(written.page.texts.ar.source).toBe("template");
   });
 
+  it("keeps every field a write leaves out, and refuses a write with nothing in it", async () => {
+    const full = await pages("writeStorePage", { page: "terms", language: "fr", title: "Conditions", bodyHtml: "<p>Paiement à la livraison.</p>", metaTitle: "CGV", metaDescription: "Nos conditions." });
+    const seoOnly = await pages("writeStorePage", { page: "terms", language: "fr", metaTitle: "Conditions de vente" });
+    const bodyOnly = await pages("writeStorePage", { page: "terms", language: "fr", bodyHtml: "<p>Livraison en 48 h.</p>" });
+    const cleared = await pages("writeStorePage", { page: "terms", language: "fr", metaDescription: null });
+    const nothing = await pages("writeStorePage", { page: "terms", language: "fr" });
+
+    expect(full.success, full.error).toBe(true);
+    expect(seoOnly.message).toBe("terms in fr: metaTitle saved.");
+    expect(seoOnly.page.texts.fr).toMatchObject({ title: "Conditions", metaTitle: "Conditions de vente", metaDescription: "Nos conditions." });
+    expect(seoOnly.page.texts.fr.bodyHtml).toContain("Paiement à la livraison.");
+    expect(bodyOnly.page.texts.fr).toMatchObject({ title: "Conditions", metaTitle: "Conditions de vente", metaDescription: "Nos conditions." });
+    expect(bodyOnly.page.texts.fr.bodyHtml).toContain("Livraison en 48 h.");
+    expect(cleared.page.texts.fr).toMatchObject({ metaTitle: "Conditions de vente", metaDescription: null });
+    expect(nothing.error).toBe("Send at least one of: title, bodyHtml, metaTitle, metaDescription. Nothing was saved.");
+  });
+
   it("creates the merchant's own page once per slug, publishes or hides it, and never resets it", async () => {
     const created = await pages("createStorePage", { slug: "about-us", language: "ar", title: "من نحن", bodyHtml: "<p>ساعات أصلية.</p>", showInFooter: true });
     const again = await pages("createStorePage", { slug: "about-us", language: "fr", title: "À propos", bodyHtml: "<p>x</p>" });
     const hidden = await pages("updateStorePageSettings", { page: "about-us", status: "draft" });
     const reset = await pages("resetStorePageText", { page: "about-us", language: "ar" });
 
-    expect(created.page).toMatchObject({ kind: "custom", slug: "about-us", showInFooter: true });
+    const seoBeforeText = await pages("writeStorePage", { page: "about-us", language: "fr", metaTitle: "À propos" });
+
+    expect(created.page).toMatchObject({ kind: "custom", slug: "about-us", showInFooter: true, status: "draft" });
+    expect(created.message).toBe('Page "من نحن" created at /pages/about-us as a draft: shoppers see it once updateStorePageSettings sets status "published".');
+    expect(seoBeforeText.error).toBe("about-us has no text in fr yet: send its title and bodyHtml. Nothing was saved.");
     expect(again.error).toMatch(/^Another page already has the slug "about-us"/);
     expect(hidden.page.status).toBe("draft");
     expect(reset.error).toMatch(/has no standard text to rebuild/);
@@ -83,6 +104,14 @@ describe("text pages and the legal profile", () => {
 
     const saved = await pages("saveLegalProfile", { contactEmail: "contact@yacine.dz", deliveryMinDays: 1, deliveryMaxDays: 4 });
     expect(saved.profile).toMatchObject({ contactEmail: "contact@yacine.dz", deliveryMinDays: 1, deliveryMaxDays: 4 });
+    expect(saved.message).toBe(
+      "Saved: contactEmail, deliveryMinDays, deliveryMaxDays. Still the defaults, to confirm with the merchant: legalName, rcNumber, nif, address, contactPhone, returnWindowDays (0: the legal pages say no returns are offered). Rebuild each legal page with resetStorePageText for it to state these facts.",
+    );
+    const complete = await pages("saveLegalProfile", { legalName: "Yacine SARL", rcNumber: "16/00-1234567B21", nif: "001616123456789", address: "Alger", contactPhone: "0555123456", returnWindowDays: 7 });
+    expect(complete.message).toBe("Saved: legalName, rcNumber, nif, address, contactPhone, returnWindowDays. Rebuild each legal page with resetStorePageText for it to state these facts.");
+    expect(complete.profile).toMatchObject({ contactEmail: "contact@yacine.dz", deliveryMinDays: 1, deliveryMaxDays: 4, returnWindowDays: 7, legalName: "Yacine SARL" });
+    const phoneOnly = await pages("saveLegalProfile", { contactPhone: "0666123456" });
+    expect(phoneOnly.profile).toMatchObject({ contactEmail: "contact@yacine.dz", contactPhone: "0666123456", returnWindowDays: 7, deliveryMaxDays: 4, nif: "001616123456789" });
 
     const shipping = (await pages("listStorePages")).pages.find((page: { kind: string }) => page.kind === "shipping");
     await pages("writeStorePage", { page: shipping.id, language: "fr", title: "Livraison", bodyHtml: "<p>Ancien texte.</p>" });

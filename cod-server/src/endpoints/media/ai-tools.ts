@@ -48,8 +48,8 @@ const issues = (error: z.ZodError) => error.issues.map((issue) => (issue.path.le
 export const getMediaTools = (_db: ReturnType<typeof getDb>, env: Env) => ({
   uploadStoreImage: tool({
     description:
-      "Keep an image in the store's Media Library and get its key, for a theme picture: the hero, a banner, an image-with-text section. " +
-      "Then set the theme's image field to the key with design_edit. (A product's photo: use uploadProductImage instead.)\n" +
+      "Keep an image in the store's Media Library and get its key, for a theme picture (the hero, a banner, an image-with-text section) or the store's logo or share picture. " +
+      "Then set the theme's image field to the key with design_edit, or send it to updateStoreSettings as logoKey or ogImageKey. (A product's photo: use uploadProductImage instead.)\n" +
       "Pass the image in EXACTLY ONE way: image (a chat client's file object), imageUrl (a public http(s) URL, e.g. of an image you generated) or imageBase64 (programmatic clients only). " +
       "contentType must match the bytes. It is stored as WebP when it can be.",
     inputSchema: z.object({}).passthrough(),
@@ -64,7 +64,7 @@ export const getMediaTools = (_db: ReturnType<typeof getDb>, env: Env) => ({
           success: true,
           image: mediaImage(stored.file, mediaDeliveryOf(env)),
           converted: stored.converted,
-          advice: "Set a theme image field to image.key with design_edit (op set, value the key). The file stays in the Media Library until nothing shows it.",
+          advice: "Set a theme image field to image.key with design_edit (op set, value the key), or send it to updateStoreSettings as logoKey or ogImageKey. The file stays in the Media Library until nothing shows it.",
         };
       } catch (error) {
         if (error instanceof LandingImageError) return { success: false, error: error.message };

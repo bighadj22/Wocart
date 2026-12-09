@@ -61,7 +61,7 @@ const PICKS = [
 export type CouponWriteProblem =
   | { reason: CouponProblem }
   | { reason: (typeof PICKS)[number]["reason"] }
-  | { reason: "code_taken"; couponId: string };
+  | { reason: "code_taken"; couponId: string; code: string };
 
 type CouponRow = typeof coupons.$inferSelect;
 type Written = CouponShape & { status: CouponStatus };
@@ -231,7 +231,7 @@ async function write(db: AppDb, shape: Written, statements: BatchStatement[]): P
     if (!codeTaken(error)) throw error;
     const owner = await db.select({ id: coupons.id }).from(coupons).where(eq(coupons.code, shape.code)).get();
     if (!owner) throw error;
-    return { reason: "code_taken", couponId: owner.id };
+    return { reason: "code_taken", couponId: owner.id, code: shape.code };
   }
 }
 

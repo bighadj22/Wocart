@@ -18,6 +18,7 @@ import { getCouponTools } from "@/endpoints/coupons/ai-tools";
 import { getStoreTools } from "@/endpoints/stores/ai-tools";
 import { getMenuTools } from "@/endpoints/menus/ai-tools";
 import { getTranslationTools } from "@/endpoints/translations/ai-tools";
+import { getMediaTools } from "@/endpoints/media/ai-tools";
 import type { McpProps } from "./props";
 
 const PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -41,6 +42,7 @@ const coupons = (name: string, args: Record<string, unknown> = {}) => call(getCo
 const store = (name: string, args: Record<string, unknown> = {}, role?: "admin" | "staff") => call(getStoreTools(d1.db, env(), props(role)), name, args);
 const menus = (name: string, args: Record<string, unknown> = {}) => call(getMenuTools(d1.db, props()), name, args);
 const translations = (name: string, args: Record<string, unknown>, role?: "admin" | "staff") => call(getTranslationTools(d1.db, env(), props(role)), name, args);
+const media = (name: string, args: Record<string, unknown>) => call(getMediaTools(d1.db, env()), name, args);
 
 const productNamed = (name: string) => d1.db.select().from(schema.products).where(eq(schema.products.name, name)).all();
 const variantsOf = (productId: string) => d1.db.select().from(schema.productVariants).where(eq(schema.productVariants.productId, productId)).all();
@@ -178,11 +180,15 @@ describe("offers and coupons refused in words", () => {
     const clash = await offers("createOffer", { name: "Second", discountType: "free_shipping", triggerProductId: "atlas", triggerQuantity: 2 });
     const inactive = await offers("createOffer", { name: "Later", discountType: "free_shipping", triggerProductId: "atlas", triggerQuantity: 2, status: "inactive" });
     const noGift = await offers("updateOffer", { offerId: live.offer.id, updates: { discountType: "free", tiers: [] } });
+    const ending = await offers("createOffer", { name: "Winter", discountType: "quantity_price", triggerProductId: "classic", tiers: [{ quantity: 2, price: 12000 }], endsAt: "2099-01-31T23:00:00.000Z" });
+    const beforeEnd = await offers("createOffer", { name: "Spring", discountType: "free_shipping", triggerProductId: "classic", triggerQuantity: 2 });
 
     expect(live.success, live.error).toBe(true);
     expect(clash.error).toBe(
-      `The offer "Pair offer" (${live.offer.id}) already applies to this product at that time, and a product has one live offer at a time. Change or end that offer with updateOffer, set this one's startsAt after it ends, or create this one with status "inactive". Nothing was created.`,
+      `The offer "Pair offer" (${live.offer.id}) already applies to this product at that time, and a product has one live offer at a time. Change that offer or set its status "inactive" with updateOffer, give that offer an endsAt with updateOffer (it has no end date) and start this one after it, or create this one with status "inactive". Nothing was created.`,
     );
+    expect(ending.success, ending.error).toBe(true);
+    expect(beforeEnd.error).toMatch(new RegExp(`^The offer "Winter" \\(${ending.offer.id}\\) already applies.* set this one's startsAt after 2099-01-31T23:00:00(\\.000)?Z, when that offer ends, or create this one with status "inactive"\\. Nothing was created\\.$`));
     expect(inactive.success, inactive.error).toBe(true);
     expect(noGift.error).toMatch(/^A "free" offer \(buy X, get Y\) needs rewardProductId/);
   });
@@ -193,7 +199,7 @@ describe("offers and coupons refused in words", () => {
     const value = await coupons("createCoupon", { code: "FREEDEL", kind: "free_shipping", value: 5 });
 
     expect(first.coupon.code).toBe("LANCEMENT");
-    expect(taken.error).toBe(`Coupon ${first.coupon.id} already has this code: pick another code, or change that coupon with updateCoupon. Nothing was created.`);
+    expect(taken.error).toBe(`The code "LANCEMENT" is already coupon ${first.coupon.id}'s: pick another code, or change that coupon with updateCoupon. Nothing was created.`);
     expect(value.error).toMatch(/^value is 1 to 100 for "percentage".*Nothing was created\.$/);
   });
 });
@@ -210,6 +216,15 @@ describe("the store's settings", () => {
     expect((await store("getStoreOverview")).store).toMatchObject({ name: "Yacine Watches", metaTitle: "ساعات ياسين", logo: null });
   });
 
+  it("sets the share picture from an uploaded image and shows it with the logo", async () => {
+    const uploaded = await media("uploadStoreImage", { imageBase64: PNG_1X1, contentType: "image/png" });
+    const saved = await store("updateStoreSettings", { ogImageKey: uploaded.image.key });
+
+    expect(uploaded.advice).toMatch(/updateStoreSettings as logoKey or ogImageKey/);
+    expect(saved.store).toMatchObject({ logo: null, ogImage: { key: uploaded.image.key } });
+    expect((await store("getStoreOverview")).store).toMatchObject({ logo: null, ogImage: { key: uploaded.image.key } });
+  });
+
   it("refuses a logo that is no Media Key and an empty change", async () => {
     expect((await store("updateStoreSettings", { logoKey: "https://cdn.example/logo.png" })).error).toMatch(/logoKey: a Media Key/);
     expect((await store("updateStoreSettings", {})).error).toMatch(/^Send at least one of/);
@@ -223,6 +238,19 @@ describe("the store's settings", () => {
     expect(staff.error).toMatch(/Only an admin/);
     expect(admin.success, admin.error).toBe(true);
     expect((await translations("getTranslations", { resource: "store", id: STORE })).translations.translations.fr.metaTitle.value).toBe("Montres Yacine");
+  });
+
+  it("sends the store's name to updateStoreSettings, and lists the fields a resource has", async () => {
+    const name = await translations("translateContent", { resource: "store", id: "store", locale: "fr", values: { name: "Montres Yacine", metaTitle: "x" } });
+    const unknown = await translations("translateContent", { resource: "offer", id: "x", locale: "fr", values: { title: "x" } });
+    await offers("createOffer", { name: "Pair offer", discountType: "free_shipping", triggerProductId: "atlas", triggerQuantity: 2 });
+    const offer = (await d1.db.select().from(schema.offers).get())!;
+    const field = await translations("translateContent", { resource: "offer", id: offer.id, locale: "fr", values: { title: "x" } });
+
+    expect(name.error).toBe("The store's name is one name in every language: change it with updateStoreSettings (name). The store's translatable fields are metaTitle, metaDescription, currencySymbol. Nothing was saved.");
+    expect(await d1.db.select().from(schema.translations).all()).toHaveLength(0);
+    expect(unknown.error).toBe("Offer not found with ID: x.");
+    expect(field.error).toMatch(/^title is not a translatable field of this offer\. Its fields are name.*\. Nothing was saved\.$/);
   });
 });
 
@@ -257,6 +285,20 @@ describe("menus", () => {
     expect(unknown.error).toBe('item 1 ("x"): no collection "gift-ideas". findMenuDestinations with type "collection" lists them. Nothing was changed.');
     expect(noUrl.error).toMatch(/^item 1 \("x"\): a url destination needs url/);
     expect(await d1.db.select().from(schema.storeMenuItems).all()).toHaveLength(1);
+  });
+
+  it("names a text page by its title in the store's language", async () => {
+    await d1.db.insert(schema.storePages).values({ id: "p-about", storeId: STORE, kind: "custom", slug: "about-us", status: "draft", showInFooter: false, position: 0, createdAt: T, updatedAt: T });
+    await d1.db.insert(schema.storePageTranslations).values([
+      { pageId: "p-about", locale: "fr", title: "À propos", bodyHtml: "<p>x</p>", bodyPlain: "x", source: "merchant", updatedAt: T },
+      { pageId: "p-about", locale: "ar", title: "من نحن", bodyHtml: "<p>x</p>", bodyPlain: "x", source: "merchant", updatedAt: T },
+    ]);
+
+    const all = await menus("findMenuDestinations", { type: "page" });
+    const byTitle = await menus("findMenuDestinations", { type: "page", query: "نحن" });
+
+    expect(all.destinations).toEqual([{ id: "p-about", label: "من نحن", path: "/pages/about-us", visible: false }]);
+    expect(byTitle.destinations.map((page: { id: string }) => page.id)).toEqual(["p-about"]);
   });
 
   it("creates a menu once per handle and lists it", async () => {

@@ -43,10 +43,12 @@ export const STORE_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
       storefrontUrl: z.string().nullable(),
       cartEnabled: z.boolean().describe("Shoppers fill a basket; otherwise each order is one product"),
       reviewsEnabled: z.boolean(),
+      logo: z.looseObject({ key: z.string() }).nullable(),
+      ogImage: z.looseObject({ key: z.string() }).nullable().describe("The picture shown when the store's link is shared (updateStoreSettings ogImageKey)"),
     }),
   }),
   updateStoreSettings: toolOutput({
-    store: z.looseObject({ name: z.string(), logo: z.looseObject({ key: z.string() }).nullable(), metaTitle: z.string().nullable(), metaDescription: z.string().nullable() }),
+    store: z.looseObject({ name: z.string(), logo: z.looseObject({ key: z.string() }).nullable(), ogImage: z.looseObject({ key: z.string() }).nullable().describe("The picture shown when the store's link is shared"), metaTitle: z.string().nullable(), metaDescription: z.string().nullable() }),
     message: z.string(),
   }),
 };
@@ -54,7 +56,7 @@ export const STORE_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
 export const getStoreTools = (db: ReturnType<typeof getDb>, env: Env, props?: McpProps) => ({
   getStoreOverview: tool({
     description:
-      "The store at a glance: its name, primary language (where the catalog's own text lives), every language and whether shoppers can pick it, currency, storefront address, and whether the basket and reviews are on. Read it first when writing text.",
+      "The store at a glance: its name, primary language (where the catalog's own text lives), every language and whether shoppers can pick it, currency, storefront address, whether the basket and reviews are on, the logo, the share picture, and the home page's search title and description. Read it first when writing text.",
     inputSchema: z.object({}).passthrough(),
     execute: async () => {
       const store = await getStore(db);
@@ -72,6 +74,7 @@ export const getStoreTools = (db: ReturnType<typeof getDb>, env: Env, props?: Mc
           cartEnabled: store.cartEnabled,
           reviewsEnabled: store.reviewsEnabled,
           logo: imageOf(store.logoKey, mediaDeliveryOf(env)),
+          ogImage: imageOf(store.ogImageKey, mediaDeliveryOf(env)),
           metaTitle: store.metaTitle,
           metaDescription: store.metaDescription,
         },
@@ -100,7 +103,7 @@ export const getStoreTools = (db: ReturnType<typeof getDb>, env: Env, props?: Mc
       if (!saved) return { success: false, error: "The store's primary language must stay published. Nothing was changed." };
       return {
         success: true,
-        store: { name: saved.name, logo: saved.logo, metaTitle: saved.metaTitle, metaDescription: saved.metaDescription },
+        store: { name: saved.name, logo: saved.logo, ogImage: saved.ogImage, metaTitle: saved.metaTitle, metaDescription: saved.metaDescription },
         message: `Store settings saved: ${Object.keys(parsed.data).join(", ")}.`,
       };
     },

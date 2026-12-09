@@ -349,7 +349,7 @@ describe("coupons through the AI tools", () => {
 
     expect(await exec(tools, "createCoupon", { code: "VIP10", kind: "fixed_amount", value: 100 })).toMatchObject({
       success: false,
-      error: expect.stringMatching(/^Coupon .* already has this code: pick another code/),
+      error: expect.stringMatching(/^The code "VIP10" is already coupon .*'s: pick another code/),
     });
     expect(await exec(tools, "updateCoupon", { couponId: id, updates: { value: 15 } })).toMatchObject({ success: true, coupon: { value: 15 } });
     expect(await exec(tools, "listCoupons", {})).toMatchObject({ success: true, count: 1, coupons: [{ code: "VIP10", state: "live" }] });
