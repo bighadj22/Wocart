@@ -41,6 +41,19 @@ describe("Theme-00 is clear to AI agents", () => {
     expect(named).toEqual(["scheme-1", "scheme-2", "scheme-3", "scheme-4", "scheme-5"]);
   });
 
+  it("lets a countdown run only to an offer's confirmed end, and names fields the countdown has", () => {
+    const guide = themeGuide(manifest);
+    const countdowns = guide.sections.filter((entry) => entry.type.endsWith("countdown"));
+    expect(countdowns.map((entry) => entry.type).sort()).toEqual(["offer-countdown", "product-countdown"]);
+    for (const countdown of countdowns) {
+      expect(countdown.instructions, countdown.type).toMatch(/merchant confirmed really ends/);
+      expect(countdown.instructions, countdown.type).toMatch(/hide it/);
+      for (const key of countdown.instructions!.match(/\b(?:countdown|endsOn|endsAt)\b/g) ?? []) {
+        expect(countdown.fields.map((field) => field.key), `${countdown.type} ${key}`).toContain(key);
+      }
+    }
+  });
+
   it("gives the scheme and spacing notes every section shares once", () => {
     const text = describeTheme(manifest);
     expect(text.match(/A color scheme's id/g)).toHaveLength(1);

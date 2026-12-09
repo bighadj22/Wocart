@@ -140,7 +140,7 @@ export const productOrder = defineComponent({
 /** A countdown to midnight or to a day the merchant chooses; gone once it ends. */
 export const productCountdown = defineComponent({
   type: "product-countdown",
-  ai: { purpose: "A countdown on the product page to the end of an offer, every midnight or at a set day and time.", instructions: "Only for a real offer with a real end." },
+  ai: { purpose: "A countdown on the product page to the end of an offer, every midnight or at a set day and time.", instructions: 'Only for an offer the merchant confirmed really ends: countdown "date" with its end in endsOn and endsAt. "midnight" restarts every day, so only for a deal that truly is today only, every day. One already on a page with no such offer behind it: hide it. Never add one to create urgency.' },
   component: ProductCountdown,
   label: BLOCK.productCountdown,
   group: GROUP.product,
