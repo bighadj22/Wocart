@@ -1,5 +1,5 @@
 ---
-description: What a Wocart store's owner sees of each extension — Apps → Extensions, a page per extension with everything it reaches, and Verified by Wocart.
+description: What a Wocart store's owner sees of each extension — Apps → Extensions, a page per extension with everything it reaches, the switch for its AI tools, and Verified by Wocart.
 ---
 
 # What the owner sees
@@ -24,6 +24,16 @@ store database **Whole database**. `GET /api/extensions` gives the same list.
 
 Write the passport so that each of these lines says what the extension
 needs and nothing more: it is what the owner reads before trusting it.
+
+## AI agents
+
+An extension's [tools for AI agents](/extensions/tools) show on its page
+under **AI agents**: each tool's title, the permission it needs and how
+risky it is. Only an
+admin can turn them on or off ("Let agents use its tools"), and turning them
+on covers exactly the list shown: when a new version changes any tool, the
+page says **Changed** and agents cannot use them until an admin turns them
+on again. A verified extension's tools are on until an admin turns them off.
 
 ## Verified by Wocart
 

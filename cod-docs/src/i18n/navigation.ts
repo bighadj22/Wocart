@@ -250,6 +250,7 @@ const extensionsGroups: Group[] = [
       { slug: "/store-data", en: "The store's data and images", fr: "Données et images de la boutique", ar: "بيانات المتجر وصوره" },
       { slug: "/outside", en: "Outside services and secrets", fr: "Services externes et secrets", ar: "الخدمات الخارجية والأسرار" },
       { slug: "/dashboard", en: "Dashboard pages", fr: "Pages du tableau de bord", ar: "صفحات لوحة التحكم" },
+      { slug: "/tools", en: "Tools for AI agents", fr: "Outils pour les agents IA", ar: "أدوات لوكلاء الذكاء الاصطناعي" },
     ],
   },
   {

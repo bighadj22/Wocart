@@ -1,0 +1,136 @@
+---
+description: MCP tools of a Wocart extension — each runs one of its JSON routes for an AI agent connected to the store, behind the admin's switch and the member's permissions.
+---
+
+import { Callout } from "zudoku/ui/Callout";
+
+# Tools for AI agents
+
+<Callout type="note">
+  Available from `@wocart/extension` 0.2.0, on platform v10.6.0 and later.
+</Callout>
+
+An AI agent connected to the store's MCP server (Claude, ChatGPT and others)
+can call an extension's tools. A tool names one of the extension's own
+routes; the agent's input is that route's JSON body. So a tool never does
+more than the route lets the member do, and its permission is the route's.
+
+```ts
+import { defineServerExtension, defineTool } from "@wocart/extension";
+import { passport } from "./passport";
+
+export default defineServerExtension({
+  passport,
+  routes: [
+    {
+      method: "POST",
+      path: "/notes/search",
+      permission: "notes:view",
+      body: "json",
+      async handle(request, ctx) {
+        /* … */
+      },
+    },
+  ],
+  tools: [
+    defineTool({
+      name: "search",
+      title: "Search notes",
+      description: "Finds the notes on an order. Use it before writing a new one.",
+      route: "POST /notes/search",
+      risk: "read",
+      input: {
+        type: "object",
+        properties: { orderId: { type: "string", maxLength: 64, description: "The order's id" } },
+        required: ["orderId"],
+        additionalProperties: false,
+      },
+    }),
+  ],
+});
+```
+
+## A tool
+
+| Field | What it is |
+| --- | --- |
+| `name` | Lowercase letters, digits and single underscores, starting with a letter. The agent calls it `<key>_<name>` (here `notes_search`), at most 64 characters. |
+| `title` | At most 80 characters. |
+| `description` | What it does and when an agent should use it, at most 1,000 characters. |
+| `route` | `"<METHOD> <path>"`: one of the extension's routes, `POST`, `PUT` or `PATCH`, with `body: "json"` and no `:params`. |
+| `risk` | `read` changes nothing, `write` changes the store, `destructive` deletes or cannot be undone. |
+| `idempotent` | Optional: calling it twice with the same input changes nothing more. |
+| `openWorld` | Optional: it reaches another service or the open internet. |
+| `input` | The JSON body it sends, as a JSON Schema object. |
+| `output` | Optional: the shape its route answers with. |
+
+`risk`, `idempotent` and `openWorld` become the hints an agent's client uses
+to ask the merchant before a change. An extension declares at most 32 tools.
+
+## Input and output schemas
+
+`input` and `output` are plain JSON Schema, kept flat enough for a small
+model to follow:
+
+- an object at the top, with `properties`, optional `required`, and
+  `additionalProperties: false` on every object;
+- `string` (`minLength`, `maxLength`, `pattern`, `enum`, `format` one of
+  `date`, `date-time`, `email`, `uri`, `default`), `number` and `integer`
+  (`minimum`, `maximum`, `default`), `boolean` (`default`), `array` (`items`,
+  `minItems`, `maxItems`) and nested objects, each with an optional
+  `description`;
+- no `$ref`, `oneOf` or `anyOf`, at most 6 levels of nesting, and at most
+  16 KiB of JSON per schema.
+
+The store refuses an extension whose tools break any of these, naming the
+tool and the schema path: its server does not start with it.
+
+## What the agent gets
+
+A call checks the input against the tool's schema and the route's body
+limit; input that does not match never reaches the route. The route runs
+with the input as its body and none of the agent's headers, cookies or
+tokens. The agent then gets:
+
+- `{ success: true, result }` with the route's JSON answer, at most 256 KiB;
+- `{ success: false, error, code }` with an `ExtensionError`'s message and
+  code;
+- "The extension failed" for any other failure, its secrets hidden.
+
+Every call is recorded in the store's MCP audit, success or not, with the
+extension it belongs to.
+
+## Who can use them
+
+An agent sees an extension's tool only when all of these hold, read again
+on every request:
+
+- the extension's tools are on for the store (see below);
+- the member who connected the agent is still active;
+- the agent's grant holds the tool's route permission, admin or not.
+
+An admin turns an extension's tools on, on its page under **Apps →
+Extensions** ("Let agents use its tools"), for the exact list they were
+shown. When a new version changes any tool (its words, route, permission,
+risk or schemas), its tools are off again until an admin turns them on. A
+[verified](/extensions/owner#verified-by-wocart) extension's tools are on
+until an admin turns them off.
+
+## Test them
+
+`checkTools(passport, routes, tools)` returns every reason the store would
+refuse the tools, empty when they are accepted, and
+`toolsFingerprint(passport, routes, tools)` is the `sha256:` value an
+admin's consent holds:
+
+```ts
+import { checkTools, toolsFingerprint } from "@wocart/extension";
+import { expect, it } from "vitest";
+import extension from "../src/server";
+
+it("declares tools the store accepts", async () => {
+  const routes = extension.routes ?? [];
+  expect(checkTools(extension.passport, routes, extension.tools)).toEqual([]);
+  expect(await toolsFingerprint(extension.passport, routes, extension.tools ?? [])).toMatch(/^sha256:/);
+});
+```
