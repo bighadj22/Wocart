@@ -41,7 +41,14 @@ describe("Theme-00 is clear to AI agents", () => {
     expect(named).toEqual(["scheme-1", "scheme-2", "scheme-3", "scheme-4", "scheme-5"]);
   });
 
+  it("gives the scheme and spacing notes every section shares once", () => {
+    const text = describeTheme(manifest);
+    expect(text.match(/A color scheme's id/g)).toHaveLength(1);
+    expect(text.match(/Room above and below the section/g)).toHaveLength(1);
+    expect((text.match(/see Shared field notes/g) ?? []).length).toBeGreaterThan(20);
+  });
+
   it("keeps the guide an agent reads first short enough for a small model", () => {
-    expect(describeTheme(manifest).length).toBeLessThan(60_000);
+    expect(describeTheme(manifest).length).toBeLessThan(40_000);
   });
 });

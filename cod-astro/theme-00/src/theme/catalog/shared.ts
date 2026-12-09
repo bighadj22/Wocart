@@ -72,7 +72,7 @@ export const schemeField = (fallback: SchemeId = PAGE_SCHEME) =>
     kind: "colorScheme",
     label: FIELD.scheme,
     default: fallback,
-    ai: { instructions: "One of the store's five color schemes: scheme-1 light, scheme-2 stone, scheme-3 sand, scheme-4 saffron, scheme-5 night. The schemes' colors are set once in the colors settings." },
+    ai: { instructions: "A color scheme's id: the theme ships scheme-1 light, scheme-2 stone, scheme-3 sand, scheme-4 saffron and scheme-5 night, and a store may add its own. Each scheme's colors are set once in the colors settings." },
   }) as const satisfies FieldDefinition;
 
 /** A section's room above and below, and how wide its content runs. */

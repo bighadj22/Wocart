@@ -28,7 +28,7 @@
     "@astrojs/vercel": "^11.0.10",
     "@iconify-json/heroicons": "^1.2.3",
     "@wocart/storefront": "4.7.0",
-    "@wocart/theme": "4.4.0",
+    "@wocart/theme": "4.5.0",
     "astro": "^7.3.2",
     "astro-icon": "^1.1.5",
     "zod": "^4.4.3"

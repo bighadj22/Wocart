@@ -7,7 +7,7 @@ import { copyOverrides, schemeField, sectionSpacing, styleField } from "../share
 /** How a cash-on-delivery order goes, in its three steps. */
 export const howItWorks = defineComponent({
   type: "how-it-works",
-  ai: { purpose: "How a cash-on-delivery order goes, in three steps, each a title and a line.", instructions: "Keep the steps true to this store: the shopper orders, the store calls to confirm, the shopper pays on delivery." },
+  ai: { purpose: "How a cash-on-delivery order goes, in three steps, each a title and a line.", instructions: "Keep the steps true to this store. The theme's own steps say the store calls to confirm each order: keep that only when the merchant does, else write what happens instead (the order is prepared and shipped). The shopper always pays on delivery." },
   capabilities: { insertable: true, surfaces: ["home", "page", "landing"] },
   component: HowItWorks,
   label: SECTION.howItWorks,
