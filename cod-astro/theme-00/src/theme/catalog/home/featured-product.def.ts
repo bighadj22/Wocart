@@ -5,6 +5,7 @@ import { copyOverrides, schemeField, styleField } from "../shared";
 
 export const featuredProduct = defineComponent({
   type: "featured-product",
+  ai: { purpose: "One product shown large, with its photo, price and a button to its page, to push a single product." },
   capabilities: { insertable: true, surfaces: ["home"] },
   component: FeaturedProduct,
   label: SECTION.featuredProduct,

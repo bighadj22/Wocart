@@ -6,6 +6,7 @@ import { copyOverrides, onSaleRead, productGridFields, schemeField, styleField }
 
 export const onSale = defineComponent({
   type: "on-sale",
+  ai: { purpose: "The products the store has discounted, in a grid or a swipeable row, with a link to all of them." },
   capabilities: { insertable: true, surfaces: ["home"] },
   component: ProductCollection,
   label: SECTION.onSale,

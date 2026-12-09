@@ -6,6 +6,7 @@ import { collectionRead, copyOverrides, productGridFields, schemeField, styleFie
 
 export const bestSellers = defineComponent({
   type: "best-sellers",
+  ai: { purpose: "The products of one collection, best sellers by default, in a grid or a swipeable row, with a link to all of them." },
   capabilities: { insertable: true, surfaces: ["home"] },
   component: ProductCollection,
   label: SECTION.bestSellers,

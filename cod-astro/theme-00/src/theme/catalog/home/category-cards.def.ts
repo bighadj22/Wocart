@@ -6,6 +6,7 @@ import { CATALOG_READ, CATEGORIES_READ, copyOverrides, schemeField, styleField }
 /** The store's categories as photo tiles, in the dashboard's order, and a tile to every product. */
 export const categoryCards = defineComponent({
   type: "category-cards",
+  ai: { purpose: "The store's categories as photo tiles, in the dashboard's order, with an optional tile to all products." },
   capabilities: { insertable: true, surfaces: ["home"] },
   component: CategoryCards,
   label: SECTION.categoryCards,

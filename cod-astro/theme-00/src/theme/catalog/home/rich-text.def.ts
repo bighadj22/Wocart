@@ -7,6 +7,7 @@ const paragraph = (text: string) => ({ type: "doc", version: 1, content: [{ type
 
 export const richText = defineComponent({
   type: "rich-text",
+  ai: { purpose: "A title and formatted text: the store's story, a promise or a note.", instructions: "Keep it short: a few sentences or a short list." },
   capabilities: { insertable: true, surfaces: ["home", "page", "landing", "thank-you", "search", "track-order", "checkout", "contact", "area:footer"] },
   component: RichTextBlock,
   label: SECTION.richText,

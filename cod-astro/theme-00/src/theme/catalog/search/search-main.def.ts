@@ -20,6 +20,7 @@ export interface SearchView {
  */
 export const searchMain = defineComponent({
   type: "search-main",
+  ai: { purpose: "The search box and the products a shopper's words find, a page at a time." },
   capabilities: { surfaces: ["search"] },
   component: SearchMain,
   label: SECTION.searchMain,

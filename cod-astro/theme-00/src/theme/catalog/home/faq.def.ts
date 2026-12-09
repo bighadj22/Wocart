@@ -12,6 +12,7 @@ const paragraphs = (ar: string, fr: string, en: string) => ({ ar: paragraph(ar),
 
 export const faq = defineComponent({
   type: "faq",
+  ai: { purpose: "Questions and answers about ordering, delivery and returns, each opening on its own.", instructions: "Three to eight questions. Every answer must be true for this store: never promise delivery times, free delivery, exchanges or returns the merchant has not stated." },
   capabilities: { insertable: true, surfaces: ["home", "page", "landing", "thank-you", "track-order", "contact"] },
   component: Faq,
   label: SECTION.faq,

@@ -2,7 +2,7 @@ import { defineComponent } from "@wocart/theme";
 import { FIELD, GROUP, HELP, OPTION, SECTION } from "../labels";
 import ImageBanner from "@/theme/components/home/ImageBanner.astro";
 import { SCHEME_OF } from "@/theme/appearance";
-import { copyOverrides, onSaleRead, schemeField, styleField } from "../shared";
+import { copyOverrides, LINK_AI, onSaleRead, schemeField, styleField } from "../shared";
 
 /** Products on sale read to lend a photo to a banner without one of its own. */
 // The tabs' default count, so a page with both reads the sale once.
@@ -14,6 +14,7 @@ const SALE_READ = 8;
  */
 export const imageBanner = defineComponent({
   type: "image-banner",
+  ai: { purpose: "A promotion: a large photo beside a tag, a title, a few lines, an optional countdown and one button.", instructions: "With no photo of its own it shows a product on sale. Use a countdown only for an offer with a real end." },
   capabilities: { insertable: true, surfaces: ["home", "page", "landing", "contact"] },
   component: ImageBanner,
   label: SECTION.imageBanner,
@@ -43,10 +44,10 @@ export const imageBanner = defineComponent({
       default: "none",
       display: "segmented",
     },
-    { key: "endsOn", kind: "text", label: FIELD.endsOn, description: HELP.endsOn, visibleIf: { field: "countdown", equals: "date" } },
-    { key: "endsAt", kind: "text", label: FIELD.endsAt, description: HELP.endsAt, visibleIf: { field: "countdown", equals: "date" } },
+    { key: "endsOn", kind: "text", label: FIELD.endsOn, description: HELP.endsOn, ai: { instructions: "The same date in every language." }, visibleIf: { field: "countdown", equals: "date" } },
+    { key: "endsAt", kind: "text", label: FIELD.endsAt, description: HELP.endsAt, ai: { instructions: "The same time in every language." }, visibleIf: { field: "countdown", equals: "date" } },
     { key: "bannerCta", kind: "text", label: FIELD.button, contentKey: "bannerCta" },
-    { key: "ctaHref", kind: "url", label: FIELD.buttonLink, default: "/products" },
+    { key: "ctaHref", kind: "url", label: FIELD.buttonLink, default: "/products", ai: LINK_AI },
     schemeField(SCHEME_OF.sand),
     styleField(),
   ],

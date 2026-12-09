@@ -13,6 +13,7 @@ const EXAMPLE_ORDER = "ORD-20261023-0042";
  */
 export const thankYouMain = defineComponent({
   type: "thank-you-main",
+  ai: { purpose: "The order confirmation after checkout: number, total, how it is paid, the next steps and the ways on.", instructions: "The steps must match how this store handles an order." },
   capabilities: { surfaces: ["thank-you"] },
   component: ThankYouMain,
   label: SECTION.thankYouMain,

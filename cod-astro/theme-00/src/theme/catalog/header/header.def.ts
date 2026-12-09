@@ -9,6 +9,7 @@ import Header from "@/theme/components/layout/Header.astro";
  */
 export const header = defineComponent({
   type: "header",
+  ai: { purpose: "The header on every page: the logo, the main menu, search, the language picker and the cart. There is exactly one." },
   capabilities: { surfaces: ["area:header"] },
   component: Header,
   label: SECTION.header,
