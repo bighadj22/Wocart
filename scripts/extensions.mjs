@@ -313,8 +313,15 @@ function report({ refusals, notes }) {
   return false;
 }
 
-async function add(spec) {
-  if (!spec) throw new Refused("add needs a package: npm run extensions -- add <package, tarball or folder>");
+/** A folder or tarball named by a relative path, read from where the command was run: npm runs inside extensions/. */
+function fromCaller(spec) {
+  const [, scheme = "", path] = /^(file:)?(.*)$/.exec(spec);
+  return /^\.\.?(?:[\\/]|$)/.test(path) ? `${scheme}${resolve(process.env.INIT_CWD ?? process.cwd(), path)}` : spec;
+}
+
+async function add(given) {
+  if (!given) throw new Refused("add needs a package: npm run extensions -- add <package, tarball or folder>");
+  const spec = fromCaller(given);
   ensureFolder();
   const manifest = join(FOLDER, "package.json");
   const lock = join(FOLDER, "package-lock.json");
@@ -358,7 +365,7 @@ async function add(spec) {
     report(result);
     throw new Refused(added.length > 0 ? `${added.join(", ")} was not added` : "the folder is unchanged");
   }
-  say(added.length > 0 ? `Added ${added.join(", ")}.` : `${spec} was already installed.`);
+  say(added.length > 0 ? `Added ${added.join(", ")}.` : `${given} was already installed.`);
   report(result);
   say("Build and deploy the store for it to take effect.");
 }

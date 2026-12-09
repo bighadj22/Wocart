@@ -13,7 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
@@ -126,6 +126,19 @@ try {
   const before = state();
   if (!expectOk(cli("add", notesTarball), "add notes again").includes("was already installed")) fail("a second add did not say notes was already installed");
   expectUnchanged(before, "a second add");
+
+  step("add notes by a path relative to where the command runs: nothing changes");
+  const caller = join(temp, "caller");
+  mkdirSync(caller);
+  const relativeAdd = (() => {
+    try {
+      return { ok: true, out: run("node", [CLI, "add", relative(caller, notesTarball)], { cwd: caller, env: { ...env, INIT_CWD: caller } }) };
+    } catch (error) {
+      return { ok: false, out: `${error.stdout ?? ""}${error.stderr ?? ""}` };
+    }
+  })();
+  if (!expectOk(relativeAdd, "add by a relative path").includes("was already installed")) fail("a relative path did not name the installed notes");
+  expectUnchanged(before, "an add by a relative path");
 
   step("list and check");
   if (!expectOk(cli("list"), "list").includes("wocart-extension-notes 0.1.0")) fail("list does not name notes");
