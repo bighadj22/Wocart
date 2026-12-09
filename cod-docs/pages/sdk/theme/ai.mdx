@@ -99,9 +99,13 @@ reads before it edits, all in English:
 - the theme: key, version, languages, `about` and `rules`;
 - its pages and shared areas;
 - every section it may use, sorted by type, with its purpose, instructions,
-  the pages it can go on, and whether a new one can be added at all;
+  the pages it can go on, whether a new one can be added at all, whether it
+  is a block that goes only inside a slot, and the blocks each of its slots
+  holds;
 - every field: kind, required, whether each language holds its own value,
-  a select's options, a list's item fields and its minimum and maximum;
+  the help merchants read under it, its default, a number's range, a
+  select's options, a list's item fields and its minimum and maximum, and
+  the condition under which it shows;
 - the settings.
 
 Excluded sections and fields are left out. `describeTheme(manifest)` gives
@@ -125,6 +129,12 @@ Sections:
   How: Keep the title under 8 words. Link the button to a collection.
   - title "Title" (text, required, per language): A benefit to the shopper, not the store's name.
 ```
+
+From 4.5.0, `describeTheme` writes a field note that three or more sections
+share (the same key, help and instructions) once, under "Shared field
+notes", and each of those fields says "see Shared field notes". A theme
+whose sections all carry the same color scheme and spacing help reads about
+half as long. `themeGuide` still gives every field its own help.
 
 ## Keep it complete
 
