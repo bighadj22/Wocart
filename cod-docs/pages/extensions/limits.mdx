@@ -1,0 +1,68 @@
+---
+description: The limits and rules every Wocart extension is checked against — keys, imports, sizes, and the permissions never given to an extension.
+---
+
+# Limits and rules
+
+## Names
+
+| What | Rule |
+| --- | --- |
+| Key | 2–32 lowercase letters, digits and single hyphens, starting with a letter; not a key the platform uses |
+| Permission action | Lowercase letters, digits and underscores; the permission is `<key>:<action>` |
+| Route path | Under `/api/ext/<key>`: lowercase segments and `:name` parameters |
+| Page path | `/ext/<key>` or a static path under it |
+| Collection | Lowercase letters, digits and underscores, starting with a letter, at most 64 |
+| Field in an index | Letters, digits and underscores, starting with a letter, at most 64 |
+| Secret | 1–48 capital letters and digits, single underscores between them; read from `EXT_<KEY>__<NAME>` |
+| Host | Lowercase, no scheme, port, path or IP address; `*.example.com` covers subdomains only |
+
+## Sizes
+
+| What | Limit |
+| --- | --- |
+| JSON body | 256 KB by default, 1 MB with `maxBytes` |
+| Bytes body | 1 MB by default, 10 MB with `maxBytes` |
+| Hosts, secrets | 16 each |
+| Collections | 16 |
+| Indexes per collection | 8, `indexes` and `unique` together |
+| Fields per index | 4 |
+| Document | 256 KB |
+| Query page | 1 to 100, 50 by default |
+| Batch (`getMany`, `putMany`, `deleteMany`) | 100 |
+| Orders a page | 100 |
+
+## Imports
+
+The build refuses any other import than:
+
+- the contract, `@wocart/extension`;
+- `wocart:dashboard` and `wocart:dashboard/ui`, in screens only;
+- the extension's own files;
+- the packages in its `dependencies` or `peerDependencies`.
+
+Never the store's own code. Server code imports no `node:` module; a page
+descriptor may, since it runs in Node. React, React DOM and `lucide-react`
+are peers: one copy, the dashboard's. Messages show through `notify`, never
+a toast library of the extension's own.
+
+## Permissions never given
+
+These permissions are never given to an extension, whatever it declares,
+because they manage members, open the store to AI agents or hold keys:
+
+`team:manage`, `settings:team`, `mcp:view`, `integrations:manage`,
+`delivery:create`, `delivery:update`, `delivery:delete`, `telegram:manage`,
+`sendili:manage`, `dzverify:manage` and `turnstile:manage`.
+
+## Errors a route may give
+
+An `ExtensionError` with 400, 403, 404, 409, 422 or 429 reaches the caller
+with its status, code and message. Any other error reaches it only as "The
+extension failed".
+
+## Versions
+
+The passport's `platform` range must hold the store's platform version, and
+the contract the extension depends on must be one the store accepts. A field
+the platform does not know is refused: the extension needs a newer platform.

@@ -1,0 +1,101 @@
+---
+description: Every file npm create wocart-extension writes, what it does, and where each change goes.
+---
+
+# The starter, file by file
+
+```text
+my-extension/
+  package.json         exports ./server and ./dashboard
+  tsconfig.json
+  src/passport.ts      the passport: the key, permissions and storage
+  src/server.ts        the routes, under /api/ext/<key>
+  src/notes.ts         what the routes accept
+  src/dashboard.ts     the pages and sidebar links
+  src/NotesScreen.tsx  the page's React screen
+  src/messages.ts      every word the screen shows, in three languages
+  test/extension.test.ts
+  AGENTS.md            instructions for coding agents
+  .agents/skills/wocart-extension/
+```
+
+The starter is team notes: members with `<key>:view` read them, members
+with `<key>:write` write and delete them. Change it into the feature you
+need, one file at a time.
+
+## `package.json`
+
+```json
+{
+  "type": "module",
+  "exports": { "./server": "./src/server.ts", "./dashboard": "./src/dashboard.ts" },
+  "dependencies": { "@wocart/extension": "^0.1.0" },
+  "peerDependencies": { "lucide-react": ">=1.0.0", "react": ">=19" }
+}
+```
+
+- `exports` names `./server`, `./dashboard`, or both. The store reads only
+  these two.
+- React, React DOM and `lucide-react` are **peer dependencies**, never
+  dependencies: a screen runs on the dashboard's own copies.
+- The scripts are `typecheck`, `test`, and `check`, which runs both.
+
+## `src/passport.ts`
+
+The passport declares everything the extension is and reaches. The key is
+written here once; everything else reads it from `passport.key`.
+
+```ts
+export const passport = defineExtension({
+  key: "my-extension",
+  name: "My Extension",
+  version: "0.1.0",
+  publisher: "Your name",
+  platform: ">=10.4.0 <11.0.0",
+  about: { ar: "…", en: "The team's notes, kept in the store", fr: "…" },
+  permissions: { view: { … }, write: { … } },
+  storage: { notes: { indexes: ["pinned"] } },
+});
+
+export const VIEW = `${passport.key}:view` as const;
+export const WRITE = `${passport.key}:write` as const;
+```
+
+Every field is in [The passport](/extensions/passport).
+
+## `src/server.ts` and `src/notes.ts`
+
+Three routes: `GET /` lists the newest notes a page at a time, `PUT /:id`
+writes a note only if no one changed it since it was read, and
+`DELETE /:id` deletes one. `notes.ts` holds what they accept: one function
+per input, each refusing with an `ExtensionError` (`INVALID_NOTE`,
+`INVALID_NOTE_ID`). See [Routes and ctx](/extensions/routes) and [Its own
+data](/extensions/storage).
+
+## `src/dashboard.ts`, `src/NotesScreen.tsx`, `src/messages.ts`
+
+`dashboard.ts` declares one page at `/ext/<key>` and its sidebar link, both
+behind `<key>:view`. It runs only when the dashboard is built.
+`NotesScreen.tsx` is the page: it imports only `wocart:dashboard` and
+`wocart:dashboard/ui`, calls the extension's routes with `api()`, and shows
+the write controls only to members who can write. `messages.ts` holds every
+word in Arabic, English and French. See [Dashboard
+pages](/extensions/dashboard).
+
+## `test/extension.test.ts`
+
+```ts
+expect(checkPassport(passport)).toEqual([]);
+expect(checkRoutes(passport, server.routes)).toEqual([]);
+expect(checkDashboard(dashboard)).toEqual([]);
+```
+
+The contract's checks, then the rules the routes apply: each refusal's
+status and code. See [Test it](/extensions/testing).
+
+## `AGENTS.md` and the skill
+
+`AGENTS.md` tells a coding agent what the extension is made of and which
+commands prove it. The `wocart-extension` skill holds the contract's
+details for an agent: the server, storage, store data, dashboard, recipes,
+and the local-store loop.

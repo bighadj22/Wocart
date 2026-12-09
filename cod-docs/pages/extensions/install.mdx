@@ -1,0 +1,54 @@
+---
+description: Add, check, list and remove extensions in a self-hosted Wocart store with npm run extensions, then deploy them.
+---
+
+# Add it to a store
+
+A store keeps its extensions in `extensions/` at the repository's root. Git
+ignores the folder; it has its own `package.json` and lockfile, and only this
+command changes it:
+
+```bash
+npm run extensions -- add <package, tarball or folder>
+npm run extensions -- check
+npm run extensions -- list
+npm run extensions -- remove <key or package>
+```
+
+## `add`
+
+`add` installs the package, runs the store's own checks on it and writes the
+two lists the builds read: `extensions/server.ts` and
+`extensions/dashboard.ts`. It also points the server's `#extensions` alias at
+the first, in `cod-server/wrangler.toml`. If any check refuses the extension,
+the folder, the lists and the configuration stay as they were.
+
+A folder or tarball path is read from where the command runs. A folder is
+installed as a link to it, so a change shows in a local store without adding
+it again ([Quick start](/extensions/quickstart#5-change-it)).
+
+## `check`
+
+`check` runs the same checks as the builds:
+
+- each passport, route, page and link against this platform's version;
+- the contract's version;
+- React, React DOM and Lucide against the dashboard's;
+- what each file imports ([Limits and rules](/extensions/limits#imports));
+- each declared secret that is not set, by name only.
+
+## `remove`
+
+`remove` takes the extension out of the lists. **Its data stays** in the
+store's database.
+
+## Deploy
+
+An extension joins a **build**, never a running store. After a change to
+`extensions/`, deploy the API server, then the dashboard, as
+[Deploy](/self-hosting/deploy) describes. Each `npm run deploy` runs
+`check` first and stops if it fails. The dashboard reads
+`extensions/dashboard.ts` whether it is built for Cloudflare or Vercel.
+
+Set each secret on the live API server first:
+[Secrets](/extensions/outside#on-the-live-store).

@@ -1,13 +1,15 @@
 import { BrowserWindow, Button, Head, LandingPage, Link } from "zudoku/components";
 import {
   ArrowRightIcon,
+  BlocksIcon,
   BotIcon,
   BracesIcon,
   KeyRoundIcon,
   PackageIcon,
   PaletteIcon,
-  TerminalIcon,
+  ServerIcon,
 } from "zudoku/icons";
+import { localizeHref } from "./i18n/navigation";
 
 type Locale = "en" | "fr" | "ar";
 
@@ -26,8 +28,6 @@ type Copy = {
   description: string;
   getStarted: string;
   apiReference: string;
-  installLabel: string;
-  installCommand: string;
   stats: { value: string; label: string }[];
   waysEyebrow: string;
   waysTitle: string;
@@ -46,8 +46,8 @@ type Copy = {
   asideNote: string;
   ctaTitle: string;
   ctaBody: string;
-  storefrontSdk: string;
-  themeSdk: string;
+  ctaPrimary: string;
+  ctaSecondary: string;
   pageTitle: string;
   pageDescription: string;
 };
@@ -57,31 +57,28 @@ const copy: Record<Locale, Copy> = {
     eyebrow: "Wocart developer platform",
     title: (
       <>
-        Wocart — COD commerce, <span className="text-primary">from API to storefront.</span>
+        Build on Wocart, <span className="text-primary">from API to storefront.</span>
       </>
     ),
     description:
-      "Wocart is the platform behind cash-on-delivery storefronts across Algeria — orders, carriers, catalogs, reviews and themes, with typed SDKs and an OAuth-secured MCP server.",
-    getStarted: "Start building",
+      "Wocart is the open-source cash-on-delivery commerce platform for Algeria: orders, carriers, catalog, reviews and themes. These docs cover its REST API, its SDKs, extensions, the MCP server and running your own store.",
+    getStarted: "Get started",
     apiReference: "API reference",
-    installLabel: "Install the SDKs",
-    installCommand: "npm i @wocart/storefront @wocart/theme",
     stats: [
-      { value: "OpenAPI 3.1", label: "Generated, typed reference" },
-      { value: "58", label: "Wilayas covered" },
+      { value: "OpenAPI 3.1", label: "Generated reference" },
+      { value: "69", label: "Wilayas, 1,541 communes" },
       { value: "4", label: "Carrier adapters" },
-      { value: "OAuth", label: "MCP authentication" },
+      { value: "ar · fr · en", label: "Languages, RTL included" },
     ],
-    waysEyebrow: "Choose your entry point",
-    waysTitle: "Four ways into Wocart.",
+    waysEyebrow: "Choose where to start",
+    waysTitle: "Six ways to build on Wocart.",
     waysBody:
-      "Wocart opens four doors: integrate the REST API, build a storefront, ship a theme merchants can edit, or let an AI client work through MCP. Each path has its own guide and its own reference.",
+      "Each path has its own guide. Start with the one that matches what you are building; they share the same keys and the same API.",
     cards: [
       {
         icon: <BracesIcon />,
         title: "Platform API",
-        description:
-          "Orders, shipments, catalogs, customers and store settings behind one typed REST API.",
+        description: "Orders, shipments, catalog, customers and store settings behind one typed REST API.",
         href: "/api",
         hint: "GET /api/orders",
         cta: "Explore the API",
@@ -89,8 +86,7 @@ const copy: Record<Locale, Copy> = {
       {
         icon: <PackageIcon />,
         title: "Storefront SDK",
-        description:
-          "The commerce engine: store config, catalog, basket, checkout, reviews and delivery.",
+        description: "The commerce engine of a storefront: store config, catalog, basket, checkout, delivery and reviews.",
         href: "/sdk/storefront",
         hint: "npm i @wocart/storefront",
         cta: "Read the guide",
@@ -98,93 +94,91 @@ const copy: Record<Locale, Copy> = {
       {
         icon: <PaletteIcon />,
         title: "Theme SDK",
-        description:
-          "Themes merchants edit in Wocart Studio: component definitions, page documents, style and preview, with a starter that creates a complete theme.",
+        description: "Astro themes merchants edit in Studio. The starter creates a complete theme to make your own.",
         href: "/sdk/theme",
-        hint: "npm i @wocart/theme",
+        hint: "npm create wocart-theme@latest",
         cta: "Build a theme",
+      },
+      {
+        icon: <BlocksIcon />,
+        title: "Extensions",
+        description: "Add routes, dashboard pages, permissions and data of your own to a store, through a declared passport.",
+        href: "/extensions",
+        hint: "npm create wocart-extension@latest",
+        cta: "Write an extension",
       },
       {
         icon: <BotIcon />,
         title: "MCP server",
-        description:
-          "Let AI clients read and act on a store through an OAuth-secured Model Context Protocol endpoint.",
+        description: "Let AI clients read and act on a store, signed in through OAuth with the member's own permissions.",
         href: "/mcp",
-        hint: "OAuth · MCP",
+        hint: "https://api.yourstore.com/mcp",
         cta: "Connect a client",
       },
+      {
+        icon: <ServerIcon />,
+        title: "Self-hosting",
+        description: "Run the API, the dashboard and a storefront locally, then deploy them to your own Cloudflare account.",
+        href: "/self-hosting/local",
+        hint: "git clone github.com/bighadj22/Wocart",
+        cta: "Run it locally",
+      },
     ],
-    quickstart: "Quickstart",
-    quickstartTitle: "From zero to your first order.",
+    quickstart: "Quick start",
+    quickstartTitle: "Your first request in three steps.",
     quickstartBody:
-      "Create a merchant key, send one request, then explore every endpoint in the interactive playground. Two keys exist, and they never mix: a merchant key acts on your store, a store key only reads what a storefront renders.",
+      "Two keys exist, and they never mix: a merchant key calls /api with its member's permissions, a store key calls /store for what a storefront shows.",
     steps: [
-      "Create a merchant API key in the dashboard.",
+      "Create a merchant API key on the dashboard's Team page.",
       "Send your first request with the X-API-Key header.",
-      "Explore every endpoint in the interactive playground.",
+      "Try every endpoint in the API reference's playground.",
     ],
-    readGuide: "Read the guide",
+    readGuide: "Getting started",
     authentication: "Authentication",
-    keysTitle: "Two keys, one rule",
-    keysNote:
-      "The merchant key is scoped to your store. The store key never leaves the server.",
+    keysTitle: "Two keys, one rule each",
+    keysNote: "Keep both keys on the server. Never put them in a browser script, a storefront bundle or a git repository.",
     keys: [
-      {
-        label: "Merchant API",
-        detail: "Orders, shipments, catalog",
-        command: "X-API-Key: $COD_API_KEY",
-      },
-      {
-        label: "Store API",
-        detail: "What a storefront reads",
-        command: "X-Store-API-Key: $STORE_API_KEY",
-      },
-      {
-        label: "Typed client",
-        detail: "Server-side, one per request",
-        command: "npm i @wocart/storefront",
-      },
+      { label: "Merchant API", detail: "/api/*, with its member's permissions", command: "X-API-Key: $COD_API_KEY" },
+      { label: "Storefront API", detail: "/store/*, what a storefront reads", command: "X-Store-API-Key: $STORE_API_KEY" },
+      { label: "Typed client", detail: "Server only, one per request", command: "npm i @wocart/storefront" },
     ],
     asideUrl: "api.yourstore.com/store/config",
-    asideNote: "Storefront config",
+    asideNote: "The storefront's config, shortened",
     ctaTitle: "Ship the storefront you want.",
     ctaBody:
-      "Build it with Wocart's two SDKs: the storefront SDK for the engine and the theme SDK for the layer merchants edit. The theme starter gives you a complete theme to start from.",
-    storefrontSdk: "Storefront SDK",
-    themeSdk: "Theme SDK",
-    pageTitle: "Wocart Developers — API & SDK documentation",
+      "The theme starter gives you a complete Astro storefront on both SDKs: every page a store has, three languages, Studio editing and its tests.",
+    ctaPrimary: "Theme quick start",
+    ctaSecondary: "Storefront SDK",
+    pageTitle: "Wocart Developers: API, SDK and extension docs",
     pageDescription:
-      "API reference and SDK documentation for Wocart, the cash-on-delivery commerce platform for Algeria.",
+      "API reference, SDK guides, extensions, the MCP server and self-hosting for Wocart, the cash-on-delivery commerce platform for Algeria.",
   },
   fr: {
     eyebrow: "Plateforme développeurs Wocart",
     title: (
       <>
-        Wocart — commerce COD, <span className="text-primary">de l'API à la vitrine.</span>
+        Construire sur Wocart, <span className="text-primary">de l'API à la vitrine.</span>
       </>
     ),
     description:
-      "Wocart est la plateforme derrière les vitrines en paiement à la livraison partout en Algérie — commandes, transporteurs, catalogues, avis et thèmes, avec des SDK typés et un serveur MCP sécurisé par OAuth.",
-    getStarted: "Commencer à intégrer",
+      "Wocart est la plateforme open source de commerce en paiement à la livraison pour l'Algérie : commandes, transporteurs, catalogue, avis et thèmes. Cette documentation couvre son API REST, ses SDK, les extensions, le serveur MCP et l'hébergement de votre propre boutique.",
+    getStarted: "Démarrer",
     apiReference: "Référence API",
-    installLabel: "Installez les SDK",
-    installCommand: "npm i @wocart/storefront @wocart/theme",
     stats: [
-      { value: "OpenAPI 3.1", label: "Référence typée et générée" },
-      { value: "58", label: "Wilayas couvertes" },
+      { value: "OpenAPI 3.1", label: "Référence générée" },
+      { value: "69", label: "Wilayas, 1 541 communes" },
       { value: "4", label: "Adaptateurs transporteurs" },
-      { value: "OAuth", label: "Authentification MCP" },
+      { value: "ar · fr · en", label: "Langues, RTL compris" },
     ],
-    waysEyebrow: "Choisissez votre point d'entrée",
-    waysTitle: "Quatre entrées dans Wocart.",
+    waysEyebrow: "Choisissez par où commencer",
+    waysTitle: "Six façons de construire sur Wocart.",
     waysBody:
-      "Wocart ouvre quatre portes : intégrez l'API REST, construisez une vitrine, livrez un thème que les marchands peuvent éditer, ou laissez un client IA agir via MCP. Chaque parcours a son guide et sa référence.",
+      "Chaque parcours a son guide. Commencez par celui qui correspond à ce que vous construisez ; ils partagent les mêmes clés et la même API. Les guides marqués (en anglais) ne sont pas encore traduits.",
     cards: [
       {
         icon: <BracesIcon />,
         title: "API de la plateforme",
-        description:
-          "Commandes, expéditions, catalogues, clients et réglages de boutique derrière une API REST typée.",
+        description: "Commandes, expéditions, catalogue, clients et réglages de boutique derrière une API REST typée.",
         href: "/api",
         hint: "GET /api/orders",
         cta: "Explorer l'API",
@@ -192,102 +186,99 @@ const copy: Record<Locale, Copy> = {
       {
         icon: <PackageIcon />,
         title: "SDK Storefront",
-        description:
-          "Le moteur commerce : configuration, catalogue, panier, commande, avis et livraison.",
+        description: "Le moteur commerce d'une vitrine : configuration, catalogue, panier, commande, livraison et avis.",
         href: "/sdk/storefront",
         hint: "npm i @wocart/storefront",
-        cta: "Lire le guide",
+        cta: "Lire le guide (en anglais)",
       },
       {
         icon: <PaletteIcon />,
         title: "SDK Theme",
-        description:
-          "Des thèmes que les marchands éditent dans Wocart Studio : définitions de composants, documents de page, style et aperçu, avec un starter qui crée un thème complet.",
+        description: "Des thèmes Astro que les marchands éditent dans Studio. Le starter crée un thème complet à personnaliser.",
         href: "/sdk/theme",
-        hint: "npm i @wocart/theme",
-        cta: "Construire un thème",
+        hint: "npm create wocart-theme@latest",
+        cta: "Construire un thème (en anglais)",
+      },
+      {
+        icon: <BlocksIcon />,
+        title: "Extensions",
+        description: "Ajoutez vos propres routes, pages du tableau de bord, permissions et données à une boutique, via un passeport déclaré.",
+        href: "/extensions",
+        hint: "npm create wocart-extension@latest",
+        cta: "Écrire une extension (en anglais)",
       },
       {
         icon: <BotIcon />,
         title: "Serveur MCP",
-        description:
-          "Laissez les clients IA lire et agir sur une boutique via un endpoint Model Context Protocol sécurisé par OAuth.",
+        description: "Laissez les clients IA lire et agir sur une boutique, connectés par OAuth avec les permissions du membre.",
         href: "/mcp",
-        hint: "OAuth · MCP",
+        hint: "https://api.yourstore.com/mcp",
         cta: "Connecter un client",
       },
+      {
+        icon: <ServerIcon />,
+        title: "Auto-hébergement",
+        description: "Lancez l'API, le tableau de bord et une vitrine en local, puis déployez-les sur votre propre compte Cloudflare.",
+        href: "/self-hosting/local",
+        hint: "git clone github.com/bighadj22/Wocart",
+        cta: "Lancer en local (en anglais)",
+      },
     ],
-    quickstart: "Démarrage",
-    quickstartTitle: "De zéro à votre première commande.",
+    quickstart: "Démarrage rapide",
+    quickstartTitle: "Votre première requête en trois étapes.",
     quickstartBody:
-      "Créez une clé marchand, envoyez une requête, puis explorez chaque endpoint dans le playground interactif. Il existe deux clés, et elles ne se mélangent jamais : une clé marchand agit sur votre boutique, une clé store ne lit que ce qu'une vitrine affiche.",
+      "Il existe deux clés, qui ne se mélangent jamais : une clé marchand appelle /api avec les permissions de son membre, une clé store appelle /store pour ce qu'une vitrine affiche.",
     steps: [
-      "Créez une clé API marchand dans le tableau de bord.",
+      "Créez une clé API marchand sur la page Équipe du tableau de bord.",
       "Envoyez votre première requête avec l'en-tête X-API-Key.",
-      "Explorez chaque endpoint dans le playground interactif.",
+      "Essayez chaque endpoint dans le playground de la référence API.",
     ],
-    readGuide: "Lire le guide",
+    readGuide: "Démarrage",
     authentication: "Authentification",
-    keysTitle: "Deux clés, une règle",
-    keysNote:
-      "La clé marchand est limitée à votre boutique. La clé store ne quitte jamais le serveur.",
+    keysTitle: "Deux clés, une règle chacune",
+    keysNote: "Gardez les deux clés côté serveur. Jamais dans un script navigateur, un bundle de vitrine ou un dépôt git.",
     keys: [
-      {
-        label: "API marchand",
-        detail: "Commandes, expéditions, catalogue",
-        command: "X-API-Key: $COD_API_KEY",
-      },
-      {
-        label: "API store",
-        detail: "Ce qu'une vitrine lit",
-        command: "X-Store-API-Key: $STORE_API_KEY",
-      },
-      {
-        label: "Client typé",
-        detail: "Côté serveur, un par requête",
-        command: "npm i @wocart/storefront",
-      },
+      { label: "API marchand", detail: "/api/*, avec les permissions de son membre", command: "X-API-Key: $COD_API_KEY" },
+      { label: "API vitrine", detail: "/store/*, ce qu'une vitrine lit", command: "X-Store-API-Key: $STORE_API_KEY" },
+      { label: "Client typé", detail: "Côté serveur, un par requête", command: "npm i @wocart/storefront" },
     ],
     asideUrl: "api.yourstore.com/store/config",
-    asideNote: "Configuration de la vitrine",
+    asideNote: "La configuration de la vitrine, abrégée",
     ctaTitle: "Livrez la vitrine que vous voulez.",
     ctaBody:
-      "Construisez-la avec les deux SDK Wocart : le SDK Storefront pour le moteur et le SDK Theme pour la couche que les marchands éditent. Le starter de thème vous donne un thème complet pour commencer.",
-    storefrontSdk: "SDK Storefront",
-    themeSdk: "SDK Theme",
-    pageTitle: "Wocart Developers — Documentation API et SDK",
+      "Le starter de thème vous donne une vitrine Astro complète sur les deux SDK : chaque page d'une boutique, trois langues, l'édition dans Studio et ses tests.",
+    ctaPrimary: "Démarrage du thème",
+    ctaSecondary: "SDK Storefront",
+    pageTitle: "Wocart Developers : API, SDK et extensions",
     pageDescription:
-      "Référence API et documentation des SDK de Wocart, la plateforme de commerce en paiement à la livraison pour l'Algérie.",
+      "Référence API, guides des SDK, extensions, serveur MCP et auto-hébergement pour Wocart, la plateforme de commerce en paiement à la livraison pour l'Algérie.",
   },
   ar: {
     eyebrow: "منصة Wocart للمطوّرين",
     title: (
       <>
-        Wocart — تجارة COD، <span className="text-primary">من API إلى واجهة المتجر.</span>
+        ابنِ على Wocart، <span className="text-primary">من API إلى واجهة المتجر.</span>
       </>
     ),
     description:
-      "Wocart هي المنصة التي تشغّل واجهات المتاجر بالدفع عند الاستلام في الجزائر — الطلبات وشركات التوصيل والكتالوجات والمراجعات والقوالب، مع SDKs مُعرّفة الأنواع وخادم MCP محمي بـ OAuth.",
-    getStarted: "ابدأ البناء",
+      "Wocart منصة تجارة مفتوحة المصدر للدفع عند الاستلام في الجزائر: الطلبات وشركات التوصيل والكتالوج والمراجعات والقوالب. يغطي هذا التوثيق واجهة REST API وحزم SDK والإضافات وخادم MCP وتشغيل متجرك بنفسك.",
+    getStarted: "ابدأ الآن",
     apiReference: "مرجع API",
-    installLabel: "ثبّت الـ SDKين",
-    installCommand: "npm i @wocart/storefront @wocart/theme",
     stats: [
-      { value: "OpenAPI 3.1", label: "مرجع مُولّد ومُعرّف الأنواع" },
-      { value: "58", label: "ولاية مغطاة" },
+      { value: "OpenAPI 3.1", label: "مرجع مُولَّد" },
+      { value: "69", label: "ولاية، 1541 بلدية" },
       { value: "4", label: "مهايئات شركات التوصيل" },
-      { value: "OAuth", label: "مصادقة MCP" },
+      { value: "ar · fr · en", label: "لغات، مع الكتابة من اليمين" },
     ],
-    waysEyebrow: "اختر نقطة الدخول",
-    waysTitle: "أربعة أبواب إلى Wocart.",
+    waysEyebrow: "اختر من أين تبدأ",
+    waysTitle: "ست طرق للبناء على Wocart.",
     waysBody:
-      "تفتح Wocart أربعة أبواب: ادمج REST API، أو ابنِ واجهة متجر، أو أطلق قالبًا يستطيع التجار تعديله، أو دع عميل ذكاء اصطناعي يعمل عبر MCP. لكل مسار دليله ومرجعه.",
+      "لكل مسار دليله. ابدأ بالذي يناسب ما تبنيه؛ فكلها تتشارك المفاتيح نفسها وواجهة API نفسها. الأدلة المعلَّمة (بالإنجليزية) لم تُترجم بعد.",
     cards: [
       {
         icon: <BracesIcon />,
         title: "API المنصة",
-        description:
-          "الطلبات والشحنات والكتالوجات والعملاء وإعدادات المتجر خلف API REST واحد مُعرّف الأنواع.",
+        description: "الطلبات والشحنات والكتالوج والعملاء وإعدادات المتجر خلف واجهة REST API واحدة مُعرّفة الأنواع.",
         href: "/api",
         hint: "GET /api/orders",
         cta: "استكشف API",
@@ -295,91 +286,96 @@ const copy: Record<Locale, Copy> = {
       {
         icon: <PackageIcon />,
         title: "SDK واجهة المتجر",
-        description:
-          "محرك التجارة: إعداد المتجر والكتالوج والسلة وإتمام الطلب والمراجعات والتوصيل.",
+        description: "محرك التجارة لواجهة المتجر: الإعداد والكتالوج والسلة وإتمام الطلب والتوصيل والمراجعات.",
         href: "/sdk/storefront",
         hint: "npm i @wocart/storefront",
-        cta: "اقرأ الدليل",
+        cta: "اقرأ الدليل (بالإنجليزية)",
       },
       {
         icon: <PaletteIcon />,
         title: "SDK القوالب",
-        description:
-          "قوالب يحرّرها التجار في Wocart Studio: تعريفات المكوّنات ومستندات الصفحات والتنسيق والمعاينة، مع قالب أساسي ينشئ قالبًا كاملًا.",
+        description: "قوالب Astro يحرّرها التجار في Studio. ينشئ القالب الأساسي قالبًا كاملًا تجعله قالبك.",
         href: "/sdk/theme",
-        hint: "npm i @wocart/theme",
-        cta: "ابنِ قالبًا",
+        hint: "npm create wocart-theme@latest",
+        cta: "ابنِ قالبًا (بالإنجليزية)",
+      },
+      {
+        icon: <BlocksIcon />,
+        title: "الإضافات",
+        description: "أضف إلى المتجر مساراتك وصفحات لوحة التحكم والصلاحيات والبيانات الخاصة بك، عبر جواز مُعلَن.",
+        href: "/extensions",
+        hint: "npm create wocart-extension@latest",
+        cta: "اكتب إضافة (بالإنجليزية)",
       },
       {
         icon: <BotIcon />,
         title: "خادم MCP",
-        description:
-          "دع عملاء الذكاء الاصطناعي يقرؤون ويتصرفون في متجر عبر نقطة نهاية Model Context Protocol محمية بـ OAuth.",
+        description: "دع عملاء الذكاء الاصطناعي يقرؤون متجرًا ويتصرفون فيه، بتسجيل دخول OAuth وبصلاحيات العضو نفسه.",
         href: "/mcp",
-        hint: "OAuth · MCP",
+        hint: "https://api.yourstore.com/mcp",
         cta: "اربط عميلًا",
+      },
+      {
+        icon: <ServerIcon />,
+        title: "الاستضافة الذاتية",
+        description: "شغّل الـ API ولوحة التحكم وواجهة متجر على جهازك، ثم انشرها على حساب Cloudflare الخاص بك.",
+        href: "/self-hosting/local",
+        hint: "git clone github.com/bighadj22/Wocart",
+        cta: "شغّله محليًا (بالإنجليزية)",
       },
     ],
     quickstart: "البدء السريع",
-    quickstartTitle: "من الصفر إلى أول طلب.",
+    quickstartTitle: "أول طلب لك في ثلاث خطوات.",
     quickstartBody:
-      "أنشئ مفتاح تاجر، وأرسل طلبًا واحدًا، ثم استكشف كل نقطة نهاية في ساحة التجربة التفاعلية. هناك مفتاحان لا يختلطان: مفتاح التاجر يعمل على متجرك، ومفتاح المتجر لا يقرأ إلا ما تعرضه الواجهة.",
+      "هناك مفتاحان لا يختلطان: مفتاح التاجر يستدعي ‎/api بصلاحيات عضوه، ومفتاح المتجر يستدعي ‎/store لما تعرضه واجهة المتجر.",
     steps: [
-      "أنشئ مفتاح API للتاجر من لوحة التحكم.",
+      "أنشئ مفتاح API للتاجر من صفحة الفريق في لوحة التحكم.",
       "أرسل أول طلب مع ترويسة X-API-Key.",
-      "استكشف كل نقطة نهاية في ساحة التجربة التفاعلية.",
+      "جرّب كل نقطة نهاية في ساحة التجربة بمرجع API.",
     ],
-    readGuide: "اقرأ الدليل",
+    readGuide: "البدء",
     authentication: "المصادقة",
-    keysTitle: "مفتاحان، قاعدة واحدة",
-    keysNote: "مفتاح التاجر محدود بمتجرك. ومفتاح المتجر لا يغادر الخادم أبدًا.",
+    keysTitle: "مفتاحان، لكلٍّ قاعدته",
+    keysNote: "احفظ المفتاحين على الخادم. لا تضعهما أبدًا في سكربت متصفح أو حزمة واجهة متجر أو مستودع git.",
     keys: [
-      {
-        label: "API التاجر",
-        detail: "الطلبات والشحنات والكتالوج",
-        command: "X-API-Key: $COD_API_KEY",
-      },
-      {
-        label: "API المتجر",
-        detail: "ما تقرأه واجهة المتجر",
-        command: "X-Store-API-Key: $STORE_API_KEY",
-      },
-      {
-        label: "عميل مُعرّف الأنواع",
-        detail: "على الخادم، واحد لكل طلب",
-        command: "npm i @wocart/storefront",
-      },
+      { label: "API التاجر", detail: "‎/api/*‎، بصلاحيات عضوه", command: "X-API-Key: $COD_API_KEY" },
+      { label: "API واجهة المتجر", detail: "‎/store/*‎، ما تقرؤه واجهة المتجر", command: "X-Store-API-Key: $STORE_API_KEY" },
+      { label: "عميل مُعرّف الأنواع", detail: "على الخادم فقط، واحد لكل طلب", command: "npm i @wocart/storefront" },
     ],
     asideUrl: "api.yourstore.com/store/config",
-    asideNote: "إعداد واجهة المتجر",
+    asideNote: "إعداد واجهة المتجر، مختصرًا",
     ctaTitle: "أطلق واجهة المتجر التي تريدها.",
     ctaBody:
-      "ابنِها بحزمتَي Wocart: SDK واجهة المتجر للمحرك، وSDK القوالب للطبقة التي يحرّرها التجار. ويمنحك القالب الأساسي قالبًا كاملًا تبدأ منه.",
-    storefrontSdk: "SDK واجهة المتجر",
-    themeSdk: "SDK القوالب",
-    pageTitle: "Wocart Developers — توثيق API وSDK",
+      "يمنحك القالب الأساسي واجهة متجر Astro كاملة على الحزمتين: كل صفحات المتجر، وثلاث لغات، والتحرير في Studio، واختباراتها.",
+    ctaPrimary: "البدء بالقالب",
+    ctaSecondary: "SDK واجهة المتجر",
+    pageTitle: "Wocart Developers: توثيق API وSDK والإضافات",
     pageDescription:
-      "مرجع API وتوثيق SDK لمنصة Wocart للدفع عند الاستلام في الجزائر.",
+      "مرجع API وأدلة SDK والإضافات وخادم MCP والاستضافة الذاتية لمنصة Wocart للدفع عند الاستلام في الجزائر.",
   },
 };
 
 const CONFIG_RESPONSE = `{
-  "name": "Dar Zina",
-  "lang": "ar",
-  "locale": "ar",
-  "currency": "DZD",
-  "currencySymbol": "دج",
-  "cartEnabled": false,
-  "reviewsEnabled": true,
-  "locales": [
-    { "code": "ar", "direction": "rtl" },
-    { "code": "fr", "direction": "ltr" }
-  ]
+  "success": true,
+  "data": {
+    "name": "Dar Zina",
+    "lang": "ar",
+    "locale": "ar",
+    "locales": [
+      { "code": "ar", "nativeName": "العربية", "direction": "rtl" },
+      { "code": "fr", "nativeName": "Français", "direction": "ltr" }
+    ],
+    "currency": "DZD",
+    "currencySymbol": "دج",
+    "cartEnabled": false,
+    "reviewsEnabled": true,
+    "otpEnabled": false
+  }
 }`;
 
 function ConfigPanel({ t }: { t: Copy }) {
   return (
-    <BrowserWindow url={`https://${t.asideUrl}`} className="docs-window">
+    <BrowserWindow url={`https://${t.asideUrl}`} className="docs-window w-full max-w-[calc(100vw-2rem)] lg:max-w-none">
       <div className="border-b bg-muted/40 px-4 py-2.5">
         <div className="flex items-center gap-2 font-mono text-[11px]">
           <span className="rounded bg-primary/10 px-1.5 py-0.5 font-semibold text-primary">
@@ -475,8 +471,7 @@ function KeysPanel({ t }: { t: Copy }) {
 
 export function Home({ locale = "en" }: { locale?: Locale }) {
   const t = copy[locale];
-  const href = (path: string) =>
-    path === "/api" || locale === "en" ? path : `/${locale}${path}`;
+  const href = (path: string) => localizeHref(path, locale) ?? path;
 
   return (
     <LandingPage
@@ -501,18 +496,6 @@ export function Home({ locale = "en" }: { locale?: Locale }) {
         <meta name="description" content={t.pageDescription} />
       </Head>
 
-      <div className="w-full -mt-4">
-        <div className="flex flex-col gap-2.5 rounded-xl border bg-card/60 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
-          <span className="inline-flex shrink-0 items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            <TerminalIcon className="size-3.5" />
-            {t.installLabel}
-          </span>
-          <code className="docs-copyline truncate rounded-md bg-muted/60 px-2 py-1 font-mono text-[12.5px] text-foreground">
-            {t.installCommand}
-          </code>
-        </div>
-      </div>
-
       <StatStrip stats={t.stats} />
 
       <section className="w-full pt-6">
@@ -525,7 +508,7 @@ export function Home({ locale = "en" }: { locale?: Locale }) {
           </h2>
           <p className="mt-3 text-muted-foreground">{t.waysBody}</p>
         </div>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {t.cards.map((card) => (
             <WayCard key={card.title} card={card} href={href(card.href)} />
           ))}
@@ -579,10 +562,10 @@ export function Home({ locale = "en" }: { locale?: Locale }) {
             </div>
             <div className="flex flex-wrap gap-3">
               <Button asChild>
-                <Link to={href("/sdk/storefront")}>{t.storefrontSdk}</Link>
+                <Link to={href("/sdk/theme/starter")}>{t.ctaPrimary}</Link>
               </Button>
               <Button asChild variant="outline">
-                <Link to={href("/sdk/theme")}>{t.themeSdk}</Link>
+                <Link to={href("/sdk/storefront")}>{t.ctaSecondary}</Link>
               </Button>
             </div>
           </div>

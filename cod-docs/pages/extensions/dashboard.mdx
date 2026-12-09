@@ -1,0 +1,85 @@
+---
+description: Dashboard pages and sidebar links of a Wocart extension — the page descriptor, frames, permissions, the screen's two modules and the dashboard's UI kit.
+---
+
+# Dashboard pages and screens
+
+```ts
+import { fileURLToPath } from "node:url";
+import { NotebookPen } from "lucide-react";
+import { defineDashboardExtension } from "@wocart/extension/dashboard";
+import { passport } from "./passport";
+
+export default defineDashboardExtension({
+  passport,
+  pages: [{ path: "/ext/notes", component: fileURLToPath(new URL("./NotesScreen.tsx", import.meta.url)), frame: "dashboard", permission: "notes:view" }],
+  links: [{ href: "/ext/notes", label: { ar: "الملاحظات", en: "Notes", fr: "Notes" }, icon: NotebookPen, permission: "notes:view" }],
+});
+```
+
+The package exports `./dashboard` to this file. It runs only when the
+dashboard is built, in Node: the browser gets the links and permissions as
+data, never the file.
+
+## Pages
+
+- `path` is `/ext/<key>` or a static path under it. Pages are prerendered,
+  so details go in the query string.
+- `component` is the absolute path of a file whose default export is a React
+  component that takes no props: `.tsx` or `.jsx` source, or `.js` or `.mjs`
+  compiled, so an extension can ship built code.
+- `frame` is `dashboard` (inside the sidebar and top bar) or `full` (the
+  whole screen).
+- A member without the page's `permission` sees the dashboard's "no access"
+  message, and the screen never mounts.
+- `sources` names the folders of the Tailwind classes its screens use; by
+  default, the package each screen is in.
+
+## Links
+
+A link points to one of its pages and is shown in the sidebar only to
+members holding its permission. Its `label` is in the three languages, and
+its `icon` is one of `lucide-react`'s icons.
+
+## The screen
+
+A screen imports two modules from the dashboard, and nothing else of it.
+
+**`wocart:dashboard`**: `useExtension()` gives the extension's `key`, the
+member's `locale` (`ar`, `fr` or `en`) and `dir`, `can(permission)`, and
+`api(path, init)`, the store's API signed in as the member. A failure throws
+`ApiError`, with the answer's `status` and `code`.
+
+```tsx
+import { ApiError, useExtension } from "wocart:dashboard";
+import { Button, Card, EmptyState, PageHeader, makeT, notify } from "wocart:dashboard/ui";
+
+export default function NotesScreen() {
+  const extension = useExtension();
+  const canWrite = extension.can(`${extension.key}:write`);
+  const load = () => extension.api(`/api/ext/${extension.key}`);
+  // …
+}
+```
+
+**`wocart:dashboard/ui`**: the dashboard's own components, so a page looks
+like the rest of the dashboard: `PageHeader`, `Card`, `Button`, `Field`,
+`Input`, `Textarea`, `Select`, `Dialog`, `useConfirmDialog`, `Tabs`,
+`Table` and its parts, `EmptyState`, `Skeleton`, `Badge`, `Alert`,
+`StatCard` and more. `notify` shows messages through the dashboard's one
+toast host, and `makeT` gives text in the three languages.
+
+Add `"types": ["@wocart/extension/client"]` to the screen's `tsconfig.json`
+for their types.
+
+## Three languages, both directions
+
+Every word a screen shows comes from its messages in Arabic, English and
+French: `makeT(messages[locale], messages.en, locale)`. In Arabic the
+dashboard reads right to left; use logical classes (`ms-`, `pe-`,
+`text-start`) so the page follows.
+
+## Check them
+
+`checkDashboard(dashboard)`, from `@wocart/extension/dashboard`, returns
+every reason a page or link is refused on any platform, or an empty list.
