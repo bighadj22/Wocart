@@ -23,7 +23,7 @@ export function offerProblemWords(problem: OfferWriteProblem): string {
     const later = problem.endsAt
       ? `set this one's startsAt after ${problem.endsAt}, when that offer ends`
       : "give that offer an endsAt with updateOffer (it has no end date) and start this one after it";
-    return `The offer "${problem.offerName}" (${problem.offerId}) already applies to this product at that time, and a product has one live offer at a time. Change that offer or set its status "inactive" with updateOffer, ${later}, or create this one with status "inactive".`;
+    return `The offer "${problem.offerName}" (${problem.offerId}) already applies to this product at that time, and a quantity-price offer is never live beside another offer for the same product. Change that offer or set its status "inactive" with updateOffer, ${later}, or create this one with status "inactive".`;
   }
   return OFFER_WORDS[problem.reason];
 }

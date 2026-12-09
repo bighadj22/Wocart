@@ -111,6 +111,7 @@ describe("text pages and the legal profile", () => {
     expect(complete.message).toBe("Saved: legalName, rcNumber, nif, address, contactPhone, returnWindowDays. Rebuild each legal page with resetStorePageText for it to state these facts.");
     expect(complete.profile).toMatchObject({ contactEmail: "contact@yacine.dz", deliveryMinDays: 1, deliveryMaxDays: 4, returnWindowDays: 7, legalName: "Yacine SARL" });
     const phoneOnly = await pages("saveLegalProfile", { contactPhone: "0666123456" });
+    expect(phoneOnly.message).not.toMatch(/deliveryMinDays/);
     expect(phoneOnly.profile).toMatchObject({ contactEmail: "contact@yacine.dz", contactPhone: "0666123456", returnWindowDays: 7, deliveryMaxDays: 4, nif: "001616123456789" });
 
     const shipping = (await pages("listStorePages")).pages.find((page: { kind: string }) => page.kind === "shipping");
@@ -119,6 +120,14 @@ describe("text pages and the legal profile", () => {
     expect(rebuilt.success, rebuilt.error).toBe(true);
     expect(rebuilt.page.texts.fr.source).toBe("template");
     expect(rebuilt.page.texts.fr.bodyHtml).not.toContain("Ancien texte.");
+  });
+
+  it("asks to confirm the delivery window while it is the default, until one is sent", async () => {
+    const first = await pages("saveLegalProfile", { contactEmail: "contact@yacine.dz" });
+    const same = await pages("saveLegalProfile", { deliveryMinDays: 2, deliveryMaxDays: 7 });
+
+    expect(first.message).toContain("still the defaults, to confirm with the merchant: legalName, rcNumber, nif, address, contactPhone, returnWindowDays (0: the legal pages say no returns are offered), deliveryMinDays and deliveryMaxDays (2 to 7 days).".replace("still", "Still"));
+    expect(same.message).not.toMatch(/deliveryMinDays and deliveryMaxDays/);
   });
 
   it("names an unknown page's way out", async () => {

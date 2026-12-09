@@ -256,6 +256,7 @@ export const getStorePageTools = (db: ReturnType<typeof getDb>, env: Env, props:
         const unset = [
           ...(["legalName", "rcNumber", "nif", "address", "contactEmail", "contactPhone"] as const).filter((key) => !profile[key]),
           ...(profile.returnWindowDays === 0 ? ["returnWindowDays (0: the legal pages say no returns are offered)"] : []),
+          ...(profile.deliveryMinDays === 2 && profile.deliveryMaxDays === 7 && parsed.data.deliveryMinDays === undefined && parsed.data.deliveryMaxDays === undefined ? ["deliveryMinDays and deliveryMaxDays (2 to 7 days)"] : []),
         ];
         const ask = unset.length ? ` Still the defaults, to confirm with the merchant: ${unset.join(", ")}.` : "";
         return { success: true, profile, message: `Saved: ${Object.keys(parsed.data).join(", ")}.${ask} Rebuild each legal page with resetStorePageText for it to state these facts.` };

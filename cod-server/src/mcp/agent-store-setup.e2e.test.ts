@@ -185,7 +185,7 @@ describe("offers and coupons refused in words", () => {
 
     expect(live.success, live.error).toBe(true);
     expect(clash.error).toBe(
-      `The offer "Pair offer" (${live.offer.id}) already applies to this product at that time, and a product has one live offer at a time. Change that offer or set its status "inactive" with updateOffer, give that offer an endsAt with updateOffer (it has no end date) and start this one after it, or create this one with status "inactive". Nothing was created.`,
+      `The offer "Pair offer" (${live.offer.id}) already applies to this product at that time, and a quantity-price offer is never live beside another offer for the same product. Change that offer or set its status "inactive" with updateOffer, give that offer an endsAt with updateOffer (it has no end date) and start this one after it, or create this one with status "inactive". Nothing was created.`,
     );
     expect(ending.success, ending.error).toBe(true);
     expect(beforeEnd.error).toMatch(new RegExp(`^The offer "Winter" \\(${ending.offer.id}\\) already applies.* set this one's startsAt after 2099-01-31T23:00:00(\\.000)?Z, when that offer ends, or create this one with status "inactive"\\. Nothing was created\\.$`));
@@ -221,8 +221,10 @@ describe("the store's settings", () => {
     const saved = await store("updateStoreSettings", { ogImageKey: uploaded.image.key });
 
     expect(uploaded.advice).toMatch(/updateStoreSettings as logoKey or ogImageKey/);
-    expect(saved.store).toMatchObject({ logo: null, ogImage: { key: uploaded.image.key } });
-    expect((await store("getStoreOverview")).store).toMatchObject({ logo: null, ogImage: { key: uploaded.image.key } });
+    const size = { width: uploaded.image.width, height: uploaded.image.height };
+    expect(size.width).toBeGreaterThan(0);
+    expect(saved.store).toMatchObject({ logo: null, ogImage: { key: uploaded.image.key, ...size } });
+    expect((await store("getStoreOverview")).store).toMatchObject({ logo: null, ogImage: { key: uploaded.image.key, ...size } });
   });
 
   it("refuses a logo that is no Media Key and an empty change", async () => {

@@ -16,6 +16,16 @@ import { mediaDeliveryOf } from "@/lib/media";
 import { imageOf } from "../../../../cod-shared/media/views";
 import type { McpProps } from "@/mcp/props";
 import { saveStoreSettings } from "./handlers";
+import { inArray } from "drizzle-orm";
+import { media } from "../../../../cod-shared/db/schema";
+
+/** The store's logo and share picture with the sizes the Media Library keeps for them. */
+async function storeImages(db: ReturnType<typeof getDb>, env: Env, keys: { logoKey: string | null; ogImageKey: string | null }) {
+  const wanted = [keys.logoKey, keys.ogImageKey].filter((key): key is string => key !== null);
+  const rows = wanted.length ? await db.select({ key: media.key, width: media.width, height: media.height }).from(media).where(inArray(media.key, wanted)).all() : [];
+  const size = (key: string | null) => rows.find((row) => row.key === key) ?? {};
+  return { logo: imageOf(keys.logoKey, mediaDeliveryOf(env), size(keys.logoKey)), ogImage: imageOf(keys.ogImageKey, mediaDeliveryOf(env), size(keys.ogImageKey)) };
+}
 
 export const getStoreOverviewSchema = z.strictObject({});
 const mediaKey = z.string().trim().refine(isMediaKey, "a Media Key from uploadStoreImage or listStoreImages, e.g. products/3f2a….webp");
@@ -73,8 +83,7 @@ export const getStoreTools = (db: ReturnType<typeof getDb>, env: Env, props?: Mc
           storefrontUrl: await resolveStorefrontBaseUrl(db, env.STOREFRONT_URL),
           cartEnabled: store.cartEnabled,
           reviewsEnabled: store.reviewsEnabled,
-          logo: imageOf(store.logoKey, mediaDeliveryOf(env)),
-          ogImage: imageOf(store.ogImageKey, mediaDeliveryOf(env)),
+          ...(await storeImages(db, env, store)),
           metaTitle: store.metaTitle,
           metaDescription: store.metaDescription,
         },
@@ -103,7 +112,7 @@ export const getStoreTools = (db: ReturnType<typeof getDb>, env: Env, props?: Mc
       if (!saved) return { success: false, error: "The store's primary language must stay published. Nothing was changed." };
       return {
         success: true,
-        store: { name: saved.name, logo: saved.logo, ogImage: saved.ogImage, metaTitle: saved.metaTitle, metaDescription: saved.metaDescription },
+        store: { name: saved.name, ...(await storeImages(db, env, { logoKey: saved.logo?.key ?? null, ogImageKey: saved.ogImage?.key ?? null })), metaTitle: saved.metaTitle, metaDescription: saved.metaDescription },
         message: `Store settings saved: ${Object.keys(parsed.data).join(", ")}.`,
       };
     },
