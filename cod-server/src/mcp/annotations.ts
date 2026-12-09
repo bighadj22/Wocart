@@ -23,6 +23,7 @@ import type { ToolAnnotations } from "@modelcontextprotocol/server";
 import { TOOL_REGISTRY } from "./registry";
 import { TOOL_NAMES, TOOL_SCHEMAS } from "./schemas";
 import { DANGEROUS_TOOLS } from "./elicit";
+import { EXTENSION_TOOLS } from "@/extensions";
 
 /**
  * Tools that reach the open internet. `openWorldHint` is true only for these;
@@ -77,8 +78,9 @@ function deriveAnnotations(name: string): ToolAnnotations {
   };
 }
 
-export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = Object.fromEntries(
-  TOOL_NAMES.map((name) => [name, deriveAnnotations(name)]),
-);
+export const TOOL_ANNOTATIONS: Record<string, ToolAnnotations> = {
+  ...Object.fromEntries(TOOL_NAMES.map((name) => [name, deriveAnnotations(name)])),
+  ...EXTENSION_TOOLS.annotations,
+};
 
 export { OPEN_WORLD_TOOLS, IDEMPOTENT_WRITE_TOOLS, WRITE_SCOPE_TOOLS };

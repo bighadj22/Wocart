@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import type { AppKey } from "../../../../cod-shared/apps/catalog";
-import type { AppSummary } from "./types";
+import type { AppSummary, BuiltInExtension } from "./types";
 
 export interface DataEnvelope<T> {
   success: boolean;
@@ -17,6 +17,11 @@ export async function appRequest<T>(key: AppKey, path: "" | `/${string}`, method
 /** The Apps the signed-in member may see, in catalog order, each with its App Status. */
 export async function listApps() {
   return (await apiFetch<DataEnvelope<AppSummary[]>>("/api/apps")).data;
+}
+
+/** What the store was built with, as its server lists it. */
+export async function listBuiltInExtensions() {
+  return (await apiFetch<DataEnvelope<BuiltInExtension[]>>("/api/extensions")).data;
 }
 
 /** Forget an App's setup and every key it holds. Whether the outside service it told stopped too, when the App had one to tell. */

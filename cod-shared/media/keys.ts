@@ -5,12 +5,9 @@
  */
 import type { MediaKind } from "./model";
 
-export const MEDIA_FOLDERS = ["products", "landing", "reviews"] as const;
-export type MediaFolder = (typeof MEDIA_FOLDERS)[number];
+import { MEDIA_FOLDERS, UPLOAD_FOLDERS, isMediaKey, type MediaFolder, type UploadFolder } from "../../wocart-extension/src/media";
 
-/** The folders a browser uploads into by Upload Ticket; `reviews/` is written by the server alone. */
-export const UPLOAD_FOLDERS = ["products", "landing"] as const satisfies readonly MediaFolder[];
-export type UploadFolder = (typeof UPLOAD_FOLDERS)[number];
+export { MEDIA_FOLDERS, UPLOAD_FOLDERS, isMediaKey, type MediaFolder, type UploadFolder };
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 export type ImageType = (typeof IMAGE_TYPES)[number];
@@ -41,8 +38,6 @@ export const UPLOAD_TICKET_SECONDS = 600;
 /** Every stored file is immutable: a key is never reused for other bytes. */
 export const MEDIA_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
-const MAX_KEY_LENGTH = 512;
-const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 export function isMediaType(value: unknown): value is MediaType {
   return typeof value === "string" && Object.hasOwn(EXTENSIONS, value);
@@ -82,11 +77,6 @@ export function isMediaRef(value: string): boolean {
   return value.startsWith(MEDIA_REF) && isMediaKey(value.slice(MEDIA_REF.length));
 }
 
-export function isMediaKey(value: unknown): value is string {
-  if (typeof value !== "string" || value.length === 0 || value.length > MAX_KEY_LENGTH) return false;
-  const [folder, ...rest] = value.split("/");
-  return (MEDIA_FOLDERS as readonly string[]).includes(folder!) && rest.length > 0 && rest.every((segment) => SEGMENT.test(segment));
-}
 
 export interface SniffedMedia {
   kind: MediaKind;

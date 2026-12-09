@@ -275,6 +275,9 @@ openssl rand -hex 32      # REVIEW_UPLOAD_SECRET    the API server's review uplo
 Put the local values in the `.dev.vars` files if the developer will also run
 the store locally (`cod-docs/pages/self-hosting/local.mdx`).
 
+Studio's preview keys are made by its own command: see **Studio, added by
+default** below, and run it now.
+
 ## Step 7 — Database, then the three parts
 
 **The database.** Migrate the local copy too: the admin seeder writes both.
@@ -502,6 +505,63 @@ notifications and reviews. Carriers are added under delivery companies;
 Yalidine and ZR Express each need their webhook secret. Offer them after
 step 9, never set them up unasked. Guides: `cod-docs/pages/features/`.
 
+## Studio, added by default
+
+Studio (`@wocart/studio`), the theme editor, is built into every new store:
+it adds **Design** to the dashboard, where the merchant edits the
+storefront's pages, settings and text, previews them, then publishes. It is
+free to use under its own licence; it is compiled, not open source. Tell the
+developer, and add it before step 7's deploys:
+
+```bash
+npm run extensions -- defaults
+npx @wocart/studio keys --out .wocart-studio-keys \
+  --server-vars cod-server/.dev.vars --storefront-vars cod-astro/theme-00/.dev.vars
+```
+
+- `defaults` adds Studio once and records it: if the developer removes it
+  (`npm run extensions -- remove design`), it stays removed.
+- `keys` makes the preview key pair into `.wocart-studio-keys/` (ignored by
+  git), the private half readable only by its owner. It never prints the
+  private key; never show it either.
+- The API server gets the private key (step 7, after its deploy):
+  `npx wrangler secret put EXT_DESIGN__PREVIEW_SIGNING_KEY --env production < ../.wocart-studio-keys/preview-signing-key.json`
+  from `cod-server`.
+- The storefront gets the public key as `WOCART_PREVIEW_KEY`, from
+  `cod-astro/theme-00`: `npx wrangler secret put WOCART_PREVIEW_KEY < ../../.wocart-studio-keys/preview-key.json`
+  on Cloudflare, `npx vercel env add WOCART_PREVIEW_KEY production < ../../.wocart-studio-keys/preview-key.json`
+  on Vercel.
+- Studio reads the theme from the storefront: after step 8, set
+  **Settings → General → Storefront domain** to the storefront's domain.
+- Verify: **Design** opens the storefront, an edit shows in the preview, and
+  **Publish** changes the live storefront.
+- Add `.wocart-studio-keys/` to the hand-over backup (step 10).
+
+## Other extensions (only when the developer asks)
+
+An extension is code the developer chooses to build into their store: API
+routes, dashboard pages, permissions for the **Team** page. Add one only
+when they name it; never one they did not choose. Guide:
+`cod-docs/pages/extensions.mdx`.
+
+```bash
+npm run extensions -- add <package, tarball or folder>
+npm run extensions -- check
+```
+
+- `add` refuses an extension this platform does not accept and then changes
+  nothing. Read its message to the developer.
+- `check` names each secret an extension needs as `EXT_<KEY>__<NAME>`. Ask the
+  developer for each value, and set it on the API server the way step 7 sets
+  secrets: `npx wrangler secret put EXT_<KEY>__<NAME> --env production < ~/.wocart-secret`.
+- Then redeploy the API server, then the dashboard (step 7's commands). Both
+  deploys run `check` first.
+- Verify: **Apps → Built into this store** lists it, with what it reaches.
+  Tell the developer what it can see (an extension that sees customers'
+  personal data is marked there).
+- `extensions/` is not in git. Tell the developer that this folder must stay
+  with the checkout they deploy from, and add it to the hand-over backup.
+
 ## Running locally
 
 ```bash
@@ -509,6 +569,10 @@ cd cod-server && npm run db:setup:local && npm run dev        # http://localhost
 cd cod-client-astro && npm run seed:admin && npm run dev      # http://localhost:4321
 cd cod-astro/theme-00 && npm run dev -- --port 4322           # http://localhost:4322
 ```
+
+Studio locally: the two commands of **Studio, added by default** (they write
+the local keys), then **Settings → General → Storefront domain** set to
+`localhost:4322`.
 
 Local data lives in `.wrangler-shared/` at the repository root, shared by the
 API server and the dashboard. Signing in against an unmigrated local database

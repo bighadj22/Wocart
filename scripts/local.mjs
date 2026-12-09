@@ -10,7 +10,8 @@
  *
  * The store's database, photos, keys and dashboard sign-in live outside the
  * checkout, in ~/.wocart/stores/<checkout>-<id>/, readable by the developer
- * alone. cod-server/scripts/theme-store.mjs creates and runs the store; this
+ * alone. A new store starts with Studio, the theme editor (`npm run
+ * extensions -- defaults`); its preview keys stay in that folder too. cod-server/scripts/theme-store.mjs creates and runs the store; this
  * script installs, starts the two servers in the background, and wires the
  * themes.
  */
@@ -29,6 +30,8 @@ const PROCESSES = {
   dashboard: { command: "dashboard", pid: join(STATE, "dashboard.pid"), log: join(STATE, "dashboard.log"), title: "the dashboard" },
 };
 const LANGUAGES = ["ar", "fr", "en"];
+/** Where a theme's `npm run dev` serves it, and so where Studio finds it. */
+const THEME_HOST = "localhost:4321";
 const WIN = process.platform === "win32";
 
 function fail(message) {
@@ -187,16 +190,42 @@ function stop({ quiet = false } = {}) {
   if (!quiet) console.log(stopped ? "The API and the dashboard are stopped." : "The local store is not running.");
 }
 
+/**
+ * Studio, the theme editor: added once with the store's other defaults, its
+ * preview key pair made in the store's folder (the private half for the API,
+ * through extensions.env). Returns the public half for the themes, or null
+ * when the store has no Studio (removed, or npm could not be reached).
+ */
+function studio() {
+  const folder = join(ROOT, "extensions");
+  if (existsSync(join(folder, "package.json"))) install(folder, "the store's extensions");
+  console.log("\nAdding the store's default extensions (Studio, the theme editor)…");
+  const added = spawnSync(process.execPath, [join(ROOT, "scripts", "extensions.mjs"), "defaults"], { cwd: ROOT, encoding: "utf8" });
+  if (added.status !== 0) {
+    console.log(`${added.stdout ?? ""}${added.stderr ?? ""}`.trim());
+    console.log("Studio was not added (read the lines above); the store works without it. To add it later: npm run extensions -- defaults, then npm run setup.");
+    return null;
+  }
+  const command = join(folder, "node_modules", "@wocart", "studio", "bin", "wocart-studio.mjs");
+  if (!existsSync(command)) return null;
+  const keys = join(STATE, "studio-keys");
+  const made = spawnSync(process.execPath, [command, "keys", "--out", keys, "--server-vars", join(STATE, "extensions.env")], { cwd: ROOT, stdio: "ignore" });
+  if (made.status !== 0) fail("Making Studio's preview keys failed. Run npm run setup again.");
+  console.log("✔ Studio is in the store, with its preview keys.");
+  return readFileSync(join(keys, "preview-key.json"), "utf8").trim();
+}
+
 /** Sets KEY=value lines in a theme's .dev.vars, keeping the rest; the first change keeps the old file beside it. */
-function wireTheme(theme, data) {
+function wireTheme(theme, data, previewKey) {
   const file = join(theme.dir, ".dev.vars");
   const example = join(theme.dir, ".dev.vars.example");
   let text = existsSync(file) ? readFileSync(file, "utf8") : existsSync(example) ? readFileSync(example, "utf8") : "";
   const before = /^COD_SERVER_URL=(.*)$/m.exec(text)?.[1]?.trim();
   if (existsSync(file) && before && before !== data.apiUrl && !existsSync(`${file}.before-local-store`)) writeFileSync(`${file}.before-local-store`, readFileSync(file));
-  for (const [key, value] of Object.entries({ COD_SERVER_URL: data.apiUrl, STORE_API_KEY: data.storeApiKey })) {
+  const values = { COD_SERVER_URL: data.apiUrl, STORE_API_KEY: data.storeApiKey, ...(previewKey ? { WOCART_PREVIEW_KEY: previewKey } : {}) };
+  for (const [key, value] of Object.entries(values)) {
     const line = `${key}=${value}`;
-    text = new RegExp(`^#?\\s*${key}=.*$`, "m").test(text) ? text.replace(new RegExp(`^#?\\s*${key}=.*$`, "m"), line) : `${text}${text && !text.endsWith("\n") ? "\n" : ""}${line}\n`;
+    text = new RegExp(`^#?\\s*${key}=.*$`, "m").test(text) ? text.replace(new RegExp(`^#?\\s*${key}=.*$`, "m"), () => line) : `${text}${text && !text.endsWith("\n") ? "\n" : ""}${line}\n`;
   }
   writeFileSync(file, text, { mode: 0o600 });
   if (existsSync(join(theme.dir, "scripts", "wocart"))) {
@@ -217,6 +246,7 @@ async function setup() {
   console.log("\nCreating the local store…");
   const result = spawnSync(process.execPath, [THEME_STORE, "setup", "--state", STATE], { cwd: join(ROOT, "cod-server"), stdio: "inherit" });
   if (result.status !== 0) fail("Creating the store failed. Read the output above.");
+  const previewKey = studio();
   const data = await start();
 
   const response = await fetch(`${data.apiUrl}/api/stores/me`, {
@@ -225,7 +255,16 @@ async function setup() {
     body: JSON.stringify({ languages: LANGUAGES.map((locale) => ({ locale, published: true })) }),
   });
   if (!response.ok) fail(`Publishing the store's languages answered ${response.status}.`);
-  for (const theme of found) wireTheme(theme, data);
+  const settings = (await response.json().catch(() => null))?.data;
+  if (previewKey && found.length > 0 && !settings?.domain) {
+    const domain = await fetch(`${data.apiUrl}/api/stores/me`, {
+      method: "PATCH",
+      headers: { "X-API-Key": data.admin.apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ domain: THEME_HOST }),
+    });
+    if (!domain.ok) fail(`Setting the storefront's address for Studio answered ${domain.status}.`);
+  }
+  for (const theme of found) wireTheme(theme, data, previewKey);
 
   const own = found.filter((theme) => theme.name !== "theme-00");
   const next = own.length === 1 ? own[0] : found.find((theme) => theme.name === "theme-00") ?? found[0];
@@ -238,7 +277,7 @@ async function setup() {
   API         ${data.apiUrl}
   Languages   ${LANGUAGES.join(", ")}
   Themes      ${found.length ? found.map((theme) => theme.name).join(", ") : "none in cod-astro/"} (each one's .dev.vars points at this store)
-
+${previewKey ? `  Studio      Design in the dashboard: it edits the theme served at http://${THEME_HOST}\n` : ""}
   The store's files, sign-in included, stay outside the project, readable by you alone:
   ${STATE}
 ${next ? `

@@ -18,9 +18,9 @@
  *      matches the existing RBAC middleware semantics in
  *      `cod-shared/rbac/utils.ts::hasPermission`.
  *
- * The `TOOL_REGISTRY` array below holds one entry per scope requirement. Each
+ * The `PLATFORM_TOOLS` array below holds one entry per scope requirement. Each
  * entry picks a subset of tools from one of the ai-tools factories. Adding a
- * new tool domain is a single `TOOL_REGISTRY.push({ ... })` entry — no other
+ * new tool domain is a single `PLATFORM_TOOLS` entry — no other
  * file needs to change.
  */
 
@@ -31,6 +31,7 @@ import { consumerOwnerPermissions } from "../../../cod-shared/apps/catalog";
 import { getDb } from "@/db";
 import type { Env } from "@/types/env";
 import { actorOf, type McpProps } from "./props";
+import { EXTENSION_TOOLS } from "@/extensions";
 
 // Factories from the existing ai-tools files. These are Vercel-AI-SDK
 // tool bundles — NOT MCP tools yet. The server factory (src/mcp/server-factory.ts)
@@ -104,7 +105,7 @@ function pick<K extends string, T extends Record<string, Tool>>(
  * buildToolsForUser — no special wildcard row needed here.
 
  */
-export const TOOL_REGISTRY: ToolRegistryEntry[] = [
+const PLATFORM_TOOLS: ToolRegistryEntry[] = [
   // ─── Ads reporting (spend and profit: finance) ────────────────────────────
   {
     requires: [SCOPES.FINANCE_READ],
@@ -469,6 +470,9 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [
     build: ((db, _env, props) => pick(getEventTools(db, actorOf(props).scopes), ["listEventConsumers", "listEventDeliveries"])) satisfies ToolFactory,
   })),
 ];
+
+/** The platform's tools, then those of the extensions built into the store. */
+export const TOOL_REGISTRY: ToolRegistryEntry[] = [...PLATFORM_TOOLS, ...EXTENSION_TOOLS.registry];
 
 /**
  * Compose the tool map Claude / any MCP client will see for this session.

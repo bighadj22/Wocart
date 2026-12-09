@@ -28,9 +28,13 @@
     "typecheck:dashboard": "npm run typecheck --workspace codflow-client-astro",
     "db:setup:local": "npm run db:setup:local --workspace codflow-server",
     "seed:admin": "npm run seed:admin --workspace codflow-client-astro",
-    "check:lockfile": "node scripts/check-workspace-lock.mjs"
+    "check:lockfile": "node scripts/check-workspace-lock.mjs",
+    "extensions": "node scripts/extensions.mjs"
   },
   "overrides": {
     "vite": "^8.2.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

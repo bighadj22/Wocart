@@ -1,4 +1,6 @@
 import { SCOPE_CATEGORIES } from "../../../../cod-shared/rbac/scopes";
+import { EXTENSIONS, type BrowserExtension } from "@/extensions";
+import type { Locale } from "@/i18n/config";
 import { isAppKey } from "../../../../cod-shared/apps/catalog";
 import type { ActivityLogMeta, TeamMember, TeamRole, TeamStatus } from "./types";
 
@@ -54,15 +56,42 @@ export function paginateTeamMembers(users: TeamMember[], page: number, pageSize:
   return users.slice((safePage - 1) * safePageSize, safePage * safePageSize);
 }
 
-/** Number of scopes a member effectively holds. Admins imply every scope. */
-export function teamScopeCount(user: Pick<TeamMember, "role" | "scopes">) {
-  if (user.role === "admin") {
-    return Object.values(SCOPE_CATEGORIES).reduce((total, category) => total + category.scopes.length, 0);
-  }
-  return Array.isArray(user.scopes) ? user.scopes.length : 0;
+type Translate = (key: string, values?: Record<string, string>) => string;
+
+/** Every permission a member can be given: the platform's, then each extension's built into this store. */
+export const knownPermissions = (extensions: readonly BrowserExtension[] = EXTENSIONS): string[] => [
+  ...Object.values(SCOPE_CATEGORIES).flatMap((category) => [...category.scopes]),
+  ...extensions.flatMap(({ passport }) => Object.keys(passport.permissions).map((action) => `${passport.key}:${action}`)),
+];
+
+export interface PermissionGroup {
+  readonly key: string;
+  readonly title: string;
+  readonly permissions: ReadonlyArray<{ readonly scope: string; readonly label: string }>;
 }
 
-type Translate = (key: string, values?: Record<string, string>) => string;
+/** The permissions as the Team page groups and names them: the platform's by the part of the store they open, then one group per extension, in its own words. */
+export function permissionGroups(team: Translate, apps: Translate, locale: Locale, extensions: readonly BrowserExtension[] = EXTENSIONS): PermissionGroup[] {
+  const platform = Object.entries(SCOPE_CATEGORIES).map(([key, category]) => ({
+    key,
+    title: team(`scope_categories.${key}`),
+    permissions: category.scopes.map((scope) => ({ scope, label: scopeLabel(scope, team, apps) })),
+  }));
+  const added = extensions
+    .filter(({ passport }) => Object.keys(passport.permissions).length > 0)
+    .map(({ passport }) => ({
+      key: `ext-${passport.key}`,
+      title: passport.name,
+      permissions: Object.entries(passport.permissions).map(([action, label]) => ({ scope: `${passport.key}:${action}`, label: label[locale] })),
+    }));
+  return [...platform, ...added];
+}
+
+/** Number of permissions a member effectively holds. Admins hold every one. */
+export function teamScopeCount(user: Pick<TeamMember, "role" | "scopes">, extensions: readonly BrowserExtension[] = EXTENSIONS) {
+  if (user.role === "admin") return knownPermissions(extensions).length;
+  return Array.isArray(user.scopes) ? user.scopes.length : 0;
+}
 
 /** A permission as the Team page names it: its action, and for an App's, which App. */
 export function scopeLabel(scope: string, team: Translate, apps: Translate) {

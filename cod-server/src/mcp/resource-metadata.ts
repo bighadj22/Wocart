@@ -1,5 +1,5 @@
 import type { OAuthProviderOptions } from "@cloudflare/workers-oauth-provider";
-import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
+import { PERMISSIONS } from "@/extensions";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -14,7 +14,7 @@ export function mcpResourceMetadata(workerSelfUrl: string): NonNullable<OAuthPro
   return {
     resource: new URL("/mcp", origin).toString(),
     ...(local ? {} : { authorization_servers: [origin.origin] }),
-    scopes_supported: ALL_SCOPES,
+    scopes_supported: PERMISSIONS,
     resource_name: "CodFlow MCP",
   };
 }

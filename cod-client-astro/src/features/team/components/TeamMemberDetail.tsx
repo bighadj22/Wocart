@@ -4,9 +4,8 @@ import { useIdentity } from "@/features/auth/components/RequireAuth";
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { Alert, Badge, Button, Card, Initial, PageHeader, useConfirmDialog } from "@/components/ui";
-import { SCOPE_CATEGORIES } from "../../../../../cod-shared/rbac/scopes";
 import { getTeamMember, rotateTeamMemberApiKey, setTeamMemberStatus } from "@/features/team/api";
-import { formatTeamDate, scopeLabel, teamErrorMessage } from "@/features/team/model";
+import { formatTeamDate, permissionGroups, teamErrorMessage } from "@/features/team/model";
 import type { TeamMember } from "@/features/team/types";
 import { RoleBadge, StatusBadge } from "@/features/team/components/TeamMemberBadges";
 import { TeamActivitySection } from "@/features/team/components/TeamActivitySection";
@@ -150,10 +149,11 @@ export function TeamMemberDetail({ memberId }: { memberId: string }) {
 function MemberPermissions({ member, onManage }: { member: TeamMember; onManage: () => void }) {
   const t = useT("team");
   const apps = useT("apps");
+  const locale = useLocale();
   const isAdmin = member.role === "admin";
-  const groups = Object.entries(SCOPE_CATEGORIES)
-    .map(([key, category]) => [key, (category.scopes as readonly string[]).filter((scope) => member.scopes.includes(scope))] as const)
-    .filter(([, scopes]) => scopes.length > 0);
+  const groups = permissionGroups(t, apps, locale)
+    .map((group) => ({ ...group, permissions: group.permissions.filter(({ scope }) => member.scopes.includes(scope)) }))
+    .filter((group) => group.permissions.length > 0);
 
   return (
     <Card
@@ -173,13 +173,13 @@ function MemberPermissions({ member, onManage }: { member: TeamMember; onManage:
         <p className="text-sm text-muted-foreground">{t("member.no_permissions")}</p>
       ) : (
         <dl className="-my-3 divide-y divide-border">
-          {groups.map(([key, scopes]) => (
+          {groups.map(({ key, title, permissions }) => (
             <div key={key} className="grid gap-2 py-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
-              <dt className="text-xs font-semibold text-muted-foreground sm:pt-1">{t(`scope_categories.${key}`)}</dt>
+              <dt className="text-xs font-semibold text-muted-foreground sm:pt-1">{title}</dt>
               <dd className="flex flex-wrap gap-1.5">
-                {scopes.map((scope) => (
+                {permissions.map(({ scope, label }) => (
                   <Badge key={scope} tone="neutral">
-                    {scopeLabel(scope, t, apps)}
+                    {label}
                   </Badge>
                 ))}
               </dd>

@@ -38,6 +38,7 @@ export function recordEvent(db: AppDb, event: BusinessEventDraft, when?: SQL): B
           // D1's clock as the row is written, so Recorded At never runs backwards against the Sequence.
           recordedAt: sql`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
           data: dataSql(event.data),
+          extensionKey: sql`${event.extension ?? null}`,
         }) as never,
       )
       .from(sql`(select 1)`)

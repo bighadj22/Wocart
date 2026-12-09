@@ -34,7 +34,7 @@ import { THEME_PREVIEW_PATH } from "@wocart/theme";
 export type { StoreClient };
 export { REVALIDATE_PATH, catalogPaths, previewResponseHeaders, sitemapXml } from "@wocart/storefront/server";
 export type { PreviewClaims, PreviewDraft } from "@wocart/storefront/server";
-import { COD_SERVER_URL, STORE_API_KEY, WOCART_PREVIEW_KEY } from "astro:env/server";
+import { COD_SERVER_URL, STORE_API_KEY, WOCART_BUILT_BY, WOCART_PREVIEW_KEY } from "astro:env/server";
 import { THEME_KEY } from "@/theme/key";
 
 /**
@@ -79,3 +79,6 @@ export const PREVIEW = { path: THEME_PREVIEW_PATH, publicKey: () => WOCART_PREVI
  * 404.
  */
 export const revalidateRoute = revalidateEndpoint({ publicKey: () => WOCART_PREVIEW_KEY, theme: THEME_KEY });
+
+/** The platform deployed this store on Wocart Cloud's Free plan: its pages carry the "Built by Wocart" link. */
+export const builtByWocart = (): boolean => WOCART_BUILT_BY === "1";

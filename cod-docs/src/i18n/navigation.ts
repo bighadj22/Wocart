@@ -48,6 +48,10 @@ const englishOnlyGroups: Group[] = [
     ],
   },
   {
+    label: { en: "Extensions", fr: "Extensions (en anglais)", ar: "الإضافات (بالإنجليزية)" },
+    pages: [{ slug: "/extensions", en: "Extend your store", fr: "Étendre votre boutique", ar: "وسّع متجرك" }],
+  },
+  {
     label: { en: "Features", fr: "Fonctionnalités (en anglais)", ar: "الميزات (بالإنجليزية)" },
     pages: [
       { slug: "/features/cart", en: "Shopping cart", fr: "Panier", ar: "سلة التسوق" },

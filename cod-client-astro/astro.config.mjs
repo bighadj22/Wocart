@@ -1,8 +1,11 @@
-import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { defineConfig, envField, passthroughImageService } from "astro/config";
 import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
 import { isDetailPath } from "./detail-routes.mjs";
+import { extensionsIntegration } from "./src/extensions/integration.ts";
 
 const orderDetailFallback = {
   name: "order-detail-static-fallback",
@@ -49,6 +52,10 @@ const devConfig = process.env.WOCART_DASHBOARD_CONFIG;
 if (!["cloudflare", "vercel"].includes(deployTarget)) {
   throw new Error(`DEPLOY_TARGET must be "cloudflare" or "vercel", not "${deployTarget}".`);
 }
+const storeExtensions = fileURLToPath(new URL("../extensions/dashboard.ts", import.meta.url));
+const extensionsModule = resolve(process.env.WOCART_EXTENSIONS ?? (existsSync(storeExtensions) ? storeExtensions : fileURLToPath(new URL("./src/extensions/none.ts", import.meta.url))));
+const { default: extensions } = await import(/* @vite-ignore */ pathToFileURL(extensionsModule).href);
+
 const adapter =
   deployTarget === "vercel"
     ? (await import("@astrojs/vercel")).default()
@@ -75,7 +82,7 @@ export default defineConfig({
       AUTH_FORWARD_SECRET: envField.string({ context: "server", access: "secret", optional: true }),
     },
   },
-  integrations: [react()],
+  integrations: [react(), extensionsIntegration(extensions, extensionsModule)],
   adapter,
   vite: {
     cacheDir: devServer ? "node_modules/.vite-dev" : undefined,

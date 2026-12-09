@@ -65,7 +65,7 @@ export interface RouteDefinition {
   query?: ZodType;                            // Query parameters (GET /users?role=admin)
   params?: ZodType;                           // Path parameters (GET /users/:id)
   body?: ZodType;                             // Request body (POST /users, application/json)
-  bodyContent?: Record<string, { schema: ZodType }>; // Raw content map for non-JSON bodies (multipart/form-data)
+  bodyContent?: Record<string, { schema: ZodType | Record<string, unknown> }>; // Raw content map for non-JSON bodies (multipart/form-data); a plain OpenAPI schema is documented, never validated
   headers?: ZodType;                          // Request headers (POST /webhooks with svix-*)
   handler: (c: Context<AppContext>) => any;   // Your handler function
   

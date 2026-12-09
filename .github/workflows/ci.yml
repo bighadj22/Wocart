@@ -49,6 +49,29 @@ jobs:
         env:
           PUBLIC_API_URL: http://localhost:8787
 
+  extension:
+    name: "@wocart/extension (typecheck + test + notes built into the store + npm run extensions)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            wocart-extension/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: wocart-extension
+      - run: npm run typecheck
+        working-directory: wocart-extension
+      - run: npm test
+        working-directory: wocart-extension
+      - run: node scripts/prove-notes.mjs
+        working-directory: wocart-extension
+      - run: node scripts/prove-extensions.mjs
+
   theme-00:
     name: Theme-00 against the published SDKs (test + astro check + build)
     runs-on: ubuntu-latest

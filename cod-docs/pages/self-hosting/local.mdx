@@ -83,6 +83,19 @@ Running `db:setup:local` again changes nothing the store already has.
 Running `seed:admin` again for the same email gives that account a new
 password and a new API key: use it when you lose them.
 
+### Studio
+
+A new store starts with Studio, the theme editor
+([Extend your store](/extensions#studio-the-theme-editor)). From the
+repository's root:
+
+```bash
+npm run extensions -- defaults
+npx @wocart/studio keys --out .wocart-studio-keys \
+  --server-vars cod-server/.dev.vars \
+  --storefront-vars cod-astro/theme-00/.dev.vars
+```
+
 ## 5. Start the three applications
 
 Run each in its own terminal:
@@ -102,7 +115,9 @@ start the API and the dashboard the same way, and `npm run db:setup:local` and
 port, use the package's own command as above.
 
 Sign in to the dashboard with the account from step 4. The API reference
-is served by the server at `http://localhost:8787/api/docs`.
+is served by the server at `http://localhost:8787/api/docs`. For Studio, set
+**Settings → General → Storefront domain** to `localhost:4322`, then open
+**Design**.
 
 ## The local data
 

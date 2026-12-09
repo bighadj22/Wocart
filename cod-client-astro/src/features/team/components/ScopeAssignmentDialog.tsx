@@ -4,9 +4,9 @@ import { Alert, Button, Dialog } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { setTeamMemberScopes } from "@/features/team/api";
-import { teamErrorMessage } from "@/features/team/model";
+import { knownPermissions, teamErrorMessage } from "@/features/team/model";
 import type { TeamMember } from "@/features/team/types";
-import { KNOWN_SCOPES, PermissionDialogFooter, PermissionPicker, TeamDialogTitle } from "@/features/team/components/PermissionPicker";
+import { PermissionDialogFooter, PermissionPicker, TeamDialogTitle } from "@/features/team/components/PermissionPicker";
 
 interface Props {
   open: boolean;
@@ -18,7 +18,10 @@ interface Props {
 /** A member's permissions, ticked or not, saved all at once. */
 export function ScopeAssignmentDialog({ open, onClose, user, onSuccess }: Props) {
   const t = useT("team");
-  const current = useMemo(() => (user.scopes ?? []).filter((scope) => KNOWN_SCOPES.includes(scope)), [user]);
+  const current = useMemo(() => {
+    const known = knownPermissions();
+    return (user.scopes ?? []).filter((scope) => known.includes(scope));
+  }, [user]);
   const [selected, setSelected] = useState<string[]>(current);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

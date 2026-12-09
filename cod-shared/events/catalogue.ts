@@ -150,6 +150,7 @@ export type BusinessEventDraft = {
     occurredAt: string | SQL;
     actor: Actor;
     origin: Origin;
+    extension?: string;
     data: DraftData<T>;
   };
 }[EventType];

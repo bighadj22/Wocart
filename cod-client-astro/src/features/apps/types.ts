@@ -1,5 +1,6 @@
 import type { AppCategory, AppKey } from "../../../../cod-shared/apps/catalog";
 import type { AppStatus } from "../../../../cod-shared/queries/apps";
+import type { Localized } from "../../../../cod-shared/extensions/passport";
 
 export type { AppCategory, AppKey, AppStatus };
 
@@ -8,6 +9,29 @@ export interface AppSummary {
   key: AppKey;
   category: AppCategory;
   status: AppStatus;
+}
+
+/** One extension as `GET /api/extensions` lists it: code the store was built with. */
+export interface BuiltInExtension {
+  key: string;
+  name: string;
+  version: string;
+  publisher: string;
+  platform: string;
+  about: Localized;
+  permissions: Array<{ permission: string; label: Localized }>;
+  /** What it reaches beyond its own code: store data, outside hosts, secrets, its own collections, the whole database. */
+  access: {
+    scopes: Array<{ scope: string; declared: boolean; personalData: boolean }>;
+    personalData: boolean;
+    hosts: string[];
+    secrets: Array<{ name: string; label: Localized; binding: string; set: boolean }>;
+    storage: Array<{ collection: string; indexes: string[][]; unique: string[][] }>;
+    storeDb: boolean;
+    media: { upload: string } | null;
+  };
+  routes: Array<{ method: string; path: string; permission: string }>;
+  tools: Array<{ name: string; requires: string[]; risk: string }>;
 }
 
 /** What every App's page body is given by the App Page around it. */

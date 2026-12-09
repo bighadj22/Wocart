@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { APP_CATEGORIES, APP_KEYS } from "../../../../cod-shared/apps/catalog";
 import { APP_STATUSES } from "../../../../cod-shared/queries/apps";
-import { appAccess, appsByCategory, canRemove, mayReadAnApp, STATUS_TONES } from "./model";
+import { appAccess, appsByCategory, canRemove, mayReadAnApp, STATUS_TONES, storeDataLabel } from "./model";
 import { APP_REGISTRY } from "./registry";
 import type { AppSummary } from "./types";
 
@@ -55,5 +55,20 @@ describe("every App", () => {
     expect(STATUS_TONES.needs_attention).toBe("warning");
     expect(STATUS_TONES.on).toBe("success");
     expect(APP_CATEGORIES.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the store data an extension reaches, as the Apps page names it", () => {
+  const team = (key: string, values?: Record<string, string>) => (values ? `${values.app} · ${values.action}` : `team:${key}`);
+  const apps = (key: string) => `apps:${key}`;
+
+  it("names the part of the store, then the action, as the Team page does", () => {
+    expect(storeDataLabel("orders:read", team, apps)).toBe("team:scope_categories.orders · team:scope_actions.read");
+    expect(storeDataLabel("abandoned_orders:read", team, apps)).toBe("team:scope_categories.abandonedOrders · team:scope_actions.read");
+  });
+
+  it("names an App's scope by the App, and an unknown one by its action", () => {
+    expect(storeDataLabel("telegram:manage", team, apps)).toBe("apps:names.telegram · team:scope_actions.manage");
+    expect(storeDataLabel("nothing:read", team, apps)).toBe("team:scope_actions.read");
   });
 });

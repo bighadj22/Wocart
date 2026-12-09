@@ -62,6 +62,14 @@ export default defineConfig({
         access: "secret",
         optional: true,
       }),
+      // "1" on a store Wocart Cloud deployed on its Free plan: every page
+      // shows the "Built by Wocart" link. Read at run time, like the others:
+      // one build serves every store.
+      WOCART_BUILT_BY: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
     },
   },
   // Links prefetch only when they opt in with data-astro-prefetch, as before

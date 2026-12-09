@@ -22,6 +22,8 @@ export type Origin = (typeof ORIGINS)[number];
 export interface Author {
   actor: Actor;
   origin: Origin;
+  /** The extension that made the change on the actor's behalf (its key); absent for the platform's own. */
+  extension?: string;
 }
 
 /** The staff member behind a change — themselves, or the one an agent acts for. Null for everyone else. */

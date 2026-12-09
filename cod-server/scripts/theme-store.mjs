@@ -16,7 +16,8 @@
  *
  * start serves the API on the port setup chose, with the store's media in its
  * own folder (MEDIA_HOST r2, served by this server) and its own sign-in
- * secrets, whatever .dev.vars says. dashboard serves the merchant dashboard
+ * secrets, whatever .dev.vars says; extensions' secrets (`EXT_…` lines) come
+ * from <dir>/extensions.env when it exists. dashboard serves the merchant dashboard
  * for it (astro dev, with its config and .dev.vars in <dir>/dashboard).
  *
  * document saves a page document for a theme into this local store, as a
@@ -194,6 +195,8 @@ function start(args) {
   const wrangler = binary("wrangler", join("bin", "wrangler.js"));
   const origin = `http://localhost:${store.port}`;
   const envFile = join(state, "api.env");
+  const extensionsEnv = join(state, "extensions.env");
+  const extensionSecrets = existsSync(extensionsEnv) ? readFileSync(extensionsEnv, "utf8").split("\n").filter((line) => /^EXT_[A-Z0-9_]+=/.test(line)) : [];
   writePrivate(
     envFile,
     [
@@ -201,6 +204,7 @@ function start(args) {
       `AUTH_FORWARD_SECRET=${store.secrets.forward}`,
       `MCP_LOGIN_TICKET_SECRET=${store.secrets.loginTicket}`,
       `BETTER_AUTH_URL=${store.dashboardUrl}/api/auth`,
+      ...extensionSecrets,
       "",
     ].join("\n"),
   );

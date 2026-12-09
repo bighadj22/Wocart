@@ -17,6 +17,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files and sign-in stay in `~/.wocart/stores/`, readable by the developer
   alone. `create-wocart-theme` 0.12.0 makes a project of Wocart with the new
   theme in `cod-astro/`, ready for it.
+
+- **Extension slots (experimental: the API may change in any release).** A
+  store's build can add its own code without forking: routes under
+  `/api/ext/<key>/`, MCP tools, permissions `<key>:<action>` on the Team page,
+  and dashboard pages under `/ext/<key>/` with a sidebar link. A page is a
+  React screen inside the dashboard's frame or on the whole screen; the build
+  makes the page around it, with sign-in, the page's permission and the
+  screen's own styles. A screen builds on the dashboard's own components,
+  messages and text rules (`wocart:dashboard/ui`), so it looks and reads like
+  the rest of the dashboard in every language. Each extension
+  carries a passport (name, version, publisher, the platform versions it works
+  with, its permissions) that the build checks, refusing a field the platform
+  does not know; a refused extension stops the build or the server's start,
+  never a request. Every route and tool requires
+  a permission and sits behind sign-in. The server lists what is built in at
+  `GET /api/extensions`, and the Apps page shows it under **Built into this
+  store**. With no extension (the default), nothing changes.
+
+- **Extensions for everyone (experimental)** (migrations 0094 and 0095,
+  both additive; guide: https://docs.wocart.store/extensions).
+  - `@wocart/extension` (on npm; its source in `wocart-extension/`) is the
+    contract an extension builds on: its passport, framework-free server
+    routes and their `ctx`, dashboard pages and links, and `checkPassport`,
+    `checkRoutes` and `checkDashboard` for an author's own tests.
+  - An extension keeps its own data in the store's database, in collections
+    with declared indexes, bound to its key (0094). It reads and changes
+    store data only through the platform's permissions it declares, never
+    team, sign-in or key permissions. A member calling it never gets more
+    than they hold. Its changes record their events with its key (0095).
+    Outside hosts, secrets (`EXT_<KEY>__<NAME>`) and the Media Library are
+    reached only when declared.
+  - `npm run extensions -- add | check | list | remove` keeps a store's
+    extensions in the ignored `extensions/` folder. A refused `add` changes
+    nothing; both deploys run `check` first. The Apps page shows what each
+    extension reaches, personal data marked.
+  - Removing an extension keeps its data.
+  - Studio, the theme editor, is `@wocart/studio` on npm: free to use,
+    published compiled. `npm run extensions -- defaults` adds it to a new
+    store once; `npx @wocart/studio keys` makes its preview key pair.
+    `npm run setup` does both, gives each theme the public key and sets the
+    store's address to `localhost:4321`.
+
 - **Meta ads reporting** (migrations 0089, 0090 and 0092; guide:
   https://docs.wocart.store/features/meta-ads). Wocart reads what the
   merchant's Meta ads spent and what Meta counted, and sets it beside the real
@@ -82,6 +124,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A local store's domain** may be `localhost` or `127.0.0.1`, with a port
+  (Settings → General → Storefront domain), so Studio finds a storefront run
+  on this machine.
 - A local API server on the template's `http://localhost` address answered
   500 to every request: the OAuth library accepts only https issuers.
 - Translations: switching a product's description from one language to

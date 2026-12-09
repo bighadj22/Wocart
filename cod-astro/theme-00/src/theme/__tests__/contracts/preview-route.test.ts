@@ -25,6 +25,7 @@ vi.mock("astro:env/server", () => ({
   COD_SERVER_URL: "http://localhost:8787",
   STORE_API_KEY: "test-key",
   WOCART_PREVIEW_KEY: undefined,
+  WOCART_BUILT_BY: undefined,
 }));
 
 // The product page holds server islands, which a container render cannot

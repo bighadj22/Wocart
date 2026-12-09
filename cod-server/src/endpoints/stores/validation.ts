@@ -17,6 +17,8 @@ const storeLanguages = z
     message: "Each language may appear once",
   });
 
+/** A public hostname, or this machine (`localhost`, `127.0.0.1`, a port allowed) for a store run locally. */
+export const STOREFRONT_HOST = /^(?:[a-z0-9][a-z0-9.-]*\.[a-z]{2,}|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)$/i;
 
 export const updateStoreSchema = z.object({
   name: z.string().min(1).max(100).optional(),
@@ -25,12 +27,13 @@ export const updateStoreSchema = z.object({
   /**
    * The storefront's custom domain (e.g. "demo.codflow.store"). Merchants
    * connect their own domain and set it here; landing page links and share
-   * URLs are built from it. No scheme — https is always assumed. null clears
-   * it (links fall back to the deployment's storefront URL or relative paths).
+   * URLs are built from it. No scheme — https is always assumed, except for a
+   * local store's `localhost:<port>`. null clears it (links fall back to the
+   * deployment's storefront URL or relative paths).
    */
   domain: z
     .string()
-    .regex(/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i, "Domain must be a valid hostname like example.com or store.example.com")
+    .regex(STOREFRONT_HOST, "Domain must be a valid hostname like example.com or store.example.com, or localhost:<port> for a local store")
     .max(200)
     .nullable()
     .optional(),

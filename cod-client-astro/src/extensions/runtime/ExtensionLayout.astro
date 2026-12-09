@@ -1,0 +1,30 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { PageSkeleton } from "@/components/layout/PageSkeleton";
+import type { ExtensionFrame } from "../slots";
+
+interface Props {
+  frame: ExtensionFrame;
+}
+
+const { frame } = Astro.props;
+---
+
+{
+  frame === "dashboard" ? (
+    <DashboardLayout>
+      <PageSkeleton gate="required" />
+      <div data-auth-gate="required" hidden>
+        <slot />
+      </div>
+    </DashboardLayout>
+  ) : (
+    <BaseLayout>
+      <div data-gate-spinner="required" role="status" aria-busy="true" class="h-[100dvh]" />
+      <div data-auth-gate="required" data-extension-frame="full" hidden class="h-[100dvh] overflow-hidden">
+        <slot />
+      </div>
+    </BaseLayout>
+  )
+}

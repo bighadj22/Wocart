@@ -29,7 +29,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { canScope, useIdentity } from "@/features/auth/components/RequireAuth";
-import { useT } from "@/i18n/react";
+import { useLocale, useT } from "@/i18n/react";
+import { EXTENSIONS } from "@/extensions";
 import { APP_CATALOG } from "../../../../cod-shared/apps/catalog";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 
@@ -66,6 +67,7 @@ export type NavSection = {
 export function useNavSections(): NavSection[] {
   const identity = useIdentity();
   const tN = useT("navigation");
+  const locale = useLocale();
   const sections: NavSection[] = [
     {
       id: "main",
@@ -263,6 +265,9 @@ export function useNavSections(): NavSection[] {
           icon: ClipboardList,
           scope: "checkout_form:read",
         },
+        ...EXTENSIONS.flatMap((extension) => extension.links ?? []).map(
+          (link): NavLeaf => ({ kind: "leaf", href: link.href, label: link.label[locale], icon: link.icon, scope: link.permission }),
+        ),
       ],
     },
     {
