@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   buildToolsForUser: vi.fn(),
   getDb: vi.fn(() => ({})),
   getMcpAuthContext: vi.fn<() => { props: unknown } | undefined>(() => undefined),
+  liveGrant: vi.fn(async (_d1: unknown, props: unknown) => props),
 }));
 
 vi.mock("@/lib/activity", () => ({
@@ -37,6 +38,7 @@ vi.mock("./registry", () => ({
   buildToolsForUser: mocks.buildToolsForUser,
   TOOL_REGISTRY: [],
 }));
+vi.mock("./live-grant", () => ({ liveGrant: mocks.liveGrant }));
 vi.mock("agents/mcp/server", () => ({
   getMcpAuthContext: mocks.getMcpAuthContext,
   createMcpHandler: vi.fn(),
@@ -90,32 +92,53 @@ describe("createCodMcpServer", () => {
     mocks.getMcpAuthContext.mockReturnValue({ props });
   });
 
-  it("registers zero tools without a verified identity", () => {
+  it("registers zero tools without a verified identity", async () => {
     mocks.getMcpAuthContext.mockReturnValue(undefined);
 
-    const server = createCodMcpServer(env);
+    const server = await createCodMcpServer(env);
 
     expect(registeredToolNames(server)).toEqual([]);
   });
 
-  it("registers exactly the tools buildToolsForUser returns", () => {
+  it("registers zero tools for a member no longer active", async () => {
+    mocks.liveGrant.mockResolvedValueOnce(null);
+    mocks.buildToolsForUser.mockReturnValue({ listCustomers: safeTool });
+
+    const server = await createCodMcpServer(env);
+
+    expect(registeredToolNames(server)).toEqual([]);
+    expect(mocks.buildToolsForUser).not.toHaveBeenCalled();
+  });
+
+  it("builds the tools from the grant as the member stands now, not as it was signed", async () => {
+    const now = { ...props, role: "staff", scopes: ["customers:read"] };
+    mocks.liveGrant.mockResolvedValueOnce(now);
+    mocks.buildToolsForUser.mockReturnValue({});
+
+    await createCodMcpServer(env);
+
+    expect(mocks.liveGrant).toHaveBeenCalledWith(env.DB, props);
+    expect(mocks.buildToolsForUser).toHaveBeenCalledWith(env, now);
+  });
+
+  it("registers exactly the tools buildToolsForUser returns", async () => {
     mocks.buildToolsForUser.mockReturnValue({
       listCustomers: safeTool,
       deleteCustomer: dangerousTool,
     });
 
-    const server = createCodMcpServer(env);
+    const server = await createCodMcpServer(env);
 
     expect(registeredToolNames(server)).toEqual(["deleteCustomer", "listCustomers"]);
   });
 
-  it("attaches TOOL_META extensions to matching tools and to no others", () => {
+  it("attaches TOOL_META extensions to matching tools and to no others", async () => {
     mocks.buildToolsForUser.mockReturnValue({
       listCustomers: safeTool,
       uploadLandingPageImage: safeTool,
     });
 
-    const server = createCodMcpServer(env);
+    const server = await createCodMcpServer(env);
 
     const tools = (
       server as unknown as { _registeredTools: Record<string, Record<string, unknown>> }
@@ -128,14 +151,14 @@ describe("createCodMcpServer", () => {
     expect(tools["listCustomers"]._meta).toBeUndefined();
   });
 
-  it("advertises human-readable titles and behavior annotations on every tool", () => {
+  it("advertises human-readable titles and behavior annotations on every tool", async () => {
     mocks.buildToolsForUser.mockReturnValue({
       listCustomers: safeTool,
       deleteCustomer: dangerousTool,
       uploadLandingPageImage: safeTool,
     });
 
-    const server = createCodMcpServer(env);
+    const server = await createCodMcpServer(env);
 
     const tools = (
       server as unknown as {
@@ -159,13 +182,13 @@ describe("createCodMcpServer", () => {
     }
   });
 
-  it("advertises the output schema for schema'd tools and none for others", () => {
+  it("advertises the output schema for schema'd tools and none for others", async () => {
     mocks.buildToolsForUser.mockReturnValue({
       listCustomers: safeTool,
       someUnschemaTool: safeTool,
     });
 
-    const server = createCodMcpServer(env);
+    const server = await createCodMcpServer(env);
 
     const tools = (
       server as unknown as { _registeredTools: Record<string, { outputSchema?: unknown }> }
@@ -177,7 +200,7 @@ describe("createCodMcpServer", () => {
   it("executes destructive tools directly through the wrapper — client-side confirmation is the human gate", async () => {
     mocks.buildToolsForUser.mockReturnValue({ deleteCustomer: dangerousTool });
 
-    const server = createCodMcpServer(env);
+    const server = await createCodMcpServer(env);
     const result = await registeredHandler(server, "deleteCustomer")(dangerousArgs, makeCtx());
 
     expect(dangerousTool.execute).toHaveBeenCalledWith(dangerousArgs, { toolCallId: "" });
@@ -194,7 +217,7 @@ describe("createCodMcpServer", () => {
   it("runs safe tools through the execution wrapper", async () => {
     mocks.buildToolsForUser.mockReturnValue({ listCustomers: safeTool });
 
-    const server = createCodMcpServer(env);
+    const server = await createCodMcpServer(env);
     const result = await registeredHandler(server, "listCustomers")({}, makeCtx());
 
     expect(safeTool.execute).toHaveBeenCalledWith({}, { toolCallId: "" });
@@ -211,7 +234,7 @@ describe("createCodMcpServer", () => {
   it("threads client hints (subject/session) into the audit row", async () => {
     mocks.buildToolsForUser.mockReturnValue({ listCustomers: safeTool });
 
-    const server = createCodMcpServer(env);
+    const server = await createCodMcpServer(env);
     const ctx = makeCtx();
     (ctx.mcpReq as unknown as Record<string, unknown>)._meta = {
       "openai/subject": "sub-anon-1",
@@ -237,7 +260,7 @@ describe("createCodMcpServer", () => {
     };
     const envWithKv = { DB: {}, RATE_LIMIT: kvStub } as unknown as Env;
 
-    const server = createCodMcpServer(envWithKv);
+    const server = await createCodMcpServer(envWithKv);
     const result = (await registeredHandler(server, "listCustomers")(
       {},
       makeCtx(),
@@ -262,7 +285,7 @@ describe("createCodMcpServer", () => {
     const kvStub = { get, put: async () => undefined };
     const envWithKv = { DB: {}, RATE_LIMIT: kvStub } as unknown as Env;
 
-    const server = createCodMcpServer(envWithKv);
+    const server = await createCodMcpServer(envWithKv);
     const ctx = makeCtx();
     (ctx.mcpReq as unknown as Record<string, unknown>)._meta = { "openai/subject": "sub-anon" };
 

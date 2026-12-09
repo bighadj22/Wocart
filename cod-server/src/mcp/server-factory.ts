@@ -18,6 +18,7 @@ import { checkMcpRateLimit, readClientMeta, type ClientMeta } from "./request-co
 import { executeMcpTool, redactForAudit, type McpActor } from "./execute-tool";
 import { getDb } from "@/db";
 import { ACTIONS, logActivity } from "@/lib/activity";
+import { liveGrant } from "./live-grant";
 
 interface ToolRegistration {
   db: ReturnType<typeof getDb>;
@@ -39,11 +40,19 @@ interface ToolRegistration {
  * `@cloudflare/workers-oauth-provider` verified context (the props set at
  * `completeAuthorization`). When no verified identity is present the server
  * registers zero tools — fail closed by construction.
+ *
+ * The grant is read against the member as they stand now (`liveGrant`): a
+ * member turned off or removed gets zero tools, and a permission taken away
+ * leaves the grant, though its token lives on until it expires.
  */
-export function createCodMcpServer(env: Env): McpServer {
+export async function createCodMcpServer(env: Env): Promise<McpServer> {
   const server = new McpServer({ name: "CodFlow CRM", version: "1.0.0" });
 
-  const props = getMcpAuthContext()?.props as McpProps | undefined;
+  const verified = getMcpAuthContext()?.props as McpProps | undefined;
+  if (!verified) {
+    return server;
+  }
+  const props = await liveGrant(env.DB, verified);
   if (!props) {
     return server;
   }
