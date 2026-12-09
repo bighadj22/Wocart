@@ -56,6 +56,10 @@ import { getShipmentTools }      from "@/endpoints/shipments/ai-tools";
 import { getDeliveryCompanyTools } from "@/endpoints/delivery-companies/ai-tools";
 import { getEventTools }         from "@/endpoints/events/ai-tools";
 import { getMarketingTools }     from "@/endpoints/marketing/ai-tools";
+import { getCollectionTools }    from "@/endpoints/collections/ai-tools";
+import { getMediaTools }         from "@/endpoints/media/ai-tools";
+import { getStoreTools }         from "@/endpoints/stores/ai-tools";
+import { getTranslationTools, TRANSLATION_READ_SCOPES, TRANSLATION_WRITE_SCOPES } from "@/endpoints/translations/ai-tools";
 
 type ToolFactory = (
   db: ReturnType<typeof getDb>,
@@ -189,8 +193,54 @@ const PLATFORM_TOOLS: ToolRegistryEntry[] = [
       "updateProductDetails",
       "updateProductStatus",
       "deleteProduct",
+      "uploadProductImage",
+      "removeProductImage",
+      "reorderProductImages",
     ]),
   },
+
+  // ─── Collections (curated lists themes show; not categories) ─────────────
+  {
+    requires: [SCOPES.COLLECTIONS_READ],
+    build: (db, env, props) => pick(getCollectionTools(db, env, props), ["listCollections", "getCollectionDetails"]),
+  },
+  {
+    requires: [SCOPES.COLLECTIONS_MANAGE],
+    build: (db, env, props) => pick(getCollectionTools(db, env, props), [
+      "createCollection",
+      "updateCollection",
+      "deleteCollection",
+      "addProductsToCollection",
+      "removeProductsFromCollection",
+      "setCollectionProducts",
+    ]),
+  },
+
+  // ─── Media Library (theme pictures; the same permission as the dashboard's uploads) ─
+  {
+    requires: [SCOPES.PRODUCTS_READ],
+    build: (db, env) => pick(getMediaTools(db, env), ["listStoreImages"]),
+  },
+  {
+    requires: [SCOPES.PRODUCTS_MANAGE],
+    build: (db, env) => pick(getMediaTools(db, env), ["uploadStoreImage"]),
+  },
+
+  // ─── Store overview ───────────────────────────────────────────────────────
+  {
+    requires: [SCOPES.SETTINGS_VIEW],
+    build: (db, env) => pick(getStoreTools(db, env), ["getStoreOverview"]),
+  },
+
+  // ─── Translations: offered under each translatable resource's permission; each call checks its own ─
+  ...TRANSLATION_READ_SCOPES.map((scope) => ({
+    requires: [scope],
+    build: ((db, env, props) => pick(getTranslationTools(db, env, props), ["getTranslations"])) satisfies ToolFactory,
+  })),
+  ...TRANSLATION_WRITE_SCOPES.map((scope) => ({
+    requires: [scope],
+    build: ((db, env, props) => pick(getTranslationTools(db, env, props), ["translateContent"])) satisfies ToolFactory,
+  })),
 
   // ─── Product Groups ───────────────────────────────────────────────────────
   {

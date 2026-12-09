@@ -73,6 +73,24 @@ const PLATFORM_TITLES: Record<string, string> = {
   removeLandingPageImage: "Remove landing page image",
   reorderLandingPageImages: "Reorder landing page images",
 
+  // ─── Product photos, Media Library, collections, translations, store ─────
+  uploadProductImage: "Upload product image",
+  removeProductImage: "Remove product image",
+  reorderProductImages: "Reorder product images",
+  uploadStoreImage: "Upload store image",
+  listStoreImages: "List store images",
+  listCollections: "List collections",
+  getCollectionDetails: "Get collection details",
+  createCollection: "Create collection",
+  updateCollection: "Update collection",
+  deleteCollection: "Delete collection",
+  addProductsToCollection: "Add products to collection",
+  removeProductsFromCollection: "Remove products from collection",
+  setCollectionProducts: "Set collection products",
+  getTranslations: "Get translations",
+  translateContent: "Translate content",
+  getStoreOverview: "Get store overview",
+
   // ─── Variants ─────────────────────────────────────────────────────────────
   listProductVariants: "List product variants",
   getVariantDetails: "Get variant details",

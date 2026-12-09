@@ -79,10 +79,12 @@ describe("TOOL_ANNOTATIONS", () => {
     expect(TOOL_ANNOTATIONS["updateOrderStatus"]?.readOnlyHint).toBe(false);
   });
 
-  it("only the upload tool (public image URLs) and the carrier handoff (the carrier's API) are open-world", () => {
+  it("only the image uploads (public image URLs) and the carrier handoff (the carrier's API) are open-world", () => {
     expect(TOOL_ANNOTATIONS["uploadLandingPageImage"]?.openWorldHint).toBe(true);
+    expect(TOOL_ANNOTATIONS["uploadProductImage"]?.openWorldHint).toBe(true);
+    expect(TOOL_ANNOTATIONS["uploadStoreImage"]?.openWorldHint).toBe(true);
     expect(TOOL_ANNOTATIONS["handOffOrderToCarrier"]?.openWorldHint).toBe(true);
-    expect([...OPEN_WORLD_TOOLS].sort()).toEqual(["handOffOrderToCarrier", "uploadLandingPageImage"]);
+    expect([...OPEN_WORLD_TOOLS].sort()).toEqual(["handOffOrderToCarrier", "uploadLandingPageImage", "uploadProductImage", "uploadStoreImage"]);
     for (const name of TOOL_NAMES) {
       if (!OPEN_WORLD_TOOLS.has(name)) {
         expect(TOOL_ANNOTATIONS[name]?.openWorldHint, `${name} is not open-world`).toBe(false);

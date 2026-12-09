@@ -68,6 +68,9 @@ vi.mock("@/endpoints/products/ai-tools", () => ({
     "updateProductDetails",
     "updateProductStatus",
     "deleteProduct",
+    "uploadProductImage",
+    "removeProductImage",
+    "reorderProductImages",
   ),
 }));
 
@@ -248,10 +251,12 @@ function names(props: McpProps): string[] {
 // The full union of every tool in TOOL_REGISTRY, alpha-sorted.
 const ALL_TOOLS = [
   "addCustomerToGroup",
+  "addProductsToCollection",
   "adjustProductStock",
   "adjustVariantStock",
   "archiveLandingPage",
   "assignTagToCustomer",
+  "createCollection",
   "createCoupon",
   "createCustomerGroup",
   "createCustomerTag",
@@ -265,6 +270,7 @@ const ALL_TOOLS = [
   "createProductGroup",
   "createProductVariant",
   "createShippingProfile",
+  "deleteCollection",
   "deleteCoupon",
   "deleteCustomer",
   "deleteCustomerGroup",
@@ -281,6 +287,7 @@ const ALL_TOOLS = [
   "duplicateLandingPage",
   "findCustomerByPhone",
   "getAdsReport",
+  "getCollectionDetails",
   "getCouponDetails",
   "getCustomerDetails",
   "getCustomerGroupDetails",
@@ -300,10 +307,13 @@ const ALL_TOOLS = [
   "getShippingProfile",
   "getStockAlerts",
   "getStockOverview",
+  "getStoreOverview",
+  "getTranslations",
   "getVariantDetails",
   "handOffOrderToCarrier",
   "handOffOrderToDriver",
   "listBusinessEvents",
+  "listCollections",
   "listCommuneOverrides",
   "listCoupons",
   "listCustomerGroups",
@@ -322,6 +332,7 @@ const ALL_TOOLS = [
   "listProducts",
   "listReviews",
   "listShippingProfiles",
+  "listStoreImages",
   "listWilayaCommunes",
   "listWilayas",
   "moderateReview",
@@ -329,13 +340,19 @@ const ALL_TOOLS = [
   "recordOrderProductReturn",
   "removeCustomerFromGroup",
   "removeLandingPageImage",
+  "removeProductImage",
+  "removeProductsFromCollection",
   "reorderLandingPageImages",
+  "reorderProductImages",
   "reportShipmentEvent",
   "resetShippingCommuneOverride",
+  "setCollectionProducts",
   "setShippingCommuneOverride",
   "setShippingProfileRules",
+  "translateContent",
   "unassignTagFromCustomer",
   "unpublishLandingPage",
+  "updateCollection",
   "updateCoupon",
   "updateCustomerGroup",
   "updateCustomerProfile",
@@ -353,6 +370,8 @@ const ALL_TOOLS = [
   "updateVariant",
   "updateVariantStockThreshold",
   "uploadLandingPageImage",
+  "uploadProductImage",
+  "uploadStoreImage",
 ];
 
 describe("buildToolsForUser — scope gating", () => {
@@ -365,6 +384,12 @@ describe("buildToolsForUser — scope gating", () => {
   it("COUPONS_READ alone → the coupon read tools; COUPONS_MANAGE adds the writes", () => {
     expect(names(makeProps({ scopes: [SCOPES.COUPONS_READ] }))).toEqual(["getCouponDetails", "listCoupons"]);
     expect(names(makeProps({ scopes: [SCOPES.COUPONS_MANAGE] }))).toEqual(["createCoupon", "deleteCoupon", "updateCoupon"]);
+  });
+
+  it("reading products lists the store's images; only managing products uploads one", () => {
+    expect(names(makeProps({ scopes: [SCOPES.PRODUCTS_READ] }))).toContain("listStoreImages");
+    expect(names(makeProps({ scopes: [SCOPES.PRODUCTS_READ] }))).not.toContain("uploadStoreImage");
+    expect(names(makeProps({ scopes: [SCOPES.PRODUCTS_MANAGE] }))).toContain("uploadStoreImage");
   });
 
   it("empty-scope staff sees zero tools", () => {

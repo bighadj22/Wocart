@@ -30,6 +30,8 @@ import { DANGEROUS_TOOLS } from "./elicit";
  */
 const OPEN_WORLD_TOOLS: ReadonlySet<string> = new Set([
   "uploadLandingPageImage", // fetches agent-supplied public image URLs
+  "uploadProductImage",
+  "uploadStoreImage",
   "handOffOrderToCarrier", // creates the parcel at the carrier's API
 ]);
 
@@ -45,6 +47,10 @@ const IDEMPOTENT_WRITE_TOOLS: ReadonlySet<string> = new Set([
   "unassignTagFromCustomer",
   "archiveOrder", // archiving again keeps the first date
   "unarchiveOrder",
+  "addProductsToCollection", // a product already in it keeps its place
+  "removeProductsFromCollection",
+  "setCollectionProducts",
+  "translateContent", // the same values write the same text
 ]);
 
 /** A registry entry gates read-only access when every required scope is a read scope. */

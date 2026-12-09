@@ -6,7 +6,7 @@
  */
 import type { AppDb } from "../../../cod-shared/db/client";
 import { getStore } from "../../../cod-shared/queries/stores";
-import { productCollectionIds, setProductCollections, unknownCollectionIds } from "../../../cod-shared/queries/collections";
+import { listCollections, productCollectionIds, setProductCollections, unknownCollectionIds } from "../../../cod-shared/queries/collections";
 
 export type CollectionsCheck = { ok: true; apply: (productId: string) => Promise<void> } | { ok: false; unknown: string[] };
 
@@ -28,3 +28,16 @@ export async function checkProductCollections(db: AppDb, collectionIds: readonly
 export async function withCollections<T extends { id: string }>(db: AppDb, product: T) {
   return { ...product, collectionIds: await productCollectionIds(db, product.id) };
 }
+
+/** An agent names a collection by id or by handle (`best-sellers`); both read as its id. Unknown names stay as sent, for the check to refuse. */
+export async function collectionIdsOf(db: AppDb, refs: readonly string[] | undefined): Promise<string[] | undefined> {
+  if (refs === undefined || refs.length === 0) return refs === undefined ? undefined : [];
+  const store = await getStore(db);
+  if (!store) return [...refs];
+  const all = await listCollections(db, store.id);
+  const ids = new Set(all.map((collection) => collection.id));
+  const byHandle = new Map(all.map((collection) => [collection.handle, collection.id]));
+  return refs.map((ref) => (ids.has(ref) ? ref : byHandle.get(ref.trim().toLowerCase()) ?? ref));
+}
+
+export const UNKNOWN_COLLECTIONS_HINT = "listCollections gives every collection's id and handle; createCollection makes a new one.";

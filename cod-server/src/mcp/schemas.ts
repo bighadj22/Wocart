@@ -23,6 +23,10 @@ import { ORDER_TOOL_SCHEMAS, ORDER_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/order
 import { SHIPMENT_TOOL_SCHEMAS, SHIPMENT_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/shipments/ai-tools";
 import { DELIVERY_COMPANY_TOOL_SCHEMAS, DELIVERY_COMPANY_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/delivery-companies/ai-tools";
 import { EVENT_TOOL_SCHEMAS, EVENT_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/events/ai-tools";
+import { COLLECTION_TOOL_SCHEMAS, COLLECTION_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/collections/ai-tools";
+import { MEDIA_TOOL_SCHEMAS, MEDIA_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/media/ai-tools";
+import { STORE_TOOL_SCHEMAS, STORE_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/stores/ai-tools";
+import { TRANSLATION_TOOL_SCHEMAS, TRANSLATION_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/translations/ai-tools";
 
 /**
  * Tool name → Zod input shape, registered as `z.object(shape)` on the MCP
@@ -52,6 +56,10 @@ const SCHEMA_SOURCES: Record<string, z.ZodRawShape>[] = [
   SHIPMENT_TOOL_SCHEMAS,
   DELIVERY_COMPANY_TOOL_SCHEMAS,
   EVENT_TOOL_SCHEMAS,
+  COLLECTION_TOOL_SCHEMAS,
+  MEDIA_TOOL_SCHEMAS,
+  STORE_TOOL_SCHEMAS,
+  TRANSLATION_TOOL_SCHEMAS,
 ];
 
 export const TOOL_SCHEMAS: Record<string, z.ZodRawShape> = Object.assign(
@@ -90,6 +98,10 @@ const OUTPUT_SCHEMA_SOURCES: Record<string, z.ZodType>[] = [
   SHIPMENT_TOOL_OUTPUT_SCHEMAS,
   DELIVERY_COMPANY_TOOL_OUTPUT_SCHEMAS,
   EVENT_TOOL_OUTPUT_SCHEMAS,
+  COLLECTION_TOOL_OUTPUT_SCHEMAS,
+  MEDIA_TOOL_OUTPUT_SCHEMAS,
+  STORE_TOOL_OUTPUT_SCHEMAS,
+  TRANSLATION_TOOL_OUTPUT_SCHEMAS,
 ];
 
 export const TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = Object.assign(
@@ -108,7 +120,12 @@ export const TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = Object.assign(
  * tool call, since arguments are model-generated JSON and can never carry
  * image bytes.
  */
-const META_SOURCES: Record<string, Record<string, unknown>>[] = [LANDING_PAGE_TOOL_META];
+const IMAGE_FILE_META = { "openai/fileParams": ["image"] };
+
+const META_SOURCES: Record<string, Record<string, unknown>>[] = [
+  LANDING_PAGE_TOOL_META,
+  { uploadProductImage: IMAGE_FILE_META, uploadStoreImage: IMAGE_FILE_META },
+];
 
 export const TOOL_META: Record<string, Record<string, unknown>> = Object.assign(
   {},

@@ -1,4 +1,11 @@
-import { checkProductCollections, withCollections } from "@/lib/product-collections";
+import { checkProductCollections, collectionIdsOf, UNKNOWN_COLLECTIONS_HINT, withCollections } from "@/lib/product-collections";
+import { agentImageShape, agentImageSource, exactlyOneImage, ONE_IMAGE_SOURCE } from "@/lib/agent-image-input";
+import { LandingImageError, storeAgentImage } from "@/lib/landing-image-upload";
+import { AppError } from "@/lib/errors/classes";
+import { mediaOf } from "@/lib/media";
+import { galleryOf, insertProductImage, removeGalleryImage, reorderGallery } from "./images";
+import { eq } from "drizzle-orm";
+import { products } from "../../../../cod-shared/db/schema";
 import { removeProduct } from "@/lib/remove-product";
 import { tool } from "ai";
 import { z } from "zod";
@@ -38,7 +45,27 @@ export const deleteProductSchema = z.object({
   productId: toolId().describe("The ID of the product to delete"),
 });
 
+export const uploadProductImageSchema = z
+  .strictObject({
+    productId: toolId().describe("The ID of the product whose gallery receives the image"),
+    ...agentImageShape,
+    altText: z.string().max(300).optional().describe("What the image shows, for shoppers who cannot see it"),
+    position: z.number().int().min(1).optional().describe("Gallery position, 1 = the main image. Omit to add it last."),
+  })
+  .refine(exactlyOneImage, { message: ONE_IMAGE_SOURCE });
+export const removeProductImageSchema = z.strictObject({
+  productId: toolId().describe("The ID of the product"),
+  imageId: toolId().describe("The image's ID, from getProductDetails (images[].id)"),
+});
+export const reorderProductImagesSchema = z.strictObject({
+  productId: toolId().describe("The ID of the product"),
+  imageIds: z.array(toolId()).min(1).describe("EVERY image ID of the product, once each, in the new order — the first is the main image"),
+});
+
 export const PRODUCT_TOOL_SCHEMAS: Record<string, z.ZodRawShape> = {
+  uploadProductImage: uploadProductImageSchema.shape,
+  removeProductImage: removeProductImageSchema.shape,
+  reorderProductImages: reorderProductImagesSchema.shape,
   listProducts: listProductsSchema.shape,
   getProductDetails: getProductDetailsSchema.shape,
   createNewProduct: createNewProductSchema.shape,
@@ -64,7 +91,26 @@ const productRowSchema = z.looseObject({
   ),
 });
 
+const galleryImageSchema = z.looseObject({
+  id: z.string().describe("Image ID — used by removeProductImage and reorderProductImages"),
+  url: z.string().describe("Where browsers fetch the image"),
+  position: z.number().int().describe("1 is the main image"),
+});
+
 export const PRODUCT_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
+  uploadProductImage: toolOutput({
+    image: galleryImageSchema.describe("The image as the gallery now holds it"),
+    gallery: z.array(galleryImageSchema).describe("The whole gallery in order"),
+    converted: z.boolean().describe("True when the stored file is WebP"),
+    message: z.string(),
+  }),
+  removeProductImage: toolOutput({
+    gallery: z.array(galleryImageSchema).describe("The gallery after removal"),
+    message: z.string(),
+  }),
+  reorderProductImages: toolOutput({
+    gallery: z.array(galleryImageSchema).describe("The gallery in its new order"),
+  }),
   listProducts: toolOutput({
     count: z.number().int(),
     products: z.array(
@@ -225,8 +271,10 @@ export const getProductTools = (db: ReturnType<typeof getDb>, env: Env) => ({
       "VARIANT PRODUCTS (hasVariants=true): omit `sku` here — each variant carries its own SKU added via createProductVariant. " +
       "Optional: description, descriptionFormat ('text'|'html'; 'text' renders literally, 'html' is sanitised server-side against the rich-text allow-list), handle (auto-generated from name if omitted), compareAtPrice, costPrice, type (PHYSICAL|DIGITAL), " +
       "variantOptions (array of {name, values}), inventory (default 0), lowStockThreshold (default 5), trackInventory (default true), " +
-      "categoryId, tags (string array), visibility (default true), status (DRAFT|ACTIVE|ARCHIVED, default ACTIVE), " +
-      "showInStore (default true), shippingProfileId, collectionIds (the curated lists it joins, e.g. Featured or Best sellers).",
+      "categoryId (its one category, from listProductGroups), tags (string array), visibility (default true), " +
+      "status (DRAFT|ACTIVE|ARCHIVED, default ACTIVE: shoppers see it at once — send DRAFT when its images or text are not ready, then updateProductStatus ACTIVE), " +
+      "showInStore (default true), shippingProfileId, collectionIds (the curated lists it joins, by id or handle, e.g. best-sellers; listCollections names them). " +
+      "Name and description are in the store's primary language; translate them with translateContent. Add photos with uploadProductImage.",
     inputSchema: z.object({}).passthrough(), // Layer 1: Permissive input
     execute: async (args) => {
       // Layer 2: Strict validation
@@ -269,8 +317,8 @@ export const getProductTools = (db: ReturnType<typeof getDb>, env: Env) => ({
         }
 
         const { collectionIds, ...data } = parsed.data;
-        const collections = await checkProductCollections(db, collectionIds);
-        if (!collections.ok) return { success: false, error: `Unknown collections: ${collections.unknown.join(", ")}.` };
+        const collections = await checkProductCollections(db, await collectionIdsOf(db, collectionIds));
+        if (!collections.ok) return { success: false, error: `Unknown collections: ${collections.unknown.join(", ")}. ${UNKNOWN_COLLECTIONS_HINT} Nothing was created.` };
         const product = await queries.createProduct(db, data, mediaDeliveryOf(env));
         await collections.apply(product!.id);
         return {
@@ -326,14 +374,14 @@ export const getProductTools = (db: ReturnType<typeof getDb>, env: Env) => ({
             `type (PHYSICAL|DIGITAL), hasVariants, variantOptions (array or null), ` +
             `sku (non-empty string), inventory (int ≥ 0), lowStockThreshold, trackInventory, ` +
             `categoryId (string or null), tags (string[]), visibility, ` +
-            `status (DRAFT|ACTIVE|ARCHIVED), showInStore, shippingProfileId, collectionIds (string[], replaces its collections).`,
+            `status (DRAFT|ACTIVE|ARCHIVED), showInStore, shippingProfileId, collectionIds (ids or handles, replaces its collections).`,
         };
       }
 
       try {
         const { collectionIds, ...updates } = parsed.data.updates;
-        const collections = await checkProductCollections(db, collectionIds);
-        if (!collections.ok) return { success: false, error: `Unknown collections: ${collections.unknown.join(", ")}.` };
+        const collections = await checkProductCollections(db, await collectionIdsOf(db, collectionIds));
+        if (!collections.ok) return { success: false, error: `Unknown collections: ${collections.unknown.join(", ")}. ${UNKNOWN_COLLECTIONS_HINT} Nothing was changed.` };
         const product = await queries.updateProduct(db, parsed.data.productId, updates, mediaDeliveryOf(env));
         if (!product) {
           return {
@@ -426,6 +474,82 @@ export const getProductTools = (db: ReturnType<typeof getDb>, env: Env) => ({
         };
       } catch (error: any) {
         return { success: false, error: `Failed to delete product: ${error.message}` };
+      }
+    },
+  }),
+
+  uploadProductImage: tool({
+    description:
+      "Add a photo to a product's gallery. The image is fetched, checked, stored as WebP and added in this call; the answer is the image and the whole gallery.\n" +
+      "Pass the image in EXACTLY ONE way: image (a chat client's file object), imageUrl (a public http(s) URL, e.g. of an image you generated), or imageBase64 (programmatic clients only).\n" +
+      "contentType must match the bytes. New images go last; position 1 makes it the main image. Always write altText: what the photo shows. " +
+      "A failed upload adds nothing and is safe to retry.",
+    inputSchema: z.object({}).passthrough(),
+    execute: async (args) => {
+      const parsed = uploadProductImageSchema.safeParse(args ?? {});
+      if (!parsed.success) {
+        const errorDetails = parsed.error.issues.map((e) => (e.path.length ? `${e.path.join(".")}: ${e.message}` : e.message)).join("; ");
+        return { success: false, error: `Invalid arguments: ${errorDetails}. Expected: productId, contentType, and exactly one of image, imageUrl or imageBase64; optional altText, position.` };
+      }
+      const data = parsed.data;
+      const product = await db.select({ id: products.id, name: products.name }).from(products).where(eq(products.id, data.productId)).get();
+      if (!product) return { success: false, error: `Product not found with ID: ${data.productId}. listProducts gives the IDs.` };
+      const picked = agentImageSource(data);
+      if (!picked.ok) return { success: false, error: picked.error };
+      try {
+        const stored = await storeAgentImage(env, { source: picked.source, contentType: data.contentType, folder: "products" });
+        const delivery = mediaDeliveryOf(env);
+        let image;
+        try {
+          image = await insertProductImage(db, delivery, data.productId, stored.file, { altText: data.altText ?? null, ...(data.position !== undefined ? { position: data.position } : {}) });
+        } catch (error) {
+          await mediaOf(env).release([stored.file.key]).catch(() => {});
+          throw error;
+        }
+        return {
+          success: true,
+          image,
+          gallery: await galleryOf(db, delivery, data.productId),
+          converted: stored.converted,
+          message: `Image added to "${product.name}" at position ${image.position}.`,
+        };
+      } catch (error) {
+        if (error instanceof LandingImageError || error instanceof AppError) return { success: false, error: error.message };
+        return { success: false, error: `Failed to upload image: ${(error as Error).message}` };
+      }
+    },
+  }),
+
+  removeProductImage: tool({
+    description:
+      "Take a photo out of a product's gallery (image IDs come from getProductDetails). Variants that showed it are left without a photo. " +
+      "Its file is deleted once nothing else shows it: restoring means uploading it again.",
+    inputSchema: z.object({}).passthrough(),
+    execute: async (args) => {
+      const parsed = removeProductImageSchema.safeParse(args ?? {});
+      if (!parsed.success) return { success: false, error: "Invalid arguments. Expected: productId and imageId (from getProductDetails images[].id)." };
+      try {
+        await removeGalleryImage(env, parsed.data.productId, parsed.data.imageId);
+        return { success: true, gallery: await galleryOf(db, mediaDeliveryOf(env), parsed.data.productId), message: "Image removed." };
+      } catch (error) {
+        if (error instanceof AppError) return { success: false, error: `${error.message}. getProductDetails lists the product's images and their IDs.` };
+        return { success: false, error: `Failed to remove image: ${(error as Error).message}` };
+      }
+    },
+  }),
+
+  reorderProductImages: tool({
+    description:
+      "Put a product's gallery in a new order: send EVERY image ID of the product once (from getProductDetails); the first becomes the main image. A partial list is refused.",
+    inputSchema: z.object({}).passthrough(),
+    execute: async (args) => {
+      const parsed = reorderProductImagesSchema.safeParse(args ?? {});
+      if (!parsed.success) return { success: false, error: "Invalid arguments. Expected: productId and imageIds (every image ID of the product, in the new order)." };
+      try {
+        return { success: true, gallery: await reorderGallery(db, mediaDeliveryOf(env), parsed.data.productId, parsed.data.imageIds) };
+      } catch (error) {
+        if (error instanceof AppError) return { success: false, error: `${error.message}. Nothing was changed.` };
+        return { success: false, error: `Failed to reorder images: ${(error as Error).message}` };
       }
     },
   }),

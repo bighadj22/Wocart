@@ -6,7 +6,9 @@
 import type { Context } from "hono";
 import { and, asc, eq, gte, max, sql } from "drizzle-orm";
 import type { AppContext } from "@/types";
-import { getDb } from "@/db";
+import type { Env } from "@/types/env";
+import { getDb, type AppDb } from "@/db";
+import type { MediaDelivery } from "../../../../cod-shared/media/delivery";
 import { NotFoundError, ValidationError } from "@/lib/errors/classes";
 import { mediaDeliveryOf, mediaOf, releaseShown } from "@/lib/media";
 import { productImages, productVariants, products } from "../../../../cod-shared/db/schema";
@@ -15,14 +17,39 @@ import { productImageView, productImageViews } from "../../../../cod-shared/medi
 
 const body = <T>(c: Context<AppContext>) => (c.req as unknown as { valid: (target: "json") => T }).valid("json");
 
-async function gallery(c: Context<AppContext>, productId: string) {
-  const rows = await getDb(c.env.DB).select().from(productImages).where(eq(productImages.productId, productId)).orderBy(asc(productImages.position)).all();
-  return productImageViews(rows, mediaDeliveryOf(c.env));
+export async function galleryOf(db: AppDb, delivery: MediaDelivery, productId: string) {
+  const rows = await db.select().from(productImages).where(eq(productImages.productId, productId)).orderBy(asc(productImages.position)).all();
+  return productImageViews(rows, delivery);
 }
 
 /** GET /api/products/:id/images */
 export async function listProductImages(c: Context<AppContext>) {
-  return c.json({ success: true, data: await gallery(c, c.req.param("id")!) }, 200);
+  return c.json({ success: true, data: await galleryOf(getDb(c.env.DB), mediaDeliveryOf(c.env), c.req.param("id")!) }, 200);
+}
+
+/** A ready image put in a product's gallery: last, or at a position, the images from there moving down one. */
+export async function insertProductImage(
+  db: AppDb,
+  delivery: MediaDelivery,
+  productId: string,
+  file: { key: string; width: number | null; height: number | null },
+  options: { altText?: string | null; position?: number } = {},
+) {
+  const last = await db.select({ position: max(productImages.position) }).from(productImages).where(eq(productImages.productId, productId)).get();
+  const end = (last?.position ?? 0) + 1;
+  const at = Math.min(options.position ?? end, end);
+  const now = new Date().toISOString();
+  const [, [row]] = await db.batch([
+    db
+      .update(productImages)
+      .set({ position: sql`${productImages.position} + 1` })
+      .where(and(eq(productImages.productId, productId), gte(productImages.position, at))),
+    db
+      .insert(productImages)
+      .values({ id: crypto.randomUUID(), productId, mediaKey: file.key, altText: options.altText ?? null, width: file.width, height: file.height, position: at, createdAt: now, updatedAt: now })
+      .returning(),
+  ]);
+  return productImageView(row!, delivery)!;
 }
 
 /** POST /api/products/:id/images — attach a ready image: last, or at a position, the images from there moving down one. */
@@ -34,30 +61,12 @@ export async function attachProductImage(c: Context<AppContext>) {
   const product = await db.select({ id: products.id }).from(products).where(eq(products.id, productId)).get();
   if (!product) throw new NotFoundError("Product", productId);
   const file = await mediaOf(c.env).ready(mediaKey);
-
-  const last = await db.select({ position: max(productImages.position) }).from(productImages).where(eq(productImages.productId, productId)).get();
-  const end = (last?.position ?? 0) + 1;
-  const at = Math.min(position ?? end, end);
-  const now = new Date().toISOString();
-  const [, [row]] = await db.batch([
-    db
-      .update(productImages)
-      .set({ position: sql`${productImages.position} + 1` })
-      .where(and(eq(productImages.productId, productId), gte(productImages.position, at))),
-    db
-      .insert(productImages)
-      .values({ id: crypto.randomUUID(), productId, mediaKey: file.key, altText: altText ?? null, width: file.width, height: file.height, position: at, createdAt: now, updatedAt: now })
-      .returning(),
-  ]);
-  return c.json({ success: true, data: productImageView(row!, mediaDeliveryOf(c.env)) }, 201);
+  const image = await insertProductImage(db, mediaDeliveryOf(c.env), productId, file, { altText, ...(position !== undefined ? { position } : {}) });
+  return c.json({ success: true, data: image }, 201);
 }
 
-/** PATCH /api/products/:id/images/reorder — every image of the product, once each, in their new order. */
-export async function reorderProductImages(c: Context<AppContext>) {
-  const productId = c.req.param("id")!;
-  const db = getDb(c.env.DB);
-  const { imageIds } = body<{ imageIds: string[] }>(c);
-
+/** A product's gallery in a new order: every image of the product, once each. */
+export async function reorderGallery(db: AppDb, delivery: MediaDelivery, productId: string, imageIds: readonly string[]) {
   if (new Set(imageIds).size !== imageIds.length) {
     throw new ValidationError("imageIds must not contain duplicate IDs", ERROR_CODES.VALIDATION_FAILED, { field: "imageIds" });
   }
@@ -71,15 +80,12 @@ export async function reorderProductImages(c: Context<AppContext>) {
   }
 
   await db.batch(imageIds.map((id, i) => db.update(productImages).set({ position: i + 1 }).where(eq(productImages.id, id))) as [never, ...never[]]);
-  return c.json({ success: true, data: await gallery(c, productId) }, 200);
+  return galleryOf(db, delivery, productId);
 }
 
-/** DELETE /api/products/:id/images/:imageId — the variants that showed it are left without one. */
-export async function removeProductImage(c: Context<AppContext>) {
-  const productId = c.req.param("id")!;
-  const imageId = c.req.param("imageId")!;
-  const db = getDb(c.env.DB);
-
+/** An image taken out of a product's gallery; the variants that showed it are left without one, and its file is released once nothing else shows it. */
+export async function removeGalleryImage(env: Env, productId: string, imageId: string) {
+  const db = getDb(env.DB);
   const image = await db.select().from(productImages).where(and(eq(productImages.id, imageId), eq(productImages.productId, productId))).get();
   if (!image) throw new NotFoundError("Image", imageId);
 
@@ -87,6 +93,17 @@ export async function removeProductImage(c: Context<AppContext>) {
     db.update(productVariants).set({ imageId: null }).where(and(eq(productVariants.productId, productId), eq(productVariants.imageId, imageId))),
     db.delete(productImages).where(eq(productImages.id, imageId)),
   ]);
-  if (image.mediaKey) await releaseShown(c.env, [image.mediaKey], `image ${imageId} of product ${productId}`);
+  if (image.mediaKey) await releaseShown(env, [image.mediaKey], `image ${imageId} of product ${productId}`);
+}
+
+/** PATCH /api/products/:id/images/reorder — every image of the product, once each, in their new order. */
+export async function reorderProductImages(c: Context<AppContext>) {
+  const { imageIds } = body<{ imageIds: string[] }>(c);
+  return c.json({ success: true, data: await reorderGallery(getDb(c.env.DB), mediaDeliveryOf(c.env), c.req.param("id")!, imageIds) }, 200);
+}
+
+/** DELETE /api/products/:id/images/:imageId — the variants that showed it are left without one. */
+export async function removeProductImage(c: Context<AppContext>) {
+  await removeGalleryImage(c.env, c.req.param("id")!, c.req.param("imageId")!);
   return c.json({ success: true }, 200);
 }
