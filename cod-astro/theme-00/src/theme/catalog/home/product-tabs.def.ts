@@ -14,13 +14,14 @@ const MAX_PICKED = 12;
  */
 export const productTab = defineComponent({
   type: "product-tab",
+  ai: { purpose: "One tab of a product tabs section: a collection's products, the products on sale, or products picked one by one." },
   capabilities: { insertable: true, surfaces: ["home"] },
   component: ProductTab,
   label: BLOCK.productTab,
   group: GROUP.home,
   placement: "block",
   fields: [
-    { key: "label", kind: "text", label: FIELD.tabLabel },
+    { key: "label", kind: "text", label: FIELD.tabLabel, ai: { instructions: "One or two words. Left empty, the tab takes its collection's name." } },
     {
       key: "source",
       kind: "select",
@@ -63,6 +64,7 @@ export const productTab = defineComponent({
 /** Several lists of products under one title, a tab for each. */
 export const productTabs = defineComponent({
   type: "product-tabs",
+  ai: { purpose: "Several product lists under one title, one tab each.", instructions: "Two to four product-tab blocks, each a different list." },
   component: ProductTabs,
   label: SECTION.productTabs,
   group: GROUP.home,

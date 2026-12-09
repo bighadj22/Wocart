@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("@/db", () => ({ getDb: vi.fn(() => ({})) }));
+vi.mock("./live-grant", () => ({ liveGrant: async (_d1: unknown, props: unknown) => props }));
 vi.mock("./registry", () => ({
   buildToolsForUser: () => ({ listCustomers: { description: "List customers", execute: async () => ({ success: true }) } }),
   TOOL_REGISTRY: [],

@@ -153,6 +153,9 @@ export const ACTIONS = {
   MCP_CONNECTION_REVOKED:  "mcp.connection_revoked",
   /** Admin deleted a registered MCP client and revoked all its grants. */
   MCP_CLIENT_DELETED:      "mcp.client_deleted",
+  /** Admin turned an extension's MCP tools on (for the tool list shown) or off. */
+  EXTENSION_TOOLS_ENABLED: "extension.tools_enabled",
+  EXTENSION_TOOLS_DISABLED: "extension.tools_disabled",
 } as const;
 
 export type ActivityAction = (typeof ACTIONS)[keyof typeof ACTIONS];

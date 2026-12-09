@@ -16,7 +16,7 @@
  *   with a stored prop the instance value wins.
  */
 
-import type { FieldDefinition, StyleValue } from "@wocart/theme";
+import type { FieldAi, FieldDefinition, StyleValue } from "@wocart/theme";
 import { PAGE_SCHEME, type SchemeId } from "../appearance";
 import { FIELD, OPTION } from "./labels";
 
@@ -60,13 +60,31 @@ export function sectionSpacing(banded = false): StyleValue {
     : { spacing: { paddingBlockStart: { base: "s6", lg: "s8" }, paddingBlockEnd: { base: "s6", lg: "s8" } }, size: { width: { base: "wide" } } };
 }
 
+/** How an agent fills a link field. */
+export const LINK_AI = {
+  instructions: "A path of this store, without a language prefix (the theme adds it): /products, /products/<handle>, /collections/<handle>, /category/<slug>, /pages/<slug>, /contact, /track-order, /search; on the home page #best-sellers, #new-arrivals, #on-sale or #featured-products; another site as a full https address.",
+} as const satisfies FieldAi;
+
 /** Which of the store's color schemes a section or block wears. */
 export const schemeField = (fallback: SchemeId = PAGE_SCHEME) =>
-  ({ key: "scheme", kind: "colorScheme", label: FIELD.scheme, default: fallback }) as const satisfies FieldDefinition;
+  ({
+    key: "scheme",
+    kind: "colorScheme",
+    label: FIELD.scheme,
+    default: fallback,
+    ai: { instructions: "A color scheme's id: the theme ships scheme-1 light, scheme-2 stone, scheme-3 sand, scheme-4 saffron and scheme-5 night, and a store may add its own. Each scheme's colors are set once in the colors settings." },
+  }) as const satisfies FieldDefinition;
 
 /** A section's room above and below, and how wide its content runs. */
 export const styleField = (fallback: StyleValue = sectionSpacing()) =>
-  ({ key: "style", kind: "style", label: FIELD.style, panels: ["spacing", "size"], default: fallback }) as const satisfies FieldDefinition;
+  ({
+    key: "style",
+    kind: "style",
+    label: FIELD.style,
+    panels: ["spacing", "size"],
+    default: fallback,
+    ai: { instructions: "Room above and below the section (padding steps s0 none to s12 most) and how wide its content runs (full, wide, content or narrow), per screen size: base for phones, md from 768 px, lg from 1024 px. Change it only when asked for more or less room or a wider or narrower section." },
+  }) as const satisfies FieldDefinition;
 
 /** How a section of products lays them out: a grid, or a row a phone swipes; how many across on a wide screen; a link to all of them. */
 export const productGridFields = [

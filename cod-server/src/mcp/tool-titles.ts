@@ -5,7 +5,6 @@
  * tool without a title fails CI.
  */
 
-import { EXTENSION_TOOLS } from "@/extensions";
 
 const PLATFORM_TITLES: Record<string, string> = {
   // ─── Customers ────────────────────────────────────────────────────────────
@@ -73,6 +72,39 @@ const PLATFORM_TITLES: Record<string, string> = {
   uploadLandingPageImage: "Upload landing page image",
   removeLandingPageImage: "Remove landing page image",
   reorderLandingPageImages: "Reorder landing page images",
+
+  // ─── Product photos, Media Library, collections, translations, store ─────
+  uploadProductImage: "Upload product image",
+  removeProductImage: "Remove product image",
+  updateProductImage: "Update product image",
+  reorderProductImages: "Reorder product images",
+  uploadStoreImage: "Upload store image",
+  listStoreImages: "List store images",
+  listCollections: "List collections",
+  getCollectionDetails: "Get collection details",
+  createCollection: "Create collection",
+  updateCollection: "Update collection",
+  deleteCollection: "Delete collection",
+  addProductsToCollection: "Add products to collection",
+  removeProductsFromCollection: "Remove products from collection",
+  setCollectionProducts: "Set collection products",
+  getTranslations: "Get translations",
+  translateContent: "Translate content",
+  getStoreOverview: "Get store overview",
+  updateStoreSettings: "Update store settings",
+  listMenus: "List menus",
+  getMenu: "Get menu",
+  createMenu: "Create menu",
+  saveMenuItems: "Save menu items",
+  findMenuDestinations: "Find menu destinations",
+  listStorePages: "List store pages",
+  getStorePage: "Get store page",
+  writeStorePage: "Write store page",
+  createStorePage: "Create store page",
+  updateStorePageSettings: "Update store page settings",
+  resetStorePageText: "Reset store page text",
+  getLegalProfile: "Get legal profile",
+  saveLegalProfile: "Save legal profile",
 
   // ─── Variants ─────────────────────────────────────────────────────────────
   listProductVariants: "List product variants",
@@ -153,4 +185,4 @@ const PLATFORM_TITLES: Record<string, string> = {
   listEventDeliveries: "List event deliveries",
 };
 
-export const TOOL_TITLES: Record<string, string> = { ...PLATFORM_TITLES, ...EXTENSION_TOOLS.titles };
+export const TOOL_TITLES: Record<string, string> = PLATFORM_TITLES;

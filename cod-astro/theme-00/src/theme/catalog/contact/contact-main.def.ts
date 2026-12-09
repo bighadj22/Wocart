@@ -11,6 +11,7 @@ import ContactMain from "@/theme/components/contact/ContactMain.astro";
  */
 export const contactMain = defineComponent({
   type: "contact-main",
+  ai: { purpose: "How shoppers reach the store: WhatsApp, phone, email and address from the store's details, with hours and a note." },
   capabilities: { surfaces: ["contact"] },
   component: ContactMain,
   label: SECTION.contactMain,
@@ -19,7 +20,7 @@ export const contactMain = defineComponent({
   fields: [
     { key: "contactTitle", kind: "text", label: FIELD.title, contentKey: "contactTitle" },
     { key: "contactIntro", kind: "textarea", label: FIELD.intro, contentKey: "contactIntro" },
-    { key: "hours", kind: "text", label: FIELD.hours, description: HELP.hours },
+    { key: "hours", kind: "text", label: FIELD.hours, description: HELP.hours, ai: { instructions: "Only hours the merchant gave; never guess them." } },
     { key: "note", kind: "textarea", label: FIELD.contactNote },
     { key: "showStorePages", kind: "boolean", label: FIELD.showStorePages, default: true },
     schemeField(),

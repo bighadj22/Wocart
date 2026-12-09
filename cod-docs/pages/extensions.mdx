@@ -1,380 +1,109 @@
 ---
-description: Build your own code into a self-hosted Wocart store — server routes, dashboard pages, permissions, its own data and the store's — through the extension contract, @wocart/extension.
+description: Build your own code into a self-hosted Wocart store — API routes, dashboard pages, permissions, its own data and the store's — on the extension contract, @wocart/extension.
 ---
 
 import { Callout } from "zudoku/ui/Callout";
+import { Card, CardDescription, CardHeader, CardTitle } from "zudoku/ui/Card";
+import { Link } from "zudoku/components";
+import { BlocksIcon, FileCode2Icon, RocketIcon, ShieldCheckIcon } from "zudoku/icons";
 
-# Extend your store
+# Extensions
 
 An extension is code a store's owner chooses to build into their own store.
 It adds routes to the API server, pages to the dashboard, and permissions
-given on the **Team** page. It reaches only what its passport declares: its
-own data, the store's data through the platform's permissions, the outside
-hosts it names and the secrets it needs.
+given on the **Team** page. It reaches only what its **passport** declares:
+its own data, the store's data through the platform's permissions, the
+outside hosts it names and the secrets it needs.
 
 <Callout type="caution" title="Experimental">
-The contract, `@wocart/extension` on npm, is at 0.x: it may change in any
-minor version until it is declared stable. Its source is the repository's
-`wocart-extension/` folder, and `wocart-extension/examples/notes` is a whole
-extension built on it alone.
+The contract, [`@wocart/extension`](https://www.npmjs.com/package/@wocart/extension),
+is at 0.x: it may change in any minor version until it is declared stable.
+Its source is the repository's `wocart-extension/` folder, and
+`wocart-extension/examples/notes` is a whole extension built on it alone.
 </Callout>
 
-An extension joins a **build**, never a running store. Nothing changes in a
-live store until its API server and dashboard are built and deployed again.
+**Start with the starter.** `npm create wocart-extension@latest` writes a
+whole extension the store accepts as it is, with its tests and an agent
+skill that knows this contract. You change it into the feature you need.
 
-## Add an extension to a store
+<div className="not-prose my-10 grid gap-4 sm:grid-cols-2">
+  <Link to="/extensions/quickstart" className="group">
+    <Card className="h-full transition-colors group-hover:border-primary/40">
+      <CardHeader>
+        <div className="mb-2 grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
+          <RocketIcon className="size-4" />
+        </div>
+        <CardTitle>Quick start</CardTitle>
+        <CardDescription>
+          One command, a working extension, built into your local store.
+        </CardDescription>
+      </CardHeader>
+    </Card>
+  </Link>
+  <Link to="/extensions/starter" className="group">
+    <Card className="h-full transition-colors group-hover:border-primary/40">
+      <CardHeader>
+        <div className="mb-2 grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
+          <FileCode2Icon className="size-4" />
+        </div>
+        <CardTitle>The starter, file by file</CardTitle>
+        <CardDescription>
+          What each file does, where each change goes, and the tests that keep the contract.
+        </CardDescription>
+      </CardHeader>
+    </Card>
+  </Link>
+  <Link to="/extensions/passport" className="group">
+    <Card className="h-full transition-colors group-hover:border-primary/40">
+      <CardHeader>
+        <div className="mb-2 grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
+          <BlocksIcon className="size-4" />
+        </div>
+        <CardTitle>The passport</CardTitle>
+        <CardDescription>
+          The key, the permissions and everything the extension may reach, declared once.
+        </CardDescription>
+      </CardHeader>
+    </Card>
+  </Link>
+  <Link to="/extensions/owner" className="group">
+    <Card className="h-full transition-colors group-hover:border-primary/40">
+      <CardHeader>
+        <div className="mb-2 grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
+          <ShieldCheckIcon className="size-4" />
+        </div>
+        <CardTitle>What the owner sees</CardTitle>
+        <CardDescription>
+          Apps → Extensions, a page for each extension, and Verified by Wocart.
+        </CardDescription>
+      </CardHeader>
+    </Card>
+  </Link>
+</div>
 
-An extension is an npm package whose `package.json` exports `./server`, `./dashboard`,
-or both. A store keeps its extensions in `extensions/` at the repository's
-root. Git ignores the folder; it has its own `package.json` and lockfile, and
-only this command changes it:
+## What an extension can do
 
-```bash
-npm run extensions -- add <package, tarball or folder>
-npm run extensions -- check
-npm run extensions -- list
-npm run extensions -- remove <key or package>
-```
-
-- `add` installs the package, runs the store's own checks on it and writes the
-  two lists the builds read: `extensions/server.ts` and
-  `extensions/dashboard.ts`. It also points the server's `#extensions` alias at
-  the first, in `cod-server/wrangler.toml`. If any check refuses the extension,
-  the folder, the lists and the configuration stay as they were.
-- `check` runs the same checks as the builds: each passport, route, page and
-  link against this platform's version; the contract's version; React, React
-  DOM and Lucide against the dashboard's; what each file imports; and each
-  declared secret that is not set, by name only.
-- `remove` takes the extension out of the lists. **Its data stays** in the
-  store's database.
-
-The API server's and the dashboard's `npm run deploy` run `check` first and
-stop if it fails. The dashboard reads `extensions/dashboard.ts` whether it is
-built for Cloudflare or Vercel.
-
-Then deploy the API server, then the dashboard, as
-[Deploy](/self-hosting/deploy) describes.
-
-### Secrets
-
-A secret an extension declares is read from `EXT_<KEY>__<NAME>`: the key in
-capitals with its hyphens as underscores, two underscores, then the name. The
-secret `API_TOKEN` of the extension `order-sync` is
-`EXT_ORDER_SYNC__API_TOKEN`. Locally, set it where your API server reads it:
-
-- **A store made by `npm run setup`:** in `extensions.env`, in the store's
-  folder that setup prints (`~/.wocart/stores/<checkout>-<id>/`), then
-  `npm run store:stop && npm run store:start`. That store does not read
-  `cod-server/.dev.vars`.
-- **`cod-server` run by hand** (`npm run dev` in `cod-server`): in
-  `cod-server/.dev.vars`.
-
-`npm run extensions -- check` looks where your store reads, and names each
-secret that is not set there. For the live store, set it on the API server's
-Worker:
-
-```bash
-npx wrangler secret put EXT_ORDER_SYNC__API_TOKEN --env production
-```
-
-`ctx.secret(name)` throws when the secret is not set, naming where to set it.
-
-### What the owner sees
-
-**Apps → Extensions** lists every extension with its version, publisher and
-description, and opens a page for each with everything it reaches: the
-permissions it adds, its own collections, the store data it reads and
-changes, the outside hosts it calls, its secrets (set or not, never the
-value), the Media Library and its package. An extension that can see
-customers' or members' names, phone numbers, addresses or emails is marked.
-`GET /api/extensions` gives the same list.
-
-An extension installed from the npm registry under the `@wocart` scope shows
-**Verified by Wocart**: only the Wocart team publishes there, and the store
-reads where each package came from in `extensions/package-lock.json`. A
-passport's `publisher`, or a folder named like a Wocart package, does not
-make an extension verified.
-
-## Studio, the theme editor
-
-Studio, `@wocart/studio` on npm, is the extension that adds **Design** to the
-dashboard: the merchant edits the storefront's pages, sections, settings and
-text, sees a preview, then publishes. A new store starts with it:
-
-```bash
-npm run extensions -- defaults
-```
-
-`defaults` adds Studio once and records it in `extensions/package.json`. A
-store that removes it (`npm run extensions -- remove design`) keeps it
-removed. Studio is free to use under its own licence; it is published
-compiled, not as open source.
-
-Studio signs each preview with a private key, and the storefront checks it
-with the public one. Its command makes the pair:
-
-```bash
-npx @wocart/studio keys --out .wocart-studio-keys \
-  --server-vars cod-server/.dev.vars \
-  --storefront-vars cod-astro/theme-00/.dev.vars
-```
-
-| Where | Name | Value |
+| It can | With | Guide |
 | --- | --- | --- |
-| API server | `EXT_DESIGN__PREVIEW_SIGNING_KEY` | `.wocart-studio-keys/preview-signing-key.json` |
-| Storefront | `WOCART_PREVIEW_KEY` | `.wocart-studio-keys/preview-key.json` |
+| Add routes under `/api/ext/<key>` | `@wocart/extension` | [Routes and ctx](/extensions/routes) |
+| Add permissions `<key>:<action>`, given on the Team page | the passport's `permissions` | [The passport](/extensions/passport) |
+| Keep its own data in the store's database | the passport's `storage` | [Its own data](/extensions/storage) |
+| Read and change orders and landing pages | the passport's `scopes` | [The store's data](/extensions/store-data) |
+| List and upload the store's images | the passport's `media` | [The store's data](/extensions/store-data#the-stores-images) |
+| Call outside services, with secrets | the passport's `hosts` and `secrets` | [Outside services](/extensions/outside) |
+| Add dashboard pages and sidebar links | `@wocart/extension/dashboard` | [Dashboard pages](/extensions/dashboard) |
+| Give AI agents tools that run its routes | `defineServerExtension`'s `tools` | [Tools for AI agents](/extensions/tools) |
 
-The private key is written only to files its owner alone can read, and never
-printed. Git ignores `.wocart-studio-keys/`. For the live store, from
-`cod-server`:
+## How it reaches a store
 
-```bash
-npx wrangler secret put EXT_DESIGN__PREVIEW_SIGNING_KEY --env production < ../.wocart-studio-keys/preview-signing-key.json
-```
+An extension is an npm package. A store keeps its extensions in
+`extensions/` at the repository's root, and only
+`npm run extensions` changes that folder. An extension joins a **build**,
+never a running store: nothing changes in a live store until its API server
+and dashboard are built and deployed again. [Add it to a
+store](/extensions/install) gives the commands.
 
-and give the storefront `WOCART_PREVIEW_KEY` as a secret on its host. Studio
-reads the theme it edits from the storefront, so set **Settings → General →
-Storefront domain** (for a local store, `localhost:4322`).
-
-## Write an extension
-
-Start one next to your Wocart project:
-
-```bash
-npm create wocart-extension@latest my-extension
-```
-
-It writes a whole extension that the store accepts as it is (team notes:
-its own data, three routes, a dashboard page and two permissions), with its
-tests and an agent skill, `wocart-extension`, that knows this contract.
-
-```text
-my-extension/
-  package.json        exports ./server and ./dashboard
-  src/passport.ts     defineExtension
-  src/server.ts       defineServerExtension: routes
-  src/dashboard.ts    defineDashboardExtension: pages and links
-  src/NotesScreen.tsx a page's React screen
-```
-
-`package.json` depends on `@wocart/extension`. React, React DOM and
-`lucide-react` are **peer dependencies**, never dependencies: a screen runs on
-the dashboard's own copies. The notes example's `package.json` shows the
-shape.
-
-### The passport
-
-```ts
-import { defineExtension } from "@wocart/extension";
-
-export const passport = defineExtension({
-  key: "notes",
-  name: "Notes",
-  version: "0.1.0",
-  publisher: "Wocart",
-  platform: ">=10.3.0 <11.0.0",
-  about: { ar: "ملاحظات الفريق داخل المتجر", en: "The team's notes, kept in the store", fr: "Les notes de l'équipe, gardées dans la boutique" },
-  permissions: {
-    view: { ar: "رؤية الملاحظات", en: "See notes", fr: "Voir les notes" },
-    write: { ar: "كتابة الملاحظات", en: "Write notes", fr: "Écrire des notes" },
-  },
-  storage: { notes: { indexes: ["pinned"] } },
-});
-```
-
-| Field | What it is |
-| --- | --- |
-| `key` | 2–32 lowercase letters, digits and single hyphens, starting with a letter. It names everything the extension adds: `/api/ext/<key>`, `/ext/<key>`, `<key>:<action>`. A key the platform uses is refused. |
-| `name`, `publisher` | Shown to the owner. |
-| `version` | Semver, `x.y.z`. |
-| `platform` | The platform versions it works with: `^x.y.z`, or comparators such as `>=10.3.0 <11.0.0`. A store outside the range refuses it. |
-| `about` | One line, in Arabic, English and French. |
-| `permissions` | Each action (lowercase letters, digits and underscores) becomes the permission `<key>:<action>`, labelled in the three languages, given to members on the **Team** page. |
-| `storage` | Its own collections ([below](#its-own-data)). |
-| `scopes` | The platform's permissions it reads and changes store data with ([below](#the-stores-data)). |
-| `hosts` | Up to 16 outside host names it calls: lowercase, no scheme, port, path or IP address. `*.example.com` covers the subdomains, not `example.com` itself. |
-| `secrets` | Up to 16: `{ NAME: what it is for, in each language }`. A name is 1–48 capital letters and digits, single underscores between them. |
-| `media` | `{ upload: "<one of its actions>" }`: the store's Media Library, uploads behind that permission. |
-| `storeDb` | `true` gives the whole store database. Only for an extension Wocart trusts, and shown to the owner as such. |
-
-Every label is given in Arabic, English and French. A field the platform does
-not know is refused: the extension needs a newer platform.
-
-### Server routes
-
-```ts
-import { defineServerExtension, ExtensionError } from "@wocart/extension";
-import { passport, type Note } from "./passport";
-
-export default defineServerExtension({
-  passport,
-  routes: [
-    {
-      method: "PUT",
-      path: "/:id",
-      permission: "notes:write",
-      body: "json",
-      maxBytes: 16 * 1024,
-      async handle(request, ctx) {
-        const written = await ctx.storage!.collection<Note>("notes").compareAndSet(request.params.id!, null, request.body as Note);
-        if (!written.ok) throw new ExtensionError(409, "NOTE_CHANGED", "Someone changed this note since you read it");
-        return { status: 201, body: written.document };
-      },
-    },
-  ],
-});
-```
-
-- A route lives under `/api/ext/<key>`: `GET`, `POST`, `PUT`, `PATCH` or
-  `DELETE`, a path of lowercase segments and `:name` parameters.
-- **Every route needs a permission**: one of the extension's own, or a
-  platform permission. The platform signs the member in and checks it.
-- `body` is `none` (the default), `json` or `bytes`. A JSON body is at most
-  256 KB by default and 1 MB with `maxBytes`; bytes 1 MB and 10 MB. `GET` and
-  `DELETE` take none. A JSON route called with no body gets `null`.
-- `handle(request, ctx)` gets the method, URL, path parameters, query (first
-  value of each name), headers and body. It answers
-  `{ status?, body?, headers? }`, sent as JSON, or a `Response`.
-- An `ExtensionError` (400, 403, 404, 409, 422 or 429) reaches the caller with
-  its status, code and message. Any other error reaches it only as "The
-  extension failed", and a secret's value never appears in an error.
-
-### `ctx`
-
-`ctx` is built from the passport and holds nothing it does not open: a part
-the extension did not declare is absent, not a function that refuses.
-
-| Part | With | What it gives |
-| --- | --- | --- |
-| `extension`, `store`, `urls` | always | Its key and version; the store's id, name, domain and media delivery; the dashboard's and the API's origins. |
-| `member` | always | The member it acts for (`id`, `name`, `email`, `can(permission)`), or `null`. |
-| `scopes` | always | The platform permissions it may use now. |
-| `storage` | `storage` | Its own collections. |
-| `data` | `scopes` | The store's data each scope opens. |
-| `secret(name)` | `secrets` | A secret it declared. |
-| `fetch(url, init)` | `hosts` | `fetch` over https to the hosts it declared, on the standard port, without credentials in the URL. Every redirect is checked again. |
-| `media` | `media` | The store's images: `list`, `requestUpload`, `completeUpload`. |
-| `db` | `storeDb` | The store's D1 database. |
-
-**For a member, an extension uses only the permissions both it and the member
-hold.** It never gives anyone more than they have.
-
-### Its own data
-
-Each collection the passport declares keeps documents of up to 256 KB, in
-the store's own database, bound to the extension's key; no other extension
-reaches them. Up to 16 collections; each declares up to 8 `indexes` and
-`unique` indexes of 1 to 4 fields. Every document has `id`, `createdAt` and
-`updatedAt` without declaring them.
-
-`ctx.storage.collection(name)` offers:
-
-- `get`, `getMany`, `put`, `putMany`, `delete`, `deleteMany`;
-- `compareAndSet(id, revision, data)` and `compareAndDelete(id, revision)`,
-  which write only if no one changed the document since it was read
-  (`null`: only if there is none yet);
-- `updateIf(id, { where, set, add })`, which changes fields in one write,
-  only if the document still matches;
-- `query({ where, orderBy, limit, cursor })`, by a declared index or a built-in
-  field, at most 100 a page; and `count(where)`.
-
-### The store's data
-
-`scopes` lists the platform permissions the extension uses, for example
-`orders:read`. A scope that changes data includes reading it: `orders:update`
-includes `orders:read`. Data comes in the shapes the store's events carry to outside
-services, money as an exact decimal string.
-
-| Area | Read with | Change with |
-| --- | --- | --- |
-| `ctx.data.orders` | `orders:read`: `get`, `list` (newest first, at most 100 a page) | `orders:update`: `setStatus(seen, status)`, only if the order is still as the extension read it |
-| `ctx.data.landingPages` | `landing_pages:read`: `get` | `landing_pages:manage`: `setImageGap`, `addImage`, `reorderImages`, `removeImage` |
-
-A change goes through the platform's own rules and records its event, marked
-with the extension's key.
-
-These permissions are **never given** to an extension, whatever it declares:
-`team:manage`, `settings:team`, `mcp:view`, `integrations:manage`,
-`delivery:create`, `delivery:update`, `delivery:delete`, `telegram:manage`,
-`sendili:manage`, `dzverify:manage` and `turnstile:manage`. They manage
-members or hold keys.
-
-### Dashboard pages
-
-```ts
-import { fileURLToPath } from "node:url";
-import { NotebookPen } from "lucide-react";
-import { defineDashboardExtension } from "@wocart/extension/dashboard";
-import { passport } from "./passport";
-
-export default defineDashboardExtension({
-  passport,
-  pages: [{ path: "/ext/notes", component: fileURLToPath(new URL("./NotesScreen.tsx", import.meta.url)), frame: "dashboard", permission: "notes:view" }],
-  links: [{ href: "/ext/notes", label: { ar: "الملاحظات", en: "Notes", fr: "Notes" }, icon: NotebookPen, permission: "notes:view" }],
-});
-```
-
-This file runs only when the dashboard is built, in Node: the browser gets
-the links and permissions as data, never the file.
-
-- A page's `path` is `/ext/<key>` or a static path under it; pages are
-  prerendered, so details go in the query string.
-- `component` is the absolute path of a file whose default export is a
-  React component that takes no props: `.tsx` or `.jsx` source, or `.js` or
-  `.mjs` compiled, so an extension can ship built code.
-- `frame` is `dashboard` (inside the sidebar and top bar) or `full` (the whole
-  screen).
-- A member without the page's `permission` sees the dashboard's "no access"
-  message, and the screen never mounts.
-- A link points to one of its pages and is shown only to members holding its
-  permission. Its `icon` is one of `lucide-react`'s icons.
-- `sources` names the folders of the Tailwind classes its screens use; by
-  default, the package each screen is in.
-
-A screen imports two modules from the dashboard, and nothing else of it:
-
-- `wocart:dashboard`: `useExtension()` gives the member's `locale` and `dir`,
-  `can(permission)`, and `api(path, init)`, the store's API signed in as the
-  member; a failure throws `ApiError`.
-- `wocart:dashboard/ui`: the dashboard's components (`Button`, `Card`,
-  `Field`, `Dialog`, `EmptyState`…), `notify` for messages and `makeT` for
-  text in the three languages.
-
-Add `"types": ["@wocart/extension/client"]` to the screen's `tsconfig.json`
-for their types.
-
-### What an extension may import
-
-The build refuses any other import: the contract, the two dashboard modules
-(screens only), the extension's own files, and the packages in its
-`dependencies` or `peerDependencies`. Never the store's own code. Server code
-imports no `node:` module; a page descriptor may, since it runs in Node.
-
-### Test it
-
-`checkPassport`, `checkRoutes` (from `@wocart/extension`) and
-`checkDashboard` (from `@wocart/extension/dashboard`) give every refusal that
-holds on any platform, in an extension's own tests: `npm run check` in an
-extension made by `npm create wocart-extension` runs them with its types and
-its own tests.
-
-Then build it into your local store. In your Wocart project, its own
-dependencies installed (`npm install` in its folder):
-
-```bash
-npm run extensions -- add ../my-extension
-npm run store:stop && npm run store:start
-```
-
-The path is the extension's folder, from where you run the command. The
-store installs it as a link to that folder, so:
-
-- A change to a route's code or a screen shows once saved: the API reloads,
-  and the dashboard updates the page.
-- A change to the passport, a page or a link needs
-  `npm run store:stop && npm run store:start`, after
-  `npm run extensions -- check`.
-
-To call a route from a terminal, send the store's admin API key as
-`X-API-Key` to `/api/ext/<key>/…` on the local API. Setup keeps the key in
-`store.json` in the store's folder.
+**An extension never gives anyone more than they have.** For a member, it
+uses only the permissions both it and the member hold, and a few platform
+permissions are never given to any extension ([Limits and
+rules](/extensions/limits)).

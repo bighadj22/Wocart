@@ -157,13 +157,14 @@ describe("a route is refused before the server starts", () => {
       {
         passport: { ...passport, version: "1" },
         internalRoutes: [{ ...summary, auth: "public" }],
-        tools: [{ name: "getSummary", title: "Summary", description: "The summary", requires: ["sales-reports:view"], risk: "read", input: {}, execute: async () => ({}) }],
+        tools: [{ name: "getSummary", title: "Summary", description: "The summary", route: "POST /summary", risk: "read", input: { type: "object", properties: {}, additionalProperties: false } }],
       },
     ]);
     expect(refusals).toEqual([
       expect.stringContaining('its version "1" is not semver'),
       expect.stringContaining("GET /summary: it must require a permission"),
-      expect.stringContaining('tool getSummary: its name must be "sales-reports_"'),
+      expect.stringContaining("tool getSummary: its name must be lowercase letters"),
+      expect.stringContaining("tool getSummary: it names POST /summary, which is not one of this extension's routes"),
     ]);
   });
 });
@@ -190,6 +191,7 @@ describe("what is built into the store", () => {
           access: { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false, media: null },
           routes: [{ method: "GET", path: "/api/ext/sales-reports/summary", permission: "sales-reports:view" }],
           tools: [],
+          mcp: null,
         },
       ],
     });

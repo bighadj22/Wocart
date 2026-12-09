@@ -1,106 +1,89 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
-import { defineExtension } from "../../../cod-shared/extensions/passport";
 import { TOOL_NAMES } from "@/mcp/schemas";
-import { checkExtensionTools, defineExtensionTool, extensionToolTables, type ExtensionTool } from "./tools";
+import { TOOL_ANSWER_LIMIT, annotationsOf, answerOf, grantHolds, memberOf, type ExtensionTool } from "./tools";
+import type { McpProps } from "@/mcp/props";
 
-const words = (text: string) => ({ ar: `${text} (ar)`, en: text, fr: `${text} (fr)` });
-const passport = defineExtension({
-  key: "sales-reports",
-  name: "Sales reports",
-  version: "1.2.0",
-  publisher: "A store's own developer",
-  platform: ">=10.0.0 <11.0.0",
-  about: words("Reports on sales"),
-  permissions: { view: words("See the reports"), export: words("Export the reports") },
-});
-
-const getSummary = defineExtensionTool({
-  name: "sales-reports_getSummary",
-  title: "Get the sales summary",
+const tool = (change: Partial<ExtensionTool> = {}): ExtensionTool => ({
+  name: "summary",
+  title: "Sales summary",
   description: "The store's sales for a month.",
-  requires: ["sales-reports:view"],
+  route: "POST /summary",
   risk: "read",
-  input: { month: z.string().regex(/^\d{4}-\d{2}$/) },
-  output: { total: z.number() },
-  execute: async ({ month }) => ({ total: month.length }),
+  input: { type: "object", properties: {}, additionalProperties: false },
+  ...change,
 });
 
-const withTool = (change: Partial<ExtensionTool>) => [{ passport, tools: [{ ...getSummary, ...change }] }];
-const runnable = (built: unknown) => built as { execute: (args: unknown, options: unknown) => Promise<unknown> };
+const grant = (change: Partial<McpProps> = {}): McpProps => ({ userId: "u1", role: "staff", scopes: [], name: "", email: "lina@shop.dz", ...change });
 
-describe("checkExtensionTools", () => {
-  it("accepts a well-formed tool, and no tool at all", () => {
-    expect(checkExtensionTools([{ passport, tools: [getSummary] }])).toEqual([]);
-    expect(checkExtensionTools([{ passport }])).toEqual([]);
-  });
+const json = (body: unknown, status = 200, type = "application/json; charset=utf-8") => new Response(typeof body === "string" ? body : JSON.stringify(body), { status, headers: { "content-type": type } });
 
-  it.each([
-    ["without its key's prefix", "getSummary"],
-    ["with another key's prefix", "orders_getSummary"],
-    ["with nothing after the prefix", "sales-reports_"],
-    ["with a hyphen after the prefix", "sales-reports_get-summary"],
-  ])("refuses a name %s", (_, name) => {
-    expect(checkExtensionTools(withTool({ name }))).toEqual([`Extension "sales-reports", tool ${name}: its name must be "sales-reports_" followed by letters and digits`]);
-  });
-
-  it("refuses two tools with one name; across extensions their keys keep them apart", () => {
-    expect(checkExtensionTools([{ passport, tools: [getSummary, getSummary] }])).toEqual([expect.stringContaining("another tool has this name")]);
-  });
-
-  it("refuses a tool without a title or a description", () => {
-    expect(checkExtensionTools(withTool({ title: " " }))).toEqual([expect.stringContaining("it has no title")]);
-    expect(checkExtensionTools(withTool({ description: "" }))).toEqual([expect.stringContaining("it has no description")]);
-  });
-
-  it("refuses a risk it does not know", () => {
-    expect(checkExtensionTools(withTool({ risk: "safe" as never }))).toEqual([expect.stringContaining("its risk must be read, write, destructive")]);
-  });
-
-  it("refuses a tool that requires no permission, or one neither the platform's nor its own", () => {
-    expect(checkExtensionTools(withTool({ requires: [] }))).toEqual([expect.stringContaining("it must require at least one permission")]);
-    expect(checkExtensionTools(withTool({ requires: ["sales-reports:view", "other:view"] }))).toEqual([expect.stringContaining('"other:view" is neither')]);
-    expect(checkExtensionTools(withTool({ requires: ["orders:read"] }))).toEqual([]);
-  });
-
-  it("can never take a platform tool's name: the platform's names have no underscore", () => {
+describe("the platform's tool names", () => {
+  it("can never be an extension's: they have no underscore, and every extension tool is <key>_<name>", () => {
     expect(TOOL_NAMES.length).toBeGreaterThan(50);
     expect(TOOL_NAMES.filter((name) => !/^[a-z][A-Za-z0-9]*$/.test(name))).toEqual([]);
   });
 });
 
-describe("extensionToolTables", () => {
-  const tables = (definition: ExtensionTool) => extensionToolTables([{ passport, tools: [definition] }]);
+describe("annotationsOf", () => {
+  it("tells a client how risky the tool is, idempotent only when it reads or says so, open-world only when it says so", () => {
+    expect(annotationsOf(tool())).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+    expect(annotationsOf(tool({ risk: "write" }))).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
+    expect(annotationsOf(tool({ risk: "write", idempotent: true, openWorld: true }))).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true });
+    expect(annotationsOf(tool({ risk: "destructive" }))).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false });
+  });
+});
 
-  it("gives nothing for no extension", () => {
-    expect(extensionToolTables([])).toEqual({ registry: [], inputs: {}, outputs: {}, titles: {}, annotations: {} });
+describe("memberOf and grantHolds", () => {
+  it("give an admin exactly what the grant names, never every permission", () => {
+    expect(memberOf(grant({ role: "admin" })).scopes).toEqual([]);
+    expect(grantHolds(grant({ role: "admin" }), "sales-reports:export")).toBe(false);
+    expect(memberOf(grant({ role: "admin", scopes: ["sales-reports:view"] })).scopes).toEqual(["sales-reports:view"]);
+    expect(grantHolds(grant({ role: "admin", scopes: ["sales-reports:view"] }), "sales-reports:export")).toBe(false);
+    expect(grantHolds(grant({ role: "admin", scopes: ["sales-reports:export"] }), "sales-reports:export")).toBe(true);
   });
 
-  it("turns each risk into the hints AI clients frame their confirmations by", () => {
-    expect(tables(getSummary).annotations[getSummary.name]).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
-    expect(tables({ ...getSummary, risk: "write" }).annotations[getSummary.name]).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
-    expect(tables({ ...getSummary, risk: "write", idempotent: true, openWorld: true }).annotations[getSummary.name]).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true });
-    expect(tables({ ...getSummary, risk: "destructive" }).annotations[getSummary.name]).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false });
+  it("give staff exactly what the grant names, never every permission", () => {
+    expect(memberOf(grant()).scopes).toEqual([]);
+    expect(grantHolds(grant(), "sales-reports:view")).toBe(false);
+    expect(grantHolds(grant({ scopes: ["sales-reports:view"] }), "sales-reports:view")).toBe(true);
   });
 
-  it("advertises its title, input, and an output that accepts success and the failure envelope", () => {
-    const { titles, inputs, outputs } = tables(getSummary);
-    expect(titles).toEqual({ [getSummary.name]: "Get the sales summary" });
-    expect(Object.keys(inputs[getSummary.name]!)).toEqual(["month"]);
-    expect(outputs[getSummary.name]!.safeParse({ success: true, total: 7 }).success).toBe(true);
-    expect(outputs[getSummary.name]!.safeParse({ success: true, total: "7" }).success).toBe(false);
-    expect(outputs[getSummary.name]!.safeParse({ success: false, error: "No sales yet" }).success).toBe(true);
+  it("name the member by name, else by email", () => {
+    expect(memberOf(grant()).name).toBe("lina@shop.dz");
+    expect(memberOf(grant({ name: "Lina" })).name).toBe("Lina");
+  });
+});
+
+describe("answerOf", () => {
+  it("passes a JSON answer on as the result, and no body as null", async () => {
+    expect(await answerOf(json({ total: 3 }))).toEqual({ success: true, result: { total: 3 } });
+    expect(await answerOf(new Response(null, { status: 204 }))).toEqual({ success: true, result: null });
   });
 
-  it("gates each tool by the permissions it requires", () => {
-    expect(tables(getSummary).registry.map((entry) => entry.requires)).toEqual([["sales-reports:view"]]);
+  it("tells the agent an error's message and code, and only the status when it has none", async () => {
+    expect(await answerOf(json({ success: false, error: "Already taken", code: "TAKEN" }, 409))).toEqual({ success: false, error: "Already taken", code: "TAKEN" });
+    expect(await answerOf(json({ success: false, error: "" }, 422))).toEqual({ success: false, error: "The extension answered 422" });
+    expect(await answerOf(json([1], 400))).toEqual({ success: false, error: "The extension answered 400" });
+    expect(await answerOf(json("<html>", 502, "text/html"))).toEqual({ success: false, error: "The extension answered 502" });
   });
 
-  it("refuses an invalid input before building anything for the tool", async () => {
-    let ran = false;
-    const spy = { ...getSummary, execute: async () => ((ran = true), {}) };
-    const built = runnable(tables(spy).registry[0]!.build({} as never, {} as never, {} as never)[spy.name]);
-    expect(await built.execute({ month: "December" }, { toolCallId: "" })).toEqual({ success: false, error: expect.stringMatching(/^Invalid input: month: /) });
-    expect(ran).toBe(false);
+  it("refuses an answer that is not JSON, or says it is and is not", async () => {
+    expect(await answerOf(json("plain", 200, "text/plain"))).toEqual({ success: false, error: "The extension did not answer JSON" });
+    expect(await answerOf(json("{oops", 200))).toEqual({ success: false, error: "The extension did not answer JSON" });
+  });
+
+  it("stops reading past the limit, whatever the answer claims", async () => {
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(64 * 1024).fill(32));
+      },
+    });
+    const answer = await answerOf(new Response(endless, { headers: { "content-type": "application/json" } }));
+    expect(answer).toEqual({ success: false, error: `The extension answered more than ${TOOL_ANSWER_LIMIT} bytes` });
+    expect(pulled).toBeLessThan(10);
+    const exact = `"${"a".repeat(TOOL_ANSWER_LIMIT - 2)}"`;
+    expect((await answerOf(json(exact))).success).toBe(true);
   });
 });

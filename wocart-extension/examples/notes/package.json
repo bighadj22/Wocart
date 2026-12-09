@@ -10,7 +10,7 @@
     "./dashboard": "./src/dashboard.ts"
   },
   "dependencies": {
-    "@wocart/extension": "^0.1.0"
+    "@wocart/extension": "^0.2.0"
   },
   "peerDependencies": {
     "lucide-react": ">=1.0.0",

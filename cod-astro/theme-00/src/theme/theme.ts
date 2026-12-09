@@ -76,6 +76,19 @@ export const theme00 = defineTheme({
   key: THEME_KEY,
   version: THEME_VERSION,
   preview: true,
+  ai: {
+    about: "Theme-00 is a clean, light storefront for Algerian cash-on-delivery shops, in Arabic (right to left), French and English: a home page of product sections, product pages with the order form beside the photos, one-product landing pages, and a dark footer.",
+    rules: [
+      "Every text field holds one value per language: write each language natively, not word for word, and keep the languages saying the same thing.",
+      "Unedited texts show the theme's own words, and some make promises (a call to confirm each order, checks before shipping, limited offers): keep a promise only if it is true here.",
+      "Never invent facts: prices, discounts, stock, delivery times or costs, guarantees, reviews and opening hours come only from the store or the merchant.",
+      "Shoppers pay cash on delivery. Never promise card payment, free delivery, exchanges or returns the store has not set.",
+      "Show products, collections, categories and menus by picking them in their fields, and never write a price into text: prices change.",
+      "Titles 2 to 8 words, buttons 1 to 3 words with a verb first, subtitles one or two sentences.",
+      "Colors come from the color schemes: a section wears one by its id. Recolor every section wearing a scheme by changing that scheme in the colors settings; add a scheme for a new look.",
+      "The order forms (product-order, landing-order, checkout) are how shoppers buy: change their words and options, never hide or remove them.",
+    ],
+  },
   // The languages this theme's content packs cover; every editor label must
   // be translated into all of them (`catalog/labels.ts`).
   locales: ["ar", "fr", "en"],

@@ -68,6 +68,10 @@ vi.mock("@/endpoints/products/ai-tools", () => ({
     "updateProductDetails",
     "updateProductStatus",
     "deleteProduct",
+    "uploadProductImage",
+    "removeProductImage",
+    "updateProductImage",
+    "reorderProductImages",
   ),
 }));
 
@@ -224,7 +228,7 @@ vi.mock("@/db", () => ({
 
 import { buildToolsForUser } from "./registry";
 import { getLandingPageTools } from "@/endpoints/landing-pages/ai-tools";
-import { SCOPES } from "../../../cod-shared/rbac/scopes";
+import { ALL_SCOPES, SCOPES } from "../../../cod-shared/rbac/scopes";
 import type { McpProps } from "./props";
 import type { Env } from "@/types/env";
 
@@ -248,15 +252,18 @@ function names(props: McpProps): string[] {
 // The full union of every tool in TOOL_REGISTRY, alpha-sorted.
 const ALL_TOOLS = [
   "addCustomerToGroup",
+  "addProductsToCollection",
   "adjustProductStock",
   "adjustVariantStock",
   "archiveLandingPage",
   "assignTagToCustomer",
+  "createCollection",
   "createCoupon",
   "createCustomerGroup",
   "createCustomerTag",
   "createDriverSettlement",
   "createLandingPage",
+  "createMenu",
   "createNewCustomer",
   "createNewDriver",
   "createNewProduct",
@@ -265,6 +272,8 @@ const ALL_TOOLS = [
   "createProductGroup",
   "createProductVariant",
   "createShippingProfile",
+  "createStorePage",
+  "deleteCollection",
   "deleteCoupon",
   "deleteCustomer",
   "deleteCustomerGroup",
@@ -280,7 +289,9 @@ const ALL_TOOLS = [
   "deleteShippingProfile",
   "duplicateLandingPage",
   "findCustomerByPhone",
+  "findMenuDestinations",
   "getAdsReport",
+  "getCollectionDetails",
   "getCouponDetails",
   "getCustomerDetails",
   "getCustomerGroupDetails",
@@ -290,6 +301,8 @@ const ALL_TOOLS = [
   "getDefaultShippingRules",
   "getDriverDetails",
   "getLandingPageDetails",
+  "getLegalProfile",
+  "getMenu",
   "getOfferDetails",
   "getOrderDetails",
   "getPendingSettlements",
@@ -300,10 +313,14 @@ const ALL_TOOLS = [
   "getShippingProfile",
   "getStockAlerts",
   "getStockOverview",
+  "getStoreOverview",
+  "getStorePage",
+  "getTranslations",
   "getVariantDetails",
   "handOffOrderToCarrier",
   "handOffOrderToDriver",
   "listBusinessEvents",
+  "listCollections",
   "listCommuneOverrides",
   "listCoupons",
   "listCustomerGroups",
@@ -315,6 +332,7 @@ const ALL_TOOLS = [
   "listEventConsumers",
   "listEventDeliveries",
   "listLandingPages",
+  "listMenus",
   "listOffers",
   "listOrders",
   "listProductGroups",
@@ -322,6 +340,8 @@ const ALL_TOOLS = [
   "listProducts",
   "listReviews",
   "listShippingProfiles",
+  "listStoreImages",
+  "listStorePages",
   "listWilayaCommunes",
   "listWilayas",
   "moderateReview",
@@ -329,13 +349,22 @@ const ALL_TOOLS = [
   "recordOrderProductReturn",
   "removeCustomerFromGroup",
   "removeLandingPageImage",
+  "removeProductImage",
+  "removeProductsFromCollection",
   "reorderLandingPageImages",
+  "reorderProductImages",
   "reportShipmentEvent",
   "resetShippingCommuneOverride",
+  "resetStorePageText",
+  "saveLegalProfile",
+  "saveMenuItems",
+  "setCollectionProducts",
   "setShippingCommuneOverride",
   "setShippingProfileRules",
+  "translateContent",
   "unassignTagFromCustomer",
   "unpublishLandingPage",
+  "updateCollection",
   "updateCoupon",
   "updateCustomerGroup",
   "updateCustomerProfile",
@@ -347,22 +376,36 @@ const ALL_TOOLS = [
   "updateOrderStatus",
   "updateProductDetails",
   "updateProductGroup",
+  "updateProductImage",
   "updateProductStatus",
   "updateProductStockThreshold",
   "updateShippingProfile",
+  "updateStorePageSettings",
+  "updateStoreSettings",
   "updateVariant",
   "updateVariantStockThreshold",
   "uploadLandingPageImage",
+  "uploadProductImage",
+  "uploadStoreImage",
+  "writeStorePage",
 ];
 
 describe("buildToolsForUser — scope gating", () => {
-  it("admin sees every registered tool (bypasses scope checks)", () => {
-    expect(names(makeProps({ role: "admin" }))).toEqual(ALL_TOOLS);
+  it("an admin's grant holds what they ticked: every tool with every scope, none with none, only some with some", () => {
+    expect(names(makeProps({ role: "admin", scopes: [...ALL_SCOPES] }))).toEqual(ALL_TOOLS);
+    expect(names(makeProps({ role: "admin", scopes: [] }))).toEqual([]);
+    expect(names(makeProps({ role: "admin", scopes: [SCOPES.COUPONS_READ] }))).toEqual(["getCouponDetails", "listCoupons"]);
   });
 
   it("COUPONS_READ alone → the coupon read tools; COUPONS_MANAGE adds the writes", () => {
     expect(names(makeProps({ scopes: [SCOPES.COUPONS_READ] }))).toEqual(["getCouponDetails", "listCoupons"]);
     expect(names(makeProps({ scopes: [SCOPES.COUPONS_MANAGE] }))).toEqual(["createCoupon", "deleteCoupon", "updateCoupon"]);
+  });
+
+  it("reading products lists the store's images; only managing products uploads one", () => {
+    expect(names(makeProps({ scopes: [SCOPES.PRODUCTS_READ] }))).toContain("listStoreImages");
+    expect(names(makeProps({ scopes: [SCOPES.PRODUCTS_READ] }))).not.toContain("uploadStoreImage");
+    expect(names(makeProps({ scopes: [SCOPES.PRODUCTS_MANAGE] }))).toContain("uploadStoreImage");
   });
 
   it("empty-scope staff sees zero tools", () => {

@@ -30,7 +30,7 @@ gives you both; locally the API runs on `http://localhost:8787`.
 ```bash
 npm create astro@latest my-theme -- --template minimal --typescript strict --no-git
 cd my-theme
-npm install --save-exact @wocart/theme@4.1.0 @wocart/storefront@3.1.0
+npm install --save-exact @wocart/theme@4.5.0 @wocart/storefront@4.7.0
 npm install @astrojs/cloudflare @astrojs/vercel zod
 npm install -D wrangler @astrojs/check typescript vitest
 ```
@@ -72,11 +72,10 @@ Vitest at startup ("There is already a server associated with the config")
 when the Cloudflare adapter loads through `getViteConfig`, as the tests in
 step 15 do. The theme starter carries the same pin.
 
-The two packages move together. `@wocart/theme` 4.1.0 declares
-`@wocart/storefront` `^3.0.0` as its peer, and `@wocart/storefront` 3.1.0
-reads the payloads of platform v7.0.0. A theme on `@wocart/storefront` 2.x
-cannot read a v7 store's config and renders every page as an unreadable
-store.
+The two packages move together. `@wocart/theme` 4.5.0 declares
+`@wocart/storefront` `^3.0.0 || ^4.0.0` as its peer. Use
+`@wocart/storefront` 4.7.0, which reads platform v9.5.0 and later: 3.x
+predates the 69 wilayas and the visit tracking a store of today serves.
 
 ## 2. Configure Astro
 

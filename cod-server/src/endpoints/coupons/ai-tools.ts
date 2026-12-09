@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { toolOutput, timestampSchema } from "@/lib/tool-output-schema";
 import { CreateCouponSchema, UpdateCouponSchema } from "@/openapi/schemas/coupons";
 import * as queries from "../../../../cod-shared/queries/coupons";
-import { couponWriteError } from "./handlers";
+import { couponProblemWords } from "@/lib/promotion-problems";
 import { toolId } from "@/lib/tool-input";
 
 /**
@@ -67,12 +67,12 @@ const failure = (what: string, error: unknown) => ({
 });
 
 const SHAPE =
-  "Fields: code (3-32 chars, Latin letters, digits, - and _; stored upper case), " +
+  "Fields: code (3-32 chars, Latin letters, digits, - and _; spaces are dropped and letters upper-cased, so \"lance ment\" is saved as LANCEMENT: give the shopper the code the answer returns), " +
   'kind ("percentage" with value 1-100 and optional maxDiscount | "fixed_amount" with value in DZD | "free_shipping" with no value), ' +
   "optional minSubtotal (DZD) OR minQuantity (items), measured on the lines the coupon covers; " +
   'scope ("store" | "products" with productIds | "collections" with collectionIds); ' +
   'audience ("everyone" | "selected" with customerIds and/or groupIds); ' +
-  'usageLimit (orders, across customers), oncePerCustomer (boolean), startsAt / endsAt (ISO-8601), status ("active" | "inactive").';
+  'usageLimit (orders, across customers), oncePerCustomer (boolean), startsAt / endsAt (ISO-8601), status ("active" | "inactive"; default "active": shoppers can use it at once — send "inactive", or a future startsAt, to prepare it and switch it on later with updateCoupon).';
 
 /**
  * AI Tools for Coupon Management
@@ -128,7 +128,7 @@ export const getCouponTools = (db: ReturnType<typeof getDb>) => ({
       if (!parsed.success) return invalid(parsed.error, SHAPE);
       try {
         const created = await queries.createCoupon(db, parsed.data);
-        if (!created.ok) return { success: false, error: `${couponWriteError(created).message} (${created.reason})` };
+        if (!created.ok) return { success: false, error: `${couponProblemWords(created)} Nothing was created.` };
         const coupon = await queries.getCouponById(db, created.id);
         return { success: true, coupon, message: `Coupon ${coupon?.code} created` };
       } catch (error) {
@@ -149,7 +149,7 @@ export const getCouponTools = (db: ReturnType<typeof getDb>) => ({
       try {
         const updated = await queries.updateCoupon(db, parsed.data.couponId, parsed.data.updates);
         if (!updated.ok && updated.reason === "not_found") return { success: false, error: `Coupon not found with ID: ${parsed.data.couponId}` };
-        if (!updated.ok) return { success: false, error: `${couponWriteError(updated as queries.CouponWriteProblem).message} (${updated.reason})` };
+        if (!updated.ok) return { success: false, error: `${couponProblemWords(updated as queries.CouponWriteProblem)} Nothing was changed.` };
         const coupon = await queries.getCouponById(db, parsed.data.couponId);
         return { success: true, coupon, message: "Coupon updated" };
       } catch (error) {

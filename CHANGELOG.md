@@ -58,6 +58,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     store once; `npx @wocart/studio keys` makes its preview key pair.
     `npm run setup` does both, gives each theme the public key and sets the
     store's address to `localhost:4321`.
+  - The Apps page shows Apps and Extensions as two tabs, and each extension
+    has its own page: its permissions, what it reaches and its secrets. An
+    extension installed from the npm registry under a listed publisher's
+    scope (today only `@wocart`) shows **Verified**; a passport's publisher,
+    a folder or a tarball never makes one verified.
+  - An extension's MCP tools each run one of its own JSON routes, with the
+    agent's input as the body and none of the agent's headers, cookies or
+    tokens (migration 0096, additive). A verified extension's tools reach
+    agents until an admin turns them off; any other extension's only once
+    an admin consents to that exact list of tools. Every call is audited.
+
+- **AI agents set up a whole store over MCP.** New tools for product
+  photos and their alt text, store images (logo, sharing picture),
+  collections, translations of a product, category, collection, offer, menu
+  item or the store, menus, store pages and the legal profile, and the
+  store's settings (admins). A refusal no longer carries database text: it
+  says what was wrong, that nothing was saved, and how to go on, naming the
+  clashing offer or coupon when there is one. A page or legal profile save
+  keeps every field it leaves out.
 
 - **Meta ads reporting** (migrations 0089, 0090 and 0092; guide:
   https://docs.wocart.store/features/meta-ads). Wocart reads what the
@@ -121,6 +140,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `AUTH_FORWARD_SECRET`; anything else gets 403. Its rate limits count
   each visitor's own address, for every Worker instance together, in the
   database (migration 0093). They used to be counted per instance.
+- An AI agent's access follows its member as they stand now: every MCP
+  request reads the member, so one turned off or removed gets no tools, and
+  a permission taken away is gone from their agent at once, not after the
+  connection's 30 days. An agent does only what its grant holds, an admin's
+  included, and an empty grant is refused.
 
 ### Fixed
 

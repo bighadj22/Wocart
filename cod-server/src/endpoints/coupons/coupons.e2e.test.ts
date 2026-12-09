@@ -341,7 +341,7 @@ describe("coupons through the AI tools", () => {
     expect(await exec(tools, "createCoupon", { code: "x" })).toMatchObject({ success: false });
     expect(await exec(tools, "createCoupon", { code: "VIP", kind: "percentage", value: 10, audience: "selected" })).toMatchObject({
       success: false,
-      error: expect.stringContaining("audience_empty"),
+      error: expect.stringContaining("An audience of \"selected\" needs customerIds or groupIds."),
     });
     const created = await exec(tools, "createCoupon", { code: "vip 10", kind: "percentage", value: 10, audience: "selected", groupIds: ["vip"] });
     expect(created).toMatchObject({ success: true, coupon: { code: "VIP10", groups: [{ id: "vip" }] } });
@@ -349,7 +349,7 @@ describe("coupons through the AI tools", () => {
 
     expect(await exec(tools, "createCoupon", { code: "VIP10", kind: "fixed_amount", value: 100 })).toMatchObject({
       success: false,
-      error: expect.stringContaining("code_taken"),
+      error: expect.stringMatching(/^The code "VIP10" is already coupon .*'s: pick another code/),
     });
     expect(await exec(tools, "updateCoupon", { couponId: id, updates: { value: 15 } })).toMatchObject({ success: true, coupon: { value: 15 } });
     expect(await exec(tools, "listCoupons", {})).toMatchObject({ success: true, count: 1, coupons: [{ code: "VIP10", state: "live" }] });

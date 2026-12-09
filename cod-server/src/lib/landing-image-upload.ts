@@ -13,7 +13,8 @@ import { ACTIONS, logActivity } from "@/lib/activity";
 import { parseImageDimensions, sniffImageType } from "@/lib/image-dimensions";
 import { mediaDeliveryOf, mediaOf } from "@/lib/media";
 import type { Env } from "@/types/env";
-import type { ImageType } from "../../../cod-shared/media/keys";
+import type { ImageType, UploadFolder } from "../../../cod-shared/media/keys";
+import type { StoredMedia } from "../../../cod-shared/media/library";
 import { addLandingPageImage, getLandingPageRow } from "../../../cod-shared/queries/landing-pages";
 
 /** Decoded-byte cap on an agent's image. */
@@ -173,6 +174,37 @@ async function transcodeToWebp(env: Env, bytes: Uint8Array<ArrayBuffer>): Promis
   }
 }
 
+export interface StoredAgentImage {
+  file: StoredMedia;
+  storedContentType: ImageType;
+  /** True when the stored file is WebP (re-encoded now, or the source already was). */
+  converted: boolean;
+  byteSize: number;
+}
+
+/**
+ * An agent's image, fetched or decoded, checked against the type it claims,
+ * re-encoded to WebP when it can be, and kept by the Media Library under a
+ * fresh key in `folder` — ready for whatever shows it. The caller releases
+ * the file when its own row cannot be written.
+ */
+export async function storeAgentImage(env: Env, input: { source: LandingImageSource; contentType: string; folder: UploadFolder }): Promise<StoredAgentImage> {
+  const bytes = input.source.kind === "bytes" ? input.source.bytes : await download(input.source.url);
+  if (bytes.byteLength === 0) throw new LandingImageError("The image is empty.");
+  if (bytes.byteLength > MAX_IMAGE_BYTES) throw new LandingImageError(`Image exceeds the 8 MB cap (${bytes.byteLength} bytes).`);
+  const sniffed = sniffImageType(bytes);
+  const claimed = canonicalImageContentType(input.contentType);
+  if (!sniffed) throw new LandingImageError("The bytes are not a recognized image (png, jpeg, webp, or gif).");
+  if (sniffed !== claimed) throw new LandingImageError(`Content mismatch: the bytes are ${sniffed} but contentType claimed ${input.contentType}.`);
+
+  const webp = sniffed === "image/webp" ? bytes : await transcodeToWebp(env, bytes);
+  const stored = webp ?? bytes;
+  const storedContentType = (webp ? "image/webp" : sniffed) as ImageType;
+  const dimensions = parseImageDimensions(stored);
+  const file = await mediaOf(env).store({ folder: input.folder, contentType: storedContentType, body: stored, width: dimensions?.width ?? null, height: dimensions?.height ?? null });
+  return { file, storedContentType, converted: webp !== null, byteSize: file.bytes ?? stored.byteLength };
+}
+
 export async function addAgentLandingImage(
   env: Env,
   input: {
@@ -188,20 +220,8 @@ export async function addAgentLandingImage(
   const landingPage = await getLandingPageRow(db, input.landingPageId);
   if (!landingPage) throw new LandingImageError(`Landing page ${input.landingPageId} not found`);
 
-  const bytes = input.source.kind === "bytes" ? input.source.bytes : await download(input.source.url);
-  if (bytes.byteLength === 0) throw new LandingImageError("The image is empty.");
-  if (bytes.byteLength > MAX_IMAGE_BYTES) throw new LandingImageError(`Image exceeds the 8 MB cap (${bytes.byteLength} bytes).`);
-  const sniffed = sniffImageType(bytes);
-  const claimed = canonicalImageContentType(input.contentType);
-  if (!sniffed) throw new LandingImageError("The bytes are not a recognized image (png, jpeg, webp, or gif).");
-  if (sniffed !== claimed) throw new LandingImageError(`Content mismatch: the bytes are ${sniffed} but contentType claimed ${input.contentType}.`);
-
-  const webp = sniffed === "image/webp" ? bytes : await transcodeToWebp(env, bytes);
-  const stored = webp ?? bytes;
-  const storedContentType = (webp ? "image/webp" : sniffed) as ImageType;
-  const dimensions = parseImageDimensions(stored);
+  const { file, storedContentType, converted, byteSize } = await storeAgentImage(env, { source: input.source, contentType: input.contentType, folder: "landing" });
   const media = mediaOf(env);
-  const file = await media.store({ folder: "landing", contentType: storedContentType, body: stored, width: dimensions?.width ?? null, height: dimensions?.height ?? null });
 
   let image: Awaited<ReturnType<typeof addLandingPageImage>>[number] | undefined;
   try {
@@ -230,9 +250,9 @@ export async function addAgentLandingImage(
       imageId: image.id,
       mediaKey: file.key,
       uploadKind: input.source.kind,
-      byteSize: file.bytes ?? stored.byteLength,
+      byteSize,
       storedContentType,
-      convertedToWebp: webp !== null,
+      convertedToWebp: converted,
     },
   );
 
@@ -244,7 +264,7 @@ export async function addAgentLandingImage(
     width: image.width,
     height: image.height,
     altText: image.altText,
-    converted: webp !== null,
+    converted,
     storedContentType,
   };
 }

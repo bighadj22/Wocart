@@ -42,6 +42,7 @@ const iconField = <K extends string>(n: number, key: K, fallback: keyof typeof F
 /** Four short promises, each an icon, a title and a line under it. */
 export const featuresBar = defineComponent({
   type: "features-bar",
+  ai: { purpose: "Four short promises in a row, each an icon, a title and one line: cash on delivery, delivery, support and the like.", instructions: "Titles of 2 to 4 words, lines under 10 words. Promise only what the store does. Pick each icon from its list to match its promise." },
   capabilities: { insertable: true, surfaces: ["home", "page", "landing", "thank-you", "collection", "category", "catalog", "search", "track-order", "checkout", "contact", "area:footer"] },
   component: FeaturesBar,
   label: SECTION.featuresBar,

@@ -1,4 +1,5 @@
 import type { Tool } from "ai";
+import type { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { AppDb } from "@/db";
 import { ACTIONS, logActivity } from "@/lib/activity";
@@ -23,9 +24,37 @@ export interface ExecuteToolInput {
    * audit row when present.
    */
   clientMeta?: { subject?: string; session?: string };
+  /** The tool's output schema when it is not in `TOOL_OUTPUT_SCHEMAS` (an extension's). */
+  outputSchema?: z.ZodType;
+  /** More fields for the audit row, e.g. the extension the tool belongs to. */
+  audit?: Record<string, unknown>;
 }
 
 export type McpToolResult = CallToolResult;
+
+const DATABASE_TEXT = /Failed query:|\bparams:|SQLITE_|D1_ERROR|constraint failed/i;
+
+function databaseReason(text: string): string {
+  const unique = /UNIQUE constraint failed: (\w+)\.(\w+)/i.exec(text);
+  if (unique) return `another ${unique[1]!.replace(/_/g, " ")} record already has this ${unique[2]!.replace(/_/g, " ")}`;
+  if (/FOREIGN KEY constraint failed/i.test(text)) return "an id in the request names a record that does not exist; read it again with the matching list tool";
+  if (/CHECK constraint failed/i.test(text)) return "a value is outside what the store accepts";
+  if (/NOT NULL constraint failed: \w+\.(\w+)/i.test(text)) return `${/NOT NULL constraint failed: \w+\.(\w+)/i.exec(text)![1]!.replace(/_/g, " ")} is required`;
+  return "the store's database refused it";
+}
+
+/**
+ * The words an agent sees for a failure: a database's own text (its query, its
+ * parameters) never reaches the agent; it reads why in plain words. The audit
+ * row keeps the original for developers.
+ */
+export function agentErrorText(text: string, cause?: unknown): string {
+  if (!DATABASE_TEXT.test(text)) return text;
+  const causeText = cause instanceof Error ? cause.message : "";
+  const prefix = text.slice(0, text.search(DATABASE_TEXT)).replace(/[\s:]+$/, "");
+  const reason = databaseReason(`${text} ${causeText}`);
+  return `${prefix ? `${prefix}: ` : ""}${reason}. Nothing was saved.`;
+}
 
 /**
  * Cap on any single string value written to the activity log. MCP tool args
@@ -75,10 +104,13 @@ export async function executeMcpTool({
   tool,
   args,
   clientMeta,
+  outputSchema,
+  audit,
 }: ExecuteToolInput): Promise<McpToolResult> {
   let ok = true;
   let errorMessage: string | undefined;
   let result: unknown;
+  let failure: unknown;
 
   try {
     const execute = (tool as { execute?: (args: unknown, ctx: unknown) => unknown }).execute;
@@ -89,10 +121,12 @@ export async function executeMcpTool({
     if (result && typeof result === "object" && (result as { success?: boolean }).success === false) {
       ok = false;
       errorMessage = (result as { error?: string }).error;
+      failure = typeof errorMessage === "string" ? { ...result, error: agentErrorText(errorMessage) } : result;
     }
   } catch (err) {
     ok = false;
     errorMessage = err instanceof Error ? err.message : String(err);
+    failure = { success: false, error: agentErrorText(errorMessage, err instanceof Error ? err.cause : undefined) };
   }
 
   await logActivity(
@@ -101,6 +135,7 @@ export async function executeMcpTool({
     ACTIONS.MCP_TOOL_CALLED,
     { type: "tool", id: name, label: name },
     {
+      ...audit,
       via: "mcp",
       args: redactForAudit(args),
       ok,
@@ -110,11 +145,11 @@ export async function executeMcpTool({
     },
   );
 
-  const structured = structuredContentFor(name, ok ? result : { success: false, error: errorMessage });
+  const structured = structuredContentFor(name, ok ? result : failure, outputSchema ?? TOOL_OUTPUT_SCHEMAS[name]);
 
   if (!ok) {
     return {
-      content: [{ type: "text", text: JSON.stringify({ success: false, error: errorMessage }) }],
+      content: [{ type: "text", text: safeJSON(failure) }],
       ...(structured !== undefined ? { structuredContent: structured } : {}),
       isError: true,
     };
@@ -132,8 +167,7 @@ export async function executeMcpTool({
  * the result does not conform (drift — logged; the text fallback still ships
  * so a schema bug can never break a working tool).
  */
-function structuredContentFor(name: string, result: unknown): unknown {
-  const schema = TOOL_OUTPUT_SCHEMAS[name];
+function structuredContentFor(name: string, result: unknown, schema: z.ZodType | undefined): unknown {
   if (!schema) return undefined;
   const parsed = schema.safeParse(result);
   if (parsed.success) return result;

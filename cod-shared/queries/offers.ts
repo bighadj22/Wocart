@@ -37,7 +37,7 @@ export type OfferPatch = Partial<OfferInput>;
 export type OfferWriteProblem =
   | { reason: OfferProblem }
   | { reason: "unknown_product" | "variant_not_of_product" }
-  | { reason: "conflict"; offerId: string; offerName: string };
+  | { reason: "conflict"; offerId: string; offerName: string; endsAt: string | null };
 
 type OfferRow = typeof offers.$inferSelect;
 
@@ -144,7 +144,7 @@ async function writeProblem(db: AppDb, id: string | null, shape: ReturnType<type
   const clash = others.find(
     (other) => (shape.discountType === "quantity_price" || other.discountType === "quantity_price") && schedulesOverlap(shape, other),
   );
-  return clash ? { reason: "conflict", offerId: clash.id, offerName: clash.name } : null;
+  return clash ? { reason: "conflict", offerId: clash.id, offerName: clash.name, endsAt: clash.endsAt } : null;
 }
 
 function rowOf(shape: ReturnType<typeof shapeOf>) {

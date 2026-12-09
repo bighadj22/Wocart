@@ -16,6 +16,7 @@ const ON_LANDING = { surfaces: ["landing"] };
  */
 export const landingImages = defineComponent({
   type: "landing-images",
+  ai: { purpose: "The landing page's own images, all of them or a range, so other sections can sit between parts of the stack." },
   capabilities: { insertable: true, ...ON_LANDING },
   component: LandingImages,
   label: SECTION.landingImages,
@@ -37,6 +38,7 @@ export const landingImages = defineComponent({
 /** The landing page's one order form: the product's options and offers, then the cash-on-delivery form. */
 export const landingOrder = defineComponent({
   type: "landing-order",
+  ai: { purpose: "The landing page's one order form: the product's options and offers, then the cash-on-delivery form. Always there." },
   capabilities: { insertable: false, ...ON_LANDING },
   component: LandingOrder,
   label: SECTION.landingOrder,
@@ -56,6 +58,7 @@ export const landingOrder = defineComponent({
 /** The product a landing page sells, in a line: its name, its price, its stars. For a page whose images do not say it. */
 export const landingProduct = defineComponent({
   type: "landing-product",
+  ai: { purpose: "The product a landing page sells, in one line: its name, price and stars. For pages whose images do not say it." },
   capabilities: { insertable: true, ...ON_LANDING },
   component: LandingProduct,
   label: SECTION.landingProduct,

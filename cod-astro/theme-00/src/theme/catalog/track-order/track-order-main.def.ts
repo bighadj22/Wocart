@@ -10,6 +10,7 @@ import TrackOrderMain from "@/theme/components/track-order/TrackOrderMain.astro"
  */
 export const trackOrderMain = defineComponent({
   type: "track-order-main",
+  ai: { purpose: "Where shoppers follow an order by its number and phone: its step, lines and total." },
   capabilities: { surfaces: ["track-order"] },
   component: TrackOrderMain,
   label: SECTION.trackOrderMain,

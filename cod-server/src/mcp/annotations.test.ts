@@ -28,7 +28,8 @@ import { TOOL_TITLES } from "./tool-titles";
 function readScopeToolNames(): Set<string> {
   const out = new Set<string>();
   for (const entry of TOOL_REGISTRY) {
-    if (entry.requires.every((s) => s.endsWith(":read"))) {
+    const reads = entry.writes === undefined ? entry.requires.every((s) => s.endsWith(":read") || s.endsWith(":view")) : !entry.writes;
+    if (reads) {
       for (const name of Object.keys(entry.build({} as never, {} as never, {} as never))) {
         out.add(name);
       }
@@ -64,6 +65,14 @@ describe("TOOL_ANNOTATIONS", () => {
     }
   });
 
+  it("a viewing scope reads, unless its entry says it writes", () => {
+    expect(TOOL_ANNOTATIONS.getStoreOverview?.readOnlyHint).toBe(true);
+    expect(TOOL_ANNOTATIONS.updateStoreSettings?.readOnlyHint).toBe(false);
+    expect(TOOL_ANNOTATIONS.listMenus?.readOnlyHint).toBe(true);
+    expect(TOOL_ANNOTATIONS.saveMenuItems).toMatchObject({ readOnlyHint: false, idempotentHint: true, destructiveHint: false });
+    expect(TOOL_ANNOTATIONS.resetStorePageText).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+  });
+
   it("readOnlyHint claims come only from read-scoped tools", () => {
     const reads = readScopeToolNames();
     for (const name of TOOL_NAMES) {
@@ -79,10 +88,12 @@ describe("TOOL_ANNOTATIONS", () => {
     expect(TOOL_ANNOTATIONS["updateOrderStatus"]?.readOnlyHint).toBe(false);
   });
 
-  it("only the upload tool (public image URLs) and the carrier handoff (the carrier's API) are open-world", () => {
+  it("only the image uploads (public image URLs) and the carrier handoff (the carrier's API) are open-world", () => {
     expect(TOOL_ANNOTATIONS["uploadLandingPageImage"]?.openWorldHint).toBe(true);
+    expect(TOOL_ANNOTATIONS["uploadProductImage"]?.openWorldHint).toBe(true);
+    expect(TOOL_ANNOTATIONS["uploadStoreImage"]?.openWorldHint).toBe(true);
     expect(TOOL_ANNOTATIONS["handOffOrderToCarrier"]?.openWorldHint).toBe(true);
-    expect([...OPEN_WORLD_TOOLS].sort()).toEqual(["handOffOrderToCarrier", "uploadLandingPageImage"]);
+    expect([...OPEN_WORLD_TOOLS].sort()).toEqual(["handOffOrderToCarrier", "uploadLandingPageImage", "uploadProductImage", "uploadStoreImage"]);
     for (const name of TOOL_NAMES) {
       if (!OPEN_WORLD_TOOLS.has(name)) {
         expect(TOOL_ANNOTATIONS[name]?.openWorldHint, `${name} is not open-world`).toBe(false);

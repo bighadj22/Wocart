@@ -2,7 +2,7 @@ import { defineComponent } from "@wocart/theme";
 import { FIELD, GROUP, OPTION, SECTION } from "../labels";
 import Hero from "@/theme/components/home/Hero.astro";
 import { SCHEME_OF } from "@/theme/appearance";
-import { collectionRead, copyOverrides, schemeField, styleField } from "../shared";
+import { collectionRead, copyOverrides, LINK_AI, schemeField, styleField } from "../shared";
 
 /** A few products are read so the first one with a photo, in stock, can lead. */
 const HERO_READ = 6;
@@ -13,6 +13,7 @@ const HERO_READ = 6;
  */
 export const hero = defineComponent({
   type: "hero",
+  ai: { purpose: "The home page's first view: a large photo beside the store's main promise and up to two buttons.", instructions: "Title: the store's main benefit in 3 to 8 words, not its name. Subtitle: one or two sentences. With no photo, the first in-stock product photo of the chosen collection is shown." },
   capabilities: { insertable: true, surfaces: ["home"] },
   component: Hero,
   label: SECTION.hero,
@@ -21,10 +22,10 @@ export const hero = defineComponent({
   fields: [
     { key: "heroTitle", kind: "text", label: FIELD.title, contentKey: "heroTitle" },
     { key: "heroSubtitle", kind: "textarea", label: FIELD.subtitle, contentKey: "heroSubtitle" },
-    { key: "heroCtaPrimary", kind: "text", label: FIELD.primaryButton, contentKey: "heroCtaPrimary" },
-    { key: "ctaPrimaryHref", kind: "url", label: FIELD.primaryButtonLink, default: "/products" },
+    { key: "heroCtaPrimary", kind: "text", label: FIELD.primaryButton, contentKey: "heroCtaPrimary", ai: { instructions: "One to three words, a verb first." } },
+    { key: "ctaPrimaryHref", kind: "url", label: FIELD.primaryButtonLink, default: "/products", ai: LINK_AI },
     { key: "heroCtaSecondary", kind: "text", label: FIELD.secondaryButton, contentKey: "heroCtaSecondary" },
-    { key: "ctaSecondaryHref", kind: "url", label: FIELD.secondaryButtonLink, default: "#best-sellers" },
+    { key: "ctaSecondaryHref", kind: "url", label: FIELD.secondaryButtonLink, default: "#best-sellers", ai: LINK_AI },
     { key: "image", kind: "image", label: FIELD.photo },
     { key: "collection", kind: "collection", label: FIELD.photoFallback, default: "featured" },
     {

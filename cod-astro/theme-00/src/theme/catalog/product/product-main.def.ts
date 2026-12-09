@@ -22,6 +22,7 @@ const load = async (input: Parameters<typeof routeProduct>[0]) => ({ product: aw
 /** The product's photos: one large, the others as thumbnails beside or under it. Always there. */
 export const productGallery = defineComponent({
   type: "product-gallery",
+  ai: { purpose: "The product's photos: one large, the others as thumbnails. Always there." },
   component: ProductGalleryBlock,
   label: BLOCK.productGallery,
   group: GROUP.product,
@@ -53,6 +54,7 @@ export const productGallery = defineComponent({
 /** The product's name, under its category. */
 export const productTitle = defineComponent({
   type: "product-title",
+  ai: { purpose: "The product's name, under its category." },
   component: ProductTitle,
   label: BLOCK.productTitle,
   group: GROUP.product,
@@ -65,6 +67,7 @@ export const productTitle = defineComponent({
 /** The stars and how many reviews, linking to them, and whether the product is in stock. */
 export const productRating = defineComponent({
   type: "product-rating",
+  ai: { purpose: "The product's stars and review count, and whether it is in stock." },
   component: ProductRating,
   label: BLOCK.productRating,
   group: GROUP.product,
@@ -77,6 +80,7 @@ export const productRating = defineComponent({
 /** The price, the old price when it is lower now, and what the shopper saves. */
 export const productPrice = defineComponent({
   type: "product-price",
+  ai: { purpose: "The price, the old price when it is lower now, and the saving." },
   component: ProductPrice,
   label: BLOCK.productPrice,
   group: GROUP.product,
@@ -89,13 +93,14 @@ export const productPrice = defineComponent({
 /** Short facts from real data: the last pieces in stock, and how delivery goes. */
 export const productSignals = defineComponent({
   type: "product-signals",
+  ai: { purpose: "Short facts from the store's data: the last pieces in stock, and a delivery note." },
   component: ProductSignals,
   label: BLOCK.productSignals,
   group: GROUP.product,
   placement: "block",
   fields: [
     { key: "showLowStock", kind: "boolean", label: FIELD.showLowStock, default: true },
-    { key: "deliveryNote", kind: "text", label: FIELD.deliveryNote, contentKey: "productDeliveryNote" },
+    { key: "deliveryNote", kind: "text", label: FIELD.deliveryNote, contentKey: "productDeliveryNote", ai: { instructions: "One line about delivery that is true for this store." } },
   ],
   load,
   capabilities: ON_PRODUCT,
@@ -109,6 +114,7 @@ export const productSignals = defineComponent({
  */
 export const productOrder = defineComponent({
   type: "product-order",
+  ai: { purpose: "The product page's order form: options, offers, the shopper's details and the order button. Always there." },
   component: ProductOrder,
   label: BLOCK.productOrder,
   group: GROUP.product,
@@ -134,6 +140,7 @@ export const productOrder = defineComponent({
 /** A countdown to midnight or to a day the merchant chooses; gone once it ends. */
 export const productCountdown = defineComponent({
   type: "product-countdown",
+  ai: { purpose: "A countdown on the product page to the end of an offer, every midnight or at a set day and time.", instructions: 'Only for an offer the merchant confirmed really ends: countdown "date" with its end in endsOn and endsAt. "midnight" restarts every day, so only for a deal that truly is today only, every day. One already on a page with no such offer behind it: hide it. Never add one to create urgency.' },
   component: ProductCountdown,
   label: BLOCK.productCountdown,
   group: GROUP.product,
@@ -158,6 +165,7 @@ export const productCountdown = defineComponent({
 /** The product's description, in a row that opens and closes. */
 export const productDescription = defineComponent({
   type: "product-description",
+  ai: { purpose: "The product's own description, written in the dashboard, in a row that opens and closes." },
   component: ProductDescriptionBlock,
   label: BLOCK.productDescription,
   group: GROUP.product,
@@ -173,6 +181,7 @@ export const productDescription = defineComponent({
 /** A row that opens and closes: a title, and the merchant's words. */
 export const productCollapsible = defineComponent({
   type: "product-collapsible",
+  ai: { purpose: "A row that opens to show a title and text: a size guide, care, what is in the box." },
   component: ProductCollapsible,
   label: BLOCK.productCollapsible,
   group: GROUP.product,
@@ -188,6 +197,7 @@ export const productCollapsible = defineComponent({
 /** A row linking to the store's own delivery and returns pages, when it has them. */
 export const productPolicies = defineComponent({
   type: "product-policies",
+  ai: { purpose: "Links to the store's delivery and returns pages, under a title." },
   component: ProductPolicies,
   label: BLOCK.productPolicies,
   group: GROUP.product,
@@ -199,6 +209,7 @@ export const productPolicies = defineComponent({
 /** A line or two of the merchant's own words. */
 export const productText = defineComponent({
   type: "product-text",
+  ai: { purpose: "A short text on the product page: a note about sizes, a promise." },
   component: ProductTextBlock,
   label: BLOCK.productText,
   group: GROUP.product,
@@ -227,6 +238,7 @@ const INFO_BLOCKS = [
  */
 export const productMain = defineComponent({
   type: "product-main",
+  ai: { purpose: "The product page's main part: the gallery beside a column of blocks (name, price, order form...) that can be added, moved and removed.", instructions: "Keep product-title, product-price and product-order in the info slot: the order form is how shoppers buy." },
   component: ProductMain,
   label: SECTION.productMain,
   group: GROUP.product,

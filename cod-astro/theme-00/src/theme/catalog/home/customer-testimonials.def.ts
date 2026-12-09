@@ -9,6 +9,7 @@ const SHOWN = 6;
 /** The best recent reviews of the most reviewed products, each with the product it is about. */
 export const customerTestimonials = defineComponent({
   type: "customer-testimonials",
+  ai: { purpose: "The best recent reviews shoppers left on the store's most reviewed products, each with its product.", instructions: "It shows real reviews only and stays empty until the store has some. Never write reviews into other sections." },
   capabilities: { insertable: true, surfaces: ["home", "page", "landing"] },
   component: CustomerTestimonials,
   label: SECTION.customerTestimonials,

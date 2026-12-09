@@ -1,0 +1,52 @@
+---
+description: What a Wocart store's owner sees of each extension — Apps → Extensions, a page per extension with everything it reaches, the switch for its AI tools, and Verified by Wocart.
+---
+
+# What the owner sees
+
+## Apps → Extensions
+
+**Apps → Extensions** in the dashboard lists every extension built into the
+store, with its version, publisher and description. Each opens a page,
+`/apps/extensions/<key>`, with everything it reaches:
+
+- the permissions it adds, given to members on the **Team** page;
+- its own collections;
+- the store data it reads and changes, by scope;
+- the outside hosts it calls;
+- its secrets, set or not, never the value;
+- the Media Library, when it declares it;
+- its package: name, version, and where it was installed from.
+
+An extension that can see customers' or members' names, phone numbers,
+addresses or emails is marked **Personal data**, and one given the whole
+store database **Whole database**. `GET /api/extensions` gives the same list.
+
+Write the passport so that each of these lines says what the extension
+needs and nothing more: it is what the owner reads before trusting it.
+
+## AI agents
+
+An extension's [tools for AI agents](/extensions/tools) show on its page
+under **AI agents**: each tool's title, the permission it needs and how
+risky it is. Only an
+admin can turn them on or off ("Let agents use its tools"), and turning them
+on covers exactly the list shown: when a new version changes any tool, the
+page says **Changed** and agents cannot use them until an admin turns them
+on again. A verified extension's tools are on until an admin turns them off.
+
+## Verified by Wocart
+
+An extension installed from the npm registry under the `@wocart` scope shows
+**Verified by Wocart**: only the Wocart team publishes there. The store
+reads where each package came from in `extensions/package-lock.json`, when
+the lists are written:
+
+| Installed from | Shown as | Verified |
+| --- | --- | --- |
+| The npm registry, with an integrity hash | From npm | Only under `@wocart/` |
+| A folder | From a local folder | No |
+| A tarball, git or another registry | From another source | No |
+
+A passport's `publisher`, or a folder named like a Wocart package, does not
+make an extension verified.

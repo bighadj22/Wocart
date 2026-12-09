@@ -602,6 +602,9 @@ export async function authorizePost(c: AuthorizeContext): Promise<Response> {
     .getAll("scope")
     .map(String)
     .filter((scope) => grantableScopes.includes(scope));
+  if (selectedScopes.length === 0) {
+    return new Response(null, { status: 302, headers: { Location: buildDenyRedirectUrl(oauthRequest), "Set-Cookie": csrfClearCookie() } });
+  }
 
   const client = await helpers.lookupClient(oauthRequest.clientId);
 

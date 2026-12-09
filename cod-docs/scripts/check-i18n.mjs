@@ -112,6 +112,7 @@ const sections = [
   { base: "", slugs: slugsOf("corePages") },
   { base: "/sdk/storefront", slugs: slugsOf("storefrontGroups") },
   { base: "/sdk/theme", slugs: slugsOf("themeGroups") },
+  { base: "/extensions", slugs: slugsOf("extensionsGroups") },
 ];
 
 const referenced = new Set();

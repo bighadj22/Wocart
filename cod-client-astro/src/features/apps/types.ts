@@ -35,7 +35,16 @@ export interface BuiltInExtension {
     media: { upload: string } | null;
   };
   routes: Array<{ method: string; path: string; permission: string }>;
-  tools: Array<{ name: string; requires: string[]; risk: string }>;
+  /** Its MCP tools: each runs one of its routes, with that route's permission. */
+  tools: Array<{ name: string; title: string; route: string; permission: string; risk: "read" | "write" | "destructive" }>;
+  /** The admin's switch for its tools; null when it has none. */
+  mcp: ExtensionToolsSwitch | null;
+}
+
+/** Whether agents may use an extension's tools, and the fingerprint an admin consents to when turning them on. */
+export interface ExtensionToolsSwitch {
+  state: "on" | "off" | "not-turned-on" | "changed";
+  fingerprint: string;
 }
 
 /** What every App's page body is given by the App Page around it. */

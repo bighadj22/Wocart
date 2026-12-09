@@ -13,7 +13,7 @@
  */
 import { and, asc, desc, eq, inArray, like, or } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
-import { collections, landingPages, productCategories, products, storeMenuItems, storeMenus, storePages } from "../db/schema";
+import { collections, landingPages, productCategories, products, storeMenuItems, storeMenus, storePageTranslations, storePages, stores } from "../db/schema";
 import type { AppDb } from "../db/client";
 import { DESTINATION_PAGE_TYPE, MENU_MAX_DEPTH, MENU_MAX_ITEMS, MENU_RESOURCE_DESTINATIONS, isPageDestination, type MenuDestination } from "../navigation/menus";
 import { storefrontPath } from "../storefront/routes";
@@ -187,13 +187,15 @@ export async function searchMenuDestinations(
     }
     case "page": {
       const rows = await db
-        .select({ id: storePages.id, slug: storePages.slug, status: storePages.status })
+        .select({ id: storePages.id, slug: storePages.slug, status: storePages.status, title: storePageTranslations.title })
         .from(storePages)
-        .where(and(eq(storePages.storeId, storeId), matches(storePages.slug)))
+        .innerJoin(stores, eq(stores.id, storePages.storeId))
+        .leftJoin(storePageTranslations, and(eq(storePageTranslations.pageId, storePages.id), eq(storePageTranslations.locale, stores.lang)))
+        .where(and(eq(storePages.storeId, storeId), matches(storePages.slug, storePageTranslations.title)))
         .orderBy(asc(storePages.position), asc(storePages.slug))
         .limit(limit)
         .all();
-      return rows.map((row) => ({ id: row.id, label: row.slug, path: storefrontPath("page", { slug: row.slug }), visible: row.status === "published" }));
+      return rows.map((row) => ({ id: row.id, label: row.title ?? row.slug, path: storefrontPath("page", { slug: row.slug }), visible: row.status === "published" }));
     }
     case "collection": {
       const rows = await db

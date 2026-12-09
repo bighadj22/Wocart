@@ -13,6 +13,7 @@ const MAX_PICKED = 12;
  */
 export const featuredProducts = defineComponent({
   type: "featured-products",
+  ai: { purpose: "Products shown on purpose: a collection's, in the dashboard's order, or products picked one by one." },
   capabilities: { insertable: true, surfaces: ["home"] },
   component: ProductCollection,
   label: SECTION.featuredProducts,

@@ -1,0 +1,66 @@
+---
+description: The passport of a Wocart extension — its key, versions, permissions, storage, scopes, hosts, secrets and media — and the rules the store checks it against.
+---
+
+# The passport
+
+The passport says what an extension is and everything it reaches. The store
+checks it when the extension is added and in every build, and the owner reads
+it on the extension's page. Anything the passport does not declare, the
+extension does not get.
+
+```ts
+import { defineExtension } from "@wocart/extension";
+
+export const passport = defineExtension({
+  key: "notes",
+  name: "Notes",
+  version: "0.1.0",
+  publisher: "Wocart",
+  platform: ">=10.4.0 <11.0.0",
+  about: { ar: "ملاحظات الفريق داخل المتجر", en: "The team's notes, kept in the store", fr: "Les notes de l'équipe, gardées dans la boutique" },
+  permissions: {
+    view: { ar: "رؤية الملاحظات", en: "See notes", fr: "Voir les notes" },
+    write: { ar: "كتابة الملاحظات", en: "Write notes", fr: "Écrire des notes" },
+  },
+  storage: { notes: { indexes: ["pinned"] } },
+});
+```
+
+## Fields
+
+| Field | What it is |
+| --- | --- |
+| `key` | 2–32 lowercase letters, digits and single hyphens, starting with a letter. It names everything the extension adds: `/api/ext/<key>`, `/ext/<key>`, `<key>:<action>`. A key the platform uses is refused. |
+| `name`, `publisher` | Shown to the owner. `publisher` never makes an extension verified ([What the owner sees](/extensions/owner#verified-by-wocart)). |
+| `version` | Semver, `x.y.z`. |
+| `platform` | The platform versions it works with: `^x.y.z`, or comparators such as `>=10.4.0 <11.0.0`. A store outside the range refuses it. |
+| `about` | One line, in Arabic, English and French. |
+| `permissions` | Each action (lowercase letters, digits and underscores) becomes the permission `<key>:<action>`, labelled in the three languages, given to members on the **Team** page. |
+| `storage` | Its own collections: [Its own data](/extensions/storage). |
+| `scopes` | The platform's permissions it reads and changes store data with: [The store's data](/extensions/store-data). |
+| `hosts` | The outside hosts it calls: [Outside services](/extensions/outside). |
+| `secrets` | The secrets it needs: [Outside services](/extensions/outside#secrets). |
+| `media` | `{ upload: "<one of its actions>" }`: the store's Media Library, uploads behind that permission ([The store's images](/extensions/store-data#the-stores-images)). |
+| `storeDb` | `true` gives the whole store database. Only for an extension Wocart trusts, and shown to the owner as such. |
+
+Every label is given in Arabic, English and French. A field the platform does
+not know is refused: the extension needs a newer platform.
+
+## Use the key once
+
+Write the key in the passport only, and build every name from it:
+
+```ts
+export const VIEW = `${passport.key}:view` as const;
+export const WRITE = `${passport.key}:write` as const;
+```
+
+A page's path is `` `/ext/${passport.key}` ``, and a screen reads the key
+from `useExtension().key`.
+
+## Check it
+
+`checkPassport(passport)` returns every reason the passport is refused on any
+platform, or an empty list. The store also checks it against its own
+version and the keys it keeps. See [Test it](/extensions/testing).

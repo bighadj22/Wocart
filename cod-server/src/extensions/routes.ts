@@ -15,7 +15,7 @@ import { ERROR_CATEGORIES, ERROR_CODES, type ErrorCategory, type ErrorCode } fro
 import { ExtensionStorageError } from "../../../cod-shared/extensions/storage";
 import type { ExtensionPassport } from "../../../cod-shared/extensions/passport";
 import { BODY_LIMITS, isExtensionError, type BodyMode, type ExtensionReply, type ExtensionRoute } from "../../../wocart-extension/src/routes";
-import { ExtensionAccessError, extensionContext, redactSecrets, type ExtensionContext } from "./context";
+import { ExtensionAccessError, extensionContext, redactSecrets, type ContextMember } from "./context";
 import { ExtensionDataError } from "./data";
 import { extensionLibrary } from "./media";
 import { mediaAppError } from "@/lib/media";
@@ -150,9 +150,10 @@ async function readBody(c: Context<AppContext>, mode: BodyMode, limit: number): 
   }
 }
 
-const answer = (c: Context<AppContext>, { status, code, category, message }: ExtensionFailure) => c.json({ error: message, code, category }, status as 400);
+const failureResponse = ({ status, code, category, message }: ExtensionFailure): Response =>
+  new Response(JSON.stringify({ error: message, code, category }), { status, headers: { "content-type": "application/json" } });
 
-function replyOf(c: Context<AppContext>, reply: ExtensionReply | Response): Response {
+function replyOf(reply: ExtensionReply | Response): Response {
   if (reply instanceof Response) return reply;
   if (!reply || typeof reply !== "object") throw new Error("A route answers { status, body } or a Response");
   const status = reply.status ?? 200;
@@ -163,10 +164,57 @@ function replyOf(c: Context<AppContext>, reply: ExtensionReply | Response): Resp
   return new Response(JSON.stringify(reply.body), { status, headers });
 }
 
+/** One call of an extension's route, whoever makes it: the signed-in API or an agent's MCP tool. */
+export interface RouteCall {
+  readonly passport: ExtensionPassport;
+  readonly route: ExtensionRoute;
+  readonly env: Env;
+  readonly member: ContextMember;
+  readonly origin: Parameters<typeof extensionContext>[0]["origin"];
+  readonly url: URL;
+  readonly params: Readonly<Record<string, string>>;
+  readonly headers: Headers;
+  /** Already read within the route's limit. */
+  readonly body: unknown;
+  readonly fetch?: typeof fetch;
+}
+
+/**
+ * Runs a route the platform has already let the caller reach: its `ctx` for
+ * the member, the route's `handle`, its answer checked, and any error shaped
+ * and its secrets hidden. The one path every caller of a route takes.
+ */
+export async function runRoute(call: RouteCall): Promise<Response> {
+  const { passport, route, env, url } = call;
+  try {
+    const ctx = await extensionContext({ passport, env, member: call.member, origin: call.origin, ...(call.fetch ? { fetch: call.fetch } : {}) });
+    const reply = await route.handle(
+      Object.freeze({
+        method: route.method,
+        url,
+        params: Object.freeze({ ...call.params }),
+        query: Object.freeze(Object.fromEntries([...url.searchParams].reverse())),
+        headers: new Headers(call.headers),
+        body: call.body,
+      }),
+      ctx,
+    );
+    return replyOf(reply);
+  } catch (error) {
+    return failureResponse(extensionFailure(passport, env, error, `${route.method} ${route.path}`));
+  }
+}
+
+/** The byte limit of a route's body. */
+export const bodyLimit = (route: ExtensionRoute): number => {
+  const mode = route.body ?? "none";
+  return mode === "none" ? 0 : (route.maxBytes ?? BODY_LIMITS[mode].default);
+};
+
 /** The platform's route for one of an extension's: signed in, permission checked, body read, errors shaped and redacted. */
 export function platformRoute(passport: ExtensionPassport, route: ExtensionRoute, options: { fetch?: typeof fetch } = {}): RouteDefinition {
   const mode = route.body ?? "none";
-  const limit = mode === "none" ? 0 : (route.maxBytes ?? BODY_LIMITS[mode].default);
+  const limit = bodyLimit(route);
   return {
     method: route.method.toLowerCase() as RouteDefinition["method"],
     path: route.path.replace(/:([a-zA-Z0-9]+)/g, "{$1}"),
@@ -188,32 +236,20 @@ export function platformRoute(passport: ExtensionPassport, route: ExtensionRoute
     },
     handler: async (c: Context<AppContext>) => {
       const read = await readBody(c, mode, limit);
-      if (!read.ok) return answer(c, read.failure);
+      if (!read.ok) return failureResponse(read.failure);
       const user = c.get("user");
-      const url = new URL(c.req.url);
-      try {
-        const ctx = await extensionContext({
-          passport,
-          env: c.env,
-          member: { id: user.id, name: user.name, email: user.email, role: user.role, scopes: user.scopes },
-          origin: c.get("author").origin,
-          ...(options.fetch ? { fetch: options.fetch } : {}),
-        });
-        const reply = await route.handle(
-          Object.freeze({
-            method: route.method,
-            url,
-            params: Object.freeze({ ...c.req.param() }),
-            query: Object.freeze(Object.fromEntries([...url.searchParams].reverse())),
-            headers: new Headers(c.req.raw.headers),
-            body: read.body,
-          }),
-          ctx,
-        );
-        return replyOf(c, reply);
-      } catch (error) {
-        return answer(c, extensionFailure(passport, c.env, error, `${route.method} ${route.path}`));
-      }
+      return runRoute({
+        passport,
+        route,
+        env: c.env,
+        member: { id: user.id, name: user.name, email: user.email, role: user.role, scopes: user.scopes },
+        origin: c.get("author").origin,
+        url: new URL(c.req.url),
+        params: c.req.param(),
+        headers: c.req.raw.headers,
+        body: read.body,
+        ...(options.fetch ? { fetch: options.fetch } : {}),
+      });
     },
   };
 }

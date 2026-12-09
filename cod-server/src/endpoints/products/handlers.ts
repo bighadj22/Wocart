@@ -127,8 +127,8 @@ export async function updateProduct(c: Context<AppContext>) {
     const conflict = await queries.findProductIdentityConflict(db, {
       ...(validated.handle !== undefined ? { handle: validated.handle } : {}),
       ...(validated.sku !== undefined ? { sku: validated.sku } : {}),
-    });
-    if (conflict && conflict.existingId !== productId) {
+    }, productId);
+    if (conflict) {
       if (conflict.field === "sku") {
         throw new ConflictError(
           `Product with SKU "${validated.sku}" already exists`,

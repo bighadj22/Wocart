@@ -4,7 +4,7 @@ import * as queries from "./queries";
 import { createOfferSchema, updateOfferSchema } from "./validation";
 import { getDb } from "@/db";
 import { toolOutput, timestampSchema } from "@/lib/tool-output-schema";
-import { offerWriteError } from "./handlers";
+import { offerProblemWords } from "@/lib/promotion-problems";
 import type { OfferWriteProblem } from "../../../../cod-shared/queries/offers";
 import { toolId } from "@/lib/tool-input";
 
@@ -203,7 +203,7 @@ export const getOfferTools = (db: ReturnType<typeof getDb>) => ({
       "Optional: triggerVariantId (lock trigger to a specific variant), " +
       "rewardVariantId (lock reward to a specific variant), " +
       "startsAt / endsAt (ISO-8601 datetime strings for scheduling), " +
-      'status ("active" | "inactive", default "active").',
+      'status ("active" | "inactive", default "active": shoppers get it at once — send "inactive", or a future startsAt, to prepare it and switch it on later with updateOffer).',
     inputSchema: z.object({}).passthrough(), // Layer 1: Permissive input
     execute: async (args) => {
       // Layer 2: Strict validation (includes cross-field rewardProductId rule)
@@ -229,7 +229,7 @@ export const getOfferTools = (db: ReturnType<typeof getDb>) => ({
 
       try {
         const created = await queries.createOffer(db, parsed.data);
-        if (!created.ok) return { success: false, error: offerWriteError(created).message + ` (${created.reason})` };
+        if (!created.ok) return { success: false, error: `${offerProblemWords(created)} Nothing was created.` };
         const offer = await queries.getOfferById(db, created.id);
         return {
           success: true,
@@ -282,7 +282,7 @@ export const getOfferTools = (db: ReturnType<typeof getDb>) => ({
             error: `Offer not found with ID: ${parsed.data.offerId}`,
           };
         }
-        if (!updated.ok) return { success: false, error: offerWriteError(updated as OfferWriteProblem).message + ` (${updated.reason})` };
+        if (!updated.ok) return { success: false, error: `${offerProblemWords(updated as OfferWriteProblem)} Nothing was changed.` };
         const offer = await queries.getOfferById(db, parsed.data.offerId);
         return {
           success: true,

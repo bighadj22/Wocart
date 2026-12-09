@@ -26,6 +26,12 @@ export const DANGEROUS_TOOLS: ReadonlySet<string> = new Set<string>([
 
   // Products — destructive
   "deleteProduct",
+  // Products — the photo's file goes once nothing shows it; restore = re-upload
+  "removeProductImage",
+
+  // Collections — destructive (theme sections naming it show nothing)
+  "deleteCollection",
+  "resetStorePageText", // replaces what was written in that language
 
   // Product groups — destructive
   "deleteProductGroup",

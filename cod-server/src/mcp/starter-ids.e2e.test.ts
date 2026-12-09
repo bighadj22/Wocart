@@ -14,11 +14,12 @@ import { getOfferTools } from "@/endpoints/offers/ai-tools";
 import { getCouponTools } from "@/endpoints/coupons/ai-tools";
 import { getStockTools } from "@/endpoints/stock/ai-tools";
 import type { McpProps } from "./props";
+import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 
 const NOW = "2026-11-04T08:00:00.000Z";
 const STORE: StarterStore = { id: "store-1", name: "Boutique Amel", lang: "ar" };
 const P = starterPrefix(STORE.id);
-const PROPS: McpProps = { userId: "u1", role: "admin", scopes: [], name: "Nadia", email: "nadia@example.com" };
+const PROPS: McpProps = { userId: "u1", role: "admin", scopes: [...ALL_SCOPES], name: "Nadia", email: "nadia@example.com" };
 
 let d1: TestD1;
 

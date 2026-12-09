@@ -1,0 +1,84 @@
+---
+description: Server routes of a Wocart extension under /api/ext/<key> — methods, paths, permissions, bodies, answers, errors — and the ctx each route receives.
+---
+
+# Routes and ctx
+
+```ts
+import { defineServerExtension, ExtensionError } from "@wocart/extension";
+import { passport, type Note } from "./passport";
+
+export default defineServerExtension({
+  passport,
+  routes: [
+    {
+      method: "PUT",
+      path: "/:id",
+      permission: "notes:write",
+      body: "json",
+      maxBytes: 16 * 1024,
+      summary: "Writes a note, only if no one changed it since it was read",
+      async handle(request, ctx) {
+        const written = await ctx.storage!.collection<Note>("notes").compareAndSet(request.params.id!, null, request.body as Note);
+        if (!written.ok) throw new ExtensionError(409, "NOTE_CHANGED", "Someone changed this note since you read it");
+        return { status: 201, body: written.document };
+      },
+    },
+  ],
+});
+```
+
+The package exports `./server` to this file.
+
+## A route
+
+- It lives under `/api/ext/<key>`: `GET`, `POST`, `PUT`, `PATCH` or
+  `DELETE`, a path of lowercase segments and `:name` parameters. A route with
+  `path: "/"` answers at `/api/ext/<key>`, without a trailing slash.
+- **Every route needs a permission**: one of the extension's own, or a
+  platform permission. The platform signs the member in and checks it before
+  the route runs.
+- `body` is `none` (the default), `json` or `bytes`. A JSON body is at most
+  256 KB by default and 1 MB with `maxBytes`; bytes 1 MB and 10 MB. `GET` and
+  `DELETE` take none. A JSON route called with no body gets `null`.
+- `handle(request, ctx)` gets the method, URL, path parameters, query (first
+  value of each name), headers and body. It answers
+  `{ status?, body?, headers? }`, sent as JSON, or a `Response`.
+
+## Errors
+
+An `ExtensionError` (400, 403, 404, 409, 422 or 429) reaches the caller with
+its status, code and message:
+
+```ts
+throw new ExtensionError(422, "INVALID_NOTE", "A note is 1 to 2000 characters");
+```
+
+Any other error reaches the caller only as "The extension failed", and is
+logged by the API server with secrets hidden. A secret's value never appears
+in an error. `isExtensionError(error)` tells the two apart in tests.
+
+## `ctx`
+
+`ctx` is built from the passport and holds nothing it does not open: a part
+the extension did not declare is absent, not a function that refuses.
+
+| Part | With | What it gives |
+| --- | --- | --- |
+| `extension`, `store`, `urls` | always | Its key and version; the store's id, name, domain and media delivery; the dashboard's and the API's origins. |
+| `member` | always | The member it acts for (`id`, `name`, `email`, `can(permission)`), or `null`. |
+| `scopes` | always | The platform permissions it may use now. |
+| `storage` | `storage` | Its own collections: [Its own data](/extensions/storage). |
+| `data` | `scopes` | The store's data each scope opens: [The store's data](/extensions/store-data). |
+| `media` | `media` | The store's images: [The store's images](/extensions/store-data#the-stores-images). |
+| `secret(name)` | `secrets` | A secret it declared: [Secrets](/extensions/outside#secrets). |
+| `fetch(url, init)` | `hosts` | `fetch` to the hosts it declared: [Outside services](/extensions/outside). |
+| `db` | `storeDb` | The store's D1 database. |
+
+**For a member, an extension uses only the permissions both it and the
+member hold.** It never gives anyone more than they have.
+
+## Check them
+
+`checkRoutes(passport, routes)` returns every reason a route is refused on
+any platform, or an empty list.

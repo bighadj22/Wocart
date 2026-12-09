@@ -1,0 +1,54 @@
+---
+description: How a Wocart extension reads and changes the store's orders and landing pages through platform scopes, and lists and uploads the store's images.
+---
+
+# The store's data and images
+
+## Scopes
+
+`scopes` in the passport lists the platform permissions the extension uses,
+for example `orders:read`. A scope that changes data includes reading it:
+`orders:update` includes `orders:read`.
+
+```ts
+scopes: ["orders:update"],
+```
+
+`ctx.data` then holds the areas those scopes open, and nothing else. For a
+member, the extension uses only the scopes the member holds too:
+`ctx.scopes` says which it may use now.
+
+| Area | Read with | Change with |
+| --- | --- | --- |
+| `ctx.data.orders` | `orders:read`: `get`, `list` (newest first, at most 100 a page) | `orders:update`: `setStatus(seen, status)`, only if the order is still as the extension read it |
+| `ctx.data.landingPages` | `landing_pages:read`: `get` | `landing_pages:manage`: `setImageGap`, `addImage`, `reorderImages`, `removeImage` |
+
+Data comes in the shapes the store's events carry to outside services,
+money as an exact decimal string. A change goes through the platform's own
+rules and records its event, marked with the extension's key.
+
+Some permissions are never given to an extension, whatever it declares:
+[Limits and rules](/extensions/limits#permissions-never-given).
+
+## The store's images
+
+`media: { upload: "<one of its actions>" }` in the passport opens
+`ctx.media`, the store's Media Library: the images a store keeps on its
+media host (ImageKit or R2), listed and uploaded as the dashboard does.
+
+| Method | What it does |
+| --- | --- |
+| `list({ folder, cursor, limit })` | The store's ready images in `products` or `landing`, newest first |
+| `requestUpload({ folder, contentType, bytes })` | A ticket for one browser upload. Refused (400) for another folder or type, or a file too large |
+| `completeUpload(mediaId, report)` | Confirms the upload once the browser has sent its file |
+
+A browser sends the file itself, with the ticket. A host that relays is sent
+through a route the platform mounts for the extension, behind the permission
+`media.upload` names. The images are JPEG, PNG, WebP or GIF.
+`mediaUrl(key, ctx.store.media)` gives the URL a browser fetches a key from.
+
+## The whole database
+
+`storeDb: true` gives `ctx.db`, the store's D1 database. It is only for an
+extension Wocart trusts, and the owner sees it marked on the extension's
+page.

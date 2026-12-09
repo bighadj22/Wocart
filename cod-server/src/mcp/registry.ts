@@ -3,7 +3,7 @@
  *
  * `buildToolsForUser()` is the only function the MCP agent calls during
  * `init()`. It returns the exact set of Vercel-AI-SDK tools this user is
- * allowed to use, based on their OAuth scopes (and admin role).
+ * allowed to use, based on the scopes their OAuth grant holds.
  *
  * Two invariants the rest of the MCP layer relies on:
  *
@@ -13,10 +13,11 @@
  *      it has no permission to call. That's a stronger guarantee than
  *      per-call scope checks would give.
  *
- *   2. Admin (`role === "admin"` OR scopes include `"*"`) sees every tool
- *      in every entry, regardless of per-entry scope requirements. This
- *      matches the existing RBAC middleware semantics in
- *      `cod-shared/rbac/utils.ts::hasPermission`.
+ *   2. A grant holds exactly the scopes its member ticked on the consent
+ *      screen, admin or not (as EmDash bounds every token by its scopes).
+ *      An admin may tick any scope; by default every box is ticked, so an
+ *      admin who keeps the defaults sees every tool. The member as they
+ *      stand now is checked on every request (`./live-grant.ts`).
  *
  * The `PLATFORM_TOOLS` array below holds one entry per scope requirement. Each
  * entry picks a subset of tools from one of the ai-tools factories. Adding a
@@ -31,7 +32,6 @@ import { consumerOwnerPermissions } from "../../../cod-shared/apps/catalog";
 import { getDb } from "@/db";
 import type { Env } from "@/types/env";
 import { actorOf, type McpProps } from "./props";
-import { EXTENSION_TOOLS } from "@/extensions";
 
 // Factories from the existing ai-tools files. These are Vercel-AI-SDK
 // tool bundles — NOT MCP tools yet. The server factory (src/mcp/server-factory.ts)
@@ -56,6 +56,12 @@ import { getShipmentTools }      from "@/endpoints/shipments/ai-tools";
 import { getDeliveryCompanyTools } from "@/endpoints/delivery-companies/ai-tools";
 import { getEventTools }         from "@/endpoints/events/ai-tools";
 import { getMarketingTools }     from "@/endpoints/marketing/ai-tools";
+import { getCollectionTools }    from "@/endpoints/collections/ai-tools";
+import { getMediaTools }         from "@/endpoints/media/ai-tools";
+import { getStoreTools }         from "@/endpoints/stores/ai-tools";
+import { getMenuTools }          from "@/endpoints/menus/ai-tools";
+import { getStorePageTools }     from "@/endpoints/store-pages/ai-tools";
+import { getTranslationTools, TRANSLATION_READ_SCOPES, TRANSLATION_WRITE_SCOPES } from "@/endpoints/translations/ai-tools";
 
 type ToolFactory = (
   db: ReturnType<typeof getDb>,
@@ -70,6 +76,12 @@ export interface ToolRegistryEntry {
    * For "any of these scopes" semantics split into multiple entries.
    */
   requires: string[];
+  /**
+   * Whether the entry's tools change the store. Derived from `requires` (a
+   * read or view scope reads); set it when a viewing scope offers a tool that
+   * writes, such as an admin-only change.
+   */
+  writes?: boolean;
   /**
    * Factory that returns one or more tool definitions. Called only when
    * scopes pass. Receives the Worker env so tool domains can reach bindings
@@ -101,8 +113,7 @@ function pick<K extends string, T extends Record<string, Tool>>(
  *
  * Keep this table readable: one row per {scope × tool-group}. If a tool
  * requires TWO scopes (rare), put all required scopes in `requires`.
- * Admins bypass everything via the `role === "admin"` check in
- * buildToolsForUser — no special wildcard row needed here.
+ * No row is special for admins: their grant names the scopes they ticked.
 
  */
 const PLATFORM_TOOLS: ToolRegistryEntry[] = [
@@ -190,8 +201,87 @@ const PLATFORM_TOOLS: ToolRegistryEntry[] = [
       "updateProductDetails",
       "updateProductStatus",
       "deleteProduct",
+      "uploadProductImage",
+      "removeProductImage",
+      "updateProductImage",
+      "reorderProductImages",
     ]),
   },
+
+  // ─── Collections (curated lists themes show; not categories) ─────────────
+  {
+    requires: [SCOPES.COLLECTIONS_READ],
+    build: (db, env, props) => pick(getCollectionTools(db, env, props), ["listCollections", "getCollectionDetails"]),
+  },
+  {
+    requires: [SCOPES.COLLECTIONS_MANAGE],
+    build: (db, env, props) => pick(getCollectionTools(db, env, props), [
+      "createCollection",
+      "updateCollection",
+      "deleteCollection",
+      "addProductsToCollection",
+      "removeProductsFromCollection",
+      "setCollectionProducts",
+    ]),
+  },
+
+  // ─── Media Library (theme pictures; the same permission as the dashboard's uploads) ─
+  {
+    requires: [SCOPES.PRODUCTS_READ],
+    build: (db, env) => pick(getMediaTools(db, env), ["listStoreImages"]),
+  },
+  {
+    requires: [SCOPES.PRODUCTS_MANAGE],
+    build: (db, env) => pick(getMediaTools(db, env), ["uploadStoreImage"]),
+  },
+
+  // ─── Store overview ───────────────────────────────────────────────────────
+  {
+    requires: [SCOPES.SETTINGS_VIEW],
+    build: (db, env, props) => pick(getStoreTools(db, env, props), ["getStoreOverview"]),
+  },
+  {
+    requires: [SCOPES.SETTINGS_VIEW],
+    writes: true,
+    build: (db, env, props) => pick(getStoreTools(db, env, props), ["updateStoreSettings"]),
+  },
+
+  // ─── Menus (navigation the header and footer show) ────────────────────────
+  {
+    requires: [SCOPES.NAVIGATION_READ],
+    build: (db, _env, props) => pick(getMenuTools(db, props), ["listMenus", "getMenu", "findMenuDestinations"]),
+  },
+  {
+    requires: [SCOPES.NAVIGATION_MANAGE],
+    build: (db, _env, props) => pick(getMenuTools(db, props), ["createMenu", "saveMenuItems"]),
+  },
+
+  // ─── Store pages (legal and the merchant's own) and the legal profile ─────
+  {
+    requires: [SCOPES.STORE_PAGES_READ],
+    build: (db, env, props) => pick(getStorePageTools(db, env, props), ["listStorePages", "getStorePage", "getLegalProfile"]),
+  },
+  {
+    requires: [SCOPES.STORE_PAGES_MANAGE],
+    build: (db, env, props) => pick(getStorePageTools(db, env, props), [
+      "writeStorePage",
+      "createStorePage",
+      "updateStorePageSettings",
+      "resetStorePageText",
+      "saveLegalProfile",
+    ]),
+  },
+
+  // ─── Translations: offered under each translatable resource's permission; each call checks its own ─
+  ...TRANSLATION_READ_SCOPES.map((scope) => ({
+    requires: [scope],
+    build: ((db, env, props) => pick(getTranslationTools(db, env, props), ["getTranslations"])) satisfies ToolFactory,
+  })),
+  ...TRANSLATION_WRITE_SCOPES.map((scope) => ({
+    requires: [scope],
+    writes: true,
+    build: ((db, env, props) => pick(getTranslationTools(db, env, props), ["translateContent"])) satisfies ToolFactory,
+  })),
 
   // ─── Product Groups ───────────────────────────────────────────────────────
   {
@@ -471,8 +561,8 @@ const PLATFORM_TOOLS: ToolRegistryEntry[] = [
   })),
 ];
 
-/** The platform's tools, then those of the extensions built into the store. */
-export const TOOL_REGISTRY: ToolRegistryEntry[] = [...PLATFORM_TOOLS, ...EXTENSION_TOOLS.registry];
+/** The platform's tools. Extensions' tools join per request, behind the owner's switch (`@/extensions/tools`). */
+export const TOOL_REGISTRY: ToolRegistryEntry[] = PLATFORM_TOOLS;
 
 /**
  * Compose the tool map Claude / any MCP client will see for this session.
@@ -481,11 +571,10 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = [...PLATFORM_TOOLS, ...EXTENSI
  */
 export function buildToolsForUser(env: Env, props: McpProps): Record<string, Tool> {
   const db = getDb(env.DB);
-  const isAdmin = props.role === "admin";
   const out: Record<string, Tool> = {};
 
   for (const entry of TOOL_REGISTRY) {
-    const allowed = isAdmin || entry.requires.every((s) => hasPermission(props.scopes, s));
+    const allowed = entry.requires.every((s) => hasPermission(props.scopes, s));
     if (!allowed) continue;
     Object.assign(out, entry.build(db, env, props));
   }

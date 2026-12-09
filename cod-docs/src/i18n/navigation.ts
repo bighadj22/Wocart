@@ -48,10 +48,6 @@ const englishOnlyGroups: Group[] = [
     ],
   },
   {
-    label: { en: "Extensions", fr: "Extensions (en anglais)", ar: "الإضافات (بالإنجليزية)" },
-    pages: [{ slug: "/extensions", en: "Extend your store", fr: "Étendre votre boutique", ar: "وسّع متجرك" }],
-  },
-  {
     label: { en: "Features", fr: "Fonctionnalités (en anglais)", ar: "الميزات (بالإنجليزية)" },
     pages: [
       { slug: "/features/cart", en: "Shopping cart", fr: "Panier", ar: "سلة التسوق" },
@@ -201,6 +197,7 @@ const themeGroups: Group[] = [
     },
     pages: [
       { slug: "/manifest", en: "The manifest", fr: "Le manifeste", ar: "البيان" },
+      { slug: "/ai", en: "Make it clear to AI", fr: "Le rendre clair pour l'IA", ar: "اجعله واضحًا للذكاء الاصطناعي" },
       { slug: "/preview", en: "Preview", fr: "Aperçu", ar: "المعاينة" },
       { slug: "/images", en: "Images", fr: "Images", ar: "الصور" },
       { slug: "/testing", en: "Testing a theme", fr: "Tester un thème", ar: "اختبار قالب" },
@@ -235,6 +232,45 @@ const themeGroups: Group[] = [
   },
 ];
 
+const extensionsGroups: Group[] = [
+  {
+    label: { en: "Start here", fr: "Commencer ici", ar: "ابدأ من هنا" },
+    pages: [
+      { slug: "", en: "Overview", fr: "Vue d'ensemble", ar: "نظرة عامة" },
+      { slug: "/quickstart", en: "Quick start", fr: "Démarrage rapide", ar: "البدء السريع" },
+      { slug: "/starter", en: "The starter, file by file", fr: "Le starter, fichier par fichier", ar: "القالب الأساسي ملفًا ملفًا" },
+    ],
+  },
+  {
+    label: { en: "Build", fr: "Construire", ar: "البناء" },
+    pages: [
+      { slug: "/passport", en: "The passport", fr: "Le passeport", ar: "جواز الإضافة" },
+      { slug: "/routes", en: "Routes and ctx", fr: "Routes et ctx", ar: "المسارات وctx" },
+      { slug: "/storage", en: "Its own data", fr: "Ses propres données", ar: "بياناتها الخاصة" },
+      { slug: "/store-data", en: "The store's data and images", fr: "Données et images de la boutique", ar: "بيانات المتجر وصوره" },
+      { slug: "/outside", en: "Outside services and secrets", fr: "Services externes et secrets", ar: "الخدمات الخارجية والأسرار" },
+      { slug: "/dashboard", en: "Dashboard pages", fr: "Pages du tableau de bord", ar: "صفحات لوحة التحكم" },
+      { slug: "/tools", en: "Tools for AI agents", fr: "Outils pour les agents IA", ar: "أدوات لوكلاء الذكاء الاصطناعي" },
+    ],
+  },
+  {
+    label: { en: "Test and ship", fr: "Tester et livrer", ar: "الاختبار والإطلاق" },
+    pages: [
+      { slug: "/testing", en: "Test it", fr: "La tester", ar: "اختبارها" },
+      { slug: "/install", en: "Add it to a store", fr: "L'ajouter à une boutique", ar: "إضافتها إلى متجر" },
+      { slug: "/owner", en: "What the owner sees", fr: "Ce que voit le propriétaire", ar: "ما يراه صاحب المتجر" },
+    ],
+  },
+  {
+    label: { en: "Studio", fr: "Studio", ar: "Studio" },
+    pages: [{ slug: "/studio", en: "Studio, the theme editor", fr: "Studio, l'éditeur de thème", ar: "Studio، محرر القوالب" }],
+  },
+  {
+    label: { en: "Reference", fr: "Référence", ar: "المرجع" },
+    pages: [{ slug: "/limits", en: "Limits and rules", fr: "Limites et règles", ar: "الحدود والقواعد" }],
+  },
+];
+
 const referenceLabel: Label = {
   en: "API reference",
   fr: "Référence API (en anglais)",
@@ -246,12 +282,13 @@ const referenceLabel: Label = {
  * translated from the English once it settles. Until then every locale reads
  * the English pages, and `check:i18n` exempts them from parity.
  */
-export const englishOnlySections = ["/sdk/storefront", "/sdk/theme"];
+export const englishOnlySections = ["/sdk/storefront", "/sdk/theme", "/extensions"];
 
 const allPages: Array<{ base: string; pages: Page[] }> = [
   { base: "", pages: corePages },
   { base: "/sdk/storefront", pages: storefrontGroups.flatMap((group) => group.pages) },
   { base: "/sdk/theme", pages: themeGroups.flatMap((group) => group.pages) },
+  { base: "/extensions", pages: extensionsGroups.flatMap((group) => group.pages) },
 ].filter((section) => !englishOnlySections.includes(section.base));
 
 const translatedSlugs = new Set<string>(["/"]);
@@ -328,6 +365,7 @@ export function localizedNavigation(pathname: string): NavigationItem[] {
   const section = englishOnlySections.find((base) => path === base || path.startsWith(`${base}/`));
   if (section === "/sdk/storefront") return navForGroups("en", section, storefrontGroups, "/sdk/storefront/reference/README");
   if (section === "/sdk/theme") return navForGroups("en", section, themeGroups, "/sdk/theme/reference/README");
+  if (section === "/extensions") return navForGroups("en", section, extensionsGroups);
 
   if (path === "/" || !translatedSlugs.has(path)) return [];
 

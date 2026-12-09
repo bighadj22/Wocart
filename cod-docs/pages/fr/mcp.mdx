@@ -27,6 +27,8 @@ Le serveur MCP utilise le modèle de ressource protégée OAuth 2.1 :
 
 Lorsqu'un client se connecte, il ouvre l'écran de consentement CodFlow. Connectez-vous avec le compte du tableau de bord dont l'agent doit utiliser les données et les permissions. L'écran affiche les scopes demandés, et le serveur n'accorde que les scopes que l'utilisateur possède réellement. Un administrateur peut accorder n'importe quel scope demandé.
 
+L'agent ne peut faire que ce qui a été coché, y compris celui d'un administrateur : toutes les cases sont cochées au départ, et une case décochée reste désactivée. Ne rien cocher refuse le client. L'agent suit son membre tel qu'il est maintenant : un membre désactivé ou supprimé fait perdre l'accès à l'agent dès sa requête suivante, et une permission qui lui est retirée l'est aussi pour l'agent.
+
 :::note
 Le serveur déduit sa ressource OAuth de `WORKER_SELF_URL`. Pour les tests locaux, assurez-vous que cette valeur correspond à l'origine utilisée par votre client (`http://localhost:8787`).
 :::

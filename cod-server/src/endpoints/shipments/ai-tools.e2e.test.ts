@@ -18,6 +18,7 @@ import { executeMcpTool } from "@/mcp/execute-tool";
 import type { McpProps } from "@/mcp/props";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import { seedOrder, seedStore, shipmentsApp, T0, type OrderSeed } from "./test/harness";
+import { ALL_SCOPES } from "../../../../cod-shared/rbac/scopes";
 
 const dbModule = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("@/db", () => dbModule);
@@ -125,9 +126,9 @@ describe("giving an order to the store's driver", () => {
     expect(await shipmentOf("o1")).toMatchObject({ createdBy: "u-ada" });
   });
 
-  it("an admin grant holds every permission, as on the dashboard", async () => {
+  it("an admin's grant holds what the admin ticked: every permission by default", async () => {
     await seed({ id: "o1" });
-    expect(await call(grant([], "admin"), "handOffOrderToDriver", { orderId: "o1", driverId: "dr1" })).toMatchObject({ success: true });
+    expect(await call(grant([...ALL_SCOPES], "admin"), "handOffOrderToDriver", { orderId: "o1", driverId: "dr1" })).toMatchObject({ success: true });
   });
 
   it("refuses an inactive driver", async () => {

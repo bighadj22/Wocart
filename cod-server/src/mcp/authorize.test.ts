@@ -423,6 +423,20 @@ describe("authorize POST", () => {
     );
   });
 
+  it("denies the client when nothing is ticked, an admin's consent included: an empty grant is never every permission", async () => {
+    for (const user of [adminUser, staffUser]) {
+      setDb(user, ["orders:read"]);
+      const { env, completeAuthorization } = makeEnv();
+      const ticket = await mintLoginTicket(KEY, "user-1");
+
+      const res = await postForm(env, ticket, "csrf-token", []);
+
+      expect(res.status).toBe(302);
+      expect(new URL(res.headers.get("location")!).searchParams.get("error")).toBe("access_denied");
+      expect(completeAuthorization).not.toHaveBeenCalled();
+    }
+  });
+
   it("never grants a scope the user does not hold", async () => {
     setDb(staffUser, ["orders:read"]);
     const { env, completeAuthorization } = makeEnv();
