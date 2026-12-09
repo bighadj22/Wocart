@@ -18,6 +18,7 @@ const inPreview = (input: { context: { params?: Readonly<Record<string, string |
 /** What shoppers who received the product say about it, and the form to add a review — on a landing page, of the product it sells. */
 export const productReviews = defineComponent({
   type: "product-reviews",
+  ai: { purpose: "What shoppers who received the product say about it, and the form to add a review." },
   component: ProductReviews,
   label: SECTION.productReviews,
   group: GROUP.product,
@@ -36,6 +37,7 @@ export const productReviews = defineComponent({
 /** Products from the same category, for the shopper who decides this one is not it. */
 export const relatedProducts = defineComponent({
   type: "related-products",
+  ai: { purpose: "Products from the same category, under the product." },
   component: ProductRelated,
   label: SECTION.relatedProducts,
   group: GROUP.product,

@@ -11,6 +11,7 @@ export const pageBySlug = (slug: string) => `page:${slug}`;
 /** A text page of the store — its terms, its delivery policy, a page of its own — under its title. */
 export const pageMain = defineComponent({
   type: "page-main",
+  ai: { purpose: "A text page of the store (terms, delivery policy or the merchant's own page) under its title.", instructions: "The page's text is the store's page, edited in the dashboard, not here." },
   capabilities: { surfaces: ["page"] },
   component: PageMain,
   label: SECTION.pageMain,

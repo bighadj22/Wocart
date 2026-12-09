@@ -38,6 +38,7 @@ export interface ListingView {
  */
 export const listingMain = defineComponent({
   type: "listing-main",
+  ai: { purpose: "The product list of the all-products, category and collection pages, a page at a time, with sorting and category buttons." },
   capabilities: { surfaces: ["collection", "category", "catalog"] },
   component: ListingMain,
   label: SECTION.listingMain,

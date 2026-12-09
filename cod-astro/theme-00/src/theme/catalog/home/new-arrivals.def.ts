@@ -6,6 +6,7 @@ import { collectionRead, copyOverrides, productGridFields, schemeField, styleFie
 
 export const newArrivals = defineComponent({
   type: "new-arrivals",
+  ai: { purpose: "The newest products, from the new-arrivals collection by default, in a grid or a swipeable row, with a link to all of them." },
   capabilities: { insertable: true, surfaces: ["home"] },
   component: ProductCollection,
   label: SECTION.newArrivals,

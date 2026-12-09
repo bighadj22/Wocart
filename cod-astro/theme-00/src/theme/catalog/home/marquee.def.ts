@@ -7,6 +7,7 @@ import { schemeField } from "../shared";
 /** A band of short promises that scrolls across the page; a shopper who asked for less motion sees it still. */
 export const marquee = defineComponent({
   type: "marquee",
+  ai: { purpose: "A band of up to four short promises scrolling across the page; still for shoppers who asked for less motion.", instructions: "Each message 2 to 5 words. An empty message is left out." },
   capabilities: { insertable: true, surfaces: ["home", "page", "landing", "thank-you", "search", "track-order", "contact", "area:footer"] },
   component: Marquee,
   label: SECTION.marquee,

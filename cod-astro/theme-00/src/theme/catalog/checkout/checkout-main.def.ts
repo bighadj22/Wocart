@@ -10,6 +10,7 @@ import CheckoutMain from "@/theme/components/checkout/CheckoutMain.astro";
  */
 export const checkoutMain = defineComponent({
   type: "checkout-main",
+  ai: { purpose: "The basket's checkout: what it holds, re-priced by the server, and the cash-on-delivery order form.", instructions: "Only the title is written here." },
   capabilities: { surfaces: ["checkout"] },
   component: CheckoutMain,
   label: SECTION.checkoutMain,

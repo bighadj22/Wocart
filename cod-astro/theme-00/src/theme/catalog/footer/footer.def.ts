@@ -16,6 +16,7 @@ export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "youtube"] as
 /** The store's logo or name, a few words about it, and where else to find it. */
 export const footerAbout = defineComponent({
   type: "footer-about",
+  ai: { purpose: "A footer column with the store's logo or name, a few words about it, its WhatsApp button and its social links." },
   capabilities: { surfaces: ["area:footer"] },
   component: FooterAbout,
   label: BLOCK.footerAbout,
@@ -39,7 +40,7 @@ export const footerAbout = defineComponent({
           optionLabels: { instagram: OPTION.instagram, facebook: OPTION.facebook, tiktok: OPTION.tiktok, youtube: OPTION.youtube },
           default: "instagram",
         },
-        { key: "href", kind: "url", label: FIELD.link },
+        { key: "href", kind: "url", label: FIELD.link, ai: { instructions: "The full https address of the store's own page on that network." } },
         { key: "label", kind: "text", label: FIELD.socialLabel },
       ],
     },
@@ -49,6 +50,7 @@ export const footerAbout = defineComponent({
 /** A column of links: one of the store's menus under a title. */
 export const footerMenu = defineComponent({
   type: "footer-menu",
+  ai: { purpose: "A footer column with one of the store's menus under a title." },
   capabilities: { surfaces: ["area:footer"] },
   component: FooterMenu,
   label: BLOCK.footerMenu,
@@ -66,6 +68,7 @@ export const footerMenu = defineComponent({
 /** The store's own pages — terms, privacy, returns, delivery — under a title. */
 export const footerPages = defineComponent({
   type: "footer-pages",
+  ai: { purpose: "A footer column linking the store's own pages (terms, privacy, returns, delivery) and order tracking." },
   capabilities: { surfaces: ["area:footer"] },
   component: FooterPages,
   label: BLOCK.footerPages,
@@ -80,6 +83,7 @@ export const footerPages = defineComponent({
 /** A title and a few lines the merchant writes. */
 export const footerText = defineComponent({
   type: "footer-text",
+  ai: { purpose: "A footer column with a title and a few lines." },
   capabilities: { surfaces: ["area:footer"] },
   component: FooterText,
   label: BLOCK.footerText,
@@ -94,6 +98,7 @@ export const footerText = defineComponent({
 /** The store's footer: columns the merchant arranges, then the store's name and the year. */
 export const footer = defineComponent({
   type: "footer",
+  ai: { purpose: "The footer on every page: columns of blocks over the copyright line.", instructions: "Three or four column blocks read best." },
   component: Footer,
   label: SECTION.footer,
   group: GROUP.footer,
