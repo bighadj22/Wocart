@@ -14,7 +14,8 @@ import { TOOL_SCHEMAS } from "./schemas";
 const WORKER = `
 import { buildToolsForUser } from "@/mcp/registry";
 import { TOOL_OUTPUT_SCHEMAS } from "@/mcp/schemas";
-const PROPS = { userId: "u1", role: "admin", scopes: [], name: "Nadia", email: "nadia@example.com" };
+import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
+const PROPS = { userId: "u1", role: "admin", scopes: [...ALL_SCOPES], name: "Nadia", email: "nadia@example.com" };
 export default {
   async fetch(request, env) {
     const name = new URL(request.url).pathname.slice(1);

@@ -14,6 +14,7 @@ import { executeMcpTool } from "./execute-tool";
 import type { McpProps } from "./props";
 import { handOffToDriver } from "../../../cod-shared/shipments/handoff";
 import { recordShipmentEvents } from "../../../cod-shared/shipments/record-events";
+import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 
 const dbModule = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("@/db", () => dbModule);
@@ -23,7 +24,7 @@ const ORDER = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const LINE = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
 const PRODUCT = "6fa459ea-ee8a-4ca4-894e-db77e160355e";
 const CUSTOMER = "16fd2706-8baf-433b-82eb-8c7fada847da";
-const ada: McpProps = { userId: "u-ada", role: "admin", scopes: [], name: "Ada", email: "ada@example.com" };
+const ada: McpProps = { userId: "u-ada", role: "admin", scopes: [...ALL_SCOPES], name: "Ada", email: "ada@example.com" };
 let d1: TestD1;
 
 beforeAll(async () => {
@@ -98,5 +99,19 @@ describe("an agent's writes are the granting person's", () => {
   it("stock adjusted", async () => {
     await run("adjustProductStock", { productId: PRODUCT, type: "PURCHASE", delta: 5 });
     expect((await movements()).map((m) => [m.type, m.delta, m.createdBy, m.createdByName])).toEqual([["PURCHASE", 5, "u-ada", "Ada"]]);
+  });
+});
+
+describe("an agent acts with what its member granted, an admin's included", () => {
+  const detailsAs = async (scopes: string[]) => {
+    const props: McpProps = { ...ada, scopes };
+    const tool = buildToolsForUser({ DB: d1.raw } as never, props).getOrderDetails!;
+    const result = await executeMcpTool({ db: d1.db, actor: { id: ada.userId, name: ada.name, role: ada.role }, name: "getOrderDetails", tool, args: { orderId: ORDER } });
+    return (result.structuredContent as { order: { products: Record<string, unknown>[] } }).order.products[0]!;
+  };
+
+  it("shows an order's costs only to an admin's agent granted finance", async () => {
+    expect(await detailsAs([...ALL_SCOPES])).toHaveProperty("unitCost");
+    expect(await detailsAs(["orders:read"])).not.toHaveProperty("unitCost");
   });
 });

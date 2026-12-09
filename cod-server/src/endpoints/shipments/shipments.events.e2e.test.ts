@@ -22,6 +22,7 @@ import { getShipmentWithEvents } from "../../../../cod-shared/shipments/queries"
 import { getShipmentTools } from "./ai-tools";
 import { syncShipments } from "./sync";
 import { jsonRequest, seedOrder, seedStore, shipmentsApp, T0 } from "./test/harness";
+import { ALL_SCOPES } from "../../../../cod-shared/rbac/scopes";
 
 const dbModule = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("@/db", () => dbModule);
@@ -169,7 +170,7 @@ describe("every surface records the same event", () => {
     const viaDashboard = await driverShipment("o1");
     const viaAgent = await driverShipment("o2");
     expect((await call("POST", `/api/shipments/${viaDashboard}/events`, { status: "delivered" })).status).toBe(200);
-    const tools = getShipmentTools(db(), { DB: d1.raw } as never, { userId: "u-ada", role: "admin", scopes: [], name: "Ada", email: "ada@example.com" }) as unknown as Record<string, { execute: (a: unknown) => Promise<{ success: boolean; error?: string }> }>;
+    const tools = getShipmentTools(db(), { DB: d1.raw } as never, { userId: "u-ada", role: "admin", scopes: [...ALL_SCOPES], name: "Ada", email: "ada@example.com" }) as unknown as Record<string, { execute: (a: unknown) => Promise<{ success: boolean; error?: string }> }>;
     expect(await tools.reportShipmentEvent!.execute({ shipmentId: viaAgent, status: "delivered" })).toMatchObject({ success: true });
 
     const [, fromDashboard] = await eventsOf(db(), "o1");

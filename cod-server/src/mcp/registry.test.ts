@@ -224,7 +224,7 @@ vi.mock("@/db", () => ({
 
 import { buildToolsForUser } from "./registry";
 import { getLandingPageTools } from "@/endpoints/landing-pages/ai-tools";
-import { SCOPES } from "../../../cod-shared/rbac/scopes";
+import { ALL_SCOPES, SCOPES } from "../../../cod-shared/rbac/scopes";
 import type { McpProps } from "./props";
 import type { Env } from "@/types/env";
 
@@ -356,8 +356,10 @@ const ALL_TOOLS = [
 ];
 
 describe("buildToolsForUser — scope gating", () => {
-  it("admin sees every registered tool (bypasses scope checks)", () => {
-    expect(names(makeProps({ role: "admin" }))).toEqual(ALL_TOOLS);
+  it("an admin's grant holds what they ticked: every tool with every scope, none with none, only some with some", () => {
+    expect(names(makeProps({ role: "admin", scopes: [...ALL_SCOPES] }))).toEqual(ALL_TOOLS);
+    expect(names(makeProps({ role: "admin", scopes: [] }))).toEqual([]);
+    expect(names(makeProps({ role: "admin", scopes: [SCOPES.COUPONS_READ] }))).toEqual(["getCouponDetails", "listCoupons"]);
   });
 
   it("COUPONS_READ alone → the coupon read tools; COUPONS_MANAGE adds the writes", () => {

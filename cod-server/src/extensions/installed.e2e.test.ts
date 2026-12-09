@@ -170,6 +170,7 @@ describe("an extension's MCP tool", () => {
   };
   const lina = (scopes: string[]) => owner().put("/api/users/u-lina/scopes", { scopes });
   const ALL = ["sales-reports_summary", "sales-reports_partner", "sales-reports_confirm"];
+  const ADMIN = [...PERMISSIONS];
 
   beforeAll(async () => {
     await lina(["orders:read", "sales-reports:view"]);
@@ -182,9 +183,10 @@ describe("an extension's MCP tool", () => {
     expect(await extensionTools(["sales-reports:view"])).toEqual(ALL);
   });
 
-  it("reaches an agent only for a member holding its route's permission, and for an admin", async () => {
+  it("reaches an agent only for a grant holding its route's permission, an admin's as any other", async () => {
     expect(await extensionTools(["orders:read"])).toEqual([]);
-    expect(await extensionTools([], "u-owner", "admin")).toEqual(ALL);
+    expect(await extensionTools(ADMIN, "u-owner", "admin")).toEqual(ALL);
+    expect(await extensionTools(["orders:read"], "u-owner", "admin")).toEqual([]);
   });
 
   it("is advertised with its title and the hints its risk gives", async () => {
@@ -196,7 +198,7 @@ describe("an extension's MCP tool", () => {
   it("runs its route with the extension's ctx for the member, and writes the audit trail", async () => {
     expect(await run("sales-reports_summary", ["sales-reports:view", "orders:read"], { month: "2026-12" })).toEqual({ success: true, result: { orders: 1, member: "u-lina" } });
     expect(await run("sales-reports_summary", ["sales-reports:view"], { month: "2026-12" })).toEqual({ success: false, error: "This member may not read orders", code: "NO_ORDERS" });
-    expect(await run("sales-reports_summary", [], { month: "2026-12" }, "u-owner", "admin")).toEqual({ success: true, result: { orders: 1, member: "u-owner" } });
+    expect(await run("sales-reports_summary", ADMIN, { month: "2026-12" }, "u-owner", "admin")).toEqual({ success: true, result: { orders: 1, member: "u-owner" } });
     const audit = await d1.db.select({ entityId: schema.activityLogs.entityId }).from(schema.activityLogs).where(eq(schema.activityLogs.action, "mcp.tool_called"));
     expect(audit.map((row) => row.entityId)).toEqual(["sales-reports_summary", "sales-reports_summary", "sales-reports_summary"]);
   });

@@ -9,8 +9,7 @@
  *     for exactly this tool list, or the extension is verified and the owner
  *     did not turn them off;
  *   - the member who connected the agent is still active (`liveGrant`);
- *   - the grant holds the route's permission, or the member is an admin who
- *     granted nothing narrower.
+ *   - the grant holds the route's permission, admin or not.
  * A call sends the input, checked against the tool's schema and the route's
  * body limit, as the route's body: no header, cookie or token of the agent's
  * request reaches the extension.
@@ -95,13 +94,13 @@ const once = <T>(make: () => Promise<T>): (() => Promise<T>) => {
   return () => (made ??= make());
 };
 
-/** The member the route runs for: the grant's permissions, every one only for an admin who granted nothing narrower. */
+/** The member the route runs for, holding only what they granted their agent. */
 export const memberOf = (grant: McpProps) => ({
   id: grant.userId,
   name: grant.name || grant.email,
   email: grant.email,
   role: grant.role,
-  scopes: grant.role === "admin" && grant.scopes.length === 0 ? ["*"] : [...grant.scopes],
+  scopes: [...grant.scopes],
 });
 
 /** Whether a grant lets its agent use a route's permission. */

@@ -19,6 +19,7 @@ import { errorHandler } from "@/middleware/error";
 import { openApiValidationHook } from "@/openapi/validation-hook";
 import * as schema from "@/db/schema";
 import { defineExtension } from "../../../cod-shared/extensions/passport";
+import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 import type { ExtensionPackage } from "../../../cod-shared/extensions/verified";
 import { readToolSettings, writeToolSetting } from "../../../cod-shared/extensions/tool-settings";
 import { ExtensionError, type ExtensionRoute } from "./routes";
@@ -97,7 +98,7 @@ let d1: TestD1;
 let env: Env;
 
 const grant = (userId: string, role: "admin" | "staff", scopes: string[]): McpProps => ({ userId, role, scopes, name: "", email: `${userId}@shop.dz` });
-const OWNER = grant("u-owner", "admin", []);
+const OWNER = grant("u-owner", "admin", [...ALL_SCOPES, `${KEY}:view`, `${KEY}:export`]);
 const LINA = grant("u-lina", "staff", [`${KEY}:view`]);
 
 type Registered = Record<string, { handler: (args: unknown, ctx: unknown) => Promise<{ isError?: boolean; content: { text: string }[]; structuredContent?: unknown }> }>;
@@ -164,6 +165,7 @@ describe("which agent sees an extension's tools", () => {
     expect(extensionTools(await serverFor(LINA))).toEqual(READS);
     expect(extensionTools(await serverFor(grant("u-nour", "staff", ["orders:read"])))).toEqual([]);
     expect(extensionTools(await serverFor(grant("u-owner", "admin", [`${KEY}:view`])))).toEqual(READS);
+    expect(extensionTools(await serverFor(grant("u-owner", "admin", ["orders:read"])))).toEqual([]);
   });
 
   it("not a permission taken from the member since the grant", async () => {
@@ -172,9 +174,14 @@ describe("which agent sees an extension's tools", () => {
     expect(extensionTools(await serverFor(grant("u-nour", "staff", [`${KEY}:view`])))).toEqual([]);
   });
 
+  it("nothing for a grant that names nothing, an admin's included: a grant never means every permission", async () => {
+    await consent();
+    expect(Object.keys(await serverFor(grant("u-owner", "admin", [])))).toEqual([]);
+  });
+
   it("not an admin's every permission once the member is no longer an admin", async () => {
     await consent();
-    expect(extensionTools(await serverFor(grant("u-was-admin", "admin", [])))).toEqual([]);
+    expect(extensionTools(await serverFor(grant("u-was-admin", "admin", OWNER.scopes)))).toEqual([]);
   });
 
   it("no tool at all, the platform's included, for a member turned off or removed", async () => {

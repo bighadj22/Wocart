@@ -27,6 +27,8 @@ The MCP server uses the OAuth 2.1 protected-resource model:
 
 When a client connects, it opens the consent screen (still titled with the former name, CodFlow). Sign in with the dashboard account whose data and permissions the agent should use. The screen shows the requested scopes, and the server only grants scopes the user actually holds. An administrator can grant any requested scope.
 
+The agent can do only what was ticked, an administrator's agent included: every box starts ticked, and a box left unticked stays off. Ticking nothing denies the client. The agent follows its member as they are now: a member turned off or removed loses the agent's access on its next request, and a permission taken from them is taken from the agent too.
+
 :::note
 The server derives its OAuth resource from `WORKER_SELF_URL`. For local testing, make sure that value matches the origin your client uses (`http://localhost:8787`).
 :::

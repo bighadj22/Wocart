@@ -34,11 +34,12 @@ describe("annotationsOf", () => {
 });
 
 describe("memberOf and grantHolds", () => {
-  it("give an admin every permission only when the grant names none", () => {
-    expect(memberOf(grant({ role: "admin" })).scopes).toEqual(["*"]);
-    expect(grantHolds(grant({ role: "admin" }), "sales-reports:export")).toBe(true);
+  it("give an admin exactly what the grant names, never every permission", () => {
+    expect(memberOf(grant({ role: "admin" })).scopes).toEqual([]);
+    expect(grantHolds(grant({ role: "admin" }), "sales-reports:export")).toBe(false);
     expect(memberOf(grant({ role: "admin", scopes: ["sales-reports:view"] })).scopes).toEqual(["sales-reports:view"]);
     expect(grantHolds(grant({ role: "admin", scopes: ["sales-reports:view"] }), "sales-reports:export")).toBe(false);
+    expect(grantHolds(grant({ role: "admin", scopes: ["sales-reports:export"] }), "sales-reports:export")).toBe(true);
   });
 
   it("give staff exactly what the grant names, never every permission", () => {

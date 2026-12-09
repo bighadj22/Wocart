@@ -3,7 +3,7 @@
  *
  * `buildToolsForUser()` is the only function the MCP agent calls during
  * `init()`. It returns the exact set of Vercel-AI-SDK tools this user is
- * allowed to use, based on their OAuth scopes (and admin role).
+ * allowed to use, based on the scopes their OAuth grant holds.
  *
  * Two invariants the rest of the MCP layer relies on:
  *
@@ -13,10 +13,11 @@
  *      it has no permission to call. That's a stronger guarantee than
  *      per-call scope checks would give.
  *
- *   2. Admin (`role === "admin"` OR scopes include `"*"`) sees every tool
- *      in every entry, regardless of per-entry scope requirements. This
- *      matches the existing RBAC middleware semantics in
- *      `cod-shared/rbac/utils.ts::hasPermission`.
+ *   2. A grant holds exactly the scopes its member ticked on the consent
+ *      screen, admin or not (as EmDash bounds every token by its scopes).
+ *      An admin may tick any scope; by default every box is ticked, so an
+ *      admin who keeps the defaults sees every tool. The member as they
+ *      stand now is checked on every request (`./live-grant.ts`).
  *
  * The `PLATFORM_TOOLS` array below holds one entry per scope requirement. Each
  * entry picks a subset of tools from one of the ai-tools factories. Adding a
@@ -100,8 +101,7 @@ function pick<K extends string, T extends Record<string, Tool>>(
  *
  * Keep this table readable: one row per {scope × tool-group}. If a tool
  * requires TWO scopes (rare), put all required scopes in `requires`.
- * Admins bypass everything via the `role === "admin"` check in
- * buildToolsForUser — no special wildcard row needed here.
+ * No row is special for admins: their grant names the scopes they ticked.
 
  */
 const PLATFORM_TOOLS: ToolRegistryEntry[] = [
@@ -480,11 +480,10 @@ export const TOOL_REGISTRY: ToolRegistryEntry[] = PLATFORM_TOOLS;
  */
 export function buildToolsForUser(env: Env, props: McpProps): Record<string, Tool> {
   const db = getDb(env.DB);
-  const isAdmin = props.role === "admin";
   const out: Record<string, Tool> = {};
 
   for (const entry of TOOL_REGISTRY) {
-    const allowed = isAdmin || entry.requires.every((s) => hasPermission(props.scopes, s));
+    const allowed = entry.requires.every((s) => hasPermission(props.scopes, s));
     if (!allowed) continue;
     Object.assign(out, entry.build(db, env, props));
   }
