@@ -21,8 +21,8 @@ spacing and section order in Wocart Studio without touching its code. It is a
 small contract, not a framework: your Astro project, components and CSS stay
 yours.
 
-This guide follows **`@wocart/theme` 4.1.0** and **`@wocart/storefront`
-3.1.0**, which read platform v7.
+This guide follows **`@wocart/theme` 4.5.0** and **`@wocart/storefront`
+4.7.0**, which read platform v9.5.0 and later.
 
 **Start with the theme starter.** `npm create wocart-theme@latest` creates a
 complete theme on both packages: every page a store has, every platform
@@ -185,7 +185,7 @@ scratch copies them).
 
 | Rule | Why | Enforced by |
 | --- | --- | --- |
-| Pin `@wocart/theme` and `@wocart/storefront` exactly, 4.x with 3.x | A theme on `@wocart/storefront` 2.x reads a v7 store as unreadable | npm's peer range |
+| Pin `@wocart/theme` and `@wocart/storefront` exactly, 4.x with 4.x | An older `@wocart/storefront` major misses what a store of today serves | npm's peer range |
 | Build for both hosts from the same code: `@astrojs/cloudflare` by default, `@astrojs/vercel` with `DEPLOY_TARGET=vercel`, `session: false`, and no image service that ships native binaries | Wocart Cloud deploys a store's theme to Cloudflare or to Vercel; a theme that builds for one only cannot be deployed to the other | Both builds (`npm run build`, `npm run build:vercel`); the starter's guard test |
 | Create the store client per request, on the server only, with `theme: <your key>` | Without `theme`, the store's text edits, settings and documents for your theme never arrive; a shared client mixes languages | `createStoreClient` throws `MISSING_CONFIGURATION` on an empty URL or key; the starter's guard test (one client factory) |
 | Render `unavailableStoreConfig(…)` when the store cannot be read; never a config written by hand | A hand-written config falls behind the config's shape and can look like a working checkout | The `fallback` option of `resolveStoreRequest`; the starter's guard test |
@@ -210,7 +210,7 @@ The starter installs both packages for you. To add them to a project of your
 own:
 
 ```bash
-npm install --save-exact @wocart/theme@4.1.0 @wocart/storefront@3.1.0 zod
+npm install --save-exact @wocart/theme@4.5.0 @wocart/storefront@4.7.0 zod
 ```
 
 | Requirement | Value |

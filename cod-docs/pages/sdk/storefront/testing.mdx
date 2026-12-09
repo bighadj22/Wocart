@@ -293,9 +293,9 @@ newer theme may assume a new SDK export while an older storefront build is
 still running.
 
 A major of the SDK follows a major of the platform's storefront payloads.
-`@wocart/storefront` 3.x reads platform v7. A storefront on 2.x cannot read a
-v7 store's config and renders every page as an unreadable store, so a store
-updates its platform and its theme together.
+`@wocart/storefront` 4.x follows the payloads of platform v8, and 4.7.0
+reads platform v9.5.0 and later, so a store updates its platform and its
+theme together.
 
 The theme key is part of the contract. `defineTheme({ key })` and the client's
 `theme` option must agree; changing the key orphans the merchant's text edits
