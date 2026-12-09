@@ -20,7 +20,7 @@
  * of React and Lucide the dashboard gives; the secrets each declares (names
  * only, never values); and the build guard on every file it builds from.
  *
- * Folders, for tests: WOCART_EXTENSIONS_DIR, WOCART_SERVER_CONFIG, WOCART_DEV_VARS;
+ * Folders, for tests: WOCART_EXTENSIONS_DIR, WOCART_SERVER_CONFIG, WOCART_DEV_VARS, WOCART_LOCAL_SECRETS;
  * and WOCART_DEFAULT_EXTENSIONS, the defaults as specs (comma-separated).
  */
 import { execFileSync } from "node:child_process";
@@ -29,11 +29,13 @@ import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { guardExtension } from "./extension-guard.mjs";
+import { localSecretsFile } from "./local-store.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FOLDER = resolve(process.env.WOCART_EXTENSIONS_DIR ?? join(REPO, "extensions"));
 const SERVER_CONFIG = resolve(process.env.WOCART_SERVER_CONFIG ?? join(REPO, "cod-server", "wrangler.toml"));
 const DEV_VARS = resolve(process.env.WOCART_DEV_VARS ?? join(REPO, "cod-server", ".dev.vars"));
+const LOCAL_SECRETS = resolve(process.env.WOCART_LOCAL_SECRETS ?? localSecretsFile(REPO));
 const CONTRACT = join(REPO, "wocart-extension", "package.json");
 const SERVER_LIST = join(FOLDER, "server.ts");
 const DASHBOARD_LIST = join(FOLDER, "dashboard.ts");
@@ -213,14 +215,13 @@ export default {
   }
 }
 
-function devVarNames() {
-  if (!existsSync(DEV_VARS)) return new Set();
-  return new Set(
-    readFileSync(DEV_VARS, "utf8")
-      .split(/\r?\n/)
-      .map((line) => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\S/.exec(line)?.[1])
-      .filter(Boolean),
-  );
+/** The names set in a file of `NAME=value` lines; none when it is missing. */
+function namesIn(file) {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, "utf8")
+    .split(/\r?\n/)
+    .map((line) => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\S/.exec(line)?.[1])
+    .filter(Boolean);
 }
 
 function platformFacts() {
@@ -288,10 +289,13 @@ async function check({ quiet = false } = {}) {
     if (extension.dashboard) refusals.push(...(await guardExtension({ entry: extension.dashboard, side: "descriptor" })));
   }
   for (const screen of [...new Set(loaded.screens.map((screen) => screen.component))]) refusals.push(...(await guardExtension({ entry: screen, side: "screen" })));
-  const set = devVarNames();
+  const localStore = existsSync(join(dirname(LOCAL_SECRETS), "store.json"));
+  const secrets = localStore ? LOCAL_SECRETS : DEV_VARS;
+  const set = new Set(namesIn(secrets));
+  const where = localStore ? `${shown(LOCAL_SECRETS)}, which npm run store:start reads` : shown(DEV_VARS);
   for (const extension of loaded.extensions) {
     const missing = extension.secrets.filter((binding) => !set.has(binding));
-    if (missing.length > 0) notes.push(`${extension.key}: not set in ${shown(DEV_VARS)}: ${missing.join(", ")} (for the live store: wrangler secret put <NAME>)`);
+    if (missing.length > 0) notes.push(`${extension.key}: not set in ${where}: ${missing.join(", ")} (for the live store: wrangler secret put <NAME>)`);
   }
   if (!quiet) {
     say(`Platform ${loaded.platform}, contract ${readJson(CONTRACT).version}.`);

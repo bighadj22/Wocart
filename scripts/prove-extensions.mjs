@@ -13,7 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
@@ -28,7 +28,8 @@ const builds = !process.argv.includes("--no-builds");
 const FOLDER = join(temp, "extensions");
 const CONFIG = join(temp, "wrangler.toml");
 const DEV_VARS = join(temp, ".dev.vars");
-const env = { ...process.env, WOCART_EXTENSIONS_DIR: FOLDER, WOCART_SERVER_CONFIG: CONFIG, WOCART_DEV_VARS: DEV_VARS };
+const LOCAL_SECRETS = join(temp, "local-store", "extensions.env");
+const env = { ...process.env, WOCART_EXTENSIONS_DIR: FOLDER, WOCART_SERVER_CONFIG: CONFIG, WOCART_DEV_VARS: DEV_VARS, WOCART_LOCAL_SECRETS: LOCAL_SECRETS };
 
 const step = (name) => console.log(`\n▸ ${name}`);
 const run = (command, args, options = {}) => execFileSync(command, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", ...options });
@@ -272,6 +273,16 @@ try {
   if (!withSecrets.includes("pinger: not set in") || !withSecrets.includes("EXT_PINGER__API_KEY") || withSecrets.includes("EXT_PINGER__REGION") || withSecrets.includes("proof-value-not-printed")) fail(`the secrets note is wrong:\n${withSecrets}`);
   if (!read(join(FOLDER, "server.ts")).includes('import extension0 from "pinger/server";\nimport extension1 from "wocart-extension-notes/server";') || read(join(FOLDER, "dashboard.ts")).includes("pinger")) fail("pinger is not on the server's list alone");
   console.log("  note: EXT_PINGER__API_KEY is not set; EXT_PINGER__REGION is, and no value is printed");
+
+  step("with a local store from npm run setup, its extensions.env is where secrets are read, not .dev.vars");
+  mkdirSync(dirname(LOCAL_SECRETS));
+  writeFileSync(join(dirname(LOCAL_SECRETS), "store.json"), "{}\n");
+  const onlyDevVars = expectOk(cli("check"), "check with a local store and the secrets in .dev.vars only");
+  if (!onlyDevVars.includes("pinger: not set in") || !onlyDevVars.includes("extensions.env, which npm run store:start reads") || !onlyDevVars.includes("EXT_PINGER__REGION")) fail(`a secret only in .dev.vars was not reported unset for the local store:\n${onlyDevVars}`);
+  writeFileSync(LOCAL_SECRETS, "EXT_PINGER__API_KEY=proof-local-value-not-printed\nEXT_PINGER__REGION=proof-local-value-not-printed\n");
+  const localSet = expectOk(cli("check"), "check with the local store's secrets");
+  if (localSet.includes("pinger: not set") || localSet.includes("proof-local-value-not-printed")) fail(`a secret in the local store's extensions.env was reported unset or printed:\n${localSet}`);
+  rmSync(dirname(LOCAL_SECRETS), { recursive: true });
 
   step("check refuses a server config that points #extensions elsewhere, and add refuses to touch it");
   const good = read(CONFIG);
