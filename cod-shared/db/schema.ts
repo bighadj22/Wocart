@@ -2785,3 +2785,15 @@ export const extensionIndexes = sqliteTable("extension_indexes", {
   isUnique: integer("is_unique", { mode: "boolean" }).notNull().default(false),
   createdAt: text("created_at").notNull(),
 }, (t) => [index("extension_indexes_owner_idx").on(t.extensionKey, t.collection)]);
+
+// What the store owner decided for each extension built into the store
+// (migration 0096): whether its MCP tools reach AI agents, and the fingerprint
+// of the tool list consented to. Written only by the platform, through
+// cod-shared/extensions/tool-settings.ts.
+export const extensionSettings = sqliteTable("extension_settings", {
+  extensionKey: text("extension_key").primaryKey(),
+  mcpToolsEnabled: integer("mcp_tools_enabled", { mode: "boolean" }).notNull().default(false),
+  mcpToolsConsent: text("mcp_tools_consent"),
+  changedBy: text("changed_by").notNull(),
+  changedAt: text("changed_at").notNull(),
+});

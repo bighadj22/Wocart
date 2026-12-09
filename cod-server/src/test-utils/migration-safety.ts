@@ -253,7 +253,9 @@ export async function fillEveryTable(db: D1Database): Promise<Array<{ table: str
     let choice = new Map(names.map((name) => [name, 0]));
     let broken = await failing(choice);
     for (let round = 0; broken.length > 0 && round < 100; round++) {
-      const involved = names.filter((name) => broken.some((i) => new RegExp(`\\b${name}\\b`).test(checks[i]!)));
+      const mentions = (name: string, i: number) => new RegExp(`\\b${name}\\b`).test(checks[i]!);
+      const failingColumns = names.filter((name) => broken.some((i) => mentions(name, i)));
+      const involved = names.filter((name) => failingColumns.includes(name) || checks.some((_, i) => mentions(name, i) && failingColumns.some((other) => mentions(other, i))));
       const moves: Array<Map<string, number>> = [];
       for (const a of involved) for (let i = 0; i < options.get(a)!.length; i++) moves.push(new Map(choice).set(a, i));
       for (const a of involved) {
