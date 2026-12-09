@@ -6,7 +6,7 @@
  *   npm run setup           install, create the store, start the API and dashboard, print the sign-in
  *   npm run store:start     start the API and dashboard again (they run in the background)
  *   npm run store:stop      stop them
- *   npm run store:status    are they answering
+ *   npm run store:status    are they answering, and where the store's files are
  *
  * The store's database, photos, keys and dashboard sign-in live outside the
  * checkout, in ~/.wocart/stores/<checkout>-<id>/, readable by the developer
@@ -301,6 +301,7 @@ async function status() {
   }
   console.log(`✔ The API answers at ${data.apiUrl}: ${config.name}, languages ${config.locales.map((locale) => locale.code).join(", ")}.`);
   console.log(`✔ The dashboard answers at ${data.dashboardUrl} (${data.admin.email}).`);
+  console.log(`  The store's files (store.json, extensions.env, api.log, dashboard.log): ${STATE}`);
 }
 
 const command = process.argv[2] ?? "status";
