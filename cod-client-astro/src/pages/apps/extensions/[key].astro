@@ -1,0 +1,19 @@
+---
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { PageSkeleton } from "@/components/layout/PageSkeleton";
+import ExtensionPageApp from "@/features/apps/components/ExtensionPageApp";
+import { EXTENSIONS } from "@/extensions";
+
+export function getStaticPaths() {
+  return EXTENSIONS.map((extension) => ({ params: { key: extension.passport.key } }));
+}
+
+const extensionKey = Astro.params.key as string;
+---
+
+<DashboardLayout>
+  <PageSkeleton gate="required" />
+  <div data-auth-gate="required" hidden>
+    <ExtensionPageApp extensionKey={extensionKey} client:only="react" />
+  </div>
+</DashboardLayout>

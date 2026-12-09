@@ -17,6 +17,10 @@ export interface BuiltInExtension {
   name: string;
   version: string;
   publisher: string;
+  /** The publisher that verified it (installed from npm under that publisher's own scope), or null. */
+  verifiedBy: string | null;
+  /** Its npm package, as the build installed it; null when the build did not record it. */
+  package: { name: string; version: string; source: "registry" | "folder" | "other" } | null;
   platform: string;
   about: Localized;
   permissions: Array<{ permission: string; label: Localized }>;

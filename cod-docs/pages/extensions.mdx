@@ -81,13 +81,19 @@ npx wrangler secret put EXT_ORDER_SYNC__API_TOKEN --env production
 
 ### What the owner sees
 
-**Apps → Built into this store** lists every extension with its version,
-publisher and description, and everything it reaches: the permissions it
-adds, its own collections, the store data it reads and changes, the outside
-hosts it calls, its secrets (set or not, never the value) and the Media
-Library. An extension that can see customers' or members' names, phone
-numbers, addresses or emails is marked. `GET /api/extensions` gives the same
-list.
+**Apps → Extensions** lists every extension with its version, publisher and
+description, and opens a page for each with everything it reaches: the
+permissions it adds, its own collections, the store data it reads and
+changes, the outside hosts it calls, its secrets (set or not, never the
+value), the Media Library and its package. An extension that can see
+customers' or members' names, phone numbers, addresses or emails is marked.
+`GET /api/extensions` gives the same list.
+
+An extension installed from the npm registry under the `@wocart` scope shows
+**Verified by Wocart**: only the Wocart team publishes there, and the store
+reads where each package came from in `extensions/package-lock.json`. A
+passport's `publisher`, or a folder named like a Wocart package, does not
+make an extension verified.
 
 ## Studio, the theme editor
 

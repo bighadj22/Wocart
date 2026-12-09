@@ -45,6 +45,7 @@ vi.mock("@/lib/notify", () => ({ notify: notifications }));
 
 import AppsPageApp from "./AppsPageApp";
 import AppPageApp from "./AppPageApp";
+import ExtensionPageApp from "./ExtensionPageApp";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -62,6 +63,7 @@ const TURNSTILE = { siteKey: "0x4AAA-site", enabled: true, secretKeyMasked: "•
 
 beforeEach(() => {
   window.localStorage.setItem("locale", "en");
+  window.history.pushState({}, "", "/apps");
   server.apps = ALL_APPS.map((app) => ({ ...app }));
   server.turnstile = { ...TURNSTILE };
   server.consumers = [];
@@ -107,6 +109,7 @@ describe("the Apps page", () => {
     expect(cards[1].textContent).toContain("Not set up");
     expect(cards[3].textContent).toContain("Off");
     expect(cards[4].textContent).toContain("WhatsApp button");
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
   });
 
   it("shows only what the server lists for the member", async () => {
@@ -116,15 +119,17 @@ describe("the Apps page", () => {
     expect(Array.from(host.querySelectorAll("h2")).map((h) => h.textContent)).toEqual(["Checkout protection"]);
   });
 
-  it("shows what each extension built into the store reaches: store data, personal data, hosts, secrets, its own data, the whole database", async () => {
+  it("lists each extension built into the store with what deserves a look, and shows on its own page everything it reaches: store data, personal data, hosts, secrets, its own data, the whole database", async () => {
     const words = (en: string) => ({ ar: en, en, fr: en });
-    const base = { version: "1.0.0", publisher: "Acme", platform: ">=10.0.0 <11.0.0", about: words("About"), permissions: [], routes: [], tools: [] };
+    const base = { version: "1.0.0", publisher: "Acme", verifiedBy: null, package: null, platform: ">=10.0.0 <11.0.0", about: words("About"), permissions: [], routes: [], tools: [] };
     const none = { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false, media: null };
     server.extensions = [
       {
         ...base,
         key: "pinger",
         name: "Pinger",
+        publisher: "Wocart",
+        package: { name: "@wocart/pinger", version: "1.0.0", source: "folder" },
         access: {
           scopes: [
             { scope: "orders:update", declared: true, personalData: false },
@@ -146,36 +151,61 @@ describe("the Apps page", () => {
       },
       { ...base, key: "quiet", name: "Quiet", access: none },
       { ...base, key: "pictures", name: "Pictures", access: { ...none, media: { upload: "pictures:upload" } } },
-      { ...base, key: "design", name: "Design", access: { ...none, storeDb: true } },
+      { ...base, key: "design", name: "Design", verifiedBy: "Wocart", package: { name: "@wocart/studio", version: "1.0.0", source: "registry" }, access: { ...none, storeDb: true } },
     ];
+    window.history.pushState({}, "", "/apps?tab=extensions");
     await open(<AppsPageApp />, identity("admin", []));
-    const reach = (key: string) => host.querySelector(`[data-extension-reach="${key}"]`)!;
+    const row = (key: string) => host.querySelector(`[data-extension="${key}"]`)!;
+    expect(button("Extensions4")!.getAttribute("aria-selected")).toBe("true");
+    expect(row("pinger").textContent).toContain("Personal data");
+    expect(row("pinger").textContent).toContain("Secret not set");
+    expect(row("pinger").textContent).not.toContain("Whole database");
+    expect(row("design").textContent).toContain("Whole database");
+    expect(row("quiet").querySelector("[data-signals]")).toBeNull();
+    expect(row("pinger").textContent).not.toContain("api.partner.dz");
+    expect(row("design").querySelector('[data-verified="design"]')!.textContent).toBe("Verified by Wocart");
+    expect(host.querySelectorAll("[data-verified]")).toHaveLength(1);
 
-    const pinger = reach("pinger");
+    const page = async (key: string) => {
+      act(() => root.unmount());
+      root = createRoot(host);
+      await open(<ExtensionPageApp extensionKey={key} />, identity("admin", []));
+      return host.querySelector(`[data-extension-page="${key}"]`)!;
+    };
+
+    const pinger = await page("pinger");
     expect(pinger.querySelector('[data-reach="personal-data"]')!.textContent).toBe("It can see personal data: names, phone numbers, addresses or emails.");
-    const scopes = Array.from(pinger.querySelectorAll("p")).find((title) => title.textContent === "Store data it reads and changes")!.nextElementSibling!;
+    const scopes = pinger.querySelector('[data-row="store-data"] dd span')!;
     expect(Array.from(scopes.children).map((badge) => badge.textContent)).toEqual(["Orders · Update", "Orders · Read (personal data)", "Products · Read"]);
-    expect(pinger.textContent).toContain("api.partner.dz");
-    expect(pinger.querySelector('[data-secret="TOKEN"]')!.textContent).toBe("Partner tokenNot setSet it as EXT_PINGER__TOKEN");
+    expect(pinger.querySelector('[data-row="hosts"]')!.textContent).toContain("api.partner.dz");
+    expect(pinger.querySelector('[data-secret="TOKEN"]')!.textContent).toBe("Partner tokenSet it as EXT_PINGER__TOKENNot set");
     expect(pinger.querySelector('[data-secret="REGION"]')!.textContent).toBe("RegionSet");
-    expect(pinger.textContent).toContain("Its own data");
-    expect(pinger.textContent).toContain("pings");
+    expect(pinger.querySelector('[data-row="storage"]')!.textContent).toBe("Its own datapings");
     expect(pinger.querySelector('[data-reach="store-db"]')).toBeNull();
     expect(pinger.querySelector('[data-reach="media"]')!.textContent).toBe("It sees the store's images and uploads new ones.");
-    expect(reach("quiet").querySelector('[data-reach="media"]')).toBeNull();
-    expect(pinger.querySelector("details")!.textContent).toContain("GET /api/ext/pinger · pinger:view");
-    expect(pinger.querySelector("details")!.textContent).toContain("pinger_send · pinger:view");
-    expect(pinger.textContent).not.toContain("It reaches nothing beyond its own data.");
+    expect(pinger.querySelector('[data-row="routes"]')!.textContent).toContain("GET /api/ext/pinger · pinger:view");
+    expect(pinger.querySelector('[data-row="tools"]')!.textContent).toContain("pinger_send · pinger:view");
+    expect(pinger.querySelector('[data-reach="own-only"]')).toBeNull();
+    expect(pinger.querySelector('[data-row="package"]')!.textContent).toBe("Package@wocart/pingerFrom a local folder");
+    expect(host.querySelector("[data-verified]")).toBeNull();
 
-    expect(reach("pictures").textContent).not.toContain("It reaches nothing beyond its own data.");
+    expect((await page("pictures")).querySelector('[data-reach="own-only"]')).toBeNull();
 
-    const quiet = reach("quiet");
-    expect(quiet.textContent).toBe("It reaches nothing beyond its own data.");
+    const quiet = await page("quiet");
+    expect(quiet.querySelector("[data-extension-reach]")!.textContent).toBe("It reaches nothing beyond its own data.");
+    expect(quiet.querySelector('[data-reach="media"]')).toBeNull();
+    expect(quiet.querySelector("[data-secret]")).toBeNull();
+    expect(quiet.querySelector('[data-row="package"]')).toBeNull();
 
-    const design = reach("design");
+    const design = await page("design");
     expect(design.querySelector('[data-reach="store-db"]')!.textContent).toBe("The whole store databaseIt can read and change everything in the store. Only extensions Wocart trusts are given this.");
     expect(design.querySelector('[data-reach="personal-data"]')).toBeNull();
-    expect(design.textContent).not.toContain("It reaches nothing beyond its own data.");
+    expect(design.querySelector('[data-reach="own-only"]')).toBeNull();
+    expect(host.querySelector('[data-verified="design"]')!.textContent).toBe("Verified by Wocart");
+    expect(design.querySelector('[data-row="package"]')!.textContent).toBe("Package@wocart/studioFrom npm");
+
+    await page("gone");
+    expect(text()).toContain("This extension is not built into this store.");
   });
 
   it("stays shut, asking nothing of the server, for a member who may see no App", async () => {
