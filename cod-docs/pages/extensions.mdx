@@ -60,8 +60,18 @@ Then deploy the API server, then the dashboard, as
 A secret an extension declares is read from `EXT_<KEY>__<NAME>`: the key in
 capitals with its hyphens as underscores, two underscores, then the name. The
 secret `API_TOKEN` of the extension `order-sync` is
-`EXT_ORDER_SYNC__API_TOKEN`. Set it in `cod-server/.dev.vars` locally, and on
-the API server's Worker for the live store:
+`EXT_ORDER_SYNC__API_TOKEN`. Locally, set it where your API server reads it:
+
+- **A store made by `npm run setup`:** in `extensions.env`, in the store's
+  folder that setup prints (`~/.wocart/stores/<checkout>-<id>/`), then
+  `npm run store:stop && npm run store:start`. That store does not read
+  `cod-server/.dev.vars`.
+- **`cod-server` run by hand** (`npm run dev` in `cod-server`): in
+  `cod-server/.dev.vars`.
+
+`npm run extensions -- check` looks where your store reads, and names each
+secret that is not set there. For the live store, set it on the API server's
+Worker:
 
 ```bash
 npx wrangler secret put EXT_ORDER_SYNC__API_TOKEN --env production
@@ -71,13 +81,19 @@ npx wrangler secret put EXT_ORDER_SYNC__API_TOKEN --env production
 
 ### What the owner sees
 
-**Apps → Built into this store** lists every extension with its version,
-publisher and description, and everything it reaches: the permissions it
-adds, its own collections, the store data it reads and changes, the outside
-hosts it calls, its secrets (set or not, never the value) and the Media
-Library. An extension that can see customers' or members' names, phone
-numbers, addresses or emails is marked. `GET /api/extensions` gives the same
-list.
+**Apps → Extensions** lists every extension with its version, publisher and
+description, and opens a page for each with everything it reaches: the
+permissions it adds, its own collections, the store data it reads and
+changes, the outside hosts it calls, its secrets (set or not, never the
+value), the Media Library and its package. An extension that can see
+customers' or members' names, phone numbers, addresses or emails is marked.
+`GET /api/extensions` gives the same list.
+
+An extension installed from the npm registry under the `@wocart` scope shows
+**Verified by Wocart**: only the Wocart team publishes there, and the store
+reads where each package came from in `extensions/package-lock.json`. A
+passport's `publisher`, or a folder named like a Wocart package, does not
+make an extension verified.
 
 ## Studio, the theme editor
 
@@ -122,13 +138,23 @@ Storefront domain** (for a local store, `localhost:4322`).
 
 ## Write an extension
 
+Start one next to your Wocart project:
+
+```bash
+npm create wocart-extension@latest my-extension
+```
+
+It writes a whole extension that the store accepts as it is (team notes:
+its own data, three routes, a dashboard page and two permissions), with its
+tests and an agent skill, `wocart-extension`, that knows this contract.
+
 ```text
 my-extension/
   package.json        exports ./server and ./dashboard
   src/passport.ts     defineExtension
   src/server.ts       defineServerExtension: routes
   src/dashboard.ts    defineDashboardExtension: pages and links
-  src/Screen.tsx      a page's React screen
+  src/NotesScreen.tsx a page's React screen
 ```
 
 `package.json` depends on `@wocart/extension`. React, React DOM and
@@ -328,12 +354,27 @@ imports no `node:` module; a page descriptor may, since it runs in Node.
 
 `checkPassport`, `checkRoutes` (from `@wocart/extension`) and
 `checkDashboard` (from `@wocart/extension/dashboard`) give every refusal that
-holds on any platform, in an extension's own tests. Then add it to a local
-store, its own dependencies installed (`npm install` in its folder), and run
-it:
+holds on any platform, in an extension's own tests: `npm run check` in an
+extension made by `npm create wocart-extension` runs them with its types and
+its own tests.
+
+Then build it into your local store. In your Wocart project, its own
+dependencies installed (`npm install` in its folder):
 
 ```bash
 npm run extensions -- add ../my-extension
-cd cod-server && npm run dev
-cd cod-client-astro && npm run dev
+npm run store:stop && npm run store:start
 ```
+
+The path is the extension's folder, from where you run the command. The
+store installs it as a link to that folder, so:
+
+- A change to a route's code or a screen shows once saved: the API reloads,
+  and the dashboard updates the page.
+- A change to the passport, a page or a link needs
+  `npm run store:stop && npm run store:start`, after
+  `npm run extensions -- check`.
+
+To call a route from a terminal, send the store's admin API key as
+`X-API-Key` to `/api/ext/<key>/…` on the local API. Setup keeps the key in
+`store.json` in the store's folder.

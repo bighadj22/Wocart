@@ -31,6 +31,7 @@ const TOKEN = "tok_live_5c4b3a2918";
 vi.mock("#extensions", async () => {
   const { z } = await import("zod");
   return {
+    packages: [],
     default: [
       {
         passport,

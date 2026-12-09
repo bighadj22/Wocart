@@ -3,13 +3,19 @@
  * empty list in the open source (`./none.ts`); a build adds its own with the
  * bundler's alias, e.g. Wrangler's `alias = { "#extensions" = "./my-extensions.ts" }`.
  */
-import installed from "#extensions";
+import installed, * as list from "#extensions";
+import type { ExtensionPackage } from "../../../cod-shared/extensions/verified";
 import { assertServerExtensions, permissionCatalog, type ServerExtension } from "./slots";
 import { extensionToolTables } from "./tools";
 
 assertServerExtensions(installed);
 
 export const EXTENSIONS: readonly ServerExtension[] = installed;
+
+const packages: readonly ExtensionPackage[] = (list as { packages?: readonly ExtensionPackage[] }).packages ?? [];
+
+/** Each extension's package, by key, as the build installed it; empty for a list written before packages were recorded. */
+export const EXTENSION_PACKAGES: ReadonlyMap<string, ExtensionPackage> = new Map(packages.length === EXTENSIONS.length ? EXTENSIONS.map((extension, index) => [extension.passport.key, packages[index]!]) : []);
 
 /** The extensions' share of each table the MCP server reads by tool name. */
 export const EXTENSION_TOOLS = extensionToolTables(EXTENSIONS);

@@ -13,7 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
@@ -28,7 +28,8 @@ const builds = !process.argv.includes("--no-builds");
 const FOLDER = join(temp, "extensions");
 const CONFIG = join(temp, "wrangler.toml");
 const DEV_VARS = join(temp, ".dev.vars");
-const env = { ...process.env, WOCART_EXTENSIONS_DIR: FOLDER, WOCART_SERVER_CONFIG: CONFIG, WOCART_DEV_VARS: DEV_VARS };
+const LOCAL_SECRETS = join(temp, "local-store", "extensions.env");
+const env = { ...process.env, WOCART_EXTENSIONS_DIR: FOLDER, WOCART_SERVER_CONFIG: CONFIG, WOCART_DEV_VARS: DEV_VARS, WOCART_LOCAL_SECRETS: LOCAL_SECRETS };
 
 const step = (name) => console.log(`\n▸ ${name}`);
 const run = (command, args, options = {}) => execFileSync(command, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", ...options });
@@ -122,10 +123,51 @@ try {
   if (!read(CONFIG).endsWith('\n[alias]\n"#extensions" = "./extensions/server.ts"\n')) fail(`the alias was not added:\n${read(CONFIG).slice(-200)}`);
   if (existsSync(join(FOLDER, ".check"))) fail("the check left its bundle behind");
 
+  step("the server's list records where each package was installed from, and only the registry's own record counts as npm");
+  const lockFile = join(FOLDER, "package-lock.json");
+  const lockText = read(lockFile);
+  const recorded = () => /^export const packages = (\[.*\]);$/m.exec(read(join(FOLDER, "server.ts")) ?? "")?.[1];
+  const sourceAfter = (entry, label) => {
+    const lock = JSON.parse(lockText);
+    lock.packages["node_modules/wocart-extension-notes"] = entry(lock.packages["node_modules/wocart-extension-notes"]);
+    writeFileSync(lockFile, JSON.stringify(lock, null, 2));
+    expectOk(cli("check"), `check with ${label}`);
+    const list = JSON.parse(recorded() ?? "null");
+    if (list?.length !== 1 || list[0].name !== "wocart-extension-notes" || list[0].version !== notesPacked.version) fail(`the list does not record notes (${label}):\n${read(join(FOLDER, "server.ts"))}`);
+    return list[0].source;
+  };
+  if (JSON.stringify(JSON.parse(recorded() ?? "null")) !== JSON.stringify([{ name: "wocart-extension-notes", version: notesPacked.version, source: "other" }])) fail(`a tarball is not recorded as another source:\n${read(join(FOLDER, "server.ts"))}`);
+  const npmUrl = (name) => `https://registry.npmjs.org/${name}/-/${name}-${notesPacked.version}.tgz`;
+  const sources = {
+    registry: sourceAfter((entry) => ({ ...entry, resolved: npmUrl("wocart-extension-notes") }), "the registry"),
+    otherName: sourceAfter((entry) => ({ ...entry, resolved: npmUrl("wocart-extension-notes-twin") }), "another package's registry file"),
+    noChecksum: sourceAfter(({ integrity: _, ...entry }) => ({ ...entry, resolved: npmUrl("wocart-extension-notes") }), "a registry file without its checksum"),
+    otherRegistry: sourceAfter((entry) => ({ ...entry, resolved: `https://registry.example.com/wocart-extension-notes/-/wocart-extension-notes-${notesPacked.version}.tgz` }), "another registry"),
+    folder: sourceAfter(() => ({ resolved: "../notes", link: true }), "a folder"),
+  };
+  const expected = { registry: "registry", otherName: "other", noChecksum: "other", otherRegistry: "other", folder: "folder" };
+  if (JSON.stringify(sources) !== JSON.stringify(expected)) fail(`sources recorded: ${JSON.stringify(sources)}`);
+  writeFileSync(lockFile, lockText);
+  expectOk(cli("check"), "check with the lockfile restored");
+  console.log("  npm registry with its checksum, a folder, anything else: each recorded as such");
+
   step("add notes again: nothing changes");
   const before = state();
   if (!expectOk(cli("add", notesTarball), "add notes again").includes("was already installed")) fail("a second add did not say notes was already installed");
   expectUnchanged(before, "a second add");
+
+  step("add notes by a path relative to where the command runs: nothing changes");
+  const caller = join(temp, "caller");
+  mkdirSync(caller);
+  const relativeAdd = (() => {
+    try {
+      return { ok: true, out: run("node", [CLI, "add", relative(caller, notesTarball)], { cwd: caller, env: { ...env, INIT_CWD: caller } }) };
+    } catch (error) {
+      return { ok: false, out: `${error.stdout ?? ""}${error.stderr ?? ""}` };
+    }
+  })();
+  if (!expectOk(relativeAdd, "add by a relative path").includes("was already installed")) fail("a relative path did not name the installed notes");
+  expectUnchanged(before, "an add by a relative path");
 
   step("list and check");
   if (!expectOk(cli("list"), "list").includes("wocart-extension-notes 0.1.0")) fail("list does not name notes");
@@ -260,6 +302,16 @@ try {
   if (!read(join(FOLDER, "server.ts")).includes('import extension0 from "pinger/server";\nimport extension1 from "wocart-extension-notes/server";') || read(join(FOLDER, "dashboard.ts")).includes("pinger")) fail("pinger is not on the server's list alone");
   console.log("  note: EXT_PINGER__API_KEY is not set; EXT_PINGER__REGION is, and no value is printed");
 
+  step("with a local store from npm run setup, its extensions.env is where secrets are read, not .dev.vars");
+  mkdirSync(dirname(LOCAL_SECRETS));
+  writeFileSync(join(dirname(LOCAL_SECRETS), "store.json"), "{}\n");
+  const onlyDevVars = expectOk(cli("check"), "check with a local store and the secrets in .dev.vars only");
+  if (!onlyDevVars.includes("pinger: not set in") || !onlyDevVars.includes("extensions.env, which npm run store:start reads") || !onlyDevVars.includes("EXT_PINGER__REGION")) fail(`a secret only in .dev.vars was not reported unset for the local store:\n${onlyDevVars}`);
+  writeFileSync(LOCAL_SECRETS, "EXT_PINGER__API_KEY=proof-local-value-not-printed\nEXT_PINGER__REGION=proof-local-value-not-printed\n");
+  const localSet = expectOk(cli("check"), "check with the local store's secrets");
+  if (localSet.includes("pinger: not set") || localSet.includes("proof-local-value-not-printed")) fail(`a secret in the local store's extensions.env was reported unset or printed:\n${localSet}`);
+  rmSync(dirname(LOCAL_SECRETS), { recursive: true });
+
   step("check refuses a server config that points #extensions elsewhere, and add refuses to touch it");
   const good = read(CONFIG);
   writeFileSync(CONFIG, good.replace('"#extensions" = "./extensions/server.ts"', '"#extensions" = "./somewhere-else.ts"'));
@@ -284,7 +336,7 @@ try {
   if (read(join(FOLDER, "server.ts")).includes("notes") || read(join(FOLDER, "dashboard.ts")).includes("notes")) fail("notes is still on a list");
   expectRefused(cli("remove", "notes"), "removing notes twice", 'no installed extension is "notes"');
   expectOk(cli("remove", "pinger"), "remove pinger by package name");
-  if (read(join(FOLDER, "server.ts")) !== "// Written by npm run extensions; edit the list with add and remove.\n\nexport default [];\n") fail(`the server list is not empty:\n${read(join(FOLDER, "server.ts"))}`);
+  if (read(join(FOLDER, "server.ts")) !== "// Written by npm run extensions; edit the list with add and remove.\n\nexport default [];\n\nexport const packages = [];\n") fail(`the server list is not empty:\n${read(join(FOLDER, "server.ts"))}`);
   if (!expectOk(cli("check"), "check with an empty folder").includes("The store accepts its extensions.")) fail("an empty folder is not accepted");
 
   step("defaults adds what a new store starts with, once: a default the owner removes stays removed");

@@ -103,6 +103,8 @@ describe("the Apps page", () => {
     name: "Sales reports",
     version: "1.2.0",
     publisher: "A store's own developer",
+    verifiedBy: null,
+    package: null,
     platform: ">=10.0.0 <11.0.0",
     about: words("Reports on sales"),
     permissions: [{ permission: "sales-reports:view", label: words("See the reports") }],
@@ -110,38 +112,61 @@ describe("the Apps page", () => {
     routes: [],
     tools: [],
   };
-  const section = () => host.querySelector('section[aria-labelledby="apps-built-in"]');
+  const tab = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((node) => node.textContent?.startsWith(label));
+  const row = () => host.querySelector('[data-extension="sales-reports"]');
 
-  it("lists what is built into the store: name, version, publisher, what it does and the permissions it adds", async () => {
+  it("keeps Apps first, and lists what is built into the store in its own tab: name, version, publisher and what it does, each opening its page", async () => {
     apps.listBuiltInExtensions.mockResolvedValue([extension]);
     const { default: AppsPageApp } = await import("@/features/apps/components/AppsPageApp");
     await render(<AppsPageApp />, member("admin", []), "/apps");
-    expect(section()?.querySelector("h2")?.textContent).toBe("Built into this store");
-    const item = section()?.querySelector('[data-extension="sales-reports"]');
-    expect(item?.textContent).toContain("Sales reports");
-    expect(item?.textContent).toContain("Version 1.2.0, by A store's own developer");
-    expect([...item!.querySelectorAll("span")].map((node) => node.textContent)).toEqual(expect.arrayContaining(["Reports on sales", "See the reports"]));
-    expect(item?.textContent).not.toMatch(/\((ar|fr)\)/);
+    expect(tab("Apps")?.getAttribute("aria-selected")).toBe("true");
+    expect(row()).toBeNull();
+    await act(async () => tab("Extensions")!.click());
+    expect(window.location.search).toBe("?tab=extensions");
+    expect(tab("Extensions")?.textContent).toBe("Extensions1");
+    expect(row()?.textContent).toContain("Sales reports");
+    expect(row()?.textContent).toContain("Version 1.2.0, by A store's own developer");
+    expect(row()?.textContent).toContain("Reports on sales");
+    expect(row()?.textContent).not.toMatch(/\((ar|fr)\)/);
+    expect(row()?.querySelector("a")?.getAttribute("href")).toBe("/apps/extensions/sales-reports");
+    await act(async () => tab("Apps")!.click());
+    expect(window.location.search).toBe("");
   });
 
-  it("shows no such section when nothing is built in", async () => {
+  it("shows no tabs when nothing is built in, even when asked for that tab", async () => {
     apps.listBuiltInExtensions.mockResolvedValue([]);
     const { default: AppsPageApp } = await import("@/features/apps/components/AppsPageApp");
-    await render(<AppsPageApp />, member("admin", []), "/apps");
+    await render(<AppsPageApp />, member("admin", []), "/apps?tab=extensions");
     expect(apps.listBuiltInExtensions).toHaveBeenCalled();
-    expect(section()).toBeNull();
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
+    expect(row()).toBeNull();
   });
 
   it("says so when the list cannot be read, and reads it again on retry", async () => {
     apps.listBuiltInExtensions.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([extension]);
     const { default: AppsPageApp } = await import("@/features/apps/components/AppsPageApp");
-    await render(<AppsPageApp />, member("admin", []), "/apps");
+    await render(<AppsPageApp />, member("admin", []), "/apps?tab=extensions");
     const alert = [...host.querySelectorAll('[role="alert"]')].find((node) => node.textContent?.includes("What is built into this store could not be loaded."));
     expect(alert).toBeDefined();
     await act(async () => (alert!.querySelector("button") as HTMLButtonElement).click());
     await act(async () => {
       await Promise.resolve();
     });
-    expect(section()).not.toBeNull();
+    expect(row()).not.toBeNull();
+  });
+
+  it("gives each extension a page: the permissions it adds, and a way into its own pages for a member who may open them", async () => {
+    apps.listBuiltInExtensions.mockResolvedValue([extension]);
+    const { default: ExtensionPageApp } = await import("@/features/apps/components/ExtensionPageApp");
+    await render(<ExtensionPageApp extensionKey="sales-reports" />, member("staff", ["sales-reports:view", "turnstile:read"]), "/apps/extensions/sales-reports");
+    expect(host.querySelector("h1")?.textContent).toContain("Sales reports");
+    expect(host.querySelector('[data-permission="sales-reports:view"]')?.textContent).toBe("See the reportssales-reports:view");
+    expect(host.querySelector('a[href="/ext/sales-reports"]')?.textContent).toBe("Open Reports");
+    expect(host.querySelector('a[href="/apps?tab=extensions"]')).not.toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    await render(<ExtensionPageApp extensionKey="sales-reports" />, member("staff", ["turnstile:read"]), "/apps/extensions/sales-reports");
+    expect(host.querySelector("h1")?.textContent).toContain("Sales reports");
+    expect(host.querySelector('a[href="/ext/sales-reports"]')).toBeNull();
   });
 });

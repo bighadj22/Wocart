@@ -1,0 +1,285 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
+import { DashboardPage } from "@/components/layout/page";
+import { Alert, Badge, Card, LinkButton, PageHeader } from "@/components/ui";
+import { useLocale, useT } from "@/i18n/react";
+import { listBuiltInExtensions } from "@/features/apps/api";
+import { mayReadAnApp, storeDataLabel } from "@/features/apps/model";
+import { dashboardExtension, ExtensionTile, VerifiedBadge } from "@/features/apps/components/ExtensionMarks";
+import type { BuiltInExtension } from "@/features/apps/types";
+
+const BACK = "/apps?tab=extensions";
+
+const INSTALLED_FROM = { registry: "built_in.installed_npm", folder: "built_in.installed_folder", other: "built_in.installed_elsewhere" } as const;
+
+function Row({ label, children, data }: { label: string; children: ReactNode; data?: string }) {
+  return (
+    <div className="grid gap-1 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4" data-row={data}>
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-sm text-foreground">{children}</dd>
+    </div>
+  );
+}
+
+function Code({ children }: { children: ReactNode }) {
+  return (
+    <code dir="ltr" className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+      {children}
+    </code>
+  );
+}
+
+/** Everything an extension reaches beyond its own code, as its passport declares it and the store enforces it. */
+function Reach({ extension }: { extension: BuiltInExtension }) {
+  const t = useT("apps");
+  const team = useT("team");
+  const { access } = extension;
+  const reachesOutside = access.scopes.length > 0 || access.hosts.length > 0 || access.secrets.length > 0 || access.storeDb || access.media !== null;
+  return (
+    <Card title={t("built_in.reach_title")} subtitle={t("built_in.reach_note")} flush>
+      <dl className="divide-y divide-border border-t border-border" data-extension-reach={extension.key}>
+        {access.scopes.length > 0 && (
+          <Row label={t("built_in.store_data")} data="store-data">
+            <span className="flex flex-wrap gap-1.5">
+              {access.scopes.map(({ scope, personalData }) => (
+                <Badge key={scope} tone={personalData ? "warning" : "neutral"}>
+                  {storeDataLabel(scope, team, t)}
+                  {personalData && <span className="sr-only"> ({t("built_in.personal_data")})</span>}
+                </Badge>
+              ))}
+            </span>
+          </Row>
+        )}
+        {access.hosts.length > 0 && (
+          <Row label={t("built_in.hosts")} data="hosts">
+            <span className="flex flex-wrap gap-1.5">
+              {access.hosts.map((host) => (
+                <Code key={host}>{host}</Code>
+              ))}
+            </span>
+          </Row>
+        )}
+        {access.media && (
+          <Row label={t("built_in.media")} data="media">
+            <span data-reach="media">{t("built_in.media_note")}</span>
+          </Row>
+        )}
+        {access.storage.length > 0 && (
+          <Row label={t("built_in.storage")} data="storage">
+            <span className="flex flex-wrap gap-1.5">
+              {access.storage.map(({ collection }) => (
+                <Code key={collection}>{collection}</Code>
+              ))}
+            </span>
+          </Row>
+        )}
+        {!reachesOutside && (
+          <div className="px-4 py-3 text-sm text-muted-foreground" data-reach="own-only">
+            {t("built_in.own_only")}
+          </div>
+        )}
+      </dl>
+    </Card>
+  );
+}
+
+function Secrets({ extension }: { extension: BuiltInExtension }) {
+  const t = useT("apps");
+  const locale = useLocale();
+  if (extension.access.secrets.length === 0) return null;
+  return (
+    <Card title={t("built_in.secrets")} subtitle={t("built_in.secrets_note")} flush>
+      <ul className="divide-y divide-border border-t border-border">
+        {extension.access.secrets.map((secret) => (
+          <li key={secret.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3" data-secret={secret.name}>
+            <span className="min-w-0">
+              <span className="block text-sm text-foreground">{secret.label[locale]}</span>
+              {!secret.set && (
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  {t("built_in.secret_where")} <Code>{secret.binding}</Code>
+                </span>
+              )}
+            </span>
+            <Badge tone={secret.set ? "success" : "warning"} dot>
+              {secret.set ? t("built_in.secret_set") : t("built_in.secret_missing")}
+            </Badge>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function Technical({ extension }: { extension: BuiltInExtension }) {
+  const t = useT("apps");
+  const { routes, tools } = extension;
+  return (
+    <Card title={t("built_in.details")} subtitle={t("built_in.details_note")} flush>
+      <dl className="divide-y divide-border border-t border-border" data-technical={extension.key}>
+        <Row label={t("built_in.key")}>
+          <Code>{extension.key}</Code>
+        </Row>
+        {extension.package && (
+          <Row label={t("built_in.package")} data="package">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Code>{extension.package.name}</Code>
+              <span className="text-xs text-muted-foreground">{t(INSTALLED_FROM[extension.package.source])}</span>
+            </span>
+          </Row>
+        )}
+        <Row label={t("built_in.platform")}>
+          <Code>{extension.platform}</Code>
+        </Row>
+        {routes.length > 0 && (
+          <Row label={t("built_in.routes")} data="routes">
+            <ul dir="ltr" className="space-y-1 font-mono text-xs">
+              {routes.map((route) => (
+                <li key={`${route.method} ${route.path}`} className="[overflow-wrap:anywhere]">
+                  <span className="font-semibold">{route.method}</span> {route.path} <span className="text-muted-foreground">· {route.permission}</span>
+                </li>
+              ))}
+            </ul>
+          </Row>
+        )}
+        {tools.length > 0 && (
+          <Row label={t("built_in.tools")} data="tools">
+            <ul dir="ltr" className="space-y-1 font-mono text-xs">
+              {tools.map((tool) => (
+                <li key={tool.name} className="[overflow-wrap:anywhere]">
+                  {tool.name} <span className="text-muted-foreground">· {tool.requires.join(", ")}</span>
+                </li>
+              ))}
+            </ul>
+          </Row>
+        )}
+      </dl>
+    </Card>
+  );
+}
+
+function ExtensionPage({ extensionKey }: { extensionKey: string }) {
+  const t = useT("apps");
+  const auth = useT("auth");
+  const common = useT("common");
+  const locale = useLocale();
+  const identity = useIdentity();
+  const allowed = mayReadAnApp((scope) => canScope(identity, scope));
+  const [extension, setExtension] = useState<BuiltInExtension | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+
+  async function load() {
+    setFailed(false);
+    try {
+      setExtension((await listBuiltInExtensions()).find((item) => item.key === extensionKey) ?? null);
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  useEffect(() => {
+    if (allowed) void load();
+  }, [allowed, extensionKey]);
+
+  if (!allowed) return <Alert tone="critical">{auth("no_access")}</Alert>;
+  if (failed)
+    return (
+      <Alert role="alert" tone="critical">
+        <div className="flex-1">
+          <p className="font-semibold">{t("built_in.load_error")}</p>
+          <button type="button" onClick={() => void load()} className="mt-3 text-xs font-semibold underline underline-offset-4">
+            {common("retry")}
+          </button>
+        </div>
+      </Alert>
+    );
+  if (extension === undefined)
+    return (
+      <div role="status" aria-busy="true" className="space-y-4">
+        <div className="h-14 shimmer rounded-xl" />
+        <div className="h-40 shimmer rounded-xl" />
+      </div>
+    );
+  if (extension === null)
+    return (
+      <>
+        <PageHeader backHref={BACK} backLabel={t("page.back")} title={t("built_in.not_found")} />
+        <Alert tone="info">{t("built_in.not_found_note")}</Alert>
+      </>
+    );
+
+  const links = (dashboardExtension(extension.key)?.links ?? []).filter((link) => canScope(identity, link.permission));
+
+  return (
+    <>
+      <PageHeader
+        backHref={BACK}
+        backLabel={t("page.back")}
+        media={<ExtensionTile extensionKey={extension.key} size="large" />}
+        title={extension.name}
+        badges={
+          <>
+            <VerifiedBadge extension={extension} />
+            <Badge tone="neutral">{t("built_in.version_badge", { version: extension.version })}</Badge>
+          </>
+        }
+        subtitle={
+          <>
+            {extension.about[locale]}
+            <span className="mt-1 block text-xs">{t("built_in.publisher", { publisher: extension.publisher })}</span>
+          </>
+        }
+        actions={
+          links.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {links.map((link, index) => (
+                <LinkButton key={link.href} href={link.href} variant={index === 0 ? "primary" : "secondary"}>
+                  {t("built_in.open", { page: link.label[locale] })}
+                </LinkButton>
+              ))}
+            </div>
+          )
+        }
+      />
+      <div className="space-y-4" data-extension-page={extension.key}>
+        {extension.access.storeDb && (
+          <Alert tone="critical">
+            <span data-reach="store-db">
+              <span className="block font-semibold">{t("built_in.store_db")}</span>
+              <span className="block">{t("built_in.store_db_note")}</span>
+            </span>
+          </Alert>
+        )}
+        {extension.access.personalData && (
+          <Alert tone="warning">
+            <span data-reach="personal-data">{t("built_in.personal_data_note")}</span>
+          </Alert>
+        )}
+        {extension.permissions.length > 0 && (
+          <Card title={t("built_in.permissions")} subtitle={t("built_in.permissions_note")} flush>
+            <ul className="divide-y divide-border border-t border-border">
+              {extension.permissions.map(({ permission, label }) => (
+                <li key={permission} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3" data-permission={permission}>
+                  <span className="text-sm text-foreground">{label[locale]}</span>
+                  <Code>{permission}</Code>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+        <Reach extension={extension} />
+        <Secrets extension={extension} />
+        <Technical extension={extension} />
+      </div>
+    </>
+  );
+}
+
+export default function ExtensionPageApp({ extensionKey }: { extensionKey: string }) {
+  return (
+    <RequireAuth>
+      <DashboardPage narrow>
+        <ExtensionPage extensionKey={extensionKey} />
+      </DashboardPage>
+    </RequireAuth>
+  );
+}

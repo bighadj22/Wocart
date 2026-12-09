@@ -20,7 +20,7 @@
  * of React and Lucide the dashboard gives; the secrets each declares (names
  * only, never values); and the build guard on every file it builds from.
  *
- * Folders, for tests: WOCART_EXTENSIONS_DIR, WOCART_SERVER_CONFIG, WOCART_DEV_VARS;
+ * Folders, for tests: WOCART_EXTENSIONS_DIR, WOCART_SERVER_CONFIG, WOCART_DEV_VARS, WOCART_LOCAL_SECRETS;
  * and WOCART_DEFAULT_EXTENSIONS, the defaults as specs (comma-separated).
  */
 import { execFileSync } from "node:child_process";
@@ -29,11 +29,13 @@ import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { guardExtension } from "./extension-guard.mjs";
+import { localSecretsFile } from "./local-store.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FOLDER = resolve(process.env.WOCART_EXTENSIONS_DIR ?? join(REPO, "extensions"));
 const SERVER_CONFIG = resolve(process.env.WOCART_SERVER_CONFIG ?? join(REPO, "cod-server", "wrangler.toml"));
 const DEV_VARS = resolve(process.env.WOCART_DEV_VARS ?? join(REPO, "cod-server", ".dev.vars"));
+const LOCAL_SECRETS = resolve(process.env.WOCART_LOCAL_SECRETS ?? localSecretsFile(REPO));
 const CONTRACT = join(REPO, "wocart-extension", "package.json");
 const SERVER_LIST = join(FOLDER, "server.ts");
 const DASHBOARD_LIST = join(FOLDER, "dashboard.ts");
@@ -93,11 +95,23 @@ function installed() {
     .map((name) => entriesOf(name) ?? { name, notExtension: true });
 }
 
+const REGISTRY = "https://registry.npmjs.org/";
+
+/** Where npm installed a package from, as the folder's lockfile records it: the npm registry (with its checksum), a local folder, or anything else. */
+function sourceOf(name) {
+  const lock = join(FOLDER, "package-lock.json");
+  const entry = existsSync(lock) ? readJson(lock).packages?.[`node_modules/${name}`] : undefined;
+  if (!entry) return "other";
+  if (entry.link) return "folder";
+  return typeof entry.resolved === "string" && entry.resolved.startsWith(`${REGISTRY}${name}/-/`) && typeof entry.integrity === "string" ? "registry" : "other";
+}
+
 function writeLists(extensions) {
   const list = (side) => {
     const own = extensions.filter((extension) => extension[side]);
     const imports = own.map((extension, index) => `import extension${index} from ${JSON.stringify(`${extension.name}/${side}`)};`);
-    return `// Written by npm run extensions; edit the list with add and remove.\n${imports.join("\n")}${imports.length ? "\n" : ""}\nexport default [${own.map((_, index) => `extension${index}`).join(", ")}];\n`;
+    const packages = side === "server" ? `\nexport const packages = [${own.map((extension) => JSON.stringify({ name: extension.name, version: extension.version, source: sourceOf(extension.name) })).join(", ")}];\n` : "";
+    return `// Written by npm run extensions; edit the list with add and remove.\n${imports.join("\n")}${imports.length ? "\n" : ""}\nexport default [${own.map((_, index) => `extension${index}`).join(", ")}];\n${packages}`;
   };
   writeFileSync(SERVER_LIST, list("server"));
   writeFileSync(DASHBOARD_LIST, list("dashboard"));
@@ -213,14 +227,13 @@ export default {
   }
 }
 
-function devVarNames() {
-  if (!existsSync(DEV_VARS)) return new Set();
-  return new Set(
-    readFileSync(DEV_VARS, "utf8")
-      .split(/\r?\n/)
-      .map((line) => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\S/.exec(line)?.[1])
-      .filter(Boolean),
-  );
+/** The names set in a file of `NAME=value` lines; none when it is missing. */
+function namesIn(file) {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, "utf8")
+    .split(/\r?\n/)
+    .map((line) => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\S/.exec(line)?.[1])
+    .filter(Boolean);
 }
 
 function platformFacts() {
@@ -288,10 +301,13 @@ async function check({ quiet = false } = {}) {
     if (extension.dashboard) refusals.push(...(await guardExtension({ entry: extension.dashboard, side: "descriptor" })));
   }
   for (const screen of [...new Set(loaded.screens.map((screen) => screen.component))]) refusals.push(...(await guardExtension({ entry: screen, side: "screen" })));
-  const set = devVarNames();
+  const localStore = existsSync(join(dirname(LOCAL_SECRETS), "store.json"));
+  const secrets = localStore ? LOCAL_SECRETS : DEV_VARS;
+  const set = new Set(namesIn(secrets));
+  const where = localStore ? `${shown(LOCAL_SECRETS)}, which npm run store:start reads` : shown(DEV_VARS);
   for (const extension of loaded.extensions) {
     const missing = extension.secrets.filter((binding) => !set.has(binding));
-    if (missing.length > 0) notes.push(`${extension.key}: not set in ${shown(DEV_VARS)}: ${missing.join(", ")} (for the live store: wrangler secret put <NAME>)`);
+    if (missing.length > 0) notes.push(`${extension.key}: not set in ${where}: ${missing.join(", ")} (for the live store: wrangler secret put <NAME>)`);
   }
   if (!quiet) {
     say(`Platform ${loaded.platform}, contract ${readJson(CONTRACT).version}.`);
@@ -313,8 +329,15 @@ function report({ refusals, notes }) {
   return false;
 }
 
-async function add(spec) {
-  if (!spec) throw new Refused("add needs a package: npm run extensions -- add <package, tarball or folder>");
+/** A folder or tarball named by a relative path, read from where the command was run: npm runs inside extensions/. */
+function fromCaller(spec) {
+  const [, scheme = "", path] = /^(file:)?(.*)$/.exec(spec);
+  return /^\.\.?(?:[\\/]|$)/.test(path) ? `${scheme}${resolve(process.env.INIT_CWD ?? process.cwd(), path)}` : spec;
+}
+
+async function add(given) {
+  if (!given) throw new Refused("add needs a package: npm run extensions -- add <package, tarball or folder>");
+  const spec = fromCaller(given);
   ensureFolder();
   const manifest = join(FOLDER, "package.json");
   const lock = join(FOLDER, "package-lock.json");
@@ -358,9 +381,9 @@ async function add(spec) {
     report(result);
     throw new Refused(added.length > 0 ? `${added.join(", ")} was not added` : "the folder is unchanged");
   }
-  say(added.length > 0 ? `Added ${added.join(", ")}.` : `${spec} was already installed.`);
+  say(added.length > 0 ? `Added ${added.join(", ")}.` : `${given} was already installed.`);
   report(result);
-  say("Build and deploy the store for it to take effect.");
+  say("It takes effect when the store is built again: npm run store:stop && npm run store:start for the local store; build and deploy for the live one.");
 }
 
 async function remove(which) {
@@ -378,7 +401,7 @@ async function remove(which) {
   if (!name) throw new Refused(`no installed extension is "${which}"; installed: ${extensions.map((extension) => extension.name).join(", ") || "none"}`);
   npm(["uninstall", name]);
   writeLists(installed().filter((extension) => !extension.notExtension));
-  say(`Removed ${name}. Its data stays in the store's database until you delete it; build and deploy the store for the removal to take effect.`);
+  say(`Removed ${name}. Its data stays in the store's database until you delete it; it takes effect when the store is built again (npm run store:stop && npm run store:start locally; build and deploy for the live store).`);
 }
 
 async function defaults() {

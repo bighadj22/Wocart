@@ -6,7 +6,7 @@
  *   npm run setup           install, create the store, start the API and dashboard, print the sign-in
  *   npm run store:start     start the API and dashboard again (they run in the background)
  *   npm run store:stop      stop them
- *   npm run store:status    are they answering
+ *   npm run store:status    are they answering, and where the store's files are
  *
  * The store's database, photos, keys and dashboard sign-in live outside the
  * checkout, in ~/.wocart/stores/<checkout>-<id>/, readable by the developer
@@ -18,12 +18,12 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { localStoreDir } from "./local-store.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const STATE = join(homedir(), ".wocart", "stores", `${basename(ROOT).toLowerCase().replace(/[^a-z0-9-]+/g, "-")}-${createHash("sha256").update(ROOT).digest("hex").slice(0, 8)}`);
+const STATE = localStoreDir(ROOT);
 const THEME_STORE = join(ROOT, "cod-server", "scripts", "theme-store.mjs");
 const PROCESSES = {
   api: { command: "start", pid: join(STATE, "api.pid"), log: join(STATE, "api.log"), title: "the API" },
@@ -301,6 +301,7 @@ async function status() {
   }
   console.log(`✔ The API answers at ${data.apiUrl}: ${config.name}, languages ${config.locales.map((locale) => locale.code).join(", ")}.`);
   console.log(`✔ The dashboard answers at ${data.dashboardUrl} (${data.admin.email}).`);
+  console.log(`  The store's files (store.json, extensions.env, api.log, dashboard.log): ${STATE}`);
 }
 
 const command = process.argv[2] ?? "status";

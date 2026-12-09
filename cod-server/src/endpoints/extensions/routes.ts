@@ -1,6 +1,6 @@
 /**
  * What is built into this store (experimental): each extension's name,
- * version, publisher and the permissions it adds, and everything it reaches:
+ * version, publisher, who verified it and the permissions it adds, and everything it reaches:
  * the store data it reads and changes (personal data marked), the outside
  * hosts it calls, its secrets (set or not, never their values), its own data
  * and whether it holds the whole database. Whoever runs the store can always
@@ -11,11 +11,12 @@ import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
-import { EXTENSIONS, type ServerExtension } from "@/extensions";
+import { EXTENSION_PACKAGES, EXTENSIONS, type ServerExtension } from "@/extensions";
 import type { Env } from "@/types/env";
 import { EXTENSION_LANGUAGES, permissionsOf } from "../../../../cod-shared/extensions/passport";
 import { PERSONAL_DATA_SCOPES, grantedScopes, secretBinding } from "../../../../cod-shared/extensions/access";
 import { fieldsOf } from "../../../../cod-shared/extensions/storage-declaration";
+import { verifiedBy, type ExtensionPackage } from "../../../../cod-shared/extensions/verified";
 
 const LocalizedSchema = z.object(Object.fromEntries(EXTENSION_LANGUAGES.map((language) => [language, z.string()])) as Record<(typeof EXTENSION_LANGUAGES)[number], z.ZodString>);
 
@@ -25,6 +26,15 @@ const ExtensionSchema = z
     name: z.string(),
     version: z.string().openapi({ example: "1.2.0" }),
     publisher: z.string(),
+    verifiedBy: z.string().nullable().openapi({ description: "The publisher that verified it: installed from the npm registry under that publisher's own scope. Null for any other extension", example: "Wocart" }),
+    package: z
+      .object({
+        name: z.string().openapi({ example: "@wocart/studio" }),
+        version: z.string().openapi({ example: "0.1.1" }),
+        source: z.enum(["registry", "folder", "other"]).openapi({ description: "Where it was installed from: the npm registry, a local folder, or another source" }),
+      })
+      .nullable()
+      .openapi({ description: "Its npm package, as the build installed it; null when the build did not record it" }),
     platform: z.string().openapi({ description: "The platform versions it works with", example: ">=10.0.0 <11.0.0" }),
     about: LocalizedSchema,
     permissions: z.array(z.object({ permission: z.string().openapi({ example: "sales-reports:view" }), label: LocalizedSchema })),
@@ -75,11 +85,13 @@ function accessOf({ passport }: ServerExtension, env: Env) {
   };
 }
 
-const describe = (extension: ServerExtension, env: Env) => ({
+const describe = (extension: ServerExtension, pkg: ExtensionPackage | null, env: Env) => ({
   key: extension.passport.key,
   name: extension.passport.name,
   version: extension.passport.version,
   publisher: extension.passport.publisher,
+  verifiedBy: verifiedBy(pkg),
+  package: pkg && { name: pkg.name, version: pkg.version, source: pkg.source },
   platform: extension.passport.platform,
   about: extension.passport.about,
   permissions: permissionsOf(extension.passport).map((permission, index) => ({ permission, label: Object.values(extension.passport.permissions)[index]! })),
@@ -95,7 +107,7 @@ const describe = (extension: ServerExtension, env: Env) => ({
   tools: (extension.tools ?? []).map((tool) => ({ name: tool.name, requires: [...tool.requires], risk: tool.risk })),
 });
 
-export function extensionsRouter(extensions: readonly ServerExtension[]): OpenAPIHono<AppContext> {
+export function extensionsRouter(extensions: readonly ServerExtension[], packages: ReadonlyMap<string, ExtensionPackage> = new Map()): OpenAPIHono<AppContext> {
   const listRoute = defineRoute({
     method: "get",
     path: "/",
@@ -103,16 +115,16 @@ export function extensionsRouter(extensions: readonly ServerExtension[]): OpenAP
     tags: ["Extensions"],
     summary: "List what is built into this store",
     description:
-      "Every extension this store was built with: name, version, publisher, the platform versions it works with, the permissions it adds, and what it reaches: the store data it reads and changes (personal data marked), the outside hosts it calls, its secrets (set or not, never their values), its own collections, its routes and AI tools, and whether it holds the whole database. Experimental.",
+      "Every extension this store was built with: name, version, publisher, who verified it and its npm package, the platform versions it works with, the permissions it adds, and what it reaches: the store data it reads and changes (personal data marked), the outside hosts it calls, its secrets (set or not, never their values), its own collections, its routes and AI tools, and whether it holds the whole database. Experimental.",
     operationId: "listExtensions",
     responses: {
       200: { description: "The extensions, in build order", content: { "application/json": { schema: z.object({ success: z.boolean(), data: z.array(ExtensionSchema) }) } } },
     },
-    handler: (c: Context<AppContext>) => c.json({ success: true, data: extensions.map((extension) => describe(extension, c.env)) }, 200),
+    handler: (c: Context<AppContext>) => c.json({ success: true, data: extensions.map((extension) => describe(extension, packages.get(extension.passport.key) ?? null, c.env)) }, 200),
   });
   const router = new OpenAPIHono<AppContext>();
   router.openapi(listRoute.route, listRoute.handler);
   return router;
 }
 
-export default extensionsRouter(EXTENSIONS);
+export default extensionsRouter(EXTENSIONS, EXTENSION_PACKAGES);
