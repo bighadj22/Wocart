@@ -397,6 +397,9 @@ export const ERROR_CODES = {
   // EXTENSIONS
   // ============================================================================
   EXTENSION_FAILED: "EXTENSION_FAILED",
+  EXTENSION_NOT_FOUND: "EXTENSION_NOT_FOUND",
+  /** The extension's MCP tools are not the ones the owner was shown: read them again before turning them on. */
+  EXTENSION_TOOLS_CHANGED: "EXTENSION_TOOLS_CHANGED",
   /** A secret the extension declares is not set on this store. */
   EXTENSION_NOT_CONFIGURED: "EXTENSION_NOT_CONFIGURED",
   EXTENSION_REQUEST_TOO_LARGE: "EXTENSION_REQUEST_TOO_LARGE",

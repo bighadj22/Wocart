@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
-import { Alert, Badge, Card, LinkButton, PageHeader } from "@/components/ui";
+import { Alert, Badge, Card, LinkButton, PageHeader, Switch } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
-import { listBuiltInExtensions } from "@/features/apps/api";
+import { listBuiltInExtensions, switchExtensionTools, toolsChangedMeanwhile } from "@/features/apps/api";
+import { notify } from "@/lib/notify";
 import { mayReadAnApp, storeDataLabel } from "@/features/apps/model";
 import { dashboardExtension, ExtensionTile, VerifiedBadge } from "@/features/apps/components/ExtensionMarks";
-import type { BuiltInExtension } from "@/features/apps/types";
+import type { BuiltInExtension, ExtensionToolsSwitch } from "@/features/apps/types";
 
 const BACK = "/apps?tab=extensions";
 
@@ -110,6 +111,74 @@ function Secrets({ extension }: { extension: BuiltInExtension }) {
   );
 }
 
+const STATE_TONE = { on: "success", off: "neutral", "not-turned-on": "neutral", changed: "warning" } as const;
+const STATE_LABEL = { on: "built_in.agents_state_on", off: "built_in.agents_state_off", "not-turned-on": "built_in.agents_state_not_turned_on", changed: "built_in.agents_state_changed" } as const;
+const RISK = { read: { tone: "neutral", label: "built_in.risk_read" }, write: { tone: "info", label: "built_in.risk_write" }, destructive: { tone: "critical", label: "built_in.risk_destructive" } } as const;
+
+/** Its AI tools, and the admin's switch: agents use them only while it is on, for the tools shown here. */
+function Agents({ extension, isAdmin, onChanged }: { extension: BuiltInExtension; isAdmin: boolean; onChanged: () => Promise<void> }) {
+  const t = useT("apps");
+  const locale = useLocale();
+  const [saving, setSaving] = useState(false);
+  const toolsSwitch = extension.mcp;
+  if (!toolsSwitch || extension.tools.length === 0) return null;
+  const permissionLabel = (permission: string) => extension.permissions.find((entry) => entry.permission === permission)?.label[locale];
+
+  async function change(next: boolean, current: ExtensionToolsSwitch) {
+    setSaving(true);
+    try {
+      await switchExtensionTools(extension.key, next, current.fingerprint);
+      notify.success(t(next ? "built_in.agents_turned_on" : "built_in.agents_turned_off", { name: extension.name }));
+    } catch (error) {
+      notify.error(t(toolsChangedMeanwhile(error) ? "built_in.agents_stale" : "built_in.agents_save_error"));
+    } finally {
+      await onChanged();
+      setSaving(false);
+    }
+  }
+
+  const on = toolsSwitch.state === "on";
+  return (
+    <Card
+      title={t("built_in.agents_title")}
+      subtitle={t("built_in.agents_note")}
+      flush
+      action={
+        <Badge tone={STATE_TONE[toolsSwitch.state]} dot>
+          {t(STATE_LABEL[toolsSwitch.state])}
+        </Badge>
+      }
+    >
+      <div className="border-t border-border" data-agents={extension.key} data-agents-state={toolsSwitch.state}>
+        {toolsSwitch.state === "changed" && (
+          <div className="px-4 pt-3">
+            <Alert tone="warning">{t("built_in.agents_changed_note")}</Alert>
+          </div>
+        )}
+        <ul className="divide-y divide-border">
+          {extension.tools.map((tool) => (
+            <li key={tool.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3" data-tool={tool.name}>
+              <span className="min-w-0">
+                <span className="block text-sm text-foreground">{tool.title}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{permissionLabel(tool.permission) ?? <Code>{tool.permission}</Code>}</span>
+              </span>
+              <Badge tone={RISK[tool.risk].tone}>{t(RISK[tool.risk].label)}</Badge>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center justify-between gap-4 border-t border-border px-4 py-3">
+          <span id={`agents-switch-${extension.key}`} className="text-sm text-foreground">
+            {t("built_in.agents_switch")}
+            {!isAdmin && <span className="mt-0.5 block text-xs text-muted-foreground">{t("built_in.agents_admin_only")}</span>}
+            {isAdmin && !on && toolsSwitch.state !== "changed" && <span className="mt-0.5 block text-xs text-muted-foreground">{t("built_in.agents_off_note")}</span>}
+          </span>
+          <Switch checked={on} disabled={!isAdmin || saving} onChange={(next) => void change(next, toolsSwitch)} aria-labelledby={`agents-switch-${extension.key}`} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 function Technical({ extension }: { extension: BuiltInExtension }) {
   const t = useT("apps");
   const { routes, tools } = extension;
@@ -146,7 +215,7 @@ function Technical({ extension }: { extension: BuiltInExtension }) {
             <ul dir="ltr" className="space-y-1 font-mono text-xs">
               {tools.map((tool) => (
                 <li key={tool.name} className="[overflow-wrap:anywhere]">
-                  {tool.name} <span className="text-muted-foreground">· {tool.requires.join(", ")}</span>
+                  {tool.name} <span className="text-muted-foreground">· {tool.route} · {tool.permission}</span>
                 </li>
               ))}
             </ul>
@@ -268,6 +337,7 @@ function ExtensionPage({ extensionKey }: { extensionKey: string }) {
         )}
         <Reach extension={extension} />
         <Secrets extension={extension} />
+        <Agents extension={extension} isAdmin={identity?.role === "admin"} onChanged={load} />
         <Technical extension={extension} />
       </div>
     </>

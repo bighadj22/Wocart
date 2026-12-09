@@ -1,5 +1,7 @@
 import {
   McpServer,
+  type StandardSchemaWithJSON,
+  type ToolAnnotations,
 } from "@modelcontextprotocol/server";
 import {
   createMcpHandler,
@@ -7,7 +9,7 @@ import {
   type CreateMcpHandlerOptions,
 } from "agents/mcp/server";
 import { z } from "zod";
-import type { Tool } from "ai";
+import { tool as aiTool, type Tool } from "ai";
 import type { Env } from "@/types/env";
 import { actorOf, type McpProps } from "./props";
 import { buildToolsForUser } from "./registry";
@@ -18,6 +20,10 @@ import { checkMcpRateLimit, readClientMeta, type ClientMeta } from "./request-co
 import { executeMcpTool, redactForAudit, type McpActor } from "./execute-tool";
 import { getDb } from "@/db";
 import { ACTIONS, logActivity } from "@/lib/activity";
+import { EXTENSION_AGENT_TOOLS, EXTENSION_PACKAGES } from "@/extensions";
+import { agentToolsFor, type AgentTool, type PreparedExtension } from "@/extensions/tools";
+import type { ExtensionPackage } from "../../../cod-shared/extensions/verified";
+import { readToolSettings } from "../../../cod-shared/extensions/tool-settings";
 import { liveGrant } from "./live-grant";
 
 interface ToolRegistration {
@@ -29,7 +35,25 @@ interface ToolRegistration {
   env: Env;
   /** Rate-limit fallback identity when the client sends no subject hint. */
   fallbackSubject: string;
+  /** How a tool outside the platform's tables is described (an extension's). */
+  descriptor?: {
+    title: string;
+    description: string;
+    annotations: ToolAnnotations;
+    inputSchema: StandardSchemaWithJSON;
+    outputSchema: z.ZodType;
+  };
+  /** More fields for every audit row of this tool. */
+  audit?: Record<string, unknown>;
 }
+
+/** The extensions' tools this server may offer, and where their packages came from. */
+export interface ExtensionTools {
+  readonly prepared: readonly PreparedExtension[];
+  readonly packages: ReadonlyMap<string, ExtensionPackage>;
+}
+
+const BUILT_IN: ExtensionTools = { prepared: EXTENSION_AGENT_TOOLS, packages: EXTENSION_PACKAGES };
 
 /**
  * Build a fresh stateless MCP server for one request, registering exactly the
@@ -44,8 +68,11 @@ interface ToolRegistration {
  * The grant is read against the member as they stand now (`liveGrant`): a
  * member turned off or removed gets zero tools, and a permission taken away
  * leaves the grant, though its token lives on until it expires.
+ *
+ * Extensions' tools join behind the store owner's switch, read once per
+ * request, and only those whose route permission the grant holds.
  */
-export async function createCodMcpServer(env: Env): Promise<McpServer> {
+export async function createCodMcpServer(env: Env, extensions: ExtensionTools = BUILT_IN): Promise<McpServer> {
   const server = new McpServer({ name: "CodFlow CRM", version: "1.0.0" });
 
   const verified = getMcpAuthContext()?.props as McpProps | undefined;
@@ -73,7 +100,43 @@ export async function createCodMcpServer(env: Env): Promise<McpServer> {
     });
   }
 
+  const agentTools =
+    extensions.prepared.length === 0
+      ? []
+      : await agentToolsFor({
+          prepared: extensions.prepared,
+          settings: await readToolSettings(env.DB),
+          packages: extensions.packages,
+          grant: props,
+        });
+  for (const entry of agentTools) {
+    registerTool(server, {
+      db,
+      actor,
+      name: entry.name,
+      tool: extensionTool(entry, env, props),
+      env,
+      fallbackSubject: props.userId,
+      descriptor: {
+        title: entry.title,
+        description: entry.description,
+        annotations: entry.annotations,
+        inputSchema: entry.input as StandardSchemaWithJSON,
+        outputSchema: entry.output,
+      },
+      audit: { extension: entry.extension },
+    });
+  }
+
   return server;
+}
+
+function extensionTool(entry: AgentTool, env: Env, grant: McpProps): Tool {
+  return aiTool({
+    description: entry.description,
+    inputSchema: entry.input,
+    execute: (args: unknown) => entry.call(args, env, grant),
+  }) as Tool;
 }
 
 /** Client hints as audit-row fields — short anonymized ids, correlation only. */
@@ -85,16 +148,16 @@ function clientMetaAuditFields(clientMeta: ClientMeta): Record<string, string> {
 }
 
 function registerTool(server: McpServer, registration: ToolRegistration): void {
-  const { db, actor, name, tool, env, fallbackSubject } = registration;
+  const { db, actor, name, tool, env, fallbackSubject, descriptor, audit } = registration;
   const description =
-    typeof tool.description === "string" ? tool.description : `Tool: ${name}`;
-  const inputSchema = z.object(TOOL_SCHEMAS[name] ?? {});
+    descriptor?.description ?? (typeof tool.description === "string" ? tool.description : `Tool: ${name}`);
+  const inputSchema = descriptor?.inputSchema ?? z.object(TOOL_SCHEMAS[name] ?? {});
   // Client-specific tool-descriptor extensions (e.g. ChatGPT's
   // openai/fileParams) — absent for tools without an entry in TOOL_META.
-  const toolMeta = TOOL_META[name];
+  const toolMeta = descriptor ? undefined : TOOL_META[name];
   // Advertised output contract — structuredContent on every result is
   // validated against this in executeMcpTool.
-  const outputSchema = TOOL_OUTPUT_SCHEMAS[name];
+  const outputSchema = descriptor?.outputSchema ?? TOOL_OUTPUT_SCHEMAS[name];
 
   server.registerTool(
     name,
@@ -102,8 +165,8 @@ function registerTool(server: McpServer, registration: ToolRegistration): void {
       description,
       // Human-readable name shown in client UIs; behavior hints that drive
       // client confirmation/safety framing (derived in ./annotations.ts).
-      title: TOOL_TITLES[name] ?? name,
-      annotations: TOOL_ANNOTATIONS[name],
+      title: descriptor?.title ?? TOOL_TITLES[name] ?? name,
+      annotations: descriptor?.annotations ?? TOOL_ANNOTATIONS[name],
       inputSchema,
       ...(outputSchema ? { outputSchema } : {}),
       ...(toolMeta ? { _meta: toolMeta } : {}),
@@ -120,6 +183,7 @@ function registerTool(server: McpServer, registration: ToolRegistration): void {
           ACTIONS.MCP_TOOL_CALLED,
           { type: "tool", id: name, label: name },
           {
+            ...audit,
             via: "mcp",
             args: redactForAudit(args),
             ok: false,
@@ -155,6 +219,8 @@ function registerTool(server: McpServer, registration: ToolRegistration): void {
         tool,
         args,
         ...(Object.keys(clientMeta).length > 0 ? { clientMeta } : {}),
+        ...(descriptor ? { outputSchema: descriptor.outputSchema } : {}),
+        ...(audit ? { audit } : {}),
       });
     },
   );

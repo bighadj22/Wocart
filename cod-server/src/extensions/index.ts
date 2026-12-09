@@ -6,7 +6,7 @@
 import installed, * as list from "#extensions";
 import type { ExtensionPackage } from "../../../cod-shared/extensions/verified";
 import { assertServerExtensions, permissionCatalog, type ServerExtension } from "./slots";
-import { extensionToolTables } from "./tools";
+import { prepareExtensionTools } from "./tools";
 
 assertServerExtensions(installed);
 
@@ -17,11 +17,11 @@ const packages: readonly ExtensionPackage[] = (list as { packages?: readonly Ext
 /** Each extension's package, by key, as the build installed it; empty for a list written before packages were recorded. */
 export const EXTENSION_PACKAGES: ReadonlyMap<string, ExtensionPackage> = new Map(packages.length === EXTENSIONS.length ? EXTENSIONS.map((extension, index) => [extension.passport.key, packages[index]!]) : []);
 
-/** The extensions' share of each table the MCP server reads by tool name. */
-export const EXTENSION_TOOLS = extensionToolTables(EXTENSIONS);
+/** Each extension's MCP tools, ready to register when the owner's switch lets them through. */
+export const EXTENSION_AGENT_TOOLS = prepareExtensionTools(EXTENSIONS);
 
 /** Every permission a member can be given in this store. */
 export const PERMISSIONS = permissionCatalog(EXTENSIONS);
 
 export { mountExtensionRoutes, type ServerExtension } from "./slots";
-export { defineExtensionTool, type ExtensionTool, type ToolRisk } from "./tools";
+export { defineTool, type ExtensionTool, type ToolRisk } from "./tools";

@@ -18,13 +18,32 @@ const server = vi.hoisted(() => ({
   turnstile: null as null | Record<string, unknown>,
   consumers: [] as unknown[],
   extensions: [] as unknown[],
-  calls: [] as Array<{ method: string; path: string }>,
+  calls: [] as Array<{ method: string; path: string; body?: unknown }>,
+  toolsChanged: false,
 }));
+const ApiError = vi.hoisted(
+  () =>
+    class extends Error {
+      constructor(message: string, public status: number, public code?: string) {
+        super(message);
+      }
+    },
+);
 vi.mock("@/lib/api", () => ({
-  ApiError: class extends Error {},
+  ApiError,
   apiFetch: vi.fn(async (path: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
-    server.calls.push({ method, path });
+    const switched = /^\/api\/extensions\/([^/]+)\/mcp$/.exec(path);
+    server.calls.push({ method, path, ...(switched ? { body: JSON.parse(String(init.body)) } : {}) });
+    if (method === "PUT" && switched) {
+      if (server.toolsChanged) throw new ApiError("changed", 409, "EXTENSION_TOOLS_CHANGED");
+      const { enabled } = JSON.parse(String(init.body)) as { enabled: boolean };
+      server.extensions = server.extensions.map((extension) => {
+        const item = extension as { key: string; mcp: { state: string; fingerprint: string } | null };
+        return item.key === switched[1] ? { ...item, mcp: { ...item.mcp!, state: enabled ? "on" : "off" } } : item;
+      });
+      return { success: true, data: {} };
+    }
     if (method === "GET" && path === "/api/apps") return { success: true, data: server.apps };
     if (method === "GET" && path === "/api/extensions") return { success: true, data: server.extensions };
     if (method === "GET" && path === "/api/apps/turnstile") return { success: true, data: server.turnstile };
@@ -69,7 +88,9 @@ beforeEach(() => {
   server.consumers = [];
   server.extensions = [];
   server.calls = [];
+  server.toolsChanged = false;
   notifications.success.mockClear();
+  notifications.error.mockClear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -121,7 +142,7 @@ describe("the Apps page", () => {
 
   it("lists each extension built into the store with what deserves a look, and shows on its own page everything it reaches: store data, personal data, hosts, secrets, its own data, the whole database", async () => {
     const words = (en: string) => ({ ar: en, en, fr: en });
-    const base = { version: "1.0.0", publisher: "Acme", verifiedBy: null, package: null, platform: ">=10.0.0 <11.0.0", about: words("About"), permissions: [], routes: [], tools: [] };
+    const base = { version: "1.0.0", publisher: "Acme", verifiedBy: null, package: null, platform: ">=10.0.0 <11.0.0", about: words("About"), permissions: [], routes: [], tools: [], mcp: null };
     const none = { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false, media: null };
     server.extensions = [
       {
@@ -147,7 +168,8 @@ describe("the Apps page", () => {
           media: { upload: "pinger:edit" },
         },
         routes: [{ method: "GET", path: "/api/ext/pinger", permission: "pinger:view" }],
-        tools: [{ name: "pinger_send", requires: ["pinger:view"], risk: "low" }],
+        tools: [{ name: "pinger_send", title: "Send a ping", route: "POST /api/ext/pinger/send", permission: "pinger:view", risk: "write" }],
+        mcp: { state: "not-turned-on", fingerprint: `sha256:${"a".repeat(64)}` },
       },
       { ...base, key: "quiet", name: "Quiet", access: none },
       { ...base, key: "pictures", name: "Pictures", access: { ...none, media: { upload: "pictures:upload" } } },
@@ -184,7 +206,8 @@ describe("the Apps page", () => {
     expect(pinger.querySelector('[data-reach="store-db"]')).toBeNull();
     expect(pinger.querySelector('[data-reach="media"]')!.textContent).toBe("It sees the store's images and uploads new ones.");
     expect(pinger.querySelector('[data-row="routes"]')!.textContent).toContain("GET /api/ext/pinger · pinger:view");
-    expect(pinger.querySelector('[data-row="tools"]')!.textContent).toContain("pinger_send · pinger:view");
+    expect(pinger.querySelector('[data-row="tools"]')!.textContent).toContain("pinger_send · POST /api/ext/pinger/send · pinger:view");
+    expect(pinger.querySelector('[data-tool="pinger_send"]')!.textContent).toBe("Send a pingpinger:viewChanges");
     expect(pinger.querySelector('[data-reach="own-only"]')).toBeNull();
     expect(pinger.querySelector('[data-row="package"]')!.textContent).toBe("Package@wocart/pingerFrom a local folder");
     expect(host.querySelector("[data-verified]")).toBeNull();
@@ -206,6 +229,71 @@ describe("the Apps page", () => {
 
     await page("gone");
     expect(text()).toContain("This extension is not built into this store.");
+  });
+
+  describe("an extension's AI tools", () => {
+    const words = (en: string) => ({ ar: en, en, fr: en });
+    const FINGERPRINT = `sha256:${"b".repeat(64)}`;
+    const notes = (state: string) => ({
+      key: "notes",
+      name: "Notes",
+      version: "1.0.0",
+      publisher: "Acme",
+      verifiedBy: null,
+      package: null,
+      platform: ">=10.0.0",
+      about: words("Notes on orders"),
+      permissions: [{ permission: "notes:view", label: words("See notes") }],
+      access: { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false, media: null },
+      routes: [],
+      tools: [{ name: "notes_search", title: "Search notes", route: "POST /api/ext/notes/search", permission: "notes:view", risk: "read" }],
+      mcp: { state, fingerprint: FINGERPRINT },
+    });
+    const agents = () => host.querySelector('[data-agents="notes"]')!;
+    const toggle = () => agents().querySelector<HTMLButtonElement>('[role="switch"]')!;
+
+    it("lets an admin turn them on for the tools shown, then off", async () => {
+      server.extensions = [notes("not-turned-on")];
+      await open(<ExtensionPageApp extensionKey="notes" />, identity("admin", []));
+      expect(agents().getAttribute("data-agents-state")).toBe("not-turned-on");
+      expect(agents().querySelector('[data-tool="notes_search"]')!.textContent).toBe("Search notesSee notesReads");
+      expect(toggle().getAttribute("aria-checked")).toBe("false");
+      await act(async () => toggle().click());
+      await settle();
+      expect(writes()).toEqual([{ method: "PUT", path: "/api/extensions/notes/mcp", body: { enabled: true, fingerprint: FINGERPRINT } }]);
+      expect(notifications.success).toHaveBeenCalledWith("Agents can now use the tools of Notes.");
+      expect(agents().getAttribute("data-agents-state")).toBe("on");
+      await act(async () => toggle().click());
+      await settle();
+      expect(writes()[1]).toEqual({ method: "PUT", path: "/api/extensions/notes/mcp", body: { enabled: false } });
+      expect(agents().getAttribute("data-agents-state")).toBe("off");
+    });
+
+    it("tells an admin to look again when the tools changed meanwhile, and reads them again", async () => {
+      server.extensions = [notes("changed")];
+      server.toolsChanged = true;
+      await open(<ExtensionPageApp extensionKey="notes" />, identity("admin", []));
+      expect(agents().textContent).toContain("Its tools changed since they were turned on.");
+      const reads = server.calls.length;
+      await act(async () => toggle().click());
+      await settle();
+      expect(notifications.error).toHaveBeenCalledWith("Its tools changed while you were looking. Review them again.");
+      expect(server.calls.slice(reads).map((call) => call.method)).toEqual(["PUT", "GET"]);
+    });
+
+    it("shows staff where they stand, without a switch they can use", async () => {
+      server.extensions = [notes("on")];
+      await open(<ExtensionPageApp extensionKey="notes" />, identity("staff", ["turnstile:read"]));
+      expect(toggle().disabled).toBe(true);
+      expect(toggle().getAttribute("aria-checked")).toBe("true");
+      expect(agents().textContent).toContain("Only an admin can turn them on or off.");
+    });
+
+    it("shows nothing for an extension without tools", async () => {
+      server.extensions = [{ ...notes("on"), tools: [], mcp: null }];
+      await open(<ExtensionPageApp extensionKey="notes" />, identity("admin", []));
+      expect(host.querySelector("[data-agents]")).toBeNull();
+    });
   });
 
   it("stays shut, asking nothing of the server, for a member who may see no App", async () => {

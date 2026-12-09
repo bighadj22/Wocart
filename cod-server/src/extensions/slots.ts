@@ -20,7 +20,7 @@ export interface ServerExtension {
   readonly routes?: readonly ExtensionRoute[];
   /** Hono routes of Wocart's own extensions, until they move onto `routes`; mounted beside them, each requiring a permission. */
   readonly internalRoutes?: readonly RouteDefinition[];
-  /** Offered to AI agents through the store's MCP; each requires a permission. */
+  /** Offered to AI agents through the store's MCP; each runs one of `routes` and needs its permission. */
   readonly tools?: readonly ExtensionTool[];
 }
 

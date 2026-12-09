@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { EXTENSION_TOOLS } from "@/extensions";
 import { CUSTOMER_TOOL_SCHEMAS, CUSTOMER_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/customers/ai-tools";
 import { DRIVER_TOOL_SCHEMAS, DRIVER_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/drivers/ai-tools";
 import { DRIVER_PAYMENT_TOOL_SCHEMAS, DRIVER_PAYMENT_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/driver-payments/ai-tools";
@@ -58,7 +57,6 @@ const SCHEMA_SOURCES: Record<string, z.ZodRawShape>[] = [
 export const TOOL_SCHEMAS: Record<string, z.ZodRawShape> = Object.assign(
   {},
   ...SCHEMA_SOURCES,
-  EXTENSION_TOOLS.inputs,
 );
 
 export const TOOL_NAMES = Object.keys(TOOL_SCHEMAS).sort();
@@ -97,7 +95,6 @@ const OUTPUT_SCHEMA_SOURCES: Record<string, z.ZodType>[] = [
 export const TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = Object.assign(
   {},
   ...OUTPUT_SCHEMA_SOURCES,
-  EXTENSION_TOOLS.outputs,
 );
 
 /**

@@ -31,7 +31,6 @@ import { consumerOwnerPermissions } from "../../../cod-shared/apps/catalog";
 import { getDb } from "@/db";
 import type { Env } from "@/types/env";
 import { actorOf, type McpProps } from "./props";
-import { EXTENSION_TOOLS } from "@/extensions";
 
 // Factories from the existing ai-tools files. These are Vercel-AI-SDK
 // tool bundles — NOT MCP tools yet. The server factory (src/mcp/server-factory.ts)
@@ -471,8 +470,8 @@ const PLATFORM_TOOLS: ToolRegistryEntry[] = [
   })),
 ];
 
-/** The platform's tools, then those of the extensions built into the store. */
-export const TOOL_REGISTRY: ToolRegistryEntry[] = [...PLATFORM_TOOLS, ...EXTENSION_TOOLS.registry];
+/** The platform's tools. Extensions' tools join per request, behind the owner's switch (`@/extensions/tools`). */
+export const TOOL_REGISTRY: ToolRegistryEntry[] = PLATFORM_TOOLS;
 
 /**
  * Compose the tool map Claude / any MCP client will see for this session.

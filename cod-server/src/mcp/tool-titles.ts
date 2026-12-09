@@ -5,7 +5,6 @@
  * tool without a title fails CI.
  */
 
-import { EXTENSION_TOOLS } from "@/extensions";
 
 const PLATFORM_TITLES: Record<string, string> = {
   // ─── Customers ────────────────────────────────────────────────────────────
@@ -153,4 +152,4 @@ const PLATFORM_TITLES: Record<string, string> = {
   listEventDeliveries: "List event deliveries",
 };
 
-export const TOOL_TITLES: Record<string, string> = { ...PLATFORM_TITLES, ...EXTENSION_TOOLS.titles };
+export const TOOL_TITLES: Record<string, string> = PLATFORM_TITLES;

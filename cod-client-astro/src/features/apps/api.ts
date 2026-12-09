@@ -1,6 +1,6 @@
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 import type { AppKey } from "../../../../cod-shared/apps/catalog";
-import type { AppSummary, BuiltInExtension } from "./types";
+import type { AppSummary, BuiltInExtension, ExtensionToolsSwitch } from "./types";
 
 export interface DataEnvelope<T> {
   success: boolean;
@@ -22,6 +22,15 @@ export async function listApps() {
 /** What the store was built with, as its server lists it. */
 export async function listBuiltInExtensions() {
   return (await apiFetch<DataEnvelope<BuiltInExtension[]>>("/api/extensions")).data;
+}
+
+/** The server refused to turn tools on because they changed since the admin read them. */
+export const toolsChangedMeanwhile = (error: unknown) => error instanceof ApiError && error.code === "EXTENSION_TOOLS_CHANGED";
+
+/** An admin turns an extension's AI tools on, for the tools they were shown (their fingerprint), or off. */
+export async function switchExtensionTools(key: string, enabled: boolean, fingerprint: string) {
+  const body = enabled ? { enabled, fingerprint } : { enabled };
+  return (await apiFetch<DataEnvelope<ExtensionToolsSwitch>>(`/api/extensions/${encodeURIComponent(key)}/mcp`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).data;
 }
 
 /** Forget an App's setup and every key it holds. Whether the outside service it told stopped too, when the App had one to tell. */

@@ -1,4 +1,5 @@
 import type { Tool } from "ai";
+import type { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { AppDb } from "@/db";
 import { ACTIONS, logActivity } from "@/lib/activity";
@@ -23,6 +24,10 @@ export interface ExecuteToolInput {
    * audit row when present.
    */
   clientMeta?: { subject?: string; session?: string };
+  /** The tool's output schema when it is not in `TOOL_OUTPUT_SCHEMAS` (an extension's). */
+  outputSchema?: z.ZodType;
+  /** More fields for the audit row, e.g. the extension the tool belongs to. */
+  audit?: Record<string, unknown>;
 }
 
 export type McpToolResult = CallToolResult;
@@ -75,10 +80,13 @@ export async function executeMcpTool({
   tool,
   args,
   clientMeta,
+  outputSchema,
+  audit,
 }: ExecuteToolInput): Promise<McpToolResult> {
   let ok = true;
   let errorMessage: string | undefined;
   let result: unknown;
+  let failure: unknown;
 
   try {
     const execute = (tool as { execute?: (args: unknown, ctx: unknown) => unknown }).execute;
@@ -89,10 +97,12 @@ export async function executeMcpTool({
     if (result && typeof result === "object" && (result as { success?: boolean }).success === false) {
       ok = false;
       errorMessage = (result as { error?: string }).error;
+      failure = result;
     }
   } catch (err) {
     ok = false;
     errorMessage = err instanceof Error ? err.message : String(err);
+    failure = { success: false, error: errorMessage };
   }
 
   await logActivity(
@@ -101,6 +111,7 @@ export async function executeMcpTool({
     ACTIONS.MCP_TOOL_CALLED,
     { type: "tool", id: name, label: name },
     {
+      ...audit,
       via: "mcp",
       args: redactForAudit(args),
       ok,
@@ -110,11 +121,11 @@ export async function executeMcpTool({
     },
   );
 
-  const structured = structuredContentFor(name, ok ? result : { success: false, error: errorMessage });
+  const structured = structuredContentFor(name, ok ? result : failure, outputSchema ?? TOOL_OUTPUT_SCHEMAS[name]);
 
   if (!ok) {
     return {
-      content: [{ type: "text", text: JSON.stringify({ success: false, error: errorMessage }) }],
+      content: [{ type: "text", text: safeJSON(failure) }],
       ...(structured !== undefined ? { structuredContent: structured } : {}),
       isError: true,
     };
@@ -132,8 +143,7 @@ export async function executeMcpTool({
  * the result does not conform (drift — logged; the text fallback still ships
  * so a schema bug can never break a working tool).
  */
-function structuredContentFor(name: string, result: unknown): unknown {
-  const schema = TOOL_OUTPUT_SCHEMAS[name];
+function structuredContentFor(name: string, result: unknown, schema: z.ZodType | undefined): unknown {
   if (!schema) return undefined;
   const parsed = schema.safeParse(result);
   if (parsed.success) return result;

@@ -1,128 +1,231 @@
 /**
- * Where an extension's MCP tools join the store's (experimental). A tool is
- * named `<key>_<name>`, requires at least one permission (the platform's or
- * its extension's own), and declares its risk; it reaches an AI agent only
- * when the signed-in member holds every permission it requires, through the
- * same registry, validation, rate limit and audit trail as the platform's tools.
- * It runs with the extension's `ctx`, acting for that member as their agent.
+ * Where an extension's MCP tools join the store (experimental). A tool runs
+ * one of its extension's JSON routes (`@wocart/extension`'s `checkTools`), so
+ * an agent never does more than the route lets the member it acts for do.
+ *
+ * An agent sees an extension's tool only when all of these hold, read afresh
+ * for every request:
+ *   - the extension's tools are on (`toolsAreOn`): the owner turned them on
+ *     for exactly this tool list, or the extension is verified and the owner
+ *     did not turn them off;
+ *   - the member who connected the agent is still active (`liveGrant`);
+ *   - the grant holds the route's permission, or the member is an admin who
+ *     granted nothing narrower.
+ * A call sends the input, checked against the tool's schema and the route's
+ * body limit, as the route's body: no header, cookie or token of the agent's
+ * request reaches the extension.
  */
-import { tool } from "ai";
 import { z } from "zod";
 import type { ToolAnnotations } from "@modelcontextprotocol/server";
-import type { AppDb } from "@/db";
 import type { Env } from "@/types/env";
-import { actorOf, type McpProps } from "@/mcp/props";
-import { toolOutput } from "@/lib/tool-output-schema";
-import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
-import { permissionsOf, type ExtensionPassport } from "../../../cod-shared/extensions/passport";
-import { extensionContext, redactSecrets, type ExtensionContext } from "./context";
-import { extensionFailure } from "./routes";
+import type { McpProps } from "@/mcp/props";
+import { hasPermission } from "../../../cod-shared/rbac/utils";
+import type { ExtensionPassport } from "../../../cod-shared/extensions/passport";
+import { verifiedBy, type ExtensionPackage } from "../../../cod-shared/extensions/verified";
+import { toolsAreOn, type ToolSetting } from "../../../cod-shared/extensions/tool-settings";
+import { checkTools, toolMcpName, toolRoute, toolsFingerprint, type ExtensionTool, type ToolObjectSchema } from "../../../wocart-extension/src/tools";
+import { bodyLimit, runRoute, type ExtensionRoute } from "./routes";
 
-/** `read` changes nothing; `write` changes the store; `destructive` deletes or cannot be undone. */
-export type ToolRisk = "read" | "write" | "destructive";
-
-export interface ExtensionTool<Input extends z.ZodRawShape = z.ZodRawShape> {
-  /** `<key>_<name>`: letters and digits after the underscore. */
-  readonly name: string;
-  readonly title: string;
-  /** What the tool does and when an agent should use it. */
-  readonly description: string;
-  /** Every permission a member needs for an agent to see the tool. */
-  readonly requires: readonly string[];
-  readonly risk: ToolRisk;
-  /** Safe to repeat with the same input. Read tools always are. */
-  readonly idempotent?: boolean;
-  /** Reaches outside the store (another service, the open internet). */
-  readonly openWorld?: boolean;
-  readonly input: Input;
-  /** What a successful call returns besides `success: true`. */
-  readonly output?: z.ZodRawShape;
-  /** Gets the input already validated; returns `{ ...payload }`, or `{ success: false, error }` for a failure the agent can act on. */
-  readonly execute: (input: z.infer<z.ZodObject<Input>>, ctx: ExtensionContext) => Promise<Record<string, unknown>>;
-}
-
-export const defineExtensionTool = <Input extends z.ZodRawShape>(definition: ExtensionTool<Input>): ExtensionTool => definition as unknown as ExtensionTool;
+export { defineTool, type ExtensionTool, type ToolRisk } from "../../../wocart-extension/src/tools";
 
 interface WithTools {
   readonly passport: ExtensionPassport;
+  readonly routes?: readonly ExtensionRoute[];
   readonly tools?: readonly ExtensionTool[];
 }
 
-const NAME_AFTER_KEY = /^[A-Za-z][A-Za-z0-9]*$/;
-const RISKS: readonly ToolRisk[] = ["read", "write", "destructive"];
+/** The most of a route's answer an agent is given. */
+export const TOOL_ANSWER_LIMIT = 256 * 1024;
 
-/** Every reason these tools are refused; empty when the server accepts them. The platform's own tool names have no underscore, so none can clash with `<key>_…`. */
-export function checkExtensionTools(extensions: readonly WithTools[]): string[] {
-  const refusals: string[] = [];
-  const taken = new Set<string>();
-  for (const { passport, tools = [] } of extensions) {
-    const allowed = new Set<string>([...ALL_SCOPES, ...permissionsOf(passport)]);
-    const prefix = `${passport.key}_`;
-    for (const definition of tools) {
-      const name = `Extension "${passport.key}", tool ${definition.name}`;
-      const refuse = (problem: string) => refusals.push(`${name}: ${problem}`);
-      if (!definition.name.startsWith(prefix) || !NAME_AFTER_KEY.test(definition.name.slice(prefix.length))) refuse(`its name must be "${prefix}" followed by letters and digits`);
-      if (taken.has(definition.name)) refuse("another tool has this name");
-      taken.add(definition.name);
-      if (!definition.title?.trim()) refuse("it has no title");
-      if (!definition.description?.trim()) refuse("it has no description");
-      if (!RISKS.includes(definition.risk)) refuse(`its risk must be ${RISKS.join(", ")}`);
-      if (definition.requires.length === 0) refuse("it must require at least one permission");
-      for (const permission of definition.requires.filter((permission) => !allowed.has(permission))) {
-        refuse(`"${permission}" is neither the platform's nor one this extension declares`);
-      }
-    }
-  }
-  return refusals;
-}
+/** Every reason these tools are refused; empty when the server accepts them. The platform's tool names have no underscore, so none is `<key>_…`. */
+export const checkExtensionTools = (extensions: readonly WithTools[]): string[] =>
+  extensions.flatMap(({ passport, routes = [], tools }) => checkTools(passport, routes, tools));
 
-function annotationsOf(definition: ExtensionTool): ToolAnnotations {
-  const readOnly = definition.risk === "read";
+export function annotationsOf(tool: ExtensionTool): ToolAnnotations {
+  const readOnly = tool.risk === "read";
   return {
     readOnlyHint: readOnly,
-    destructiveHint: definition.risk === "destructive",
-    idempotentHint: readOnly || definition.idempotent === true,
-    openWorldHint: definition.openWorld === true,
+    destructiveHint: tool.risk === "destructive",
+    idempotentHint: readOnly || tool.idempotent === true,
+    openWorldHint: tool.openWorld === true,
   };
 }
 
-/** The `ctx` a tool runs with: the extension's, for the member who connected the agent. */
-export function toolContext(passport: ExtensionPassport, env: Env, props: McpProps): Promise<ExtensionContext> {
-  const actor = actorOf(props);
-  return extensionContext({ passport, env, origin: "agent", member: { id: actor.id, name: actor.name, email: props.email, role: actor.role, scopes: actor.scopes } });
+const schemaOf = (schema: ToolObjectSchema): z.ZodType => z.fromJSONSchema(schema as unknown as Parameters<typeof z.fromJSONSchema>[0]);
+
+/** What a call answers: the route's JSON on success, else what went wrong. */
+export type ToolAnswer = { readonly success: true; readonly result: unknown } | { readonly success: false; readonly error: string; readonly code?: string };
+
+const outputOf = (tool: ExtensionTool): z.ZodType =>
+  z.union([
+    z.object({ success: z.literal(true).describe("The call succeeded"), result: tool.output ? schemaOf(tool.output) : z.unknown() }),
+    z.object({
+      success: z.literal(false).describe("The call failed"),
+      error: z.string().describe("What went wrong; fix the input and retry when it says how"),
+      code: z.string().optional(),
+    }),
+  ]);
+
+/** One extension tool as the MCP server registers it. */
+export interface AgentTool {
+  readonly name: string;
+  readonly extension: string;
+  readonly title: string;
+  readonly description: string;
+  readonly annotations: ToolAnnotations;
+  readonly risk: ExtensionTool["risk"];
+  /** The route it runs, under `/api/ext/<key>`. */
+  readonly method: string;
+  readonly path: string;
+  readonly input: z.ZodType;
+  readonly output: z.ZodType;
+  /** The route's permission, which the grant must hold. */
+  readonly permission: string;
+  readonly call: (args: unknown, env: Env, grant: McpProps) => Promise<ToolAnswer>;
 }
 
-function asAgentTool(definition: ExtensionTool, passport: ExtensionPassport, env: Env, props: McpProps) {
-  const input = z.object(definition.input);
-  return tool({
-    description: definition.description,
-    inputSchema: input,
-    execute: async (args: unknown) => {
-      const parsed = input.safeParse(args);
-      if (!parsed.success) return { success: false, error: `Invalid input: ${parsed.error.issues.map((issue) => `${issue.path.join(".") || "input"}: ${issue.message}`).join("; ")}` };
-      try {
-        const result = await definition.execute(parsed.data, await toolContext(passport, env, props));
-        if (result?.success === false) return { success: false, error: redactSecrets(passport, env, String(result.error)) };
-        return { success: true, ...result };
-      } catch (error) {
-        return { success: false, error: extensionFailure(passport, env, error, `tool ${definition.name}`).message };
-      }
-    },
-  });
+export interface PreparedExtension {
+  readonly passport: ExtensionPassport;
+  readonly tools: readonly AgentTool[];
+  readonly fingerprint: () => Promise<string>;
 }
 
-/** The extensions' share of each table the MCP server reads by tool name. */
-export function extensionToolTables(extensions: readonly WithTools[]) {
-  const owned = extensions.flatMap(({ passport, tools = [] }) => tools.map((definition) => ({ passport, definition })));
-  const definitions = owned.map(({ definition }) => definition);
+const once = <T>(make: () => Promise<T>): (() => Promise<T>) => {
+  let made: Promise<T> | undefined;
+  return () => (made ??= make());
+};
+
+/** The member the route runs for: the grant's permissions, every one only for an admin who granted nothing narrower. */
+export const memberOf = (grant: McpProps) => ({
+  id: grant.userId,
+  name: grant.name || grant.email,
+  email: grant.email,
+  role: grant.role,
+  scopes: grant.role === "admin" && grant.scopes.length === 0 ? ["*"] : [...grant.scopes],
+});
+
+/** Whether a grant lets its agent use a route's permission. */
+export const grantHolds = (grant: McpProps, permission: string): boolean =>
+  hasPermission(memberOf(grant).scopes, permission);
+
+async function readAnswer(response: Response): Promise<{ ok: true; text: string } | { ok: false }> {
+  const reader = response.body?.getReader();
+  if (!reader) return { ok: true, text: "" };
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > TOOL_ANSWER_LIMIT) {
+      await reader.cancel();
+      return { ok: false };
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(bytes) };
+}
+
+/** The route's answer as the agent is told it. */
+export async function answerOf(response: Response): Promise<ToolAnswer> {
+  const read = await readAnswer(response);
+  if (!read.ok) return { success: false, error: `The extension answered more than ${TOOL_ANSWER_LIMIT} bytes` };
+  let body: unknown = null;
+  if (read.text !== "") {
+    if (!/^application\/json\b/i.test(response.headers.get("content-type") ?? "")) {
+      return response.ok ? { success: false, error: "The extension did not answer JSON" } : { success: false, error: `The extension answered ${response.status}` };
+    }
+    try {
+      body = JSON.parse(read.text);
+    } catch {
+      return { success: false, error: "The extension did not answer JSON" };
+    }
+  }
+  if (response.ok) return { success: true, result: body };
+  const shaped = body && typeof body === "object" && !Array.isArray(body) ? (body as { error?: unknown; code?: unknown }) : {};
   return {
-    registry: owned.map(({ passport, definition }) => ({
-      requires: [...definition.requires],
-      build: (_db: AppDb, env: Env, props: McpProps) => ({ [definition.name]: asAgentTool(definition, passport, env, props) }),
-    })),
-    inputs: Object.fromEntries(definitions.map((definition) => [definition.name, definition.input])) as Record<string, z.ZodRawShape>,
-    outputs: Object.fromEntries(definitions.map((definition) => [definition.name, toolOutput(definition.output ?? {})])) as Record<string, z.ZodType>,
-    titles: Object.fromEntries(definitions.map((definition) => [definition.name, definition.title])) as Record<string, string>,
-    annotations: Object.fromEntries(definitions.map((definition) => [definition.name, annotationsOf(definition)])) as Record<string, ToolAnnotations>,
+    success: false,
+    error: typeof shaped.error === "string" && shaped.error !== "" ? shaped.error : `The extension answered ${response.status}`,
+    ...(typeof shaped.code === "string" ? { code: shaped.code } : {}),
   };
+}
+
+const issuesOf = (error: z.ZodError) => error.issues.map((issue) => `${issue.path.join(".") || "input"}: ${issue.message}`).join("; ");
+
+function prepareTool(passport: ExtensionPassport, routes: readonly ExtensionRoute[], tool: ExtensionTool): AgentTool {
+  const route = toolRoute(tool, routes);
+  if (!route) throw new Error(`Extension "${passport.key}", tool ${tool.name}: its route is not one of the extension's`);
+  const input = schemaOf(tool.input);
+  const limit = bodyLimit(route);
+  return {
+    name: toolMcpName(passport.key, tool.name),
+    extension: passport.key,
+    title: tool.title,
+    description: tool.description,
+    annotations: annotationsOf(tool),
+    risk: tool.risk,
+    method: route.method,
+    path: route.path,
+    input,
+    output: outputOf(tool),
+    permission: route.permission,
+    call: async (args, env, grant) => {
+      if (!grantHolds(grant, route.permission)) return { success: false, error: "This connection may not use this tool" };
+      const parsed = input.safeParse(args ?? {});
+      if (!parsed.success) return { success: false, error: `Invalid input: ${issuesOf(parsed.error)}` };
+      const text = JSON.stringify(parsed.data);
+      if (new TextEncoder().encode(text).byteLength > limit) return { success: false, error: `The input is larger than ${limit} bytes` };
+      const response = await runRoute({
+        passport,
+        route,
+        env,
+        member: memberOf(grant),
+        origin: "agent",
+        url: new URL(`/api/ext/${passport.key}${route.path}`, URL.canParse(env.WORKER_SELF_URL ?? "") ? env.WORKER_SELF_URL : "http://localhost"),
+        params: {},
+        headers: new Headers({ "content-type": "application/json" }),
+        body: JSON.parse(text),
+      });
+      return answerOf(response);
+    },
+  };
+}
+
+/** Each extension's tools, ready to register, and the fingerprint its owner consents to (worked out on first use). */
+export function prepareExtensionTools(extensions: readonly WithTools[]): readonly PreparedExtension[] {
+  return extensions
+    .filter(({ tools }) => (tools?.length ?? 0) > 0)
+    .map(({ passport, routes = [], tools = [] }) => ({
+      passport,
+      tools: tools.map((tool) => prepareTool(passport, routes, tool)),
+      fingerprint: once(() => toolsFingerprint(passport, routes, tools)),
+    }));
+}
+
+export interface ToolsForInput {
+  readonly prepared: readonly PreparedExtension[];
+  readonly settings: ReadonlyMap<string, ToolSetting>;
+  readonly packages: ReadonlyMap<string, ExtensionPackage>;
+  readonly grant: McpProps;
+}
+
+/** The extension tools this grant's agent may see and call now. */
+export async function agentToolsFor({ prepared, settings, packages, grant }: ToolsForInput): Promise<AgentTool[]> {
+  const visible: AgentTool[] = [];
+  for (const extension of prepared) {
+    const on = toolsAreOn({
+      verified: verifiedBy(packages.get(extension.passport.key)) !== null,
+      setting: settings.get(extension.passport.key) ?? null,
+      fingerprint: await extension.fingerprint(),
+    });
+    if (!on) continue;
+    visible.push(...extension.tools.filter((tool) => grantHolds(grant, tool.permission)));
+  }
+  return visible;
 }
