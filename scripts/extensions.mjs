@@ -95,11 +95,23 @@ function installed() {
     .map((name) => entriesOf(name) ?? { name, notExtension: true });
 }
 
+const REGISTRY = "https://registry.npmjs.org/";
+
+/** Where npm installed a package from, as the folder's lockfile records it: the npm registry (with its checksum), a local folder, or anything else. */
+function sourceOf(name) {
+  const lock = join(FOLDER, "package-lock.json");
+  const entry = existsSync(lock) ? readJson(lock).packages?.[`node_modules/${name}`] : undefined;
+  if (!entry) return "other";
+  if (entry.link) return "folder";
+  return typeof entry.resolved === "string" && entry.resolved.startsWith(`${REGISTRY}${name}/-/`) && typeof entry.integrity === "string" ? "registry" : "other";
+}
+
 function writeLists(extensions) {
   const list = (side) => {
     const own = extensions.filter((extension) => extension[side]);
     const imports = own.map((extension, index) => `import extension${index} from ${JSON.stringify(`${extension.name}/${side}`)};`);
-    return `// Written by npm run extensions; edit the list with add and remove.\n${imports.join("\n")}${imports.length ? "\n" : ""}\nexport default [${own.map((_, index) => `extension${index}`).join(", ")}];\n`;
+    const packages = side === "server" ? `\nexport const packages = [${own.map((extension) => JSON.stringify({ name: extension.name, version: extension.version, source: sourceOf(extension.name) })).join(", ")}];\n` : "";
+    return `// Written by npm run extensions; edit the list with add and remove.\n${imports.join("\n")}${imports.length ? "\n" : ""}\nexport default [${own.map((_, index) => `extension${index}`).join(", ")}];\n${packages}`;
   };
   writeFileSync(SERVER_LIST, list("server"));
   writeFileSync(DASHBOARD_LIST, list("dashboard"));

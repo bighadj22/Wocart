@@ -123,6 +123,34 @@ try {
   if (!read(CONFIG).endsWith('\n[alias]\n"#extensions" = "./extensions/server.ts"\n')) fail(`the alias was not added:\n${read(CONFIG).slice(-200)}`);
   if (existsSync(join(FOLDER, ".check"))) fail("the check left its bundle behind");
 
+  step("the server's list records where each package was installed from, and only the registry's own record counts as npm");
+  const lockFile = join(FOLDER, "package-lock.json");
+  const lockText = read(lockFile);
+  const recorded = () => /^export const packages = (\[.*\]);$/m.exec(read(join(FOLDER, "server.ts")) ?? "")?.[1];
+  const sourceAfter = (entry, label) => {
+    const lock = JSON.parse(lockText);
+    lock.packages["node_modules/wocart-extension-notes"] = entry(lock.packages["node_modules/wocart-extension-notes"]);
+    writeFileSync(lockFile, JSON.stringify(lock, null, 2));
+    expectOk(cli("check"), `check with ${label}`);
+    const list = JSON.parse(recorded() ?? "null");
+    if (list?.length !== 1 || list[0].name !== "wocart-extension-notes" || list[0].version !== notesPacked.version) fail(`the list does not record notes (${label}):\n${read(join(FOLDER, "server.ts"))}`);
+    return list[0].source;
+  };
+  if (JSON.stringify(JSON.parse(recorded() ?? "null")) !== JSON.stringify([{ name: "wocart-extension-notes", version: notesPacked.version, source: "other" }])) fail(`a tarball is not recorded as another source:\n${read(join(FOLDER, "server.ts"))}`);
+  const npmUrl = (name) => `https://registry.npmjs.org/${name}/-/${name}-${notesPacked.version}.tgz`;
+  const sources = {
+    registry: sourceAfter((entry) => ({ ...entry, resolved: npmUrl("wocart-extension-notes") }), "the registry"),
+    otherName: sourceAfter((entry) => ({ ...entry, resolved: npmUrl("wocart-extension-notes-twin") }), "another package's registry file"),
+    noChecksum: sourceAfter(({ integrity: _, ...entry }) => ({ ...entry, resolved: npmUrl("wocart-extension-notes") }), "a registry file without its checksum"),
+    otherRegistry: sourceAfter((entry) => ({ ...entry, resolved: `https://registry.example.com/wocart-extension-notes/-/wocart-extension-notes-${notesPacked.version}.tgz` }), "another registry"),
+    folder: sourceAfter(() => ({ resolved: "../notes", link: true }), "a folder"),
+  };
+  const expected = { registry: "registry", otherName: "other", noChecksum: "other", otherRegistry: "other", folder: "folder" };
+  if (JSON.stringify(sources) !== JSON.stringify(expected)) fail(`sources recorded: ${JSON.stringify(sources)}`);
+  writeFileSync(lockFile, lockText);
+  expectOk(cli("check"), "check with the lockfile restored");
+  console.log("  npm registry with its checksum, a folder, anything else: each recorded as such");
+
   step("add notes again: nothing changes");
   const before = state();
   if (!expectOk(cli("add", notesTarball), "add notes again").includes("was already installed")) fail("a second add did not say notes was already installed");
@@ -308,7 +336,7 @@ try {
   if (read(join(FOLDER, "server.ts")).includes("notes") || read(join(FOLDER, "dashboard.ts")).includes("notes")) fail("notes is still on a list");
   expectRefused(cli("remove", "notes"), "removing notes twice", 'no installed extension is "notes"');
   expectOk(cli("remove", "pinger"), "remove pinger by package name");
-  if (read(join(FOLDER, "server.ts")) !== "// Written by npm run extensions; edit the list with add and remove.\n\nexport default [];\n") fail(`the server list is not empty:\n${read(join(FOLDER, "server.ts"))}`);
+  if (read(join(FOLDER, "server.ts")) !== "// Written by npm run extensions; edit the list with add and remove.\n\nexport default [];\n\nexport const packages = [];\n") fail(`the server list is not empty:\n${read(join(FOLDER, "server.ts"))}`);
   if (!expectOk(cli("check"), "check with an empty folder").includes("The store accepts its extensions.")) fail("an empty folder is not accepted");
 
   step("defaults adds what a new store starts with, once: a default the owner removes stays removed");

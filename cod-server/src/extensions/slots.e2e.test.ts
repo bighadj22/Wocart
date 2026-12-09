@@ -179,6 +179,8 @@ describe("what is built into the store", () => {
           name: "Sales reports",
           version: "1.2.0",
           publisher: "A store's own developer",
+          verifiedBy: null,
+          package: null,
           platform: ">=10.0.0 <11.0.0",
           about: words("Reports on sales"),
           permissions: [
@@ -191,5 +193,19 @@ describe("what is built into the store", () => {
         },
       ],
     });
+  });
+
+  it("calls an extension verified only when the build installed it from the npm registry under a verified publisher's scope", async () => {
+    const twin = { ...reports, passport: { ...reports.passport, key: "sales-twin", publisher: "Wocart" } };
+    const packages = new Map([
+      ["sales-reports", { name: "@wocart/sales-reports", version: "1.2.0", source: "registry" as const }],
+      ["sales-twin", { name: "@wocart/sales-twin", version: "1.2.0", source: "folder" as const }],
+    ]);
+    const res = await extensionsRouter([reports, twin], packages).request("/");
+    const data = ((await res.json()) as { data: { key: string; verifiedBy: string | null; package: unknown }[] }).data;
+    expect(data.map(({ key, verifiedBy, package: pkg }) => ({ key, verifiedBy, pkg }))).toEqual([
+      { key: "sales-reports", verifiedBy: "Wocart", pkg: { name: "@wocart/sales-reports", version: "1.2.0", source: "registry" } },
+      { key: "sales-twin", verifiedBy: null, pkg: { name: "@wocart/sales-twin", version: "1.2.0", source: "folder" } },
+    ]);
   });
 });
