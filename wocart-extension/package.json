@@ -1,7 +1,7 @@
 {
   "name": "@wocart/extension",
-  "version": "0.1.1",
-  "description": "The contract between a Wocart store and the extensions built into it: the passport, server routes and their ctx, dashboard pages, and the types of the dashboard's modules.",
+  "version": "0.2.0",
+  "description": "The contract between a Wocart store and the extensions built into it: the passport, server routes and their ctx, MCP tools for AI agents, dashboard pages, and the types of the dashboard's modules.",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
