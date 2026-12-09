@@ -371,7 +371,7 @@ async function add(given) {
   }
   say(added.length > 0 ? `Added ${added.join(", ")}.` : `${given} was already installed.`);
   report(result);
-  say("Build and deploy the store for it to take effect.");
+  say("It takes effect when the store is built again: npm run store:stop && npm run store:start for the local store; build and deploy for the live one.");
 }
 
 async function remove(which) {
@@ -389,7 +389,7 @@ async function remove(which) {
   if (!name) throw new Refused(`no installed extension is "${which}"; installed: ${extensions.map((extension) => extension.name).join(", ") || "none"}`);
   npm(["uninstall", name]);
   writeLists(installed().filter((extension) => !extension.notExtension));
-  say(`Removed ${name}. Its data stays in the store's database until you delete it; build and deploy the store for the removal to take effect.`);
+  say(`Removed ${name}. Its data stays in the store's database until you delete it; it takes effect when the store is built again (npm run store:stop && npm run store:start locally; build and deploy for the live store).`);
 }
 
 async function defaults() {

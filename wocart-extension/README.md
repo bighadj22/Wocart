@@ -77,8 +77,10 @@ folder as it was if any refuses it. `check` reports the platform version, the
 contract version, React and Lucide against the dashboard's, the build guard,
 and each declared secret that is not set (its name, never a value). The
 store's server and dashboard deploys run `check` first. A secret is set as
-`EXT_<KEY>__<NAME>`: `wrangler secret put` for the live store,
-`cod-server/.dev.vars` locally.
+`EXT_<KEY>__<NAME>`: `wrangler secret put` for the live store; locally, in
+`extensions.env` in the folder of a store made by `npm run setup`
+(`npm run store:status` prints it), or `cod-server/.dev.vars` when the API
+server runs by hand.
 
 Nothing changes in a live store until it is built and deployed again.
 Removing an extension keeps its data.
