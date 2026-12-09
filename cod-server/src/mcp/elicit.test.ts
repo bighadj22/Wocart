@@ -65,6 +65,7 @@ describe("DANGEROUS_TOOLS allowlist", () => {
         "archiveLandingPage",
         "removeProductImage",
         "deleteCollection",
+        "resetStorePageText",
       ].sort(),
     );
   });

@@ -83,6 +83,14 @@ export async function reorderGallery(db: AppDb, delivery: MediaDelivery, product
   return galleryOf(db, delivery, productId);
 }
 
+/** An image's words for shoppers who cannot see it; empty clears them. Null when the image is not in the product's gallery. */
+export async function setGalleryImageAlt(db: AppDb, delivery: MediaDelivery, productId: string, imageId: string, altText: string) {
+  const image = await db.select({ id: productImages.id }).from(productImages).where(and(eq(productImages.id, imageId), eq(productImages.productId, productId))).get();
+  if (!image) return null;
+  await db.update(productImages).set({ altText: altText.trim() === "" ? null : altText.trim(), updatedAt: new Date().toISOString() }).where(eq(productImages.id, imageId));
+  return galleryOf(db, delivery, productId);
+}
+
 /** An image taken out of a product's gallery; the variants that showed it are left without one, and its file is released once nothing else shows it. */
 export async function removeGalleryImage(env: Env, productId: string, imageId: string) {
   const db = getDb(env.DB);

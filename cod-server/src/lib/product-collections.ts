@@ -6,6 +6,8 @@
  */
 import type { AppDb } from "../../../cod-shared/db/client";
 import { getStore } from "../../../cod-shared/queries/stores";
+import { eq, or } from "drizzle-orm";
+import { productCategories, shippingProfiles } from "../../../cod-shared/db/schema";
 import { listCollections, productCollectionIds, setProductCollections, unknownCollectionIds } from "../../../cod-shared/queries/collections";
 
 export type CollectionsCheck = { ok: true; apply: (productId: string) => Promise<void> } | { ok: false; unknown: string[] };
@@ -41,3 +43,36 @@ export async function collectionIdsOf(db: AppDb, refs: readonly string[] | undef
 }
 
 export const UNKNOWN_COLLECTIONS_HINT = "listCollections gives every collection's id and handle; createCollection makes a new one.";
+
+/**
+ * A product write's category (by id or slug) and shipping profile, read as ids:
+ * a name that matches none is refused in words before the product is written.
+ */
+export async function productReferences(
+  db: AppDb,
+  refs: { categoryId?: string | null; shippingProfileId?: string | null },
+): Promise<{ ok: true; categoryId?: string | null; shippingProfileId?: string | null } | { ok: false; error: string }> {
+  const out: { categoryId?: string | null; shippingProfileId?: string | null } = {};
+  if (refs.categoryId !== undefined) {
+    if (refs.categoryId === null || refs.categoryId === "") out.categoryId = null;
+    else {
+      const ref = refs.categoryId.trim();
+      const row = await db
+        .select({ id: productCategories.id })
+        .from(productCategories)
+        .where(or(eq(productCategories.id, ref), eq(productCategories.slug, ref.toLowerCase())))
+        .get();
+      if (!row) return { ok: false, error: `Unknown category "${ref}". listProductGroups gives every category's id and slug; createProductGroup makes a new one.` };
+      out.categoryId = row.id;
+    }
+  }
+  if (refs.shippingProfileId !== undefined) {
+    if (refs.shippingProfileId === null || refs.shippingProfileId === "") out.shippingProfileId = null;
+    else {
+      const row = await db.select({ id: shippingProfiles.id }).from(shippingProfiles).where(eq(shippingProfiles.id, refs.shippingProfileId)).get();
+      if (!row) return { ok: false, error: `Unknown shipping profile "${refs.shippingProfileId}". listShippingProfiles gives every profile's id; leave it out to use the store's default.` };
+      out.shippingProfileId = row.id;
+    }
+  }
+  return { ok: true, ...out };
+}

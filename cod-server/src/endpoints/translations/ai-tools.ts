@@ -35,6 +35,7 @@ const RESOURCES = {
   },
   offer: { label: "Offer", read: SCOPES.OFFERS_READ, write: SCOPES.OFFERS_MANAGE, load: (db: AppDb, id: string) => db.select().from(offers).where(eq(offers.id, id)).get() },
   menuItem: { label: "Menu item", read: SCOPES.NAVIGATION_READ, write: SCOPES.NAVIGATION_MANAGE, load: (db: AppDb, id: string) => db.select().from(storeMenuItems).where(eq(storeMenuItems.id, id)).get() },
+  store: { label: "Store", read: SCOPES.SETTINGS_VIEW, write: SCOPES.SETTINGS_VIEW, adminWrites: true, load: async (db: AppDb, id: string) => { const store = await getStore(db); return store && (id === "store" || id === store.id) ? store : undefined; } },
 } as const;
 
 type AgentResource = keyof typeof RESOURCES;
@@ -46,15 +47,15 @@ export const TRANSLATION_WRITE_SCOPES = [...new Set(Object.values(RESOURCES).map
 
 const fieldsLine = RESOURCE_NAMES.map((name) => `${name}: ${Object.keys(TRANSLATABLE[name]).join(", ")}`).join("; ");
 
-const resourceSchema = z.enum(RESOURCE_NAMES).describe("What is translated: product, category (a product group), collection, offer or menuItem");
+const resourceSchema = z.enum(RESOURCE_NAMES).describe('What is translated: product, category (a product group), collection, offer, menuItem, or store (its search title and description and its currency symbol; id "store")');
 
 export const getTranslationsSchema = z.strictObject({
   resource: resourceSchema,
-  id: toolId().describe("Its ID (a collection may also be named by handle)"),
+  id: toolId().describe('Its ID (a collection may also be named by handle; the store is "store")'),
 });
 export const translateContentSchema = z.strictObject({
   resource: resourceSchema,
-  id: toolId().describe("Its ID (a collection may also be named by handle)"),
+  id: toolId().describe('Its ID (a collection may also be named by handle; the store is "store")'),
   locale: z.enum(STORE_LOCALES).describe("The language written: one of the store's languages other than its primary"),
   values: z
     .record(z.string(), z.string().max(100_000).nullable())
@@ -86,6 +87,7 @@ export const getTranslationTools = (db: ReturnType<typeof getDb>, env: Env, prop
   async function open(resource: AgentResource, id: string, need: "read" | "write") {
     const spec = RESOURCES[resource];
     if (!hasPermission(props.scopes, spec[need])) return { error: `This connection may not ${need === "read" ? "read" : "change"} ${spec.label.toLowerCase()} text (it needs ${spec[need]}).` } as const;
+    if (need === "write" && "adminWrites" in spec && props.role !== "admin") return { error: "Only an admin of the store can change the store's own text." } as const;
     const [record, store] = await Promise.all([spec.load(db, id), getStore(db)]);
     if (!store) return { error: "The store is not set up yet." } as const;
     if (!record) return { error: `${spec.label} not found with ID: ${id}.` } as const;
@@ -95,7 +97,7 @@ export const getTranslationTools = (db: ReturnType<typeof getDb>, env: Env, prop
   return {
     getTranslations: tool({
       description:
-        "Read a product's, category's, collection's, offer's or menu item's text in every language: the primary-language source, each translation (flagged outdated when the source changed since), and the languages it can be translated into.",
+        "Read a product's, category's, collection's, offer's, menu item's or the store's own text in every language: the primary-language source, each translation (flagged outdated when the source changed since), and the languages it can be translated into.",
       inputSchema: z.object({}).passthrough(),
       execute: async (args) => {
         const parsed = getTranslationsSchema.safeParse(args ?? {});
@@ -108,7 +110,7 @@ export const getTranslationTools = (db: ReturnType<typeof getDb>, env: Env, prop
 
     translateContent: tool({
       description:
-        "Write a product's, category's, collection's, offer's or menu item's text in ONE of the store's other languages (the primary language is the resource's own fields: change those with its update tool). " +
+        "Write a product's, category's, collection's, offer's, menu item's or the store's own text in ONE of the store's other languages (the primary language is the resource's own fields: change those with its update tool). " +
         "Send only the fields to change; others are kept. Write it in that language yourself — the store does not translate. " +
         `Fields: ${fieldsLine}.`,
       inputSchema: z.object({}).passthrough(),

@@ -76,6 +76,7 @@ const PLATFORM_TITLES: Record<string, string> = {
   // ─── Product photos, Media Library, collections, translations, store ─────
   uploadProductImage: "Upload product image",
   removeProductImage: "Remove product image",
+  updateProductImage: "Update product image",
   reorderProductImages: "Reorder product images",
   uploadStoreImage: "Upload store image",
   listStoreImages: "List store images",
@@ -90,6 +91,20 @@ const PLATFORM_TITLES: Record<string, string> = {
   getTranslations: "Get translations",
   translateContent: "Translate content",
   getStoreOverview: "Get store overview",
+  updateStoreSettings: "Update store settings",
+  listMenus: "List menus",
+  getMenu: "Get menu",
+  createMenu: "Create menu",
+  saveMenuItems: "Save menu items",
+  findMenuDestinations: "Find menu destinations",
+  listStorePages: "List store pages",
+  getStorePage: "Get store page",
+  writeStorePage: "Write store page",
+  createStorePage: "Create store page",
+  updateStorePageSettings: "Update store page settings",
+  resetStorePageText: "Reset store page text",
+  getLegalProfile: "Get legal profile",
+  saveLegalProfile: "Save legal profile",
 
   // ─── Variants ─────────────────────────────────────────────────────────────
   listProductVariants: "List product variants",

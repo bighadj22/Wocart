@@ -28,6 +28,30 @@ export async function getStoreSummary(c: Context<AppContext>) {
   return c.json({ success: true, data: { name: store.name, domain: store.domain, logo: imageOf(store.logoKey, mediaDeliveryOf(c.env)) } }, 200);
 }
 
+/**
+ * Saves a change to the store's settings, for every writer (the dashboard's
+ * route and the agents' tool): the languages planned, the new logo or share
+ * image made ready, the ones it replaces released. Null when the primary
+ * language would not be among the published ones.
+ */
+export async function saveStoreSettings(env: AppContext["Bindings"], db: ReturnType<typeof getDb>, store: NonNullable<Awaited<ReturnType<typeof queries.getStore>>>, input: z.infer<typeof updateStoreSchema>) {
+  const { languages, ...columns } = input;
+  const current = await queries.listStoreLocales(db, store.id);
+  const plan = planStoreLanguages(
+    { lang: columns.lang, languages },
+    { lang: store.lang, rows: storeLanguages(store.lang, current) },
+  );
+  if (!plan.ok) return null;
+  for (const key of [columns.logoKey, columns.ogImageKey]) if (key) await mediaOf(env).ready(key);
+  const updated = await queries.updateStore(db, store.id, columns, plan.rows);
+  if (!updated) {
+    throw new SystemError("Failed to update store");
+  }
+  const replaced = [store.logoKey, store.ogImageKey].filter((key): key is string => key !== null && key !== updated.logoKey && key !== updated.ogImageKey);
+  await releaseShown(env, replaced, `store ${store.id}`);
+  return toStoreSettings(updated, plan.rows ?? current, mediaDeliveryOf(env));
+}
+
 export async function updateMyStore(c: Context<AppContext>) {
   const db = getDb(c.env.DB);
   const store = await queries.getStore(db);
@@ -37,27 +61,13 @@ export async function updateMyStore(c: Context<AppContext>) {
   }
 
   const jsonBody: any = (c.req as any).valid?.("json");
-  const { languages, ...columns } = (jsonBody ?? updateStoreSchema.parse(await c.req.json())) as z.infer<
-    typeof updateStoreSchema
-  >;
-  const current = await queries.listStoreLocales(db, store.id);
-  const plan = planStoreLanguages(
-    { lang: columns.lang, languages },
-    { lang: store.lang, rows: storeLanguages(store.lang, current) },
-  );
-  if (!plan.ok) {
+  const input = (jsonBody ?? updateStoreSchema.parse(await c.req.json())) as z.infer<typeof updateStoreSchema>;
+  const data = await saveStoreSettings(c.env, db, store, input);
+  if (!data) {
     throw new ValidationError(
       "The store's primary language must be in its languages and published",
       ERROR_CODES.VALIDATION_FAILED,
     );
   }
-  for (const key of [columns.logoKey, columns.ogImageKey]) if (key) await mediaOf(c.env).ready(key);
-  const updated = await queries.updateStore(db, store.id, columns, plan.rows);
-  if (!updated) {
-    throw new SystemError("Failed to update store");
-  }
-  const replaced = [store.logoKey, store.ogImageKey].filter((key): key is string => key !== null && key !== updated.logoKey && key !== updated.ogImageKey);
-  await releaseShown(c.env, replaced, `store ${store.id}`);
-  const localeRows = plan.rows ?? current;
-  return c.json({ success: true, data: toStoreSettings(updated, localeRows, mediaDeliveryOf(c.env)) }, 200);
+  return c.json({ success: true, data }, 200);
 }

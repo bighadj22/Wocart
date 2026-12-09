@@ -1,9 +1,9 @@
-import { checkProductCollections, collectionIdsOf, UNKNOWN_COLLECTIONS_HINT, withCollections } from "@/lib/product-collections";
+import { checkProductCollections, collectionIdsOf, productReferences, UNKNOWN_COLLECTIONS_HINT, withCollections } from "@/lib/product-collections";
 import { agentImageShape, agentImageSource, exactlyOneImage, ONE_IMAGE_SOURCE } from "@/lib/agent-image-input";
 import { LandingImageError, storeAgentImage } from "@/lib/landing-image-upload";
 import { AppError } from "@/lib/errors/classes";
 import { mediaOf } from "@/lib/media";
-import { galleryOf, insertProductImage, removeGalleryImage, reorderGallery } from "./images";
+import { galleryOf, insertProductImage, removeGalleryImage, reorderGallery, setGalleryImageAlt } from "./images";
 import { eq } from "drizzle-orm";
 import { products } from "../../../../cod-shared/db/schema";
 import { removeProduct } from "@/lib/remove-product";
@@ -57,6 +57,11 @@ export const removeProductImageSchema = z.strictObject({
   productId: toolId().describe("The ID of the product"),
   imageId: toolId().describe("The image's ID, from getProductDetails (images[].id)"),
 });
+export const updateProductImageSchema = z.strictObject({
+  productId: toolId().describe("The ID of the product"),
+  imageId: toolId().describe("The image's ID, from getProductDetails (images[].id)"),
+  altText: z.string().max(300).describe("What the photo shows, in the store's primary language, for shoppers who cannot see it; \"\" clears it"),
+});
 export const reorderProductImagesSchema = z.strictObject({
   productId: toolId().describe("The ID of the product"),
   imageIds: z.array(toolId()).min(1).describe("EVERY image ID of the product, once each, in the new order — the first is the main image"),
@@ -65,6 +70,7 @@ export const reorderProductImagesSchema = z.strictObject({
 export const PRODUCT_TOOL_SCHEMAS: Record<string, z.ZodRawShape> = {
   uploadProductImage: uploadProductImageSchema.shape,
   removeProductImage: removeProductImageSchema.shape,
+  updateProductImage: updateProductImageSchema.shape,
   reorderProductImages: reorderProductImagesSchema.shape,
   listProducts: listProductsSchema.shape,
   getProductDetails: getProductDetailsSchema.shape,
@@ -110,6 +116,10 @@ export const PRODUCT_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
   }),
   reorderProductImages: toolOutput({
     gallery: z.array(galleryImageSchema).describe("The gallery in its new order"),
+  }),
+  updateProductImage: toolOutput({
+    gallery: z.array(galleryImageSchema).describe("The gallery with the new words"),
+    message: z.string(),
   }),
   listProducts: toolOutput({
     count: z.number().int(),
@@ -267,11 +277,12 @@ export const getProductTools = (db: ReturnType<typeof getDb>, env: Env) => ({
   createNewProduct: tool({
     description:
       "Creates a new product in the catalog. " +
-      "SIMPLE PRODUCTS (hasVariants=false, the default): must include `sku` (unique), `name`, and `price` (integer DZD). " +
-      "VARIANT PRODUCTS (hasVariants=true): omit `sku` here — each variant carries its own SKU added via createProductVariant. " +
-      "Optional: description, descriptionFormat ('text'|'html'; 'text' renders literally, 'html' is sanitised server-side against the rich-text allow-list), handle (auto-generated from name if omitted), compareAtPrice, costPrice, type (PHYSICAL|DIGITAL), " +
-      "variantOptions (array of {name, values}), inventory (default 0), lowStockThreshold (default 5), trackInventory (default true), " +
-      "categoryId (its one category, from listProductGroups), tags (string array), visibility (default true), " +
+      "SIMPLE PRODUCTS (hasVariants=false, the default): must include `sku` (unique in the store, products and variants alike), `name`, and `price` (integer DZD). " +
+      "VARIANT PRODUCTS (hasVariants=true): omit `sku` here — each variant carries its own SKU added via createProductVariant, its variations using only these options and values. " +
+      "Optional: description, descriptionFormat ('text'|'html'; 'text' renders literally, 'html' is sanitised server-side against the rich-text allow-list: send 'html' with <p> paragraphs and <ul> lists, as translateContent's descriptions are), " +
+      "handle (Latin lowercase words joined by hyphens, e.g. classic-steel; generated from the name if omitted, which gives an Arabic name only its id), compareAtPrice, costPrice, type (PHYSICAL|DIGITAL), " +
+      "variantOptions (array of {name, values: [{value, hexColor?: '#rrggbb' for a color swatch}]}), inventory (default 0), lowStockThreshold (default 5), trackInventory (default true), " +
+      "categoryId (its one category: id or slug, from listProductGroups), tags (string array), visibility (default true), " +
       "status (DRAFT|ACTIVE|ARCHIVED, default ACTIVE: shoppers see it at once — send DRAFT when its images or text are not ready, then updateProductStatus ACTIVE), " +
       "showInStore (default true), shippingProfileId, collectionIds (the curated lists it joins, by id or handle, e.g. best-sellers; listCollections names them). " +
       "Name and description are in the store's primary language; translate them with translateContent. Add photos with uploadProductImage.",
@@ -308,7 +319,7 @@ export const getProductTools = (db: ReturnType<typeof getDb>, env: Env) => ({
           return conflict.field === "sku"
             ? {
                 success: false,
-                error: `A product with SKU "${parsed.data.sku}" already exists (ID: ${conflict.existingId}). Use a different SKU.`,
+                error: `SKU "${parsed.data.sku}" is already used by product ${conflict.existingId} (as its own SKU or one of its variants'). Use a different SKU. Nothing was created.`,
               }
             : {
                 success: false,
@@ -317,9 +328,12 @@ export const getProductTools = (db: ReturnType<typeof getDb>, env: Env) => ({
         }
 
         const { collectionIds, ...data } = parsed.data;
+        const references = await productReferences(db, { categoryId: data.categoryId, shippingProfileId: data.shippingProfileId });
+        if (!references.ok) return { success: false, error: `${references.error} Nothing was created.` };
         const collections = await checkProductCollections(db, await collectionIdsOf(db, collectionIds));
         if (!collections.ok) return { success: false, error: `Unknown collections: ${collections.unknown.join(", ")}. ${UNKNOWN_COLLECTIONS_HINT} Nothing was created.` };
-        const product = await queries.createProduct(db, data, mediaDeliveryOf(env));
+        const { ok: _ok, ...resolved } = references;
+        const product = await queries.createProduct(db, { ...data, ...resolved }, mediaDeliveryOf(env));
         await collections.apply(product!.id);
         return {
           success: true,
@@ -380,9 +394,26 @@ export const getProductTools = (db: ReturnType<typeof getDb>, env: Env) => ({
 
       try {
         const { collectionIds, ...updates } = parsed.data.updates;
+        if (updates.handle !== undefined || updates.sku !== undefined) {
+          const conflict = await queries.findProductIdentityConflict(db, {
+            ...(updates.handle !== undefined ? { handle: updates.handle } : {}),
+            ...(updates.sku !== undefined ? { sku: updates.sku } : {}),
+          }, parsed.data.productId);
+          if (conflict) {
+            return {
+              success: false,
+              error: conflict.field === "sku"
+                ? `SKU "${updates.sku}" is already used by product ${conflict.existingId} (as its own SKU or one of its variants'). Every SKU in the store is different. Nothing was changed.`
+                : `Handle "${updates.handle}" is already used by product ${conflict.existingId}. Nothing was changed.`,
+            };
+          }
+        }
+        const references = await productReferences(db, { categoryId: updates.categoryId, shippingProfileId: updates.shippingProfileId });
+        if (!references.ok) return { success: false, error: `${references.error} Nothing was changed.` };
         const collections = await checkProductCollections(db, await collectionIdsOf(db, collectionIds));
         if (!collections.ok) return { success: false, error: `Unknown collections: ${collections.unknown.join(", ")}. ${UNKNOWN_COLLECTIONS_HINT} Nothing was changed.` };
-        const product = await queries.updateProduct(db, parsed.data.productId, updates, mediaDeliveryOf(env));
+        const { ok: _ok, ...resolved } = references;
+        const product = await queries.updateProduct(db, parsed.data.productId, { ...updates, ...resolved }, mediaDeliveryOf(env));
         if (!product) {
           return {
             success: false,
@@ -535,6 +566,20 @@ export const getProductTools = (db: ReturnType<typeof getDb>, env: Env) => ({
         if (error instanceof AppError) return { success: false, error: `${error.message}. getProductDetails lists the product's images and their IDs.` };
         return { success: false, error: `Failed to remove image: ${(error as Error).message}` };
       }
+    },
+  }),
+
+  updateProductImage: tool({
+    description:
+      "Change a product photo's alt text (what it shows, for shoppers who cannot see it and for search engines) without uploading it again. " +
+      "Alt text is in the store's primary language: describe the photo, not a sales line.",
+    inputSchema: z.object({}).passthrough(),
+    execute: async (args) => {
+      const parsed = updateProductImageSchema.safeParse(args ?? {});
+      if (!parsed.success) return { success: false, error: "Invalid arguments. Expected: productId, imageId (from getProductDetails images[].id) and altText (at most 300 characters)." };
+      const gallery = await setGalleryImageAlt(db, mediaDeliveryOf(env), parsed.data.productId, parsed.data.imageId, parsed.data.altText);
+      if (!gallery) return { success: false, error: `Image ${parsed.data.imageId} is not in product ${parsed.data.productId}'s gallery. getProductDetails lists its images and their IDs.` };
+      return { success: true, gallery, message: parsed.data.altText.trim() ? "Alt text saved." : "Alt text cleared." };
     },
   }),
 

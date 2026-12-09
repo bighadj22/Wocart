@@ -26,6 +26,8 @@ import { EVENT_TOOL_SCHEMAS, EVENT_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/event
 import { COLLECTION_TOOL_SCHEMAS, COLLECTION_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/collections/ai-tools";
 import { MEDIA_TOOL_SCHEMAS, MEDIA_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/media/ai-tools";
 import { STORE_TOOL_SCHEMAS, STORE_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/stores/ai-tools";
+import { MENU_TOOL_SCHEMAS, MENU_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/menus/ai-tools";
+import { STORE_PAGE_TOOL_SCHEMAS, STORE_PAGE_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/store-pages/ai-tools";
 import { TRANSLATION_TOOL_SCHEMAS, TRANSLATION_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/translations/ai-tools";
 
 /**
@@ -59,6 +61,8 @@ const SCHEMA_SOURCES: Record<string, z.ZodRawShape>[] = [
   COLLECTION_TOOL_SCHEMAS,
   MEDIA_TOOL_SCHEMAS,
   STORE_TOOL_SCHEMAS,
+  MENU_TOOL_SCHEMAS,
+  STORE_PAGE_TOOL_SCHEMAS,
   TRANSLATION_TOOL_SCHEMAS,
 ];
 
@@ -101,6 +105,8 @@ const OUTPUT_SCHEMA_SOURCES: Record<string, z.ZodType>[] = [
   COLLECTION_TOOL_OUTPUT_SCHEMAS,
   MEDIA_TOOL_OUTPUT_SCHEMAS,
   STORE_TOOL_OUTPUT_SCHEMAS,
+  MENU_TOOL_OUTPUT_SCHEMAS,
+  STORE_PAGE_TOOL_OUTPUT_SCHEMAS,
   TRANSLATION_TOOL_OUTPUT_SCHEMAS,
 ];
 

@@ -1,4 +1,4 @@
-import { eq, and, like, or, sum, sql, inArray, getTableColumns } from "drizzle-orm";
+import { eq, and, ne, like, or, sum, sql, inArray, getTableColumns } from "drizzle-orm";
 import { products, productCategories, productVariants, productImages, reviews, reviewMedia, stockMovements, landingPages, landingPageImages } from "../db/schema";
 import type { AppDb } from "../db/client";
 import { toPlainText } from "../lib/rich-text";
@@ -468,6 +468,7 @@ export async function keepsItsSku(db: AppDb, productId: string, change: { hasVar
 export async function findProductIdentityConflict(
   db: AppDb,
   identity: { handle?: string; sku?: string },
+  excludeProductId?: string,
 ): Promise<{ field: "handle" | "sku"; existingId: string } | null> {
   const conditions = [];
   if (identity.handle !== undefined) conditions.push(eq(products.handle, identity.handle));
@@ -481,13 +482,20 @@ export async function findProductIdentityConflict(
       sku: products.sku,
     })
     .from(products)
-    .where(or(...conditions))
+    .where(excludeProductId ? and(or(...conditions), ne(products.id, excludeProductId)) : or(...conditions))
     .get();
-  if (!row) return null;
-
-  const field =
-    identity.handle !== undefined && row.handle === identity.handle ? "handle" : "sku";
-  return { field, existingId: row.id };
+  if (row) {
+    const field =
+      identity.handle !== undefined && row.handle === identity.handle ? "handle" : "sku";
+    return { field, existingId: row.id };
+  }
+  if (identity.sku === undefined) return null;
+  const variant = await db
+    .select({ productId: productVariants.productId })
+    .from(productVariants)
+    .where(excludeProductId ? and(eq(productVariants.sku, identity.sku), ne(productVariants.productId, excludeProductId)) : eq(productVariants.sku, identity.sku))
+    .get();
+  return variant ? { field: "sku", existingId: variant.productId } : null;
 }
 
 export async function getProductImages(db: AppDb, productId: string, delivery: MediaDelivery) {

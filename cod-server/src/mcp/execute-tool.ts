@@ -32,6 +32,30 @@ export interface ExecuteToolInput {
 
 export type McpToolResult = CallToolResult;
 
+const DATABASE_TEXT = /Failed query:|\bparams:|SQLITE_|D1_ERROR|constraint failed/i;
+
+function databaseReason(text: string): string {
+  const unique = /UNIQUE constraint failed: (\w+)\.(\w+)/i.exec(text);
+  if (unique) return `another ${unique[1]!.replace(/_/g, " ")} record already has this ${unique[2]!.replace(/_/g, " ")}`;
+  if (/FOREIGN KEY constraint failed/i.test(text)) return "an id in the request names a record that does not exist; read it again with the matching list tool";
+  if (/CHECK constraint failed/i.test(text)) return "a value is outside what the store accepts";
+  if (/NOT NULL constraint failed: \w+\.(\w+)/i.test(text)) return `${/NOT NULL constraint failed: \w+\.(\w+)/i.exec(text)![1]!.replace(/_/g, " ")} is required`;
+  return "the store's database refused it";
+}
+
+/**
+ * The words an agent sees for a failure: a database's own text (its query, its
+ * parameters) never reaches the agent; it reads why in plain words. The audit
+ * row keeps the original for developers.
+ */
+export function agentErrorText(text: string, cause?: unknown): string {
+  if (!DATABASE_TEXT.test(text)) return text;
+  const causeText = cause instanceof Error ? cause.message : "";
+  const prefix = text.slice(0, text.search(DATABASE_TEXT)).replace(/[\s:]+$/, "");
+  const reason = databaseReason(`${text} ${causeText}`);
+  return `${prefix ? `${prefix}: ` : ""}${reason}. Nothing was saved.`;
+}
+
 /**
  * Cap on any single string value written to the activity log. MCP tool args
  * can carry large payloads (e.g. base64 image bytes in future upload tools);
@@ -97,12 +121,12 @@ export async function executeMcpTool({
     if (result && typeof result === "object" && (result as { success?: boolean }).success === false) {
       ok = false;
       errorMessage = (result as { error?: string }).error;
-      failure = result;
+      failure = typeof errorMessage === "string" ? { ...result, error: agentErrorText(errorMessage) } : result;
     }
   } catch (err) {
     ok = false;
     errorMessage = err instanceof Error ? err.message : String(err);
-    failure = { success: false, error: errorMessage };
+    failure = { success: false, error: agentErrorText(errorMessage, err instanceof Error ? err.cause : undefined) };
   }
 
   await logActivity(

@@ -144,9 +144,11 @@ describe("getVariantById", () => {
 
 describe("createVariant", () => {
   it("creates and returns the new variant", async () => {
-    // SKU-clash pre-check (f(null) — no clash) → batch INSERT (run — no
-    // queue consumption) → trackInventory check (f) → getVariantById (f)
+    // SKU-clash pre-checks (variants, then other products: f(null) — no
+    // clash) → batch INSERT (run — no queue consumption) → trackInventory
+    // check (f) → getVariantById (f)
     const db = makeMockDb([
+      f(null),
       f(null),
       f({ track_inventory: 1 }),
       f(variantRow({ product_id: "prod_1" })),
@@ -167,6 +169,7 @@ describe("createVariant", () => {
   it("serializes variations to JSON for storage", async () => {
     const db = makeMockDb([
       f(null),
+      f(null),
       f(variantRow({ variations: '{"Size":"S"}' })),
     ]);
     const result = await createVariant(db as any, "prod_1", {
@@ -179,6 +182,21 @@ describe("createVariant", () => {
       position: 2,
     });
     expect(result!.variations).toEqual({ Size: "S" });
+  });
+
+  it("refuses a SKU another product already has", async () => {
+    const db = makeMockDb([f(null), f({ id: "prod_2" })]);
+    await expect(
+      createVariant(db as any, "prod_1", {
+        variations: { Size: "S" },
+        price: 1200,
+        sku: "TAKEN",
+        inventory: 0,
+        isDefault: false,
+        active: true,
+        position: 2,
+      }),
+    ).rejects.toThrow('SKU "TAKEN" is already the SKU of another product');
   });
 });
 

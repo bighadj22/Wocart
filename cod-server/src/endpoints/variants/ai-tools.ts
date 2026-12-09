@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import * as queries from "./queries";
+import { variationsProblem } from "./blueprint";
 import { createVariantSchema, updateVariantSchema } from "./validation";
 import { getDb } from "@/db";
 import { toolOutput } from "@/lib/tool-output-schema";
@@ -212,8 +213,8 @@ export const getVariantTools = (db: ReturnType<typeof getDb>) => ({
     description:
       "Creates a new variant for an existing product. " +
       "Required: productId (ID of the parent product), " +
-      "variations (object mapping option axes to values, e.g. {\"Color\": \"Red\", \"Size\": \"M\"}), " +
-      "price (integer DZD >= 0), sku (non-empty string, unique per product). " +
+      "variations (each of the product's options, named exactly as its variantOptions name it, with one of that option's values, e.g. {\"Color\": \"Red\", \"Size\": \"M\"}; one variant per combination), " +
+      "price (integer DZD >= 0), sku (non-empty string, unique in the store: no other product or variant has it). " +
       "Optional: compareAtPrice (integer DZD, for showing a crossed-out original price), costPrice (integer DZD the merchant pays per unit; null uses the product's cost), " +
       "barcode, inventory (default 0), lowStockThreshold (default 5), " +
       "weightKg (number >= 0), imageId (ID of a product image to associate), " +
@@ -246,6 +247,8 @@ export const getVariantTools = (db: ReturnType<typeof getDb>) => ({
       }
 
       try {
+        const problem = await variationsProblem(db, parsed.data.productId, parsed.data.variant.variations, null);
+        if (problem) return { success: false, error: `${problem} Nothing was created.` };
         const variant = await queries.createVariant(
           db,
           parsed.data.productId,
@@ -296,6 +299,12 @@ export const getVariantTools = (db: ReturnType<typeof getDb>) => ({
       }
 
       try {
+        if (parsed.data.updates.variations !== undefined) {
+          const current = await queries.getVariantById(db, parsed.data.variantId);
+          if (!current) return { success: false, error: `Variant not found with ID: ${parsed.data.variantId}` };
+          const problem = await variationsProblem(db, current.productId, parsed.data.updates.variations, parsed.data.variantId);
+          if (problem) return { success: false, error: `${problem} Nothing was changed.` };
+        }
         const variant = await queries.updateVariant(
           db,
           parsed.data.variantId,

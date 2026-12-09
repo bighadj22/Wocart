@@ -51,11 +51,19 @@ const IDEMPOTENT_WRITE_TOOLS: ReadonlySet<string> = new Set([
   "removeProductsFromCollection",
   "setCollectionProducts",
   "translateContent", // the same values write the same text
+  "updateStoreSettings",
+  "updateProductImage",
+  "saveMenuItems", // the whole menu as it should read
+  "writeStorePage",
+  "updateStorePageSettings",
+  "resetStorePageText",
+  "saveLegalProfile",
 ]);
 
 /** A registry entry gates read-only access when every required scope is a read scope. */
 function isReadScopeEntry(entry: (typeof TOOL_REGISTRY)[number]): boolean {
-  return entry.requires.every((scope) => scope.endsWith(":read") || scope.endsWith(":read_assigned"));
+  if (entry.writes !== undefined) return !entry.writes;
+  return entry.requires.every((scope) => scope.endsWith(":read") || scope.endsWith(":read_assigned") || scope.endsWith(":view"));
 }
 
 /** Tools selected by at least one write-scope entry — everything the read set does not cover. */

@@ -59,6 +59,8 @@ import { getMarketingTools }     from "@/endpoints/marketing/ai-tools";
 import { getCollectionTools }    from "@/endpoints/collections/ai-tools";
 import { getMediaTools }         from "@/endpoints/media/ai-tools";
 import { getStoreTools }         from "@/endpoints/stores/ai-tools";
+import { getMenuTools }          from "@/endpoints/menus/ai-tools";
+import { getStorePageTools }     from "@/endpoints/store-pages/ai-tools";
 import { getTranslationTools, TRANSLATION_READ_SCOPES, TRANSLATION_WRITE_SCOPES } from "@/endpoints/translations/ai-tools";
 
 type ToolFactory = (
@@ -74,6 +76,12 @@ export interface ToolRegistryEntry {
    * For "any of these scopes" semantics split into multiple entries.
    */
   requires: string[];
+  /**
+   * Whether the entry's tools change the store. Derived from `requires` (a
+   * read or view scope reads); set it when a viewing scope offers a tool that
+   * writes, such as an admin-only change.
+   */
+  writes?: boolean;
   /**
    * Factory that returns one or more tool definitions. Called only when
    * scopes pass. Receives the Worker env so tool domains can reach bindings
@@ -195,6 +203,7 @@ const PLATFORM_TOOLS: ToolRegistryEntry[] = [
       "deleteProduct",
       "uploadProductImage",
       "removeProductImage",
+      "updateProductImage",
       "reorderProductImages",
     ]),
   },
@@ -229,7 +238,38 @@ const PLATFORM_TOOLS: ToolRegistryEntry[] = [
   // ─── Store overview ───────────────────────────────────────────────────────
   {
     requires: [SCOPES.SETTINGS_VIEW],
-    build: (db, env) => pick(getStoreTools(db, env), ["getStoreOverview"]),
+    build: (db, env, props) => pick(getStoreTools(db, env, props), ["getStoreOverview"]),
+  },
+  {
+    requires: [SCOPES.SETTINGS_VIEW],
+    writes: true,
+    build: (db, env, props) => pick(getStoreTools(db, env, props), ["updateStoreSettings"]),
+  },
+
+  // ─── Menus (navigation the header and footer show) ────────────────────────
+  {
+    requires: [SCOPES.NAVIGATION_READ],
+    build: (db, _env, props) => pick(getMenuTools(db, props), ["listMenus", "getMenu", "findMenuDestinations"]),
+  },
+  {
+    requires: [SCOPES.NAVIGATION_MANAGE],
+    build: (db, _env, props) => pick(getMenuTools(db, props), ["createMenu", "saveMenuItems"]),
+  },
+
+  // ─── Store pages (legal and the merchant's own) and the legal profile ─────
+  {
+    requires: [SCOPES.STORE_PAGES_READ],
+    build: (db, env, props) => pick(getStorePageTools(db, env, props), ["listStorePages", "getStorePage", "getLegalProfile"]),
+  },
+  {
+    requires: [SCOPES.STORE_PAGES_MANAGE],
+    build: (db, env, props) => pick(getStorePageTools(db, env, props), [
+      "writeStorePage",
+      "createStorePage",
+      "updateStorePageSettings",
+      "resetStorePageText",
+      "saveLegalProfile",
+    ]),
   },
 
   // ─── Translations: offered under each translatable resource's permission; each call checks its own ─
@@ -239,6 +279,7 @@ const PLATFORM_TOOLS: ToolRegistryEntry[] = [
   })),
   ...TRANSLATION_WRITE_SCOPES.map((scope) => ({
     requires: [scope],
+    writes: true,
     build: ((db, env, props) => pick(getTranslationTools(db, env, props), ["translateContent"])) satisfies ToolFactory,
   })),
 

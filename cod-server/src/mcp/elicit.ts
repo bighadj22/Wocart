@@ -31,6 +31,7 @@ export const DANGEROUS_TOOLS: ReadonlySet<string> = new Set<string>([
 
   // Collections — destructive (theme sections naming it show nothing)
   "deleteCollection",
+  "resetStorePageText", // replaces what was written in that language
 
   // Product groups — destructive
   "deleteProductGroup",

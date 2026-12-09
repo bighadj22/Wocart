@@ -12,7 +12,13 @@ const variantOptionSchema = z.object({
   name: z.string().min(1).max(OPTION_TEXT.maxLength),
   values: z.array(z.object({
     value: z.string().min(1).max(OPTION_TEXT.maxLength),
-    hexColor: z.string().optional().nullable(),
+    hexColor: z
+      .string()
+      .trim()
+      .transform((value) => (value === "" ? null : value))
+      .refine((value) => value === null || /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value), "hexColor is a color like #c9a24b (or empty for none)")
+      .optional()
+      .nullable(),
   })).min(1),
 });
 

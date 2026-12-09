@@ -121,6 +121,54 @@ describe("executeMcpTool", () => {
     );
   });
 
+  it("never shows an agent a database's query or parameters, and keeps them in the audit row", async () => {
+    const raw = 'Failed to create product: Failed query: insert into "products" ("id") values (?)\nparams: p1,no-such-category';
+    const result = await executeMcpTool({
+      db,
+      actor,
+      name: "createNewProduct",
+      tool: stubTool(async () => ({ success: false, error: raw })),
+      args: {},
+    });
+
+    const shown = JSON.stringify(result);
+    expect(shown).not.toMatch(/insert into|params|no-such-category/);
+    expect(result.structuredContent).toEqual({
+      success: false,
+      error: "Failed to create product: the store's database refused it. Nothing was saved.",
+    });
+    expect(activity.logActivity).toHaveBeenCalledWith(
+      expect.anything(),
+      actor,
+      "mcp.tool_called",
+      expect.anything(),
+      expect.objectContaining({ ok: false, error: raw }),
+    );
+  });
+
+  it("says why a thrown database error failed, from its cause", async () => {
+    const execute = async () => {
+      throw new Error('Failed query: insert into "product_variants" values (?)', {
+        cause: new Error("D1_ERROR: FOREIGN KEY constraint failed: SQLITE_CONSTRAINT"),
+      });
+    };
+    const result = await executeMcpTool({ db, actor, name: "createProductVariant", tool: stubTool(execute), args: {} });
+
+    expect(result.structuredContent).toEqual({
+      success: false,
+      error: "an id in the request names a record that does not exist; read it again with the matching list tool. Nothing was saved.",
+    });
+  });
+
+  it.each([
+    ["Failed: D1_ERROR: UNIQUE constraint failed: product_variants.sku", "Failed: another product variants record already has this sku. Nothing was saved."],
+    ["Failed: D1_ERROR: CHECK constraint failed: price", "Failed: a value is outside what the store accepts. Nothing was saved."],
+    ["Failed: D1_ERROR: NOT NULL constraint failed: products.name", "Failed: name is required. Nothing was saved."],
+  ])("names the database's reason in plain words: %s", async (raw, shown) => {
+    const result = await executeMcpTool({ db, actor, name: "x", tool: stubTool(async () => ({ success: false, error: raw })), args: {} });
+    expect(JSON.parse((result.content[0] as { text: string }).text).error).toBe(shown);
+  });
+
   it("omits structuredContent (but keeps the text result) when the result drifts from the tool's output schema", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
