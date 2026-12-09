@@ -1,0 +1,60 @@
+---
+description: How a Wocart extension calls outside services through ctx.fetch, and where its secrets are set locally and on the live store.
+---
+
+# Outside services and secrets
+
+## Hosts
+
+`hosts` in the passport lists up to 16 outside host names the extension
+calls: lowercase, no scheme, port, path or IP address. `*.example.com`
+covers the subdomains, not `example.com` itself.
+
+```ts
+hosts: ["api.example.com"],
+secrets: { API_TOKEN: { ar: "…", en: "The service's API token", fr: "…" } },
+```
+
+`ctx.fetch(url, init)` is `fetch` over https to those hosts, on the standard
+port, without credentials in the URL. Every redirect is checked again. Any
+other address is refused.
+
+```ts
+const answer = await ctx.fetch!("https://api.example.com/v1/orders", {
+  headers: { authorization: `Bearer ${ctx.secret!("API_TOKEN")}` },
+});
+```
+
+## Secrets
+
+`secrets` declares up to 16 secrets: `{ NAME: what it is for, in each
+language }`. A name is 1–48 capital letters and digits, single underscores
+between them. `ctx.secret(name)` reads one, and throws when it is not set,
+naming where to set it. A secret's value never appears in an error.
+
+The store reads a secret from `EXT_<KEY>__<NAME>`: the key in capitals with
+its hyphens as underscores, two underscores, then the name. The secret
+`API_TOKEN` of the extension `order-sync` is `EXT_ORDER_SYNC__API_TOKEN`.
+
+### Locally
+
+- **A store made by `npm run setup`:** in `extensions.env`, in the store's
+  folder that `npm run store:status` prints, then
+  `npm run store:stop && npm run store:start`. That store does not read
+  `cod-server/.dev.vars`.
+- **`cod-server` run by hand** (`npm run dev` in `cod-server`): in
+  `cod-server/.dev.vars`.
+
+`npm run extensions -- check` looks where your store reads, and names each
+secret that is not set there, never its value.
+
+### On the live store
+
+Set it on the API server's Worker, from `cod-server`:
+
+```bash
+npx wrangler secret put EXT_ORDER_SYNC__API_TOKEN --env production
+```
+
+The extension's page in the dashboard shows each secret as set or not,
+never its value.

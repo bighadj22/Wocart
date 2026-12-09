@@ -1,0 +1,74 @@
+---
+description: Test a Wocart extension — the contract's checks in its own tests, the rules its routes apply, then the extension built into a local store.
+---
+
+# Test it
+
+An extension is proved twice: in its own tests, then built into a local
+store.
+
+## In its own tests
+
+`npm run check` in an extension made by `npm create wocart-extension` runs
+its types and its tests.
+
+The contract's checks give every refusal that holds on any platform:
+
+```ts
+import { checkPassport, checkRoutes } from "@wocart/extension";
+import { checkDashboard } from "@wocart/extension/dashboard";
+
+test("the store accepts it", () => {
+  expect(checkPassport(passport)).toEqual([]);
+  expect(checkRoutes(passport, server.routes)).toEqual([]);
+  expect(checkDashboard(dashboard)).toEqual([]);
+});
+```
+
+Then test the rules the routes apply, by the status and code each refusal
+gives:
+
+```ts
+import { isExtensionError } from "@wocart/extension";
+
+const refusal = (run: () => unknown) => {
+  try {
+    run();
+  } catch (error) {
+    if (isExtensionError(error)) return { status: error.status, code: error.code };
+    throw error;
+  }
+  throw new Error("expected an ExtensionError");
+};
+
+test("an empty note is refused", () => {
+  expect(refusal(() => noteFrom({ text: "   " }))).toEqual({ status: 422, code: "INVALID_NOTE" });
+});
+```
+
+Keep the rules in plain functions (the starter's `notes.ts`), so they are
+tested without a store.
+
+## In a local store
+
+In your Wocart project:
+
+```bash
+npm run extensions -- add ../my-extension
+npm run store:stop && npm run store:start
+```
+
+- **Call each route** with what it accepts and with what it refuses: send
+  the store's admin API key as `X-API-Key` to `/api/ext/<key>/…` on the
+  local API. `npm run store:status` prints the store's folder; its
+  `store.json` holds the API's address and the admin's key. The admin's key
+  holds every permission, so it shows the extension's own refusals; the
+  store checks each route's permission itself.
+- **Open the page** in English, then in Arabic from the dashboard's language
+  menu: the page reads right to left, and every word is translated.
+- **Read its page under Apps → Extensions**: each line should say what the
+  extension needs and nothing more.
+- A route that failed with "The extension failed" is logged in `api.log`, in
+  the store's folder, with secrets hidden.
+
+`npm run extensions -- check` runs every check the store's builds run.

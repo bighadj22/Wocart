@@ -1,0 +1,82 @@
+---
+description: Create a Wocart extension with npm create wocart-extension, check it, and build it into your local store.
+---
+
+# Quick start
+
+You need Node.js 22.12 or newer, and a Wocart project with a local store:
+the folder where `npm run setup` ran ([Local setup](/self-hosting/local)).
+Create the extension **next to** that project, not inside it.
+
+## 1. Create it
+
+```bash
+npm create wocart-extension@latest my-extension
+```
+
+It asks for the package name and the extension's **key**, which names its
+routes, pages and permissions, then installs the extension's dependencies.
+
+| Option | What it does |
+| --- | --- |
+| `--name <name>` | The package name (default: the folder's name) |
+| `--key <key>` | The extension's key (default: from the name) |
+| `--no-install` | Writes the files, installs nothing |
+| `--git` | Runs `git init` in the new extension |
+| `--yes`, `-y` | Asks nothing; takes every default |
+| `--force` | Writes into a folder that is not empty, never over an existing file |
+
+What it writes is a small, whole feature: team notes, with its own data,
+three routes, a dashboard page and two permissions.
+[The starter, file by file](/extensions/starter) walks through it.
+
+## 2. Check it
+
+```bash
+cd my-extension
+npm run check
+```
+
+`check` runs the types, the contract's checks on the passport, routes and
+pages, and the extension's own tests.
+
+## 3. Build it into your local store
+
+In your Wocart project:
+
+```bash
+npm run extensions -- add ../my-extension
+npm run store:stop && npm run store:start
+```
+
+The path is the extension's folder, from where you run the command. `add`
+runs the store's checks and ends with "The store accepts its extensions."
+When a check refuses, it prints each reason and leaves the store as it was.
+
+## 4. Open its page
+
+Open the dashboard and sign in: the extension's link is in the sidebar, its
+page at `/ext/<key>`. **Apps → Extensions** lists it with everything it
+reaches.
+
+## 5. Change it
+
+The store installs the extension as a link to its folder:
+
+| You changed | Then |
+| --- | --- |
+| A route's code, a screen, messages | Nothing: the API reloads and the dashboard updates the page once the file is saved |
+| The passport, a page or a link | `npm run extensions -- check`, then `npm run store:stop && npm run store:start` |
+| A secret | `npm run store:stop && npm run store:start` |
+
+To call a route from a terminal, send the store's admin API key as
+`X-API-Key` to `/api/ext/<key>/…` on the local API. `npm run store:status`
+prints the store's folder; its `store.json` holds the API's address and the
+admin's key. Treat that file as a secret.
+
+## Build it with an AI agent
+
+The starter has an `AGENTS.md` and an agent skill, `wocart-extension`, in
+`.agents/skills/`: what an extension can do, the loop that proves it in a
+local store, and references for each part of the contract. An agent that
+reads them works the same loop as this page.

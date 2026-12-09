@@ -49,6 +49,7 @@ const config: ZudokuConfig = {
             { label: "API reference", href: "/api" },
             { label: "Storefront SDK", href: "/sdk/storefront" },
             { label: "Theme SDK", href: "/sdk/theme" },
+            { label: "Extensions", href: "/extensions" },
             { label: "OpenAPI schema", href: "/openapi.json" },
           ],
         },
@@ -60,6 +61,7 @@ const config: ZudokuConfig = {
               href: "https://www.npmjs.com/package/@wocart/storefront",
             },
             { label: "@wocart/theme", href: "https://www.npmjs.com/package/@wocart/theme" },
+            { label: "@wocart/extension", href: "https://www.npmjs.com/package/@wocart/extension" },
             { label: "GitHub", href: "https://github.com/bighadj22/Wocart" },
           ],
         },
@@ -198,6 +200,12 @@ const config: ZudokuConfig = {
       label: "Theme SDK",
       icon: "palette",
       to: "/sdk/theme",
+    },
+    {
+      type: "link",
+      label: "Extensions",
+      icon: "blocks",
+      to: "/extensions",
     },
   ],
   docs: {

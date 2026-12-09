@@ -1,0 +1,77 @@
+---
+description: An extension's own data in a Wocart store — collections, indexes, documents, revisions, conditional writes and queries through ctx.storage.
+---
+
+# Its own data
+
+Each collection the passport declares keeps documents in the store's own
+database, bound to the extension's key; no other extension reaches them.
+Removing the extension keeps its data.
+
+```ts
+storage: {
+  notes: { indexes: ["pinned"] },
+  tickets: { indexes: [["status", "createdAt"]], unique: ["number"] },
+},
+```
+
+## Collections and indexes
+
+- Up to 16 collections. A name is lowercase letters, digits and underscores,
+  starting with a letter, at most 64.
+- Each collection declares up to 8 `indexes` and `unique` indexes together.
+  An index is one field, or up to 4 searched together, in order. `unique`
+  means no two documents share those fields.
+- A field is letters, digits and underscores, starting with a letter, at most
+  64.
+- `id`, `createdAt` and `updatedAt` are on every document and searchable
+  without an index.
+
+## Documents
+
+A document is at most 256 KB. What a collection gives back is a stored
+document:
+
+```ts
+{ id: string; data: T; revision: string; createdAt: string; updatedAt: string }
+```
+
+`revision` changes with every write. Read it with the document, and pass it
+back to write only if no one changed the document since.
+
+## `ctx.storage.collection(name)`
+
+| Method | What it does |
+| --- | --- |
+| `get(id)`, `getMany(ids)` | Reads one, or many as a `Map` |
+| `put(id, data)`, `putMany(items)` | Creates or replaces, whatever the revision |
+| `compareAndSet(id, revision, data)` | Writes only if the document is still at `revision`; `null`: only if there is none yet |
+| `updateIf(id, { where, set, add })` | Changes fields in one write, only if the document still matches `where`. `add` adds whole numbers to whole-number fields, a missing one counting as 0 |
+| `delete(id)`, `deleteMany(ids)` | Deletes |
+| `compareAndDelete(id, revision)` | Deletes only if the document is still at `revision` |
+| `query({ where, orderBy, limit, cursor })` | Searches by a declared index or a built-in field, a page at a time |
+| `count(where)` | Counts |
+
+`compareAndSet` and `updateIf` answer `{ ok: true, document }`, or
+`{ ok: false, current }` with what is there now. Answer that with a 409,
+as the starter does.
+
+A collection the passport does not declare is refused.
+
+## Queries
+
+```ts
+const page = await ctx.storage!.collection<Note>("notes").query({
+  where: { pinned: true },
+  orderBy: { field: "updatedAt", direction: "desc" },
+  limit: 50,
+  cursor: request.query.cursor ?? null,
+});
+// page.items, page.cursor (null on the last page)
+```
+
+- `where` matches a value (a string, number, boolean or `null`) or a range:
+  `{ gt, gte, lt, lte }`.
+- `limit` is 1 to 100; 50 when not given.
+- Pass `cursor` back for the next page.
+- A batch (`getMany`, `putMany`, `deleteMany`) takes at most 100 documents.
