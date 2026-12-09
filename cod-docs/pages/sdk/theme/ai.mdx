@@ -1,0 +1,143 @@
+---
+description: Tell AI agents what your theme's sections are for and how to fill them, and check that no section is left without guidance.
+---
+
+import { Callout } from "zudoku/ui/Callout";
+
+# Make your theme clear to AI
+
+<Callout type="note">
+  Available from `@wocart/theme` 4.4.0.
+</Callout>
+
+An AI agent edits a page the way a merchant does in Studio: it adds a
+section, fills its fields and moves it. A merchant can see what a section is
+for. An agent sees only its type and its fields. Without help, it guesses.
+
+The `ai` key gives it that help: what the theme is, what each section is for,
+and how to fill a field well. It is written in English, it is never shown to
+merchants, and it never changes how a page renders.
+
+## The theme
+
+`defineTheme` takes what the theme is and the rules every agent follows on
+every page:
+
+```ts
+export const theme = defineTheme({
+  key: "my-theme",
+  version: "1.0.0",
+  locales: ["ar", "fr", "en"],
+  ai: {
+    about: "A clean fashion theme for Algerian shops. Calm pages, large photos.",
+    rules: ["Never write prices in text: the product cards show them.", "One hero per page."],
+  },
+  // components, surfaces, settings…
+});
+```
+
+## A section
+
+A component takes a `purpose`, one sentence on what it is for, and
+`instructions` on how to use it well:
+
+```ts
+export const hero = defineComponent({
+  type: "hero",
+  component: Hero,
+  label: { ar: "الواجهة", fr: "Bannière", en: "Hero" },
+  ai: {
+    purpose: "The first section of the home page: one promise, one button.",
+    instructions: "Keep the title under 8 words. Link the button to a collection.",
+  },
+  fields: [
+    {
+      key: "title",
+      kind: "text",
+      label: { ar: "العنوان", fr: "Titre", en: "Title" },
+      required: true,
+      ai: { instructions: "A benefit to the shopper, not the store's name." },
+    },
+  ],
+});
+```
+
+## A field
+
+Every field takes `instructions`: list item fields and settings fields too.
+Say what a good value looks like: a length, a tone, where a link may go.
+
+`exclude: true` leaves a field, a section or a setting out of everything an
+agent reads. Use it for what an agent has no reason to touch, such as a
+tracking id or a debug switch.
+
+## The rules
+
+The guidance is checked when the theme is assembled. A wrong value fails
+with the issue code `invalid-ai`:
+
+| Key | Where | Limit |
+| --- | --- | --- |
+| `about` | theme | 600 characters |
+| `rules` | theme | 12 rules, 200 characters each |
+| `purpose` | component | 200 characters |
+| `instructions` | component, field | 500 characters |
+| `exclude` | component, field | `true` or `false` |
+
+Text must not be empty and must not start or end with spaces. An unknown key
+is refused. `AI_LIMITS` exports the numbers.
+
+The guidance is carried in [the manifest](/sdk/theme/manifest). Adding or
+changing it is never a breaking change: `diffThemeManifests` reports nothing,
+and a manifest made before 4.4.0 reads as it did.
+
+## What an agent reads
+
+`themeGuide(manifest)` turns the manifest into the one picture an agent
+reads before it edits, all in English:
+
+- the theme: key, version, languages, `about` and `rules`;
+- its pages and shared areas;
+- every section it may use, sorted by type, with its purpose, instructions,
+  the pages it can go on, and whether a new one can be added at all;
+- every field: kind, required, whether each language holds its own value,
+  a select's options, a list's item fields and its minimum and maximum;
+- the settings.
+
+Excluded sections and fields are left out. `describeTheme(manifest)` gives
+the same guide as short plain-text lines, for a prompt:
+
+```ts
+import { describeTheme, themeManifest } from "@wocart/theme";
+
+console.log(describeTheme(themeManifest(theme)));
+```
+
+```text
+Theme my-theme 1.0.0. Languages: ar, fr, en.
+About: A clean fashion theme for Algerian shops. Calm pages, large photos.
+Rules:
+- Never write prices in text: the product cards show them.
+- One hero per page.
+
+Sections:
+- hero "Hero": The first section of the home page: one promise, one button.
+  How: Keep the title under 8 words. Link the button to a collection.
+  - title "Title" (text, required, per language): A benefit to the shopper, not the store's name.
+```
+
+## Keep it complete
+
+`guidanceGaps(manifest)` lists what the theme still owes agents: its
+`ai.about`, and the `purpose` of every section that is not excluded. Expect
+none in the theme's tests, so a new section cannot ship without guidance:
+
+```ts
+import { guidanceGaps, themeManifest } from "@wocart/theme";
+import { expect, it } from "vitest";
+import { theme } from "@/theme/theme";
+
+it("tells agents what every section is for", () => {
+  expect(guidanceGaps(themeManifest(theme))).toEqual([]);
+});
+```

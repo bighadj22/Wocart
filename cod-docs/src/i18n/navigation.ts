@@ -201,6 +201,7 @@ const themeGroups: Group[] = [
     },
     pages: [
       { slug: "/manifest", en: "The manifest", fr: "Le manifeste", ar: "البيان" },
+      { slug: "/ai", en: "Make it clear to AI", fr: "Le rendre clair pour l'IA", ar: "اجعله واضحًا للذكاء الاصطناعي" },
       { slug: "/preview", en: "Preview", fr: "Aperçu", ar: "المعاينة" },
       { slug: "/images", en: "Images", fr: "Images", ar: "الصور" },
       { slug: "/testing", en: "Testing a theme", fr: "Tester un thème", ar: "اختبار قالب" },
