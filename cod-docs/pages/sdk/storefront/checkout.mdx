@@ -227,6 +227,11 @@ renders nothing. `start()` fires the sale once per order in a session, at the
 order's pixel, with `eventId` as Meta's `eventID`: the server sends the same
 sale under the same id, so Meta counts it once.
 
+From 4.9.0, `conversionTag` also writes the order for the store's
+[storefront tags](/sdk/storefront/presentation#storefront-tags), whether or
+not a Meta event fires: `start()` sends them `order_placed`, once per order
+in a session, with the order's value.
+
 ## WhatsApp OTP
 
 OTP is optional per store (`config.otpEnabled`). When enabled, the checkout

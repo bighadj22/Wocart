@@ -322,6 +322,30 @@ in — never the whole basket: a shopper adding one piece to a basket of five
 did not add six. `checkoutStarted` is reported once per page; send it on the
 first real interaction with the order form, with the value the server quoted.
 
+### Storefront tags
+
+From 4.9.0, the store's Apps can put storefront tags on its pages: Microsoft
+Clarity and PostHog. They arrive in `config.tags`, and a theme adds nothing
+for them: `trackingHead(config, page)` writes them into the head, and
+`start()` loads them.
+
+- Each tag loads after the window's `load` event, when the browser is idle,
+  from its vendor's official snippet: Clarity from `www.clarity.ms`, PostHog
+  from the region the merchant chose (EU or US). The server never sends a
+  script address. One script per vendor per page, and a vendor that fails
+  never breaks the page or Meta.
+- They receive the steps above as `product_viewed`, `added_to_cart` and
+  `checkout_started`, and `order_placed` once per order in a session, from
+  the thank-you page's `conversionTag`. A step taken before the tags load
+  waits for them.
+- They never receive a name, a phone or an address: product ids,
+  quantities, prices, the value and `DZD`. PostHog's events stay anonymous;
+  what it records follows the merchant's choices on the PostHog App's page.
+- A preview loads no tag. A platform older than the tags sends no `tags`,
+  and a tag the SDK cannot read is off: the store still renders.
+
+See [Clarity and PostHog](/features/storefront-tags) for the merchant's side.
+
 
 ## A presentation checklist
 

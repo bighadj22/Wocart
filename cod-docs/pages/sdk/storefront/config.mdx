@@ -39,6 +39,7 @@ Either way, the cause is in the client's `onError`.
 | Cart | `freeShippingThreshold` | Copy and display only; the quote owns the fee |
 | Checkout | `checkoutForm` | Which fields to render and which are required |
 | Tracking | `pixelId` | The pixel the store's pages report to; `trackingHead(config)` renders it |
+| Tags | `tags` | The storefront tags the store's Apps turn on (`clarity`, `posthog`, each `null` when off; absent from an older platform); `trackingHead(config)` writes them and `start()` loads them |
 | Pages | `pages` | Footer and consent links |
 | Contact | `contact` | The store's phone, email and address, each `null` until the merchant writes it |
 | WhatsApp | `whatsapp` | The WhatsApp button App; read it through `whatsAppContact` |
