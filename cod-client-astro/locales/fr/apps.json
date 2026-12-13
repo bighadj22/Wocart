@@ -92,7 +92,9 @@
     "whatsapp-button": "Bouton WhatsApp",
     "telegram": "Telegram",
     "reviews": "Avis",
-    "order-protection": "Protection des commandes"
+    "order-protection": "Protection des commandes",
+    "clarity": "Clarity",
+    "posthog": "PostHog"
   },
   "descriptions": {
     "meta": "Votre pixel Meta et les commandes envoyées à Meta, et le rapport de ce que vos publicités ont dépensé face aux commandes qu'elles ont vraiment apportées.",
@@ -102,7 +104,9 @@
     "whatsapp-button": "Un bouton WhatsApp sur votre vitrine qui ouvre une discussion avec vous.",
     "telegram": "Votre propre bot Telegram vous prévient, vous et votre équipe, des nouvelles commandes et des livraisons, au fil de l'eau.",
     "reviews": "Vos clients notent les produits reçus sur vos pages produits, avec photos ou note vocale si vous le permettez.",
-    "order-protection": "Vos propres règles pour les commandes reçues : envoyez les fausses en spam, signalez les douteuses et acceptez toujours les bons clients."
+    "order-protection": "Vos propres règles pour les commandes reçues : envoyez les fausses en spam, signalez les douteuses et acceptez toujours les bons clients.",
+    "clarity": "Microsoft Clarity enregistre comment les clients utilisent votre boutique, avec des cartes de chaleur des touchers et du défilement. Gratuit et sans limite.",
+    "posthog": "PostHog montre où les clients partent entre la page produit et la commande, avec les enregistrements de leurs visites."
   },
   "remove": {
     "title": "Retirer l'application",
@@ -627,5 +631,60 @@
     "label": "App Meta",
     "pixel": "Pixel et conversions",
     "ads": "Rapports publicitaires"
+  },
+  "tags": {
+    "notes_title": "Bon à savoir",
+    "delay_note": "Les pages déjà en cache sur votre boutique prennent en compte un changement à leur rafraîchissement, en général en quelques minutes.",
+    "theme_note": "Fonctionne avec les thèmes à jour. Si rien n'arrive après quelques heures, mettez votre thème à jour.",
+    "privacy_note": "Ces outils voient comment les clients utilisent votre boutique, jamais leur nom, téléphone ou adresse. Indiquez dans votre politique de confidentialité que vous les utilisez.",
+    "errors": {
+      "PROJECT_ID_REQUIRED": "Collez l'ID de projet Clarity.",
+      "INVALID_PROJECT_ID": "Ce n'est pas un ID de projet Clarity. Copiez-le depuis Settings → Overview dans Clarity.",
+      "PROJECT_KEY_REQUIRED": "Collez la clé API de projet PostHog.",
+      "INVALID_PROJECT_KEY": "Ce n'est pas une clé API de projet PostHog. Elle commence par phc_ et se trouve dans les paramètres de votre projet PostHog.",
+      "REGION_REQUIRED": "Choisissez où votre projet PostHog garde ses données : UE ou États-Unis.",
+      "REGION_MISMATCH": "Le code collé envoie les données à l'autre région. Choisissez la région de votre projet PostHog."
+    }
+  },
+  "clarity": {
+    "title": "Microsoft Clarity",
+    "subtitle": "Enregistrements et cartes de chaleur de votre boutique",
+    "step_1": "Connectez-vous sur clarity.microsoft.com et ajoutez un projet avec l'adresse de votre boutique.",
+    "step_2": "Dans Clarity, ouvrez Settings → Overview et copiez le Project ID.",
+    "step_3": "Collez-le ci-dessous et enregistrez. Les enregistrements apparaissent dans Clarity en 2 heures environ.",
+    "enabled_label": "Enregistrer ma boutique",
+    "enabled_hint": "Désactivé, l'ID est conservé et Clarity ne se charge plus sur vos pages.",
+    "project_id_label": "ID de projet",
+    "project_id_hint": "L'ID de projet, ou tout le code de suivi de Clarity : l'ID en est extrait.",
+    "project_id_placeholder": "ex. 3t0wlogvdz",
+    "masking_note": "Clarity masque toujours ce que les clients saisissent. Pour voir le texte de vos pages dans les enregistrements, réglez Settings → Masking sur Relaxed dans Clarity."
+  },
+  "posthog": {
+    "title": "PostHog",
+    "subtitle": "Statistiques et enregistrements de votre boutique",
+    "step_1": "Inscrivez-vous sur posthog.com. PostHog demande où garder vos données : UE ou États-Unis.",
+    "step_2": "Dans PostHog, ouvrez les paramètres du projet et copiez la Project API key (elle commence par phc_), ou tout le snippet d'installation.",
+    "step_3": "Collez-la ci-dessous, choisissez la même région et enregistrez.",
+    "enabled_label": "Envoyer ma boutique à PostHog",
+    "enabled_hint": "Désactivé, les réglages sont conservés et PostHog ne se charge plus sur vos pages.",
+    "key_label": "Clé API de projet",
+    "key_hint": "La clé, ou tout le snippet d'installation de PostHog : la clé en est extraite, et la région aussi quand il la nomme. La clé est publique : PostHog la met dans chaque page.",
+    "region_label": "Région des données",
+    "region_hint": "La région choisie à la création de votre projet PostHog. Votre clé ne fonctionne que là.",
+    "region_choose": "Choisir une région",
+    "regions": {
+      "eu": "UE (Francfort)",
+      "us": "États-Unis"
+    },
+    "record_label": "Enregistrer les visites",
+    "record_hint": "Les enregistrements rejouent chaque visite telle qu'elle s'est passée sur la page.",
+    "share_label": "Visites enregistrées",
+    "share_hint": "Le plan gratuit de PostHog enregistre 5 000 visites par mois. Si votre boutique en reçoit plus, enregistrez-en une partie.",
+    "share_option": "{percent} % des visites",
+    "typed_label": "Montrer ce que les clients saisissent",
+    "typed_hint": "Désactivé, chaque champ est masqué dans les enregistrements, et ce qu'envoie le formulaire de commande aussi.",
+    "clicks_label": "Capturer les clics",
+    "clicks_hint": "PostHog enregistre chaque clic et changement de formulaire comme un événement. Désactivé, cela économise des événements du plan gratuit.",
+    "free_note": "Le plan gratuit de PostHog couvre 1 million d'événements et 5 000 enregistrements par mois. Au-delà, PostHog arrête la collecte jusqu'au mois suivant, sauf si vous ajoutez un moyen de paiement."
   }
 }

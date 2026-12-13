@@ -92,7 +92,9 @@
     "whatsapp-button": "WhatsApp button",
     "telegram": "Telegram",
     "reviews": "Reviews",
-    "order-protection": "Order Protection"
+    "order-protection": "Order Protection",
+    "clarity": "Clarity",
+    "posthog": "PostHog"
   },
   "descriptions": {
     "meta": "Your Meta pixel and the orders sent to Meta, and a report of what your ads spent beside the orders they really brought.",
@@ -102,7 +104,9 @@
     "whatsapp-button": "A WhatsApp button on your storefront that opens a chat with you.",
     "telegram": "Your own Telegram bot tells you and your team about new orders and deliveries, as they happen.",
     "reviews": "Customers rate the products they received on your product pages, with photos or a voice note if you allow them.",
-    "order-protection": "Your own rules for incoming orders: send fake ones to Spam, flag doubtful ones and always accept good customers."
+    "order-protection": "Your own rules for incoming orders: send fake ones to Spam, flag doubtful ones and always accept good customers.",
+    "clarity": "Microsoft Clarity records how shoppers use your store, with heatmaps of where they tap and scroll. Free, with no limit.",
+    "posthog": "PostHog shows where shoppers leave between your product page and the order, with recordings of their visits."
   },
   "remove": {
     "title": "Remove the App",
@@ -615,5 +619,60 @@
     "label": "Meta App",
     "pixel": "Pixel and conversions",
     "ads": "Ads reporting"
+  },
+  "tags": {
+    "notes_title": "Good to know",
+    "delay_note": "Pages your storefront has already cached pick up a change when they refresh, usually within a few minutes.",
+    "theme_note": "Works with up-to-date themes. If nothing arrives after a few hours, update your theme.",
+    "privacy_note": "These tools see how shoppers use your store, never their name, phone or address. Say in your privacy policy that you use them.",
+    "errors": {
+      "PROJECT_ID_REQUIRED": "Paste your Clarity Project ID.",
+      "INVALID_PROJECT_ID": "This is not a Clarity Project ID. Copy it from Settings → Overview in Clarity.",
+      "PROJECT_KEY_REQUIRED": "Paste your PostHog project API key.",
+      "INVALID_PROJECT_KEY": "This is not a PostHog project API key. It starts with phc_ and is in your PostHog project's settings.",
+      "REGION_REQUIRED": "Choose where your PostHog project keeps its data: EU or US.",
+      "REGION_MISMATCH": "The code you pasted sends data to the other region. Choose the region your PostHog project uses."
+    }
+  },
+  "clarity": {
+    "title": "Microsoft Clarity",
+    "subtitle": "Recordings and heatmaps of your storefront",
+    "step_1": "Sign in at clarity.microsoft.com and add a project with your store's address.",
+    "step_2": "In Clarity, open Settings → Overview and copy the Project ID.",
+    "step_3": "Paste it below and save. Recordings appear in Clarity within about 2 hours.",
+    "enabled_label": "Record my storefront",
+    "enabled_hint": "Off keeps your Project ID, and Clarity stops loading on your pages.",
+    "project_id_label": "Project ID",
+    "project_id_hint": "The Project ID, or Clarity's whole tracking code: the ID is taken from it.",
+    "project_id_placeholder": "e.g. 3t0wlogvdz",
+    "masking_note": "Clarity always hides what shoppers type. To see your pages' own text in recordings, set Settings → Masking to Relaxed in Clarity."
+  },
+  "posthog": {
+    "title": "PostHog",
+    "subtitle": "Analytics and recordings of your storefront",
+    "step_1": "Sign up at posthog.com. PostHog asks where to keep your data: EU or US.",
+    "step_2": "In PostHog, open your project's settings and copy the Project API key (it starts with phc_), or copy the whole install snippet.",
+    "step_3": "Paste it below, choose the same region, and save.",
+    "enabled_label": "Send my storefront to PostHog",
+    "enabled_hint": "Off keeps your setup, and PostHog stops loading on your pages.",
+    "key_label": "Project API key",
+    "key_hint": "The key, or PostHog's whole install snippet: the key is taken from it, and the region too when it names one. The key is public: PostHog puts it in every page.",
+    "region_label": "Data region",
+    "region_hint": "The region you chose when you created your PostHog project. Your key works only there.",
+    "region_choose": "Choose a region",
+    "regions": {
+      "eu": "EU (Frankfurt)",
+      "us": "US"
+    },
+    "record_label": "Record visits",
+    "record_hint": "Session recordings replay each visit as it happened on the page.",
+    "share_label": "Visits recorded",
+    "share_hint": "PostHog's free plan records 5,000 visits a month. If your store gets more, record a share of them.",
+    "share_option": "{percent}% of visits",
+    "typed_label": "Show what shoppers type",
+    "typed_hint": "Off, every field is hidden in recordings, and what the order form sends is left out too.",
+    "clicks_label": "Capture clicks",
+    "clicks_hint": "PostHog records each click and form change as an event. Off saves events on the free plan.",
+    "free_note": "PostHog's free plan covers 1 million events and 5,000 recordings a month. Past that, PostHog stops collecting until the next month unless you add a payment method."
   }
 }
