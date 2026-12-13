@@ -19,6 +19,8 @@ import {
 import type { AppDb } from "../db/client";
 import { safeLikeTerm } from "./search";
 import { orderStageSql } from "../orders/stage-sql";
+import { deliveryRecordOf } from "../orders/delivery-record";
+import { customerStageCounts } from "./delivery-records";
 
 /**
  * A customer's totals, read from their orders — never stored, so they cannot
@@ -144,17 +146,16 @@ export async function getCustomerById(db: AppDb, customerId: string) {
     return null;
   }
 
-  const recentOrders = await db
-    .select()
-    .from(orders)
-    .where(eq(orders.customerId, customerId))
-    .orderBy(desc(orders.createdAt))
-    .limit(10)
-    .all();
+  const [recentOrders, stages] = await db.batch([
+    db.select().from(orders).where(eq(orders.customerId, customerId)).orderBy(desc(orders.createdAt)).limit(10),
+    customerStageCounts(db, customerId),
+  ]);
 
   return {
     ...customer,
     recentOrders,
+    /** How their orders went: delivered, and returned (coming back or back). */
+    deliveryRecord: deliveryRecordOf(stages),
   };
 }
 

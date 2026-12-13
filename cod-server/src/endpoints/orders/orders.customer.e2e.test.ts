@@ -105,7 +105,7 @@ describe("the customer an order the merchant enters belongs to", () => {
   });
 
   it("is linked the same way by the AI tool", async () => {
-    const tools = getOrderTools(d1.db, { userId: "u1", role: "admin", scopes: [], name: "Staff", email: "s@example.com" });
+    const tools = getOrderTools(d1.db, { DB: d1.raw } as never, { userId: "u1", role: "admin", scopes: [], name: "Staff", email: "s@example.com" });
     const result = await (tools.createOrder as unknown as { execute: (args: unknown) => Promise<any> }).execute(entered(crypto.randomUUID(), "0551234567"));
     expect(result.success).toBe(true);
     expect(result.order.customerId).toBe("karim");

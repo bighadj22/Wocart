@@ -22,6 +22,7 @@ import teamRouter from "./routes";
 import { getOrderTools } from "../orders/ai-tools";
 import { getShipmentTools } from "../shipments/ai-tools";
 import type { McpProps } from "@/mcp/props";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 let d1: TestD1;
 const T = "2026-11-14T08:00:00.000Z";
@@ -136,7 +137,7 @@ describe("what a member who sees only their own orders is shown", () => {
 
 describe("the AI tools of a member who sees only their own orders", () => {
   const props = { userId: "u-agent", name: "Samira", email: "samira@shop.dz", role: "staff", scopes: AGENT.scopes } as unknown as McpProps;
-  const tools = () => ({ ...getOrderTools(d1.db, props), ...getShipmentTools(d1.db, { DB: d1.raw } as never, props) });
+  const tools = () => ({ ...getOrderTools(d1.db, { DB: d1.raw, ...TEST_MEDIA_VARS } as never, props), ...getShipmentTools(d1.db, { DB: d1.raw } as never, props) });
   const run = (name: string, args: Record<string, unknown>) => (tools() as unknown as Record<string, { execute: (a: unknown, o: unknown) => Promise<any> }>)[name]!.execute(args, {});
 
   it("list only their orders", async () => {

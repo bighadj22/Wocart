@@ -137,7 +137,7 @@ describe("Customers routes (OpenAPIHono)", () => {
   describe("POST /api/customers", () => {
     it("creates a customer successfully and returns 201", async () => {
       vi.mocked(queries.getCustomerByPhone).mockResolvedValue(undefined);
-      const created = { ...customerRow({ id: "cust_new" }), recentOrders: [] };
+      const created = { ...customerRow({ id: "cust_new" }), recentOrders: [], deliveryRecord: { orders: 0, delivered: 0, returned: 0 } };
       vi.mocked(queries.createCustomer).mockResolvedValue(created);
 
       const res = await app.request("/api/customers", {
@@ -210,7 +210,7 @@ describe("Customers routes (OpenAPIHono)", () => {
 
   describe("GET /api/customers/:id", () => {
     it("returns 200 with customer data including recentOrders", async () => {
-      const customer = { ...customerRow(), recentOrders: [] };
+      const customer = { ...customerRow(), recentOrders: [], deliveryRecord: { orders: 0, delivered: 0, returned: 0 } };
       vi.mocked(queries.getCustomerById).mockResolvedValue(customer);
 
       const res = await app.request("/api/customers/cust_123");
@@ -237,7 +237,7 @@ describe("Customers routes (OpenAPIHono)", () => {
 
   describe("PATCH /api/customers/:id", () => {
     it("updates customer successfully", async () => {
-      const updated = { ...customerRow({ name: "Updated Name" }), recentOrders: [] };
+      const updated = { ...customerRow({ name: "Updated Name" }), recentOrders: [], deliveryRecord: { orders: 0, delivered: 0, returned: 0 } };
       vi.mocked(queries.updateCustomer).mockResolvedValue(updated);
 
       const res = await app.request("/api/customers/cust_123", {
@@ -292,6 +292,7 @@ describe("Customers routes (OpenAPIHono)", () => {
       vi.mocked(queries.getCustomerById).mockResolvedValue({
         ...customerRow(),
         recentOrders: [],
+        deliveryRecord: { orders: 0, delivered: 0, returned: 0 },
       });
       vi.mocked(queries.deleteCustomer).mockResolvedValue({ success: true });
 
@@ -311,6 +312,7 @@ describe("Customers routes (OpenAPIHono)", () => {
       vi.mocked(queries.getCustomerById).mockResolvedValue({
         ...customerRow(),
         recentOrders: [],
+        deliveryRecord: { orders: 0, delivered: 0, returned: 0 },
       });
       vi.mocked(queries.deleteCustomer).mockRejectedValue(
         new BusinessLogicError(

@@ -19,6 +19,7 @@ import type { McpProps } from "@/mcp/props";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import { seedOrder, seedStore, shipmentsApp, T0, type OrderSeed } from "./test/harness";
 import { ALL_SCOPES } from "../../../../cod-shared/rbac/scopes";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 const dbModule = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("@/db", () => dbModule);
@@ -56,11 +57,11 @@ afterEach(() => {
 
 const seed = (s: OrderSeed) => seedOrder(d1.db, commune16, s);
 const grant = (scopes: string[], role: McpProps["role"] = "staff"): McpProps => ({ userId: "u-ada", role, scopes, name: "Ada", email: "ada@example.com" });
-const visible = (props: McpProps) => Object.keys(buildToolsForUser({ DB: d1.raw } as never, props)).sort();
+const visible = (props: McpProps) => Object.keys(buildToolsForUser({ DB: d1.raw, ...TEST_MEDIA_VARS } as never, props)).sort();
 
 /** Calls the tool as an MCP client would; the result's structuredContent exists only when it matches the advertised output schema. */
 async function call(props: McpProps, name: string, args: Record<string, unknown>) {
-  const tool = buildToolsForUser({ DB: d1.raw } as never, props)[name];
+  const tool = buildToolsForUser({ DB: d1.raw, ...TEST_MEDIA_VARS } as never, props)[name];
   if (!tool) throw new Error(`${name} is not offered to this grant`);
   const result = await executeMcpTool({ db: d1.db, actor: { id: props.userId, name: props.name, role: props.role }, name, tool, args });
   expect(result.structuredContent, `${name}'s result matches its output schema`).toBeDefined();

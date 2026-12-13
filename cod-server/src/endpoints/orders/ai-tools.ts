@@ -1,3 +1,5 @@
+import type { Env } from "@/types/env";
+import { mediaDeliveryOf } from "@/lib/media";
 import { drawOrderNumber } from "../../../../cod-shared/lib/order-number";
 import { tool } from "ai";
 import { z } from "zod";
@@ -192,9 +194,9 @@ export const ORDER_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
  * - Layer 1 (LLM-level): Permissive input schema accepts any object to prevent SDK crashes
  * - Layer 2 (App-level): Strict validation inside execute() with graceful error handling
  */
-export const getOrderTools = (db: AppDb, props: McpProps) => ownOrdersOnly(orderTools(db, props), db, orderVisibility(actorOf(props)));
+export const getOrderTools = (db: AppDb, env: Env, props: McpProps) => ownOrdersOnly(orderTools(db, env, props), db, orderVisibility(actorOf(props)));
 
-const orderTools = (db: AppDb, props: McpProps) => ({
+const orderTools = (db: AppDb, env: Env, props: McpProps) => ({
 
   listOrders: tool({
     description:
@@ -278,7 +280,7 @@ const orderTools = (db: AppDb, props: McpProps) => ({
         };
       }
       try {
-        const order = await loadOrderDetail(db, parsed.data.orderId, { withCosts: hasPermission(actorOf(props).scopes, SCOPES.FINANCE_READ) });
+        const order = await loadOrderDetail(db, parsed.data.orderId, { withCosts: hasPermission(actorOf(props).scopes, SCOPES.FINANCE_READ), delivery: mediaDeliveryOf(env) });
         if (!order) {
           return { success: false, error: `Order not found with ID: ${parsed.data.orderId}` };
         }

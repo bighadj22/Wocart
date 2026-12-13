@@ -61,6 +61,14 @@ export const CustomerSchema = z
         description:
           "Up to 10 most recent full order records (same shape as the Orders API), newest first. Included only in GET /api/customers/{id}; not present in list responses.",
       }),
+    deliveryRecord: z
+      .object({
+        orders: z.number().int().openapi({ description: "Every order they placed, cancelled ones too" }),
+        delivered: z.number().int().openapi({ description: "Delivered to them" }),
+        returned: z.number().int().openapi({ description: "Refused or not collected: coming back, or back" }),
+      })
+      .optional()
+      .openapi({ description: "How their orders went. Included only in GET /api/customers/{id}." }),
   })
   .openapi("Customer", {
     description: "Customer profile with denormalized purchase statistics",

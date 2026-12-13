@@ -15,6 +15,7 @@ import * as queries from "./queries";
 import * as delivery from "./delivery";
 import { ValidationError } from "@/lib/errors/classes";
 import { assertOrderAddress } from "@/lib/order-address";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 // The address rule is tested against the real reference tables
 // (store.queries-e2e); this file's mocked database cannot answer it.
@@ -27,6 +28,9 @@ vi.mock("../../../../cod-shared/shipments/queries", async (importOriginal) => ({
   getOrderShipment: vi.fn(async () => undefined),
 }));
 vi.mock("./delivery");
+vi.mock("../../../../cod-shared/queries/order-insights", () => ({
+  getOrderInsights: vi.fn(async () => ({ linePictures: new Map(), customer: { orders: 1, delivered: 0, returned: 0, tags: [] }, commune: null })),
+}));
 vi.mock("@/lib/activity", () => ({
   logActivity: vi.fn(async () => {}),
   ACTIONS: {
@@ -129,7 +133,7 @@ describe("Orders routes (OpenAPIHono)", () => {
     vi.mocked(queries.updateOrder).mockResolvedValue({ ok: true });
     app = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
     app.use("*", async (c, next) => {
-      c.env = { DB: mockDb } as any;
+      c.env = { DB: mockDb, ...TEST_MEDIA_VARS } as any;
       signIn(c, {
         id: "admin_user_001",
         email: "admin@example.com",

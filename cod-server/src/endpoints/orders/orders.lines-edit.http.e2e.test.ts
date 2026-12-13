@@ -12,6 +12,7 @@ import { signIn } from "@/test-utils/sign-in";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
 import * as schema from "@/db/schema";
 import ordersRouter from "./routes";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 const dbModule = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("@/db", () => dbModule);
@@ -26,7 +27,7 @@ beforeAll(async () => {
   d1 = await createTestD1();
   app = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
   app.use("*", async (c, next) => {
-    c.env = { DB: d1.raw } as never;
+    c.env = { DB: d1.raw, ...TEST_MEDIA_VARS } as never;
     signIn(c, user as never);
     await next();
   });

@@ -18,6 +18,7 @@ import { z } from "@hono/zod-openapi";
 import { ShipmentSchema } from "./shipments";
 import { ORDER_STAGES } from "../../../../cod-shared/orders/stage";
 import { ORDER_STATUSES } from "../../../../cod-shared/orders/lifecycle";
+import { MediaImageSchema } from "./media";
 import { STORE_LOCALES } from "../../../../cod-shared/i18n/locales";
 import { ATTRIBUTION_METHODS, ATTRIBUTION_PLATFORMS, CLICK_ID_TYPES, ORDER_CHANNELS } from "../../../../cod-shared/attribution/model";
 import { LAST_WILAYA_ID } from "../../../../cod-shared/places";
@@ -89,8 +90,20 @@ export const OrderProductSchema = z
     discount: z.number().int().openapi({ description: "The line's share of the order's coupon discount; `lineTotal` is already net of it" }),
     unitCost: z.number().int().nullable().optional().openapi({ description: "What one unit cost the merchant, frozen when the order was written (the variant's cost, else the product's); null when not known. Only for a member with finance:read" }),
     unitCostSource: z.enum(["catalog", "manual"]).nullable().optional().openapi({ description: "Where `unitCost` came from: the catalog when the order was written, or set by hand. Only with finance:read" }),
+    image: MediaImageSchema.nullable().optional().openapi({ description: "The line's picture: its variant's own, else its product's first; null when it has none. Detail view only" }),
   })
   .openapi("OrderProduct");
+
+const DeliveryRecordFields = {
+  orders: z.number().int().openapi({ description: "Every order counted, cancelled ones too" }),
+  delivered: z.number().int().openapi({ description: "Delivered to the customer" }),
+  returned: z.number().int().openapi({ description: "Refused or not collected: coming back, or back" }),
+};
+
+const DeliveryCostSchema = z.object({
+  amount: z.number(),
+  source: z.enum(["carrier", "driver", "estimate"]).openapi({ description: "`carrier`: the company's price frozen on the parcel; `driver`: the driver's fee; `estimate`: the delivery fee charged on the order" }),
+});
 
 // ─── Base Order Schema (shared fields) ────────────────────────────────────────
 
@@ -347,6 +360,30 @@ export const OrderDetailSchema = OrderBaseSchema.extend({
     )
     .optional()
     .openapi({ description: "The customer's other orders (same phone) placed within 24 hours of this one, cancelled ones too, oldest first. Detail view only." }),
+  customerRecord: z
+    .object({
+      ...DeliveryRecordFields,
+      tags: z.array(z.object({ id: z.string(), name: z.string(), color: z.string() })),
+    })
+    .optional()
+    .openapi({ description: "How the customer's orders went, this one included, and their tags. Detail view only." }),
+  communeRecord: z
+    .object({ ...DeliveryRecordFields, days: z.number().int().openapi({ description: "How far back orders are counted" }) })
+    .nullable()
+    .optional()
+    .openapi({ description: "How deliveries to the order's commune went, over the orders placed there in the last `days` days; null for an order without a commune. Detail view only." }),
+  margin: z
+    .object({
+      basis: z.enum(["delivered", "returned", "expected"]).openapi({ description: "`delivered` and `returned` are final; `expected` is what a delivery would earn" }),
+      collected: z.number().openapi({ description: "The cash collected, or to be collected" }),
+      goodsCost: z.number().openapi({ description: "What the units kept cost, over the units whose cost is known" }),
+      unknownCostUnits: z.number().int().openapi({ description: "Units kept whose cost was not known when the order was written" }),
+      delivery: DeliveryCostSchema.nullable().openapi({ description: "What delivering the parcel (or bringing it back) costs; null when nothing prices it" }),
+      margin: z.number().nullable().openapi({ description: "Collected less goods and delivery; null when a cost is not known" }),
+    })
+    .nullable()
+    .optional()
+    .openapi({ description: "What the order earns, by the Ads report's rules; null for a cancelled order. Only for a member with finance:read, detail view only." }),
   decidedByName: z.string().nullable().optional().openapi({ description: "The name of the member who first decided it" }),
   confirmedByName: z.string().nullable().optional().openapi({ description: "The name of the member credited with confirming it" }),
   assignmentHistory: z
