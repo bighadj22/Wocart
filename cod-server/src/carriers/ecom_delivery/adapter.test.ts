@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { CarrierError, type CarrierAdapter, type CarrierRef, type CarrierShipmentInput } from "../contract";
 import { EcomDeliveryCarrier } from "./adapter";
 import { ECOM_STATUSES, ECOM_VOCABULARY, interpretEcom } from "./interpret";
+import { applyEvent, closingMilestone, EMPTY_DELIVERY_FACTS } from "../../../../cod-shared/shipments/interpretation";
 
 const realFetch = globalThis.fetch;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -459,6 +460,47 @@ describe("what E-com's statuses mean", () => {
     expect(meaning("Perdu")).toEqual({ kind: "exception" });
     expect(meaning("Appel Tel")).toEqual({ kind: "progress" });
     expect(meaning("Récupérer")).toEqual({ kind: "progress" });
+  });
+
+  it("reads a parcel sent back, by dispatch or by shuttle, as a return that started", () => {
+    expect(meaning("Retour de Dispatche")).toEqual({ kind: "milestone", milestone: "return_started" });
+    expect(meaning("Retour Navette")).toEqual({ kind: "milestone", milestone: "return_started" });
+    expect(meaning("Reporté")).toEqual({ kind: "progress" });
+    expect(meaning("Commande Reporté")).toEqual({ kind: "progress" });
+  });
+
+  describe("real parcels' histories (December 2026), replayed", () => {
+    const replay = (steps: string[]) =>
+      steps.reduce(
+        (facts, step, index) =>
+          applyEvent(facts, { providerStatus: step, interpretation: meaning(step), occurredAt: new Date(Date.UTC(2026, 11, 1, 8, index)).toISOString() }).next,
+        EMPTY_DELIVERY_FACTS,
+      );
+    const outcome = (steps: string[]) => {
+      const facts = replay(steps);
+      return { closed: closingMilestone(facts), returnStarted: facts.returnStartedAt !== null, attempts: facts.deliveryAttempts, attention: facts.attentionSince !== null };
+    };
+    const START = ["En Préparation", "En Traitement", "Dispatcher", "Dispatcher", "Au Bureau", "Sortir en livraison", "En livraison", "SMS Envoyé", "Appel Tel"];
+
+    it("delivered, cashed and paid out", () => {
+      expect(outcome([...START, "En attente du client", "Livrée", "Encaisser", "Recouvert", "Récupérer", "Récupérer"])).toEqual({ closed: "delivered", returnStarted: false, attempts: 0, attention: false });
+    });
+
+    it("given up, then delivered after all", () => {
+      expect(outcome([...START, "Annuler", "En attente du client", "Appel Tel", "Livrée", "Encaisser", "Recouvert"])).toMatchObject({ closed: "delivered", returnStarted: true });
+    });
+
+    it("put off to a new date, then delivered", () => {
+      expect(outcome([...START, "Ne Réponde pas #1", "Suivi par E-com", "Reporté", "Sortir en livraison", "Livrée", "Encaisser", "Recouvert"])).toEqual({ closed: "delivered", returnStarted: false, attempts: 1, attention: false });
+    });
+
+    it("three unanswered calls, then back with the merchant", () => {
+      expect(outcome([...START, "Ne Réponde pas #1", "Ne Réponde pas #2", "Ne Réponde pas #3", "Annuler", "En livraison", "Au Bureau", "Dispatcher", "Au Bureau", "Retour Fournisseur"])).toEqual({ closed: "returned", returnStarted: true, attempts: 3, attention: false });
+    });
+
+    it("given up, put off, tried again, given up, then back with the merchant", () => {
+      expect(outcome([...START, "Annuler", "Reporté", "Au Bureau", "Sortir en livraison", "En livraison", "Appel Tel", "En attente du client", "Annuler", "Au Bureau", "Suivi par E-com", "Dispatcher", "Dispatcher", "Au Bureau", "Retour Fournisseur"])).toMatchObject({ closed: "returned", returnStarted: true });
+    });
   });
 
   it("matches labels without case or accents, and guesses nothing", () => {

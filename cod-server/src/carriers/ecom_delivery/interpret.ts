@@ -6,17 +6,22 @@
  * (`GET /etats-logistiques`), from one list that `GET /webhook/events` also
  * gives. Labels are matched without case or accents.
  *
- * Read from the API's reference table and from real histories (December 2026):
+ * Read from the API's reference table and from 59 real parcels' histories
+ * (December 2026; the paths are replayed in adapter.test.ts):
  *   - "Annuler" and "Annuler x3" are the courier giving up the delivery: the
  *     return starts. A started return can still end delivered, and does at
- *     E-com ("Annuler" then "Livrée").
+ *     E-com ("Annuler" then "Livrée"), or be put off and tried again.
+ *   - "Retour de Dispatche" and "Retour Navette" are a parcel sent back, after
+ *     dispatch or by shuttle (the table's words; neither appeared in those
+ *     histories): the return starts, and the parcel is not back yet.
  *   - The goods are back with the merchant at "Retour Fournisseur" (every
  *     returned parcel ends there) or "Retour Stock".
  *   - "Encaisser" and "Recouvert" are the cash collected and paid out:
  *     collection. "Récupérer" follows them on delivered parcels, with a payout
  *     number, and says nothing new.
- *   - "Ne Réponde pas #1…#3" are failed attempts; "Reporté" is a new date, but
- *     a wrong commune or wilaya needs the merchant.
+ *   - "Ne Réponde pas #1…#3" are failed attempts; "Reporté" is a new date
+ *     (parcels went on to be delivered after it), but a wrong commune or
+ *     wilaya needs the merchant.
  *   - "Supprimée" is a parcel deleted before it left; "Commande Annuler" an
  *     order cancelled by E-com's confirmation service: the parcel never ships.
  *   - The confirmation service's other steps, calls, SMS and E-com's own
@@ -63,7 +68,7 @@ export const ECOM_STATUSES: Readonly<Record<string, Interpretation>> = {
   "Commande Reporté": progress,
   "Commande a Relancé": progress,
   "WhatsApp OK": progress,
-  "Retour de Dispatche": progress,
+  "Retour de Dispatche": returnStarted,
   "Retour Navette": returnStarted,
   "Au Bureau": progress,
   "Sortir en livraison": outForDelivery,
