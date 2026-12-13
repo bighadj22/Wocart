@@ -38,7 +38,7 @@ Either way, the cause is in the client's `onError`.
 | Features | `reviewsEnabled`, `cartEnabled`, `otpEnabled`, `turnstileEnabled`, `turnstileSiteKey` | Whether to render a surface; the public widget key |
 | Cart | `freeShippingThreshold` | Copy and display only; the quote owns the fee |
 | Checkout | `checkoutForm` | Which fields to render and which are required |
-| Tracking | `pixelId` | The pixel the store's pages report to; render it with `trackingHead` |
+| Tracking | `pixelId` | The pixel the store's pages report to; `trackingHead(config)` renders it |
 | Pages | `pages` | Footer and consent links |
 | Contact | `contact` | The store's phone, email and address, each `null` until the merchant writes it |
 | WhatsApp | `whatsapp` | The WhatsApp button App; read it through `whatsAppContact` |

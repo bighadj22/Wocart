@@ -262,11 +262,12 @@ executes it.
 
 ```astro
 ---
-import { trackingHead } from "@wocart/storefront/astro";
+import { trackingHead, type TrackingPage } from "@wocart/storefront/astro";
+interface Props { tracking?: TrackingPage }
 const { config } = Astro.locals.store;
 ---
 <head>
-  <Fragment set:html={trackingHead(config.pixelId)} />
+  <Fragment set:html={trackingHead(config, Astro.props.tracking)} />
 </head>
 <script>
   import { storefrontTracking } from "@wocart/storefront";
@@ -274,12 +275,32 @@ const { config } = Astro.locals.store;
 </script>
 ```
 
-`trackingHead(pixelId)` renders the `wocart:pixel` meta tag, Meta's library
-and the no-script page view, or nothing when the page reports to no pixel.
-Pass the pixel of the page: the store's `config.pixelId`, a landing page's
-`tracking.pixelId`, or on the thank-you page the order's (see
-[Checkout and OTP](/sdk/storefront/checkout)). `start()` initialises that
-pixel and reports the page and every page a soft navigation brings.
+`trackingHead(config, page)` renders the `wocart:pixel` meta tag, Meta's
+library and the no-script page view, or nothing when the page reports to no
+pixel. The layout hands it the request's store config and what the page is;
+the SDK picks the pixel:
+
+| Page | Passed | Reports to |
+| --- | --- | --- |
+| A store page | nothing | the store's pixel (`config.pixelId`) |
+| A landing page | `{ landing }` | the landing page's own pixel, as the server resolved it (`landing.tracking.pixelId`) |
+| The thank-you page | `{ order: tracking }` | the order's pixel, or none when the lookup failed (see [Checkout and OTP](/sdk/storefront/checkout)); never the store's |
+| An editor's preview | anything | nothing: a preview is not a visit |
+
+Always pass `Astro.locals.store.config` itself: a preview's config carries
+the SDK's mark, and a config the page builds for itself would lose it.
+
+On a landing page the head also writes a `wocart:landing` meta tag. `start()`
+remembers that slug for the tab, and `bindCheckoutForm` sends it with the
+order placed later in the visit, on any page (see
+[The order form](/sdk/storefront/checkout#the-order-form)), so the landing
+page gets the credit. `start()` initialises the page's pixel and reports the
+page and every page a soft navigation brings, once each: it drops the
+no-script page view from a page Astro brings without a reload, where it
+would otherwise count the page twice.
+
+`trackingHead(pixelId)`, the older form, still renders that pixel's head; it
+knows nothing of the page or of a preview.
 
 Report the shopper's steps where they happen:
 

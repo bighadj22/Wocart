@@ -102,12 +102,13 @@ the action runs, so use its names exactly.
 | `couponCode` | Up to 64 characters |
 | `otpToken` | Set after phone verification |
 | `turnstileToken` | Set by the bot-protection widget |
-| `checkoutKey` | Added by `bindCheckoutKey`; places the checkout's order once |
+| `checkoutKey` | Added by `bindCheckoutForm`; places the checkout's order once |
+| `checkoutSession` | Added by `bindCheckoutForm`; the order closes the abandoned checkout this tab recorded |
 | `customFieldResponses` | JSON array for merchant-defined fields |
 | `items` | JSON array for a basket order |
 | `productId`, `productName`, `pricePerUnit`, `quantity`, `variantId`, `offerId` | The single-product form; `pricePerUnit` is required by the shape check |
 | `variantSelections` | JSON array for per-unit variant choices |
-| `landingPageSlug` | Attribution for a landing-page order |
+| `landingPageSlug` | The landing page credited with the order: a landing page's own form names its page; left empty, `bindCheckoutForm` sends the visit's |
 | `fbc`, `fbp` | Meta click and browser cookies |
 
 For a basket, serialize the basket into one hidden input:
@@ -149,26 +150,48 @@ The action can refuse for a field, a business rule, or a coupon.
 Do not replace these with a generic “something went wrong”. A shopper who chose
 a sold-out size needs to know which choice to change.
 
-## One checkout, one order
+## The order form
 
-A shopper who double-clicks, refreshes the page their order was posted from, or
-retries after a dropped connection sends the same checkout again. Bind a key to
-the form once and the server places that checkout's order once:
+Bind every order form once — a product's, a landing page's, the basket
+checkout — and the SDK does what the platform needs of it, the same way in
+every theme:
 
 ```ts
-import { bindCheckoutKey } from "@wocart/storefront";
+import { bindCheckoutForm, createBasketStore } from "@wocart/storefront";
 
-bindCheckoutKey(document.querySelector<HTMLFormElement>("form.order-form")!);
+const form = document.querySelector<HTMLFormElement>("form.order-form")!;
+const unbind = bindCheckoutForm(form);                                // a product's form
+const unbindBasket = bindCheckoutForm(checkoutForm, { basket: createBasketStore() }); // the basket checkout
 ```
 
-Every submission then carries `checkoutKey`. The same key again answers with
-the order already placed, exactly as the first time: no second order, no second
-stock deduction, no second notification. The key stays the same while the
-shopper changes nothing and is drawn anew once they change any field, so a
-different order is never answered with the first. It is drawn in the browser at
-the first submission, never rendered into the page, because a storefront page is
-cached for every shopper. For another phone the key fails with
-`CHECKOUT_KEY_IN_USE`.
+It reads the form by the field names above, so it needs no selector of the
+theme's, and returns the function that unbinds it. Bind with the lifecycle
+(`bindEach`) so a form an editor's preview replaces is bound once.
+
+**One checkout, one order.** A shopper who double-clicks, refreshes the page
+their order was posted from, or retries after a dropped connection sends the
+same checkout again. Every submission carries `checkoutKey`, and the same key
+again answers with the order already placed, exactly as the first time: no
+second order, no second stock deduction, no second notification. The key stays
+the same while the shopper changes nothing and is drawn anew once they change
+any field, so a different order is never answered with the first. It is drawn
+in the browser at the first submission, never rendered into the page, because
+a storefront page is cached for every shopper. For another phone the key fails
+with `CHECKOUT_KEY_IN_USE`.
+
+**The landing page gets the credit.** When the form names no landing page, the
+submission carries the one the visit came through (see
+[Tracking](/sdk/storefront/presentation#tracking)), on any page of the store.
+
+**The checkout is recorded, and closed by its order.** What the shopper types
+is recorded as an [abandoned checkout](#abandoned-checkout) for the merchant
+to call back. The submission carries `checkoutSession`, the checkout this tab
+recorded, and the server marks it converted in the same write that places the
+order, whether or not the thank-you page ever loads.
+
+A form that orders one product is recorded as that product, even beside a full
+basket; the basket checkout passes its basket and is recorded as the basket.
+`bindCheckoutKey(form)`, the older door, binds the key alone.
 
 ## Thank-you and tracking
 
@@ -182,15 +205,15 @@ Studio surface like any other page type, with the `thank-you-main` section in
 the starter.
 
 The page asks the server which pixel and sale this order belongs to, and
-renders both: the order's pixel in the head, and the sale for the SDK to fire.
+renders both: the order's pixel in the head (`trackingHead(config, { order: tracking })`,
+through the layout), and the sale for the SDK to fire.
 
 ```astro
 ---
 import { conversionTag } from "@wocart/storefront/astro";
 const tracking = await Astro.locals.store.client.orders.tracking(orderId);
-const pageConfig = { ...config, pixelId: tracking?.pixelId ?? null };
 ---
-<StoreLayout config={pageConfig}>
+<StoreLayout tracking={{ order: tracking }}>
   …
   <Fragment set:html={conversionTag(tracking, total)} />
 </StoreLayout>
@@ -312,30 +335,22 @@ the form; do not clear it.
 
 ## Abandoned checkout
 
-An optional tracker records a checkout the shopper left, once a name and a
-valid mobile are present. In a browser, `createBrowserAbandonedCheckoutTracker`
-wires it to the page — the checkout's id in `sessionStorage`, the timers, the
-Meta `_fbc` and `_fbp` cookies, a `keepalive` POST to your route, and
-`sendBeacon` when the shopper leaves:
+`bindCheckoutForm` records a checkout the shopper leaves, so the merchant can
+call them back:
 
-```ts
-import { createBrowserAbandonedCheckoutTracker } from "@wocart/storefront";
+- a pause of three seconds after typing a name and a valid mobile records it;
+- a later change (the place, the delivery type, the basket) updates it;
+- leaving the page records it with `sendBeacon`, and so does a soft navigation
+  away from an unsent form;
+- once the form is submitted nothing more is recorded, until the shopper
+  changes a field again.
 
-const tracker = createBrowserAbandonedCheckoutTracker({ endpoint: "/api/abandoned" });
+Each record carries the tab's checkout id (`sessionStorage`), the Meta `_fbc`
+and `_fbp` cookies and what the form held. A page that blocks storage still
+records, and nothing here can fail the order.
 
-tracker.schedule(snapshot);
-tracker.update(snapshot);
-tracker.captureOnExit(snapshot);
-```
-
-`schedule` waits three seconds after typing stops before sending; `update` only
-sends again after the first record exists. A page that blocks storage still
-captures, and nothing the tracker does can fail the order.
-`createAbandonedCheckoutTracker(ports)` is the same tracker with every port
-passed in, for a host that is not a browser page.
-
-The thank-you page marks the checkout converted, so the merchant no longer sees
-the order it became as abandoned:
+The order closes its checkout itself (see [The order form](#the-order-form)).
+On a platform older than that, the thank-you page closes it:
 
 ```ts
 import { convertAbandonedCheckout } from "@wocart/storefront";
@@ -343,9 +358,15 @@ import { convertAbandonedCheckout } from "@wocart/storefront";
 convertAbandonedCheckout({ endpoint: "/api/abandoned/convert", orderId, orderNumber });
 ```
 
-It is fire-and-forget: it reads the id the tracker kept
-(`ABANDONED_CHECKOUT_SESSION_KEY`), uses it once, and never throws or holds the
-thank-you page.
+It is fire-and-forget: it reads the checkout's id
+(`ABANDONED_CHECKOUT_SESSION_KEY`), uses it once, never throws or holds the
+thank-you page, and changes nothing on a checkout already converted. Keep it on
+the thank-you page while a theme may run on an older platform.
+
+`createBrowserAbandonedCheckoutTracker` (the recorder wired to a browser page)
+and `createAbandonedCheckoutTracker(ports)` (every port passed in, for a host
+that is not a browser page) remain for a host that records a checkout without
+`bindCheckoutForm`.
 
 ## Track an order
 
@@ -394,13 +415,12 @@ a newer server adds reads your general words.
 - OTP is rendered only when `config.otpEnabled` is true.
 - The OTP token is in `otpToken`; a changed phone resets it.
 - Turnstile's token is in `turnstileToken`.
-- `bindCheckoutKey` is bound to the checkout form.
+- Every order form is bound with `bindCheckoutForm`; the basket checkout passes its basket.
 - The page that rendered the form redirects to the thank-you page on success
   (`Astro.getActionResult`); the middleware never redirects.
-- The thank-you page renders `trackingHead(tracking?.pixelId)` and
-  `conversionTag(tracking, total)` from `orders.tracking`, and fires nothing itself.
-- The abandoned session is marked converted after success.
-
-- The thank-you page calls `convertAbandonedCheckout`.
+- The thank-you page hands the layout `{ order: tracking }` for
+  `trackingHead`, renders `conversionTag(tracking, total)` from
+  `orders.tracking`, and fires nothing itself.
+- The thank-you page calls `convertAbandonedCheckout`, for an older platform.
 - The track-order page lives at `storefrontPath("trackOrder")` and words every
   `lookupOrder` outcome.

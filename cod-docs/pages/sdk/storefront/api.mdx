@@ -6,12 +6,12 @@ import { Callout } from "zudoku/ui/Callout";
 
 # Public API surface
 
-The curated map of `@wocart/storefront` 4.7.0. The
+The curated map of `@wocart/storefront` 4.8.0. The
 [generated reference](/sdk/storefront/reference/README) has every signature; this
 page groups the surface by entry point and says what runs where.
 
 ```sh
-npm install --save-exact @wocart/storefront@4.7.0
+npm install --save-exact @wocart/storefront@4.8.0
 npm install zod
 ```
 
@@ -76,8 +76,9 @@ server, where data enters.
 | `addedLines(before, after)` | What an add put in the basket — for `AddToCart`; empty when the basket had no room |
 | `createOtpMachine(...)`, `createOtpTransport(...)`, `mapOtpResponse(...)`, `otpTransportFailure(...)` | Phone verification: states, transport, response mapping, a transport-level failure |
 | `createAbandonedCheckoutTracker(ports)` | Report an unfinished checkout, then its conversion |
-| `createBrowserAbandonedCheckoutTracker({ endpoint })`, `convertAbandonedCheckout(...)`, `ABANDONED_CHECKOUT_SESSION_KEY` | The same tracker wired to a browser page, and the thank-you page's conversion |
-| `bindCheckoutKey(form)` | One checkout attempt, one order: the key a checkout form's submissions carry |
+| `bindCheckoutForm(form, { basket? })` | The order form's one door: the checkout key, the visit's landing page, the checkout's session (the order closes the checkout it recorded) and the abandoned-checkout record |
+| `createBrowserAbandonedCheckoutTracker({ endpoint })`, `convertAbandonedCheckout(...)`, `ABANDONED_CHECKOUT_SESSION_KEY` | The recorder wired to a browser page, for a host without `bindCheckoutForm`, and the thank-you page's conversion, for an older platform |
+| `bindCheckoutKey(form)` | The key alone: one checkout attempt, one order (`bindCheckoutForm` binds it too) |
 | `readShippingRates(value)`, `readCouponOutcome(value)` | Read a page's embedded rates or a quote's coupon outcome in the browser, without Zod |
 | `createQuoter({ endpoint })`, `readCartQuote(value)` | Ask the quote from the browser, keeping only the latest answer; read one without Zod |
 | `couponRefusalTone(reason)`, `COUPON_REFUSAL_REASONS`, `COUPON_HINT_REASONS` | Whether a code's refusal is a hint about the basket or a refusal of the code |
@@ -203,6 +204,6 @@ deep import.
 
 ## Version
 
-This guide follows `@wocart/storefront` 4.7.0 with `zod` 4.x (a peer), which
+This guide follows `@wocart/storefront` 4.8.0 with `zod` 4.x (a peer), which
 reads platform v9.5.0 and later. Pin exact versions and read the package's `CHANGELOG.md`
 before upgrading; see [Testing a storefront](/sdk/storefront/testing#compatibility).
