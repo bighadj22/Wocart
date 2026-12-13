@@ -1,5 +1,6 @@
 /**
- * Each carrier's real list of places, as its API answered on 2026-11-08,
+ * Each carrier's real list of places, as its API answered on 2026-11-08
+ * (E-com Delivery's on 2026-12-12),
  * read through its adapter and matched by the one rule in cod-shared/places.
  * Every place a carrier lists names exactly one commune of ours, inside the
  * wilaya it files it under — on its own map, which is older than the law's.
@@ -9,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COMMUNES, communeNamed } from "../../../cod-shared/places";
 import type { CarrierAdapter, CarrierPlace } from "./contract";
+import { EcomDeliveryCarrier } from "./ecom_delivery/adapter";
 import { NoestCarrier } from "./noest/adapter";
 import { YalidineCarrier, yalidineConfigSchema } from "./yalidine/adapter";
 import { ZrExpressCarrier, zrConfigSchema } from "./zr_express/adapter";
@@ -18,6 +20,8 @@ import noestList from "./test/places/noest.json";
 import zrRates from "./test/places/zr_express-rates.json";
 import yalidineFees from "./test/places/yalidine-fees.json";
 import noestFees from "./test/places/noest-fees.json";
+import ecomList from "./test/places/ecom_delivery.json";
+import ecomTarifs from "./test/places/ecom_delivery-tarifs.json";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -163,5 +167,37 @@ describe("NOEST's communes", () => {
     const unpriced = [...matched.values()].filter((p) => p.rate.home == null && p.rate.stopDesk == null);
     expect([...new Set(unpriced.map((p) => p.wilaya.number))].sort((a, b) => a - b)).toEqual([50, 54]);
     for (const p of priced(matched.values())) expect(p.rate).toEqual({ home: 1000, stopDesk: 600, homeReturn: 200, stopDeskReturn: 200 });
+  });
+});
+
+describe("E-com Delivery's communes", () => {
+  serve((url) => (url.pathname.endsWith("/wilayas") ? ecomList.wilayas : url.pathname.endsWith("/tarifs") ? ecomTarifs.tarifs : ecomList.communes));
+  const carrier = (): CarrierAdapter => new EcomDeliveryCarrier({ apiKey: "k", apiToken: "t" });
+
+  it("each name one commune of ours, all 1541; Besbes, listed under both Biskra and Ouled Djellal, is kept once and its copy shown", async () => {
+    const places = await carrier().places();
+    expect(places).toHaveLength(1542);
+    const { matched, unmatched } = matchAll(places);
+    expect(matched.size).toBe(1541);
+    expect(unmatched.map((p) => [p.wilaya.number, p.commune.name])).toEqual([[51, "Besbes"]]);
+  });
+
+  it("know Ben Badis by its old name, El Haria", async () => {
+    const { matched } = matchAll(await carrier().places());
+    expect(matched.get("c-25-003")!.commune.name).toBe("El Haria");
+  });
+
+  it("deliver to the door wherever E-com serves the commune, and nowhere in Bordj Badji Mokhtar and In Guezzam, which it has closed", async () => {
+    const { matched } = matchAll(await carrier().places());
+    const closed = [...matched.values()].filter((p) => !p.home);
+    expect(new Set(closed.filter((p) => p.wilaya.number === 50 || p.wilaya.number === 54).map((p) => p.wilaya.number))).toEqual(new Set([50, 54]));
+    expect([...matched.values()].filter((p) => p.wilaya.number === 50 || p.wilaya.number === 54).every((p) => !p.home)).toBe(true);
+  });
+
+  it("are priced at their wilaya's grid by its number, except the two closed wilayas; returns are free on this account", async () => {
+    const { matched } = matchAll(await carrier().places());
+    const unpriced = [...matched.values()].filter((p) => p.rate.home == null && p.rate.stopDesk == null);
+    expect([...new Set(unpriced.map((p) => p.wilaya.number))].sort((a, b) => a - b)).toEqual([50, 54]);
+    for (const p of priced(matched.values())) expect(p.rate).toEqual({ home: 1000, stopDesk: 600, homeReturn: 0, stopDeskReturn: 0 });
   });
 });

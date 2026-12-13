@@ -197,5 +197,8 @@
   "rates_return": "Retour",
   "rates_no_price": "Pas de tarif",
   "rates_none": "{company} ne donne aucun tarif pour votre compte. Ses envois sont enregistrés sans coût.",
-  "rates_failed": "Les tarifs n'ont pas pu être chargés. Réessayez dans un instant."
+  "rates_failed": "Les tarifs n'ont pas pu être chargés. Réessayez dans un instant.",
+  "ecom_key": "Clé API (KEY)",
+  "ecom_token": "Jeton API (Token)",
+  "ecom_credentials_hint": "Les deux se trouvent dans votre compte E-com Delivery, rubrique « Identifiants API ». Les comptes qui gèrent un stock ne sont pas pris en charge."
 }

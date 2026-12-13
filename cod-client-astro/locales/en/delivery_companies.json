@@ -189,5 +189,8 @@
   "rates_return": "Return",
   "rates_no_price": "No price",
   "rates_none": "{company} gives no prices for your account. Shipments to it are recorded without a cost.",
-  "rates_failed": "The prices could not be loaded. Try again in a moment."
+  "rates_failed": "The prices could not be loaded. Try again in a moment.",
+  "ecom_key": "API KEY",
+  "ecom_token": "API Token",
+  "ecom_credentials_hint": "Both are in your E-com Delivery account, under “Identifiants API”. Accounts that manage stock are not supported."
 }

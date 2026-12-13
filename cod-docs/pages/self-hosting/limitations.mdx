@@ -28,11 +28,16 @@ and the handoff, sync and webhook paths run end to end on a real database.
   Laghouat), and a commune the company does not list is refused before
   anything is sent, naming the commune. Each company's list of places is read
   from its API: matched in full for ZR Express, Yalidine and NOEST (November
-  2026); an EcoTrack company's list only against EcoTrack's documented answers.
+  2026) and E-com Delivery (December 2026); an EcoTrack company's list only
+  against EcoTrack's documented answers.
 - **ZR Express** lets a company rename its states; a name ZR's standard
   workflow does not know is recorded as an unknown status until the merchant
   maps it in the company's settings.
-- **NOEST, Guepex and the EcoTrack couriers** send no webhooks. They are
+- **E-com Delivery** accounts that manage a stock are refused when connecting:
+  each of their parcels needs a product reference from the account's own
+  catalogue, which Wocart does not send. E-com's webhook is one per account,
+  so Wocart does not register it and checks the parcels instead.
+- **NOEST, E-com Delivery, Guepex and the EcoTrack couriers** send no webhooks. They are
   checked every five minutes: up to 20 open parcels per company per run, each
   at most every 30 minutes, and at once with **Sync**.
 - **Carrier payouts** (a carrier paying the merchant the cash it collected)

@@ -8,6 +8,7 @@
  */
 
 import { CarrierError, type CarrierAdapter, type CarrierCapabilities, type CarrierProvider, type CarrierWebhook } from "./contract";
+import { ECOM_CAPABILITIES, EcomDeliveryCarrier, ecomConfigSchema } from "./ecom_delivery/adapter";
 import { ECOTRACK_CAPABILITIES, EcotrackCarrier, ecotrackConfigSchema } from "./ecotrack/adapter";
 import { NOEST_CAPABILITIES, NoestCarrier, noestConfigSchema } from "./noest/adapter";
 import { YalidineCarrier, yalidineCapabilities, yalidineConfigSchema, yalidineWebhook } from "./yalidine/adapter";
@@ -29,6 +30,7 @@ const CONFIG_SCHEMAS: Record<CarrierProvider, ConfigSchema> = {
   zr_express: zrConfigSchema,
   noest: noestConfigSchema,
   ecotrack: ecotrackConfigSchema,
+  ecom_delivery: ecomConfigSchema,
 };
 
 function misconfigured(provider: CarrierProvider, message: string): CarrierError {
@@ -83,6 +85,11 @@ export function buildCarrier(company: CarrierCompany): CarrierAdapter {
         { apiToken: required(provider, company.apiToken, "The API token"), baseUrl: required(provider, company.apiEndpoint, "The EcoTrack host") },
         config(provider, ecotrackConfigSchema, settings),
       );
+    case "ecom_delivery":
+      return new EcomDeliveryCarrier(
+        { apiKey: required(provider, company.apiUserGuid, "The API KEY"), apiToken: required(provider, company.apiToken, "The API Token") },
+        config(provider, ecomConfigSchema, settings),
+      );
   }
 }
 
@@ -110,6 +117,8 @@ export function providerCapabilities(provider: CarrierProvider | null, settings:
       return NOEST_CAPABILITIES;
     case "ecotrack":
       return ECOTRACK_CAPABILITIES;
+    case "ecom_delivery":
+      return ECOM_CAPABILITIES;
   }
 }
 
@@ -127,6 +136,7 @@ export function carrierWebhook(provider: CarrierProvider): CarrierWebhook | null
       return zrWebhook;
     case "noest":
     case "ecotrack":
+    case "ecom_delivery":
       return null;
   }
 }

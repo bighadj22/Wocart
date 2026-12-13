@@ -64,6 +64,9 @@ describe("a carrier's commune", () => {
     expect(communeNamed(16, "Bains Romains")?.name).toBe("El Hammamet");
     expect(communeNamed(55, "EL BORMA")?.id).toBe("c-30-021"); // Yalidine, as the law
     expect(communeNamed(30, "El Borma")?.id).toBe("c-30-021"); // ZR and NOEST, as before
+    expect(communeNamed(25, "El Haria")?.id).toBe("c-25-003"); // E-com Delivery, Ben Badis's old name
+    expect(communeNamed(22, "El Haria")).toBeNull();
+    expect(communeNamed(12, "El Ouenza")?.id).toBe("c-12-019"); // E-com Delivery desk 12B
   });
 
   it("is never one of another wilaya, and never a guess", () => {

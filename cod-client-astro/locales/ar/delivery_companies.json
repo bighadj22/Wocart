@@ -221,5 +221,8 @@
   "rates_return": "الإرجاع",
   "rates_no_price": "بلا سعر",
   "rates_none": "لا تعطي {company} أي سعر لحسابك. تُسجّل شحناتها دون تكلفة.",
-  "rates_failed": "تعذّر تحميل الأسعار. أعد المحاولة بعد لحظة."
+  "rates_failed": "تعذّر تحميل الأسعار. أعد المحاولة بعد لحظة.",
+  "ecom_key": "مفتاح API ‏(KEY)",
+  "ecom_token": "رمز API ‏(Token)",
+  "ecom_credentials_hint": "تجدهما في حسابك على E-com Delivery، في قسم «Identifiants API». الحسابات التي تدير مخزونًا غير مدعومة."
 }

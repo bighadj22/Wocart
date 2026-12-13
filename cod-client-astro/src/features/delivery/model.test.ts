@@ -6,6 +6,7 @@ import {
   connectErrorKey,
   placesReadError,
   companySettingsFor,
+  credentialLabels,
   fromWilayaOf,
   isCompanyConnected,
   statusMapDraft,
@@ -31,7 +32,7 @@ import {
   sortDrivers,
   sortShippingProfiles,
 } from "./model";
-import type { DeliveryCompany, Driver, PendingSettlement, ShippingProfile, ShippingRule } from "./types";
+import { PROVIDER_CONFIGS, type DeliveryCompany, type Driver, type PendingSettlement, type ShippingProfile, type ShippingRule } from "./types";
 
 const driver = (overrides: Partial<Driver> = {}): Driver => ({
   id: "driver-1",
@@ -261,5 +262,23 @@ describe("when a company counts as connected", () => {
     expect(isCompanyConnected(company(false, true))).toBe(false);
     expect(isCompanyConnected(null)).toBe(false);
     expect(isCompanyConnected(undefined)).toBe(false);
+  });
+});
+
+describe("credentialLabels", () => {
+  const t = (key: string) => `t:${key}`;
+
+  it("names E-com Delivery's KEY and Token in the merchant's language, and sends it as its own provider", () => {
+    const ecom = PROVIDER_CONFIGS.ecom_delivery;
+    expect(credentialLabels(ecom, t)).toEqual({ token: "t:ecom_token", guid: "t:ecom_key" });
+    expect(companySettingsFor(ecom, "")).toEqual({ provider: "ecom_delivery" });
+    expect([ecom.updates, ecom.requiresUserGuid]).toEqual(["pull", true]);
+  });
+
+  it("keeps every other carrier's words", () => {
+    expect(credentialLabels(PROVIDER_CONFIGS.noest, t)).toEqual({ token: "t:api_token", guid: "t:user_guid" });
+    expect(credentialLabels(PROVIDER_CONFIGS.zr_express, t)).toEqual({ token: "t:api_token", guid: "t:tenant_id" });
+    expect(credentialLabels(PROVIDER_CONFIGS.yalidine, t)).toEqual({ token: "X-API-TOKEN", guid: "X-API-ID" });
+    expect(credentialLabels({ provider: "ecotrack", requiresEndpoint: true }, t).token).toBe("t:ecotrack_token");
   });
 });

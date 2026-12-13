@@ -10,11 +10,11 @@ is the Shipments context (`shipments/CONTEXT.md`).
 ### Carrier Setup
 
 **Delivery Company**:
-A carrier account the store ships with (Yalidine, Guepex, ZR Express, NOEST, an EcoTrack-platform courier). Holds credentials, settings and the delivery types it offers — never prices: what the customer pays comes from shipping profiles, what the carrier invoices is settled outside CodFlow.
+A carrier account the store ships with (Yalidine, Guepex, ZR Express, NOEST, E-com Delivery, an EcoTrack-platform courier). Holds credentials, settings and the delivery types it offers — never prices: what the customer pays comes from shipping profiles, what the carrier invoices is settled outside CodFlow.
 _Avoid_: Shipper, logistics partner, courier account
 
 **Provider**:
-The carrier platform a company runs on, naming the adapter that talks to it: `yalidine` (Yalidine and Guepex), `zr_express`, `noest`, `ecotrack` (the 82 EcoTrack couriers). Set when the company is created, never guessed from its code; a company with none cannot take parcels.
+The carrier platform a company runs on, naming the adapter that talks to it: `yalidine` (Yalidine and Guepex), `zr_express`, `noest`, `ecom_delivery`, `ecotrack` (the 82 EcoTrack couriers). Set when the company is created, never guessed from its code; a company with none cannot take parcels.
 _Avoid_: Company code (that only identifies the company), brand
 
 **Provider Settings** (`providerConfig`):
@@ -58,7 +58,7 @@ Yalidine and ZR Express push status updates. ZR's endpoint is registered in one 
 _Avoid_: Live carrier
 
 **Pull Carrier**:
-EcoTrack couriers, NOEST and Guepex push nothing: their open parcels are read every five minutes by the cron and on demand ("Check shipments now", `sync-shipments`).
+EcoTrack couriers, NOEST, E-com Delivery and Guepex push nothing: their open parcels are read every five minutes by the cron and on demand ("Check shipments now", `sync-shipments`).
 _Avoid_: Polling carrier
 
 **Webhook Inbox**:
@@ -76,7 +76,7 @@ What a delivery company charges the store for one parcel to a commune, by
 delivery type (home or stop desk). The store's cost, never the customer's
 price (that is a shipping profile). Read from the carrier's own API, with the
 merchant's account prices, together with its places, and kept on the company's
-map (ZR and Yalidine price per commune, NOEST and EcoTrack per wilaya). The
+map (ZR and Yalidine price per commune, NOEST, E-com Delivery and EcoTrack per wilaya; E-com's service and packing fees, charged on every parcel, are added). The
 map is replaced only when places and prices were both read. A carrier that
 writes 0 for a delivery gives no price there. The base price only: weight
 surcharges and COD percentages are not counted.
@@ -102,7 +102,7 @@ Pulling a carrier's desks into the local cache, always right after its places (c
 _Avoid_: Import, refresh, live lookup
 
 **Station Code**:
-A carrier's identifier of a pickup desk, required on a stop-desk parcel (postal code for EcoTrack, station code for NOEST, center id for Yalidine, territory UUID for ZR).
+A carrier's identifier of a pickup desk, required on a stop-desk parcel (postal code for EcoTrack, station code for NOEST and E-com Delivery, center id for Yalidine, territory UUID for ZR).
 _Avoid_: Desk ID, branch code
 
 ## Boundaries

@@ -1,7 +1,7 @@
 import { CheckCircle2, Circle, ExternalLink, Globe, Key, ShieldCheck } from "lucide-react";
 import { Field, Input } from "@/components/ui";
 import { useT } from "@/i18n/react";
-import { isCompanyConnected } from "@/features/delivery/model";
+import { credentialLabels, isCompanyConnected } from "@/features/delivery/model";
 import { cn } from "@/lib/utils";
 import type { DeliveryCompany, ProviderConfig } from "@/features/delivery/types";
 
@@ -32,6 +32,7 @@ export function CompanyCredentialsFormCard({
 }) {
   const t = useT("delivery_companies");
   const isConnected = isCompanyConnected(company);
+  const labels = credentialLabels(config, t);
 
   return (
     <div className="space-y-4 rounded-xl bg-card p-5 lg:col-span-2 shadow-card">
@@ -78,19 +79,22 @@ export function CompanyCredentialsFormCard({
         {t("api_credentials")}
       </h2>
 
-      <Field label={config.tokenLabel ?? (config.requiresEndpoint ? t("ecotrack_token") : t("api_token"))}>
+      <Field label={labels.token}>
         <Input
           value={apiToken}
           onChange={(event) => onApiTokenChange(event.currentTarget.value)}
           type="password"
-          placeholder={isConnected ? "••••••••••••••••" : (config.tokenLabel ?? t("api_token"))}
+          placeholder={isConnected ? "••••••••••••••••" : (config.tokenPlaceholder ?? labels.token)}
           dir="ltr"
           disabled={busy}
           autoComplete="off"
           className="font-mono"
         />
-        {(config.provider === "ecotrack" || config.provider === "zr_express" || config.provider === "noest") && (
+        {(config.provider === "ecotrack" || config.provider === "zr_express" || config.provider === "noest" || config.provider === "ecom_delivery") && (
           <p className="mt-1 text-xs font-medium text-muted-foreground/60">{t("token_checked_hint")}</p>
+        )}
+        {config.credentialsHintKey && (
+          <p className="mt-1 text-xs font-medium text-muted-foreground/60">{t(config.credentialsHintKey)}</p>
         )}
         {config.tokenHint && (
           <p className="mt-1 text-xs font-medium text-muted-foreground/60">
@@ -100,11 +104,11 @@ export function CompanyCredentialsFormCard({
       </Field>
 
       {config.requiresUserGuid && (
-        <Field label={config.guidLabel ?? (config.provider === "zr_express" ? t("tenant_id") : t("user_guid"))}>
+        <Field label={labels.guid}>
           <Input
             value={apiUserGuid}
             onChange={(event) => onApiUserGuidChange(event.currentTarget.value)}
-            placeholder={config.guidLabel ?? t("user_id_placeholder")}
+            placeholder={config.guidPlaceholder ?? config.guidLabel ?? t("user_id_placeholder")}
             dir="ltr"
             disabled={busy}
             autoComplete="off"

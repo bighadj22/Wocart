@@ -247,6 +247,17 @@ export function shippingErrorMessage(cause: unknown, t: (key: string) => string)
 
 // ─── Delivery company settings ──────────────────────────────────────────────
 
+/** What the connect form calls a company's two credentials, in the merchant's language. */
+export function credentialLabels(
+  config: Pick<ProviderConfig, "provider" | "requiresEndpoint" | "tokenLabel" | "guidLabel" | "tokenLabelKey" | "guidLabelKey">,
+  t: (key: string) => string,
+): { token: string; guid: string } {
+  return {
+    token: config.tokenLabel ?? (config.tokenLabelKey ? t(config.tokenLabelKey) : config.requiresEndpoint ? t("ecotrack_token") : t("api_token")),
+    guid: config.guidLabel ?? (config.guidLabelKey ? t(config.guidLabelKey) : config.provider === "zr_express" ? t("tenant_id") : t("user_guid")),
+  };
+}
+
 /**
  * What connecting a company sends besides its credentials: its carrier
  * platform, and that platform's settings — Yalidine and Guepex take the

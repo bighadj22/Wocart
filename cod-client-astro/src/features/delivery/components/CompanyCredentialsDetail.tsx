@@ -12,7 +12,7 @@ import {
 } from "@/features/delivery/api";
 import type { DeliveryCompany } from "@/features/delivery/types";
 import { getProviderConfig } from "@/features/delivery/types";
-import { carrierHostFrom, companySettingsFor, connectErrorKey, fromWilayaOf, isCompanyConnected, webhookSetup } from "@/features/delivery/model";
+import { carrierHostFrom, companySettingsFor, credentialLabels, connectErrorKey, fromWilayaOf, isCompanyConnected, webhookSetup } from "@/features/delivery/model";
 import {
   Alert,
   PageHeader,
@@ -81,13 +81,13 @@ export function CompanyCredentialsDetail({ providerCode }: { providerCode: strin
     if (!config) return;
 
     if (!apiToken.trim()) {
-      const message = `${config.tokenLabel ?? t("api_token")} ${t("error_required")}`;
+      const message = `${credentialLabels(config, t).token} ${t("error_required")}`;
       setNotice({ message, tone: "error" });
       notify.error(message);
       return;
     }
     if (config.requiresUserGuid && !apiUserGuid.trim()) {
-      const message = `${config.guidLabel ?? t("user_guid")} ${t("error_required")}`;
+      const message = `${credentialLabels(config, t).guid} ${t("error_required")}`;
       setNotice({ message, tone: "error" });
       notify.error(message);
       return;

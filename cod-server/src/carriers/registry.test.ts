@@ -8,6 +8,7 @@ const companies: Record<string, CarrierCompany> = {
   zr_express: { provider: "zr_express", providerConfig: null, apiToken: "k", apiUserGuid: "tenant", apiEndpoint: null },
   noest: { provider: "noest", providerConfig: null, apiToken: "t", apiUserGuid: "guid", apiEndpoint: null },
   ecotrack: { provider: "ecotrack", providerConfig: null, apiToken: "t", apiUserGuid: null, apiEndpoint: "https://packers.ecotrack.dz" },
+  ecom_delivery: { provider: "ecom_delivery", providerConfig: null, apiToken: "token", apiUserGuid: "key", apiEndpoint: null },
 };
 
 const adapters = (): CarrierAdapter[] => Object.values(companies).map(buildCarrier);
@@ -64,7 +65,7 @@ describe("a company's capabilities without its credentials", () => {
   });
 
   it("a provider's webhook reader is its adapter's; pull-only providers have none", () => {
-    for (const name of ["yalidine", "zr_express", "noest", "ecotrack"] as const) {
+    for (const name of ["yalidine", "zr_express", "noest", "ecotrack", "ecom_delivery"] as const) {
       expect(carrierWebhook(name) ?? undefined).toBe(buildCarrier(companies[name]).webhook);
     }
   });
@@ -81,6 +82,8 @@ describe("building a company's adapter", () => {
       { ...companies.zr_express, apiToken: "  " },
       { ...companies.ecotrack, apiEndpoint: null },
       { ...companies.noest, apiUserGuid: null },
+      { ...companies.ecom_delivery, apiUserGuid: null },
+      { ...companies.ecom_delivery, apiToken: " " },
     ]) {
       expect(refusal(() => buildCarrier(company)).kind).toBe("misconfigured");
     }

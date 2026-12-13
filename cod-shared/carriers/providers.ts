@@ -3,7 +3,7 @@
  * its `provider`; several companies can share one (the EcoTrack platform, the
  * Yalidine platform's Guepex).
  */
-export const CARRIER_PROVIDERS = ["yalidine", "zr_express", "noest", "ecotrack"] as const;
+export const CARRIER_PROVIDERS = ["yalidine", "zr_express", "noest", "ecotrack", "ecom_delivery"] as const;
 export type CarrierProvider = (typeof CARRIER_PROVIDERS)[number];
 
 export function isCarrierProvider(value: unknown): value is CarrierProvider {
