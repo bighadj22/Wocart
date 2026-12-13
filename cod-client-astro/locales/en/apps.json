@@ -670,9 +670,10 @@
     "share_hint": "PostHog's free plan records 5,000 visits a month. If your store gets more, record a share of them.",
     "share_option": "{percent}% of visits",
     "typed_label": "Show what shoppers type",
-    "typed_hint": "Off, every field is hidden in recordings, and what the order form sends is left out too.",
+    "typed_hint": "On, recordings show what shoppers type in the order form, so you see where they stop. Off, every field is hidden in recordings, and what the order form sends is left out too.",
     "clicks_label": "Capture clicks",
     "clicks_hint": "PostHog records each click and form change as an event. Off saves events on the free plan.",
-    "free_note": "PostHog's free plan covers 1 million events and 5,000 recordings a month. Past that, PostHog stops collecting until the next month unless you add a payment method."
+    "free_note": "PostHog's free plan covers 1 million events and 5,000 recordings a month. Past that, PostHog stops collecting until the next month unless you add a payment method.",
+    "privacy_note": "PostHog's events never carry a shopper's name, phone or address. With “Show what shoppers type” on, recordings show what they type in the order form: say in your privacy policy that you use PostHog."
   }
 }

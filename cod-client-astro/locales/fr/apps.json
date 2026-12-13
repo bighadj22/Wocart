@@ -682,9 +682,10 @@
     "share_hint": "Le plan gratuit de PostHog enregistre 5 000 visites par mois. Si votre boutique en reçoit plus, enregistrez-en une partie.",
     "share_option": "{percent} % des visites",
     "typed_label": "Montrer ce que les clients saisissent",
-    "typed_hint": "Désactivé, chaque champ est masqué dans les enregistrements, et ce qu'envoie le formulaire de commande aussi.",
+    "typed_hint": "Activé, les enregistrements montrent ce que les clients saisissent dans le formulaire de commande : vous voyez où ils s'arrêtent. Désactivé, chaque champ est masqué dans les enregistrements, et ce qu'envoie le formulaire de commande aussi.",
     "clicks_label": "Capturer les clics",
     "clicks_hint": "PostHog enregistre chaque clic et changement de formulaire comme un événement. Désactivé, cela économise des événements du plan gratuit.",
-    "free_note": "Le plan gratuit de PostHog couvre 1 million d'événements et 5 000 enregistrements par mois. Au-delà, PostHog arrête la collecte jusqu'au mois suivant, sauf si vous ajoutez un moyen de paiement."
+    "free_note": "Le plan gratuit de PostHog couvre 1 million d'événements et 5 000 enregistrements par mois. Au-delà, PostHog arrête la collecte jusqu'au mois suivant, sauf si vous ajoutez un moyen de paiement.",
+    "privacy_note": "Les événements PostHog ne portent jamais le nom, le téléphone ou l'adresse d'un client. Avec « Montrer ce que les clients saisissent » activé, les enregistrements montrent ce qu'ils saisissent dans le formulaire de commande : indiquez dans votre politique de confidentialité que vous utilisez PostHog."
   }
 }

@@ -105,7 +105,7 @@ export default function PostHogApp({ canManage, onSaved }: AppBodyProps) {
         )}
         <SwitchField label={t("posthog.clicks_label")} help={t("posthog.clicks_hint")} checked={form.captureClicks} onChange={(captureClicks) => change({ captureClicks })} />
       </SettingsSection>
-      <TagNotes notes={[t("posthog.free_note"), t("tags.delay_note"), t("tags.theme_note"), t("tags.privacy_note")]} />
+      <TagNotes notes={[t("posthog.free_note"), t("tags.delay_note"), t("tags.theme_note"), t("posthog.privacy_note")]} />
     </div>
   );
 }

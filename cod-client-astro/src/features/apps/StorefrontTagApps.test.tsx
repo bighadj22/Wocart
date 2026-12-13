@@ -83,6 +83,7 @@ beforeEach(() => {
   server.refuse = null;
   server.calls = [];
   notifications.success.mockClear();
+  notifications.error.mockClear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -159,6 +160,7 @@ describe("the Clarity App's page", () => {
     await click(button("Save changes"));
     expect(text()).toContain("This is not a Clarity Project ID");
     expect(text()).not.toContain("Refused in English");
+    expect(notifications.error).toHaveBeenCalledWith(expect.stringContaining("This is not a Clarity Project ID"));
   });
 
   it("asks for the id before sending anything", async () => {
@@ -215,8 +217,14 @@ describe("the PostHog App's page", () => {
     expect(text()).toContain("Visits recorded");
     await click(switchFor("Record visits"));
     expect(text()).not.toContain("Visits recorded");
-    expect(text()).not.toContain("Show what shoppers type");
+    expect(Array.from(document.querySelectorAll("span")).some((span) => span.textContent === "Show what shoppers type")).toBe(false);
     expect(text()).toContain("5,000 recordings a month");
+  });
+
+  it("never claims PostHog cannot see what shoppers type", async () => {
+    await open("posthog");
+    expect(text()).toContain("recordings show what they type in the order form");
+    expect(text()).not.toContain("never their name, phone or address");
   });
 
   it("opens on the saved setup", async () => {
