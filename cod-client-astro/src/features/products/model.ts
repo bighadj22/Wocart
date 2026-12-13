@@ -189,6 +189,34 @@ export function rowsForOptions<R extends { key: string; variations: Record<strin
   });
 }
 
+/**
+ * The options a product's variants name, for a product that declares none
+ * (its variants made through the API): each name and value in the order first
+ * met. Null when there are no variants, when they do not all name the same
+ * options, or when one names an empty value: no list of options holds them.
+ */
+export function optionsOfVariants(variants: readonly { variations: Record<string, string> }[]): VariantOption[] | null {
+  if (variants.length === 0) return null;
+  const names = (variations: Record<string, string>) => Object.keys(variations).map((name) => name.trim());
+  const first = names(variants[0]!.variations);
+  const same = (other: string[]) => other.length === first.length && new Set([...first, ...other]).size === first.length;
+  const holdable = (variations: Record<string, string>) => same(names(variations)) && Object.values(variations).every((value) => value.trim() !== "");
+  if (first.length === 0 || new Set(first).size !== first.length || !variants.every((variant) => holdable(variant.variations))) return null;
+  const values = new Map(first.map((name) => [name, [] as string[]]));
+  for (const variant of variants) {
+    for (const [name, value] of Object.entries(variant.variations)) {
+      const seen = values.get(name.trim())!;
+      if (!seen.includes(value.trim())) seen.push(value.trim());
+    }
+  }
+  return first.map((name) => ({ name, values: values.get(name)!.map((value) => ({ value })) }));
+}
+
+/** A combination the product does not have, left off and without a SKU: the editor shows it, a save never makes it. */
+export function isUnmade(row: { existingId?: string; active: boolean; sku: string }): boolean {
+  return row.existingId === undefined && !row.active && row.sku.trim() === "";
+}
+
 export function variantLabel(variations: Record<string, string>) {
   return Object.entries(variations).map(([, value]) => value).join(" / ");
 }

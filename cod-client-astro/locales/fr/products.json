@@ -132,6 +132,8 @@
     "has_variants_hint": "ex: Couleur, Taille, Matière — les variantes seront générées automatiquement",
     "options_hint": "Ajoutez des options comme la Couleur ou la Taille. Les variantes seront générées automatiquement.",
     "variants_hint": "Définissez le prix, le SKU et le stock initial pour chaque combinaison de variantes.",
+    "variants_unmade_hint": "Les combinaisons désactivées et sans SKU ne sont pas créées. Activez-en une et donnez-lui un SKU pour la vendre.",
+    "variants_unreadable": "Les variantes de ce produit ont été créées par l'API et ne portent pas toutes les mêmes options : elles ne peuvent pas être modifiées ici. L'enregistrement les garde telles quelles.",
     "variant_active": "Actif",
     "variant_threshold": "Seuil d'alerte",
     "variant_saved_badge": "enregistré",

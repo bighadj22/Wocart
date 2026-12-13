@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import type { Product, ProductCategory, ProductImage, ProductRemoval, ProductStatus, ProductVariant, ShippingProfile, StockAdjustStockResult, StockHistoryResponse, StockMovement, StockOverview, StockAlertItem } from "./types";
+import type { Product, ProductCategory, ProductImage, ProductRemoval, ProductStatus, ProductVariant, ShippingProfile, VariantOption, StockAdjustStockResult, StockHistoryResponse, StockMovement, StockOverview, StockAlertItem } from "./types";
 
 interface ListEnvelope<T> {
   success: boolean;
@@ -104,8 +104,9 @@ export interface VariantSave {
 }
 
 /** Makes `variants` the product's whole list, in one write: the ones left out are removed. */
-export function syncVariants(productId: string, variants: VariantSave[]) {
-  return apiFetch<{ success: true; data: ProductVariant[]; removed: string[]; pausedOfferIds: string[] }>(`/api/products/${encodeURIComponent(productId)}/variants`, json({ method: "PUT", body: JSON.stringify({ variants }) }));
+/** The product's options and its whole list of variants, saved in one write. */
+export function syncVariants(productId: string, variants: VariantSave[], options: VariantOption[]) {
+  return apiFetch<{ success: true; data: ProductVariant[]; removed: string[]; pausedOfferIds: string[] }>(`/api/products/${encodeURIComponent(productId)}/variants`, json({ method: "PUT", body: JSON.stringify({ options, variants }) }));
 }
 
 export function deleteVariant(productId: string, variantId: string) {
