@@ -4,6 +4,8 @@ import {
   calcMargin,
   filterProducts,
   generateCombinations,
+  rowsForOptions,
+  variantSaves,
   filterStockItems,
   formatStockDate,
   groupStockByProduct,
@@ -109,6 +111,53 @@ describe("products model", () => {
     expect(combos).toHaveLength(2);
     expect(combos[0].variations).toEqual({ Color: "Red", Size: "M" });
     expect(variantLabel(combos[0].variations)).toBe("Red / M");
+  });
+
+  it("names each combination once, trimmed, whatever was typed", () => {
+    const combos = generateCombinations([
+      { id: "o1", name: " Color ", values: [{ id: "v1", value: "Red ", hexColor: "" }, { id: "v2", value: "Red", hexColor: "" }, { id: "v3", value: "  ", hexColor: "" }] },
+    ]);
+    expect(combos).toEqual([{ key: "Red", variations: { Color: "Red" } }]);
+  });
+
+  describe("the rows for the options keep each saved variant", () => {
+    const opt = (name: string, ...values: string[]) => ({ id: name, name, values: values.map((value) => ({ id: value, value, hexColor: "" })) });
+    const saved = (id: string, variations: Record<string, string>) => ({ key: Object.values(variations).join(" / "), variations, existingId: id, sku: `SKU-${id}` });
+    const fresh = (combo: { key: string; variations: Record<string, string> }) => ({ ...combo, existingId: undefined as string | undefined, sku: "" });
+
+    it("when an option is renamed", () => {
+      const rows = rowsForOptions([opt("Taille", "M", "L")], [saved("m", { Size: "M" }), saved("l", { Size: "L" })], fresh);
+      expect(rows.map((row) => [row.existingId, row.variations])).toEqual([["m", { Taille: "M" }], ["l", { Taille: "L" }]]);
+    });
+
+    it("when the options are reordered", () => {
+      const rows = rowsForOptions([opt("Size", "M"), opt("Color", "Red")], [saved("rm", { Color: "Red", Size: "M" })], fresh);
+      expect(rows.map((row) => [row.existingId, row.variations])).toEqual([["rm", { Size: "M", Color: "Red" }]]);
+    });
+
+    it("when a value was saved with spaces", () => {
+      expect(rowsForOptions([opt("Size", "M")], [saved("m", { Size: "M " })], fresh)[0]!.existingId).toBe("m");
+    });
+
+    it("and drops the one whose value was removed, giving no row twice", () => {
+      const rows = rowsForOptions([opt("Size", "M")], [saved("m", { Size: "M" }), saved("xl", { Size: "XLL" })], fresh);
+      expect(rows.map((row) => row.existingId)).toEqual(["m"]);
+    });
+
+    it("a new combination is a new row", () => {
+      const rows = rowsForOptions([opt("Color", "Red"), opt("Size", "S")], [saved("r", { Color: "Red" })], fresh);
+      expect(rows).toEqual([{ key: "Red / S", variations: { Color: "Red", Size: "S" }, existingId: undefined, sku: "" }]);
+    });
+  });
+
+  it("saves the rows in the order shown, with each saved variant's id", () => {
+    expect(variantSaves([
+      { variations: { Size: "M" }, price: "4500", cost: "", sku: " KAF-M ", inventory: "3.7", lowStockThreshold: "", active: true, existingId: "m" },
+      { variations: { Size: "L" }, price: "x", cost: "1200", sku: "KAF-L", inventory: "-2", lowStockThreshold: "0", active: false },
+    ], (text) => (text === "" ? 5 : Number(text)))).toEqual([
+      { id: "m", variations: { Size: "M" }, price: 4500, costPrice: null, sku: "KAF-M", inventory: 3, lowStockThreshold: 5, active: true, imageId: null },
+      { id: null, variations: { Size: "L" }, price: 0, costPrice: 1200, sku: "KAF-L", inventory: 0, lowStockThreshold: 0, active: false, imageId: null },
+    ]);
   });
 
   it("maps business error codes, slugs, and margin", () => {

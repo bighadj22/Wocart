@@ -8,9 +8,7 @@ import { notify } from "@/lib/notify";
 import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 import {
   createProduct,
-  createVariant,
   deleteProductImage,
-  deleteVariant,
   getProduct,
   listProductGroups,
   listProductImages,
@@ -18,20 +16,21 @@ import {
   listVariants,
   reorderProductImages,
   saveProductImage,
+  syncVariants,
   updateProduct,
-  updateVariant,
 } from "@/features/products/api";
 import {
   apiVariantOptions,
   calcMargin,
-  generateCombinations,
   optionalDescription,
   optionalId,
   optionalMoney,
   productErrorMessage,
+  rowsForOptions,
   toSlug,
-  variantLabel,
+  variantSaves,
 } from "@/features/products/model";
+import { combinationKey } from "../../../../../cod-shared/catalog/variants";
 import type {
   ProductImage,
   ProductStatus,
@@ -240,21 +239,18 @@ export function ProductForm({ productId }: { productId?: string }) {
   }, [productId, identity?.role, identity?.scopes.join(",")]);
 
   useEffect(() => {
-    const combos = generateCombinations(variantOptions);
-    setVariantRows((prev) => {
-      const byKey = Object.fromEntries(prev.map((row) => [row.key, row]));
-      return combos.map((combo) => ({
+    setVariantRows((prev) =>
+      rowsForOptions(variantOptions, prev, (combo) => ({
         ...combo,
-        price: byKey[combo.key]?.price ?? priceRef.current,
-        cost: byKey[combo.key]?.cost ?? "",
-        sku: byKey[combo.key]?.sku ?? "",
-        inventory: byKey[combo.key]?.inventory ?? "0",
-        lowStockThreshold: byKey[combo.key]?.lowStockThreshold ?? "5",
-        active: byKey[combo.key]?.active ?? true,
-        existingId: byKey[combo.key]?.existingId,
-        imageId: byKey[combo.key]?.imageId ?? null,
-      }));
-    });
+        price: priceRef.current,
+        cost: "",
+        sku: "",
+        inventory: "0",
+        lowStockThreshold: "5",
+        active: true,
+        imageId: null,
+      })),
+    );
   }, [variantOptions]);
 
   function validate() {
@@ -314,39 +310,7 @@ export function ProductForm({ productId }: { productId?: string }) {
     setMessage(null);
     {
       const apiOptions = apiVariantOptions(variantOptions);
-      const hasVariants = apiOptions.length > 0 && variantRows.length > 0;
-      const variantsToDelete: string[] = [];
-      const orphanedIds = new Set<string>();
-
-      if (editing && productId) {
-        const existingVariants = await listVariants(productId);
-        if (!hasVariantsSwitch) {
-          for (const variant of existingVariants) {
-            variantsToDelete.push(variant.id);
-            orphanedIds.add(variant.id);
-          }
-        } else {
-          for (const variant of existingVariants) {
-            const isStillValid =
-              apiOptions.length > 0 &&
-              Object.entries(variant.variations).every(
-                ([optionName, optionValue]) => {
-                  const match = apiOptions.find(
-                    (option) => option.name === optionName,
-                  );
-                  return (
-                    match !== undefined &&
-                    match.values.some((value) => value.value === optionValue)
-                  );
-                },
-              );
-            if (!isStillValid) {
-              variantsToDelete.push(variant.id);
-              orphanedIds.add(variant.id);
-            }
-          }
-        }
-      }
+      const hasVariants = hasVariantsSwitch && apiOptions.length > 0 && variantRows.length > 0;
 
       const data: Record<string, unknown> = {
         name,
@@ -378,7 +342,6 @@ export function ProductForm({ productId }: { productId?: string }) {
       // WHAT failed and the retry can never duplicate the product.
       let savedId: string | null = null;
       let failedStep: "variants" | "images" | null = null;
-      let failedVariantLabel: string | null = null;
       try {
         if (editing && productId) {
           await updateProduct(productId, data as never);
@@ -387,36 +350,15 @@ export function ProductForm({ productId }: { productId?: string }) {
           savedId = (await createProduct(data as never)).data.id;
         }
 
-        if (hasVariants) {
+        // One write makes the rows shown the product's whole list of
+        // variants: the ones the merchant took away are removed with it.
+        if (editing || hasVariants) {
           failedStep = "variants";
-          for (const row of variantRows) {
-            if (row.existingId && orphanedIds.has(row.existingId)) continue;
-            const variantData = {
-              variations: row.variations,
-              price: Math.round(Number(row.price) || 0),
-              costPrice: row.cost.trim() === "" ? null : Math.max(0, Math.round(Number(row.cost) || 0)),
-              sku: row.sku.trim(),
-              inventory: Number(row.inventory) || 0,
-              lowStockThreshold: thresholdOf(row.lowStockThreshold),
-              active: row.active,
-              imageId: row.imageId ?? null,
-            };
-            failedVariantLabel = variantLabel(row.variations) || row.sku.trim();
-            if (row.existingId)
-              await updateVariant(savedId, row.existingId, variantData as never);
-            else {
-              const created = (await createVariant(savedId, variantData as never)).data;
-              setVariantRows((rows) =>
-                rows.map((item) => (item.key === row.key ? { ...item, existingId: created.id } : item)),
-              );
-            }
-          }
-          failedVariantLabel = null;
+          const saved = (await syncVariants(savedId, hasVariants ? variantSaves(variantRows, thresholdOf) : [])).data;
+          const idOf = new Map(saved.map((variant) => [combinationKey(variant.variations), variant.id]));
+          setVariantRows((rows) => rows.map((row) => ({ ...row, existingId: idOf.get(combinationKey(row.variations)) })));
         }
         failedStep = "images";
-        for (const variantId of variantsToDelete) {
-          await deleteVariant(savedId, variantId);
-        }
         await saveImages(savedId);
         failedStep = null;
         notify.flashSuccess(t(editing ? "form.success_edit" : "form.success_add"));
@@ -425,8 +367,8 @@ export function ProductForm({ productId }: { productId?: string }) {
       } catch (cause) {
         const detail = productErrorMessage(cause, t);
         let message = detail;
-        if (failedStep === "variants" && failedVariantLabel) {
-          message = `${t("form.error_variant_row", { variant: failedVariantLabel })} — ${detail}`;
+        if (failedStep === "variants") {
+          message = `${t("form.error_variants_save")} — ${detail}`;
         }
 
         // Partial-save trap: the product row EXISTS (created or updated) but

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_VARIANTS_PER_PRODUCT } from "../../../../cod-shared/queries/variants";
 
 export const createVariantSchema = z.object({
   variations: z.record(z.string(), z.string()), // {"Color": "Red", "Size": "M"}
@@ -34,3 +35,24 @@ export const updateVariantSchema = z.object({
 
 export type CreateVariantInput = z.infer<typeof createVariantSchema>;
 export type UpdateVariantInput = z.infer<typeof updateVariantSchema>;
+
+export const syncVariantSchema = z.object({
+  id: z.string().min(1).optional().nullable(),
+  variations: z.record(z.string(), z.string()),
+  price: z.number().int().min(0),
+  compareAtPrice: z.number().int().min(0).optional().nullable(),
+  costPrice: z.number().int().min(0).optional().nullable(),
+  sku: z.string().trim().min(1),
+  barcode: z.string().optional().nullable(),
+  inventory: z.number().int().min(0).optional(),
+  lowStockThreshold: z.number().int().min(0).optional(),
+  weightKg: z.number().min(0).optional().nullable(),
+  imageId: z.string().optional().nullable(),
+  active: z.boolean().optional(),
+}).describe("One variant. A field left out keeps the listed variant's own value; a new variant takes none (stock 0, alert at 5, active).");
+
+export const syncVariantsSchema = z.object({
+  variants: z.array(syncVariantSchema).max(MAX_VARIANTS_PER_PRODUCT),
+});
+
+export type SyncVariantsInput = z.infer<typeof syncVariantsSchema>;

@@ -22,6 +22,9 @@ export function orderLines(data: StoreOrderInput): CartLine[] {
 export function assertOrderable(snapshot: queries.CatalogSnapshot, lines: CartLine[]): void {
   const unorderable = queries.findUnorderableLine(snapshot, lines);
   if (unorderable) {
+    if (unorderable.variantRequired) {
+      throw new ValidationError(`Product ${unorderable.productId} is sold by variant: choose one`, ERROR_CODES.VARIANT_REQUIRED, { productId: unorderable.productId });
+    }
     throw unorderable.variantId
       ? new BusinessLogicError(`Variant ${unorderable.variantId} can no longer be ordered`, ERROR_CODES.VARIANT_NOT_FOUND, { ...unorderable })
       : new BusinessLogicError(`Product ${unorderable.productId} can no longer be ordered`, ERROR_CODES.PRODUCT_NOT_FOUND, { ...unorderable });

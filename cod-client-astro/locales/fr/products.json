@@ -122,7 +122,7 @@
     "error_name_price_required": "Le nom et le prix sont requis",
     "error_price_integer": "Le prix doit être un nombre entier",
     "error_duplicate_variant_sku": "Deux lignes de variante utilisent le même SKU",
-    "error_variant_row": "La variante {variant} n'a pas pu être enregistrée",
+    "error_variants_save": "Les variantes n'ont pas pu être enregistrées",
     "partial_save_redirect": "Produit enregistré, mais une variante a échoué : {message}. Ouverture de l'éditeur pour corriger.",
     "error_save_failed": "Échec de l'enregistrement du produit",
     "error_required_variant_sku": "Chaque variante nécessite un SKU",

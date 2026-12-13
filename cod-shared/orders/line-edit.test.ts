@@ -12,6 +12,7 @@ const product = (id: string, over: Partial<CatalogProduct> = {}): CatalogProduct
   status: "ACTIVE",
   visibility: true,
   showInStore: true,
+  hasVariants: false,
   variantOptions: null,
   ...over,
 });
@@ -46,10 +47,24 @@ const tiers = (productId: string, over: Partial<CatalogOffer> = {}): CatalogOffe
   ...over,
 });
 
+/** A product the fixture gives variants is sold by variant, its options the variants' combinations — unless the test says otherwise. */
+function soldByVariants(product: CatalogProduct, variants: readonly CatalogVariant[]): CatalogProduct {
+  const own = variants.filter((entry) => entry.productId === product.id);
+  if (own.length === 0 || product.variantOptions !== null) return product;
+  const values = new Map<string, Set<string>>();
+  for (const entry of own) {
+    for (const [name, value] of Object.entries(JSON.parse(entry.variations) as Record<string, string>)) {
+      values.set(name, (values.get(name) ?? new Set()).add(value));
+    }
+  }
+  const options = [...values].map(([name, set]) => ({ name, values: [...set].map((value) => ({ value })) }));
+  return { ...product, hasVariants: true, variantOptions: JSON.stringify(options) };
+}
+
 function catalog(parts: { products?: CatalogProduct[]; variants?: CatalogVariant[]; offers?: CatalogOffer[] } = {}): EditCatalog {
   const variants = parts.variants ?? [];
   return {
-    products: new Map((parts.products ?? []).map((row) => [row.id, row])),
+    products: new Map((parts.products ?? []).map((row) => [row.id, soldByVariants(row, variants)])),
     variants: new Map(variants.map((row) => [row.id, row])),
     offers: parts.offers ?? [],
     variantRequired: new Set(variants.filter((row) => row.active).map((row) => row.productId)),

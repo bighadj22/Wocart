@@ -69,6 +69,7 @@ import { capturedAttributionRow } from "../attribution/resolve";
 import type { CapturedTouches } from "../attribution/model";
 import { resolvePublicTracking } from "./tracking-config";
 import { chunkIds } from "./d1-limits";
+import { variantOffered } from "../catalog/variants";
 import type { MediaDelivery } from "../media/delivery";
 import { categoryView, imageOf, productImageView, productImageViews, servedDescription } from "../media/views";
 import { getFooterPages, getPublicContact } from "./store-pages";
@@ -643,7 +644,7 @@ export async function getStoreProductByHandle(
   const translated = await translateProducts(db, [source], locale);
   const product = translated.products[0]!;
 
-  const [category, variants, images, reviewStatsRow] = await Promise.all([
+  const [category, variantRows, images, reviewStatsRow] = await Promise.all([
     product.categoryId
       ? db
           .select()
@@ -674,6 +675,13 @@ export async function getStoreProductByHandle(
       .where(and(eq(reviews.productId, product.id), eq(reviews.status, "approved")))
       .get(),
   ]);
+
+  // Only the variants a shopper can order: none on a product not sold by
+  // variant, and none left over from options the merchant has since changed.
+  const options = parseVariantOptions(source.variantOptions);
+  const variants = product.hasVariants
+    ? variantRows.filter((variant) => variantOffered(options, JSON.parse(variant.variations) as Record<string, string>))
+    : [];
 
   const now = new Date().toISOString();
   // The live offers, kept to those a shopper can earn: the pricing path says,
