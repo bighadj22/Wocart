@@ -77,3 +77,5 @@ _Avoid_: Out-of-stock error, reward left out
 **Tiers share their price across sizes**: two sizes bought under one tier pay the tier's price together, split so the lines add up to it exactly.
 
 **Deleting products deletes offers**: no offer outlives the product it is about.
+
+**A removed variant switches its offers off**: an offer locked to a variant that is removed (as its trigger or its reward) is switched off with the reason `variant_removed`, never widened to the other variants. It goes live again only through an edit that chooses its variants again: a variant, or "any variant" on purpose.

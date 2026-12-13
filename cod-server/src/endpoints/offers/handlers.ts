@@ -11,9 +11,11 @@ const body = <T>(c: Context<AppContext>) => (c.req as unknown as { valid: (targe
 
 /** A write the rules refused, as the error the merchant reads. */
 export function offerWriteError(problem: OfferWriteProblem) {
-  return problem.reason === "conflict"
-    ? new ConflictError("Another live offer already applies to this product at that time", ERROR_CODES.OFFER_CONFLICT, { offerId: problem.offerId, offerName: problem.offerName })
-    : new ValidationError("The offer is not coherent", ERROR_CODES.INVALID_OFFER, { reason: problem.reason });
+  if (problem.reason === "conflict")
+    return new ConflictError("Another live offer already applies to this product at that time", ERROR_CODES.OFFER_CONFLICT, { offerId: problem.offerId, offerName: problem.offerName });
+  if (problem.reason === "variant_removed")
+    return new ConflictError("A variant this offer was locked to was removed: choose its variants again to switch it on", ERROR_CODES.OFFER_VARIANT_REMOVED);
+  return new ValidationError("The offer is not coherent", ERROR_CODES.INVALID_OFFER, { reason: problem.reason });
 }
 
 export async function listOffers(c: Context<AppContext>) {

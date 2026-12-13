@@ -11,7 +11,8 @@
  *   save writes nothing, and a SKU freed by a removal can be reused at once;
  * - a variant left over from options changed some other way is neither shown
  *   nor sold, and a product sold by variant is never sold without one;
- * - an offer locked to a removed variant is paused, never widened.
+ * - an offer locked to a removed variant is paused, never widened, and goes
+ *   live again only once the merchant chooses its variant again.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Miniflare } from "miniflare";
@@ -26,6 +27,7 @@ import { openApiValidationHook } from "@/openapi/validation-hook";
 import { storeAuthMiddleware } from "@/middleware/storeAuth";
 import storeRouter from "../store/routes";
 import productsRouter from "../products/routes";
+import offersRouter from "../offers/routes";
 import * as schema from "@/db/schema";
 import type { AppDb } from "@/db";
 import { TEST_MEDIA_VARS } from "@/test-utils/media";
@@ -62,7 +64,7 @@ beforeAll(async () => {
   app = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
   app.use("*", async (c, next) => {
     c.env = { DB: rawD1 as any, ...TEST_MEDIA_VARS } as any;
-    if (c.req.path.startsWith("/products")) {
+    if (c.req.path.startsWith("/products") || c.req.path.startsWith("/offers")) {
       signIn(c, { id: "admin-1", email: "admin@example.com", name: "Admin", role: "admin", status: "active", apiKey: null, createdAt: NOW(), updatedAt: NOW() } as any);
     }
     await next();
@@ -71,6 +73,7 @@ beforeAll(async () => {
   app.onError(errorHandler);
   app.route("/store", storeRouter);
   app.route("/products", productsRouter);
+  app.route("/offers", offersRouter);
 
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(STORE_KEY));
   const keyHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -412,6 +415,101 @@ describe("an offer locked to a removed variant", () => {
     expect((await call("DELETE", `/products/${id}/variants/${blue.id}`)).status).toBe(200);
     expect(await offer(onBlue)).toMatchObject({ status: "inactive" });
     expect(await offer(anyVariant)).toMatchObject({ status: "active" });
+  });
+
+  it("stays paused until the merchant chooses its variant again", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Blue"] }];
+    const { id, handle } = await product(colors);
+    const [red, blue] = (await save(id, colors, [row({ Color: "Red" }, "RE-R"), row({ Color: "Blue" }, "RE-B")])).body.data;
+    const onBlue = await offerOn(id, { triggerVariantId: blue.id });
+    await save(id, [{ name: "Color", values: ["Red"] }], [row({ Color: "Red" }, "RE-R", { id: red.id })]);
+
+    const shown = await call("GET", `/offers/${onBlue}`);
+    expect(shown.body.data).toMatchObject({ status: "inactive", pausedReason: "variant_removed", triggerVariant: null });
+
+    const switchedOn = await call("PATCH", `/offers/${onBlue}`, { status: "active" });
+    expect(switchedOn.status).toBe(409);
+    expect(switchedOn.body.code).toBe("OFFER_VARIANT_REMOVED");
+    const renamedOn = await call("PATCH", `/offers/${onBlue}`, { name: "Gift again", status: "active" });
+    expect(renamedOn.status).toBe(409);
+    expect(await offer(onBlue)).toMatchObject({ status: "inactive", pausedReason: "variant_removed", name: "Gift" });
+    expect((await call("GET", `/store/products/${handle}`)).body.data.offers).toEqual([]);
+
+    const chosen = await call("PATCH", `/offers/${onBlue}`, { status: "active", triggerVariantId: red.id, rewardVariantId: null });
+    expect(chosen.status).toBe(200);
+    expect(chosen.body.data).toMatchObject({ status: "active", pausedReason: null, triggerVariant: { id: red.id } });
+    expect(await offer(onBlue)).toMatchObject({ status: "active", pausedReason: null, triggerVariantId: red.id });
+  });
+
+  it("goes live for every variant only when the merchant says so", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Blue"] }];
+    const { id } = await product(colors);
+    const [red, blue] = (await save(id, colors, [row({ Color: "Red" }, "AV-R"), row({ Color: "Blue" }, "AV-B")])).body.data;
+    const giftsBlue = await offerOn(id, { rewardVariantId: blue.id });
+    await save(id, [{ name: "Color", values: ["Red"] }], [row({ Color: "Red" }, "AV-R", { id: red.id })]);
+
+    const triggerOnly = await call("PATCH", `/offers/${giftsBlue}`, { status: "active", triggerVariantId: null });
+    expect(triggerOnly.status).toBe(409);
+    expect(triggerOnly.body.code).toBe("OFFER_VARIANT_REMOVED");
+
+    const anyVariant = await call("PATCH", `/offers/${giftsBlue}`, { status: "active", triggerVariantId: null, rewardVariantId: null });
+    expect(anyVariant.status).toBe(200);
+    expect(await offer(giftsBlue)).toMatchObject({ status: "active", pausedReason: null, triggerVariantId: null, rewardVariantId: null });
+  });
+
+  it("a free-delivery offer has no reward to choose: its trigger is enough", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Blue"] }];
+    const { id } = await product(colors);
+    const [red, blue] = (await save(id, colors, [row({ Color: "Red" }, "FD-R"), row({ Color: "Blue" }, "FD-B")])).body.data;
+    const delivery = await offerOn(id, { discountType: "free_shipping", rewardProductId: null, rewardQuantity: 0, triggerVariantId: blue.id });
+    await save(id, [{ name: "Color", values: ["Red"] }], [row({ Color: "Red" }, "FD-R", { id: red.id })]);
+
+    const res = await call("PATCH", `/offers/${delivery}`, { status: "active", triggerVariantId: red.id });
+    expect(res.status).toBe(200);
+    expect(await offer(delivery)).toMatchObject({ status: "active", pausedReason: null, triggerVariantId: red.id });
+  });
+
+  it("an edit that leaves it off keeps it marked, and a choice made while off clears the mark", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Blue"] }];
+    const { id } = await product(colors);
+    const [red, blue] = (await save(id, colors, [row({ Color: "Red" }, "OF2-R"), row({ Color: "Blue" }, "OF2-B")])).body.data;
+    const onBlue = await offerOn(id, { triggerVariantId: blue.id });
+    await save(id, [{ name: "Color", values: ["Red"] }], [row({ Color: "Red" }, "OF2-R", { id: red.id })]);
+
+    expect((await call("PATCH", `/offers/${onBlue}`, { name: "Renamed" })).status).toBe(200);
+    expect(await offer(onBlue)).toMatchObject({ status: "inactive", pausedReason: "variant_removed", name: "Renamed" });
+
+    expect((await call("PATCH", `/offers/${onBlue}`, { triggerVariantId: red.id, rewardVariantId: null })).status).toBe(200);
+    expect(await offer(onBlue)).toMatchObject({ status: "inactive", pausedReason: null });
+    expect((await call("PATCH", `/offers/${onBlue}`, { status: "active" })).status).toBe(200);
+  });
+
+  it("an offer already switched off is marked too, but is not reported as paused by the save", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Blue"] }];
+    const { id } = await product(colors);
+    const [red, blue] = (await save(id, colors, [row({ Color: "Red" }, "SO-R"), row({ Color: "Blue" }, "SO-B")])).body.data;
+    const off = await offerOn(id, { triggerVariantId: blue.id, status: "inactive" });
+
+    const res = await save(id, [{ name: "Color", values: ["Red"] }], [row({ Color: "Red" }, "SO-R", { id: red.id })]);
+    expect(res.body.pausedOfferIds).toEqual([]);
+    expect(await offer(off)).toMatchObject({ status: "inactive", pausedReason: "variant_removed", triggerVariantId: null });
+    expect((await call("PATCH", `/offers/${off}`, { status: "active" })).body.code).toBe("OFFER_VARIANT_REMOVED");
+  });
+
+  it("deleting the variant on its own marks the offer the same way", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Blue"] }];
+    const { id } = await product(colors);
+    const [, blue] = (await save(id, colors, [row({ Color: "Red" }, "DM-R"), row({ Color: "Blue" }, "DM-B")])).body.data;
+    const onBlue = await offerOn(id, { triggerVariantId: blue.id });
+    const off = await offerOn(id, { rewardVariantId: blue.id, status: "inactive" });
+    const anyVariant = await offerOn(id, {});
+
+    const res = await call("DELETE", `/products/${id}/variants/${blue.id}`);
+    expect(res.status).toBe(200);
+    expect(await offer(onBlue)).toMatchObject({ status: "inactive", pausedReason: "variant_removed" });
+    expect(await offer(off)).toMatchObject({ status: "inactive", pausedReason: "variant_removed" });
+    expect(await offer(anyVariant)).toMatchObject({ status: "active", pausedReason: null });
+    expect((await call("PATCH", `/offers/${onBlue}`, { status: "active" })).body.code).toBe("OFFER_VARIANT_REMOVED");
   });
 
   it("never gives as its reward a variant left over from options since changed", async () => {

@@ -280,6 +280,8 @@ export const ERROR_CODES = {
   INVALID_OFFER: "INVALID_OFFER",
   /** Quantity pricing scheduled beside another live offer for the same product: a product gets one offer per order. */
   OFFER_CONFLICT: "OFFER_CONFLICT",
+  /** The offer was switched off because a variant it was locked to was removed: switching it on needs its variants chosen again (`triggerVariantId`, and `rewardVariantId` for Buy X Get Y; null is "any variant"). */
+  OFFER_VARIANT_REMOVED: "OFFER_VARIANT_REMOVED",
 
   // ============================================================================
   // BUSINESS LOGIC ERRORS - COUPONS

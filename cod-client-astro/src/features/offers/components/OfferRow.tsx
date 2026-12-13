@@ -1,5 +1,6 @@
 import { MoreHorizontal, Pencil, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
 import {
+  Badge,
   CellEmpty,
   DropdownItem,
   DropdownLink,
@@ -35,7 +36,13 @@ function OfferActionsMenu({ offer, canManage, onToggle, onDelete }: OfferRowProp
         <Pencil size={14} />
         {t("actions.edit")}
       </DropdownLink>
-      {canManage && (
+      {canManage && offer.pausedReason === "variant_removed" && (
+        <DropdownLink href={offerHref(offer)}>
+          <ToggleRight size={14} />
+          {t("actions.choose_variant")}
+        </DropdownLink>
+      )}
+      {canManage && offer.pausedReason !== "variant_removed" && (
         <DropdownItem onClick={() => onToggle(offer)}>
           {offer.status === "active" ? <ToggleLeft size={14} /> : <ToggleRight size={14} />}
           {offer.status === "active" ? t("actions.deactivate") : t("actions.activate")}
@@ -48,6 +55,16 @@ function OfferActionsMenu({ offer, canManage, onToggle, onDelete }: OfferRowProp
         </DropdownItem>
       )}
     </DropdownMenu>
+  );
+}
+
+function OfferStatus({ offer }: { offer: Offer }) {
+  const t = useT("offers");
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <OfferStateBadge state={offer.state} />
+      {offer.pausedReason && <Badge tone="warning">{t(`paused.${offer.pausedReason}`)}</Badge>}
+    </span>
   );
 }
 
@@ -70,7 +87,7 @@ export function OfferDesktopRow(props: OfferRowProps) {
         {offerScheduleLabel(offer, locale, t) ?? <CellEmpty />}
       </TableCell>
       <TableCell>
-        <OfferStateBadge state={offer.state} />
+        <OfferStatus offer={offer} />
       </TableCell>
       <TableCell className="w-px">
         <RowActions>
@@ -96,7 +113,7 @@ export function OfferMobileCard(props: OfferRowProps) {
         </a>
         <p className="truncate text-xs text-muted-foreground">{offerRuleLabel(offer, t, locale)}</p>
       </div>
-      <OfferStateBadge state={offer.state} />
+      <OfferStatus offer={offer} />
       <OfferActionsMenu {...props} />
     </article>
   );

@@ -96,6 +96,7 @@ export function offerErrorMessage(cause: unknown, t: Translate) {
   if (code === "OFFER_NOT_FOUND") return t("error_not_found");
   if (code === "OFFER_EXPIRED") return t("error_expired");
   if (code === "OFFER_NOT_ACTIVE") return t("error_not_active");
+  if (code === "OFFER_VARIANT_REMOVED") return t("error_variant_removed");
   return t("error_generic");
 }
 

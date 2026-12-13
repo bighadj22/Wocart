@@ -57,6 +57,7 @@ export const OFFER_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
         id: z.string().describe("Offer ID"),
         name: z.string(),
         status: z.string().describe("active | inactive"),
+        pausedReason: z.string().nullable().optional().describe("variant_removed: switched off because a variant it was locked to was removed; null otherwise"),
         discountType: z.string().describe("free (Buy X Get Y reward) | free_shipping (delivery fee waived) | quantity_price (price tiers by quantity)"),
         triggerProduct: offerProductRefSchema,
         triggerVariant: z.looseObject({ id: z.string().optional() }).nullable().describe("The triggering variant, or null"),
@@ -250,7 +251,8 @@ export const getOfferTools = (db: ReturnType<typeof getDb>) => ({
       "Partially updates an existing offer. All fields are optional — only include what you want to change. " +
       "The whole offer must stay coherent after the update: a 'free' offer needs rewardProductId, a 'quantity_price' offer needs tiers. " +
       "Changing discountType drops the old kind's own fields (gift, tiers). " +
-      "Changing triggerProductId or triggerVariantId takes effect immediately for new orders.",
+      "Changing triggerProductId or triggerVariantId takes effect immediately for new orders. " +
+      "An offer with pausedReason \"variant_removed\" was switched off because a variant it was locked to was removed: it is switched on only together with triggerVariantId, and rewardVariantId for a 'free' offer (an id, or null for any variant).",
     inputSchema: z.object({}).passthrough(), // Layer 1: Permissive input
     execute: async (args) => {
       // Layer 2: Strict validation

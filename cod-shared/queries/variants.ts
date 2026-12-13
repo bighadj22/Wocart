@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, or } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { offers, products, productVariants, stockMovements } from "../db/schema";
 import type { AppDb } from "../db/client";
 import { planVariantSync, type DesiredVariant, type VariantSyncRefusal } from "../catalog/variants";
@@ -206,21 +206,44 @@ export async function updateVariant(db: AppDb, variantId: string, data: UpdateVa
 }
 
 /**
+ * The offers locked to any of these variants, by trigger or reward: `all` of
+ * them, and the ones among them a merchant had switched on (`active`).
+ */
+async function offersLockedTo(db: AppDb, variantIds: string[]) {
+  const found = new Map<string, boolean>();
+  for (const chunk of chunkIds(variantIds)) {
+    for (const column of [offers.triggerVariantId, offers.rewardVariantId]) {
+      const rows = await db.select({ id: offers.id, status: offers.status }).from(offers).where(inArray(column, chunk)).all();
+      for (const row of rows) found.set(row.id, row.status === "active");
+    }
+  }
+  return { all: [...found.keys()], active: [...found].filter(([, active]) => active).map(([id]) => id) };
+}
+
+/**
+ * Switch these offers off, recording that a variant they were locked to went:
+ * the database clears the lock, and an offer switched back on as it is would
+ * apply to every variant (`OFFER_PAUSE_REASONS`).
+ */
+const pauseOffers = (db: AppDb, offerIds: string[], now: string): BatchStatement[] =>
+  chunkIds(offerIds).map((chunk) =>
+    db.update(offers).set({ status: "inactive", pausedReason: "variant_removed", updatedAt: now }).where(inArray(offers.id, chunk)),
+  );
+
+/**
  * Remove a variant. Order lines and abandoned checkouts that named it keep
  * their label and lose only the link, and its stock movements go with it
  * (the database does both, migration 0042): Σ(movements) stays reconciled to
  * the tracked pool, with no productId-level surrogate to double-count. An
- * active offer locked to it is paused, not widened to every variant.
+ * offer locked to it is switched off, not widened to every variant.
  */
 export async function deleteVariant(db: AppDb, variantId: string) {
-  const now = new Date().toISOString();
-  const locked = or(eq(offers.triggerVariantId, variantId), eq(offers.rewardVariantId, variantId));
-  const paused = await db.select({ id: offers.id }).from(offers).where(and(eq(offers.status, "active"), locked)).all();
+  const locked = await offersLockedTo(db, [variantId]);
   await db.batch([
-    db.update(offers).set({ status: "inactive", updatedAt: now }).where(and(eq(offers.status, "active"), locked)),
     db.delete(productVariants).where(eq(productVariants.id, variantId)),
+    ...pauseOffers(db, locked.all, new Date().toISOString()),
   ]);
-  return { success: true, pausedOfferIds: paused.map((offer) => offer.id) };
+  return { success: true, pausedOfferIds: locked.active };
 }
 
 /** A variant as the merchant's save gives it: `id` keeps one the product has, without it one is added. */
@@ -295,17 +318,9 @@ export async function syncProductVariants(
   const pausedOfferIds: string[] = [];
 
   if (plan.remove.length > 0) {
-    const lockedIds = new Set<string>();
-    for (const chunk of chunkIds(plan.remove)) {
-      for (const column of [offers.triggerVariantId, offers.rewardVariantId]) {
-        const locked = await db.select({ id: offers.id }).from(offers).where(and(eq(offers.status, "active"), inArray(column, chunk))).all();
-        for (const offer of locked) lockedIds.add(offer.id);
-      }
-    }
-    pausedOfferIds.push(...lockedIds);
-    for (const chunk of chunkIds(pausedOfferIds)) {
-      statements.push(db.update(offers).set({ status: "inactive", updatedAt: now }).where(and(inArray(offers.id, chunk), eq(offers.status, "active"))));
-    }
+    const locked = await offersLockedTo(db, plan.remove);
+    pausedOfferIds.push(...locked.active);
+    statements.push(...pauseOffers(db, locked.all, now));
     for (const chunk of chunkIds(plan.remove)) {
       statements.push(db.delete(productVariants).where(and(inArray(productVariants.id, chunk), eq(productVariants.productId, productId))));
     }

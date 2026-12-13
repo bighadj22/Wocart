@@ -101,7 +101,7 @@ const updateOfferRoute = defineRoute({
   tags: ["Offers"],
   summary: "Update offer",
   description:
-    "Partially update an offer. All fields are optional — send only the fields you want to change.",
+    "Partially update an offer. All fields are optional — send only the fields you want to change. An offer with `pausedReason: \"variant_removed\"` was switched off because a variant it was locked to was removed; it is switched on only by an update that also sends `triggerVariantId`, and `rewardVariantId` for a `free` offer (an id, or null for any variant), and that update clears the reason. Switched on without them: 409 OFFER_VARIANT_REMOVED.",
   operationId: "updateOffer",
   params: idParams,
   body: updateOfferSchema,

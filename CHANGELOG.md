@@ -184,9 +184,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refused row no longer leaves a removed variant on sale. Renaming an option
   no longer deletes every variant, adding one no longer keeps the old ones,
   a value with a trailing space keeps its variant, and an offer locked to a
-  removed variant is paused instead of widened. The storefront sells and
-  counts only the variants a product's options offer, and an order taken
-  while the editor is open keeps its stock on save.
+  removed variant is switched off instead of widened (migration 0099, one
+  nullable column on `offers`, additive): it says why in the dashboard and
+  the API (`pausedReason: "variant_removed"`), and goes live again only
+  once its variants are chosen again (`OFFER_VARIANT_REMOVED` otherwise).
+  The storefront sells and counts only the variants a product's options
+  offer, and an order taken while the editor is open keeps its stock on
+  save.
 - **A placed order closes its abandoned checkout in the same write**, so a
   shopper who never reached the thank-you page is no longer on the callback
   list.

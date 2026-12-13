@@ -16,6 +16,25 @@
 export const OFFER_KINDS = ["free", "free_shipping", "quantity_price"] as const;
 export type OfferKind = (typeof OFFER_KINDS)[number];
 
+/**
+ * Why the platform, not the merchant, switched an offer off (migration 0099).
+ *
+ *   variant_removed  A variant the offer was locked to was removed. The
+ *                    database cleared the lock, so switched back on as it is
+ *                    the offer would apply to every variant: it stays off
+ *                    until an edit chooses its variants again.
+ */
+export const OFFER_PAUSE_REASONS = ["variant_removed"] as const;
+export type OfferPauseReason = (typeof OFFER_PAUSE_REASONS)[number];
+
+/**
+ * Whether an edit chooses an offer's variants: its trigger's, and a Buy X Get Y
+ * offer's reward's. `null` is a choice too, "any variant"; a key left out is not.
+ */
+export function choosesVariants(edit: { triggerVariantId?: string | null; rewardVariantId?: string | null }, kind: OfferKind): boolean {
+  return edit.triggerVariantId !== undefined && (kind !== "free" || edit.rewardVariantId !== undefined);
+}
+
 /** At most this many tiers in one quantity-pricing offer. */
 export const MAX_PRICE_TIERS = 10;
 /** A tier's quantity, like an order line's, stays within these bounds. */
