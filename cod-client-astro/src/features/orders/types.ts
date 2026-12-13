@@ -277,7 +277,7 @@ export interface OrderRemoval {
 export type HandoffItem =
   | { orderId: string; orderNumber: string; outcome: "accepted"; shipment: Shipment; validationError?: string }
   | { orderId: string; orderNumber: string; outcome: "unknown"; shipment: Shipment; message: string }
-  | { orderId: string; orderNumber: string | null; outcome: "refused"; error: { code: string; message: string } };
+  | { orderId: string; orderNumber: string | null; outcome: "refused"; error: { code: string; message: string; context?: Record<string, unknown> } };
 
 export interface BulkHandoff {
   results: HandoffItem[];

@@ -542,6 +542,19 @@ export function deliveryFeeHint(
 }
 
 /** Why units refused at the door could not be recorded, in the merchant's words. */
+/** Why a carrier refused a parcel: in the merchant's language when the platform knows the reason, else in the carrier's own words. */
+export function carrierRefusalMessage(cause: unknown, t: Translate, locale: Locale): string {
+  const error = typeof cause === "object" && cause !== null ? (cause as { code?: unknown; message?: unknown; context?: { minimum?: unknown } }) : null;
+  if (error?.code === "CARRIER_AMOUNT_BELOW_MINIMUM") {
+    const minimum = error.context?.minimum;
+    return typeof minimum === "number"
+      ? t("carrier_refusal.amount_below_minimum", { minimum: formatMoney(minimum, locale) })
+      : t("carrier_refusal.amount_below_minimum_unknown");
+  }
+  if (error?.code === "CARRIER_ACCOUNT_BLOCKED") return t("carrier_refusal.account_blocked");
+  return typeof error?.message === "string" ? error.message : String(cause);
+}
+
 export function lineReturnError(cause: unknown, t: Translate): string {
   const code = typeof cause === "object" && cause !== null ? (cause as { code?: unknown }).code : undefined;
   if (code === "ORDER_NOT_DELIVERED") return t("refused.error_not_delivered");

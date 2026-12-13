@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { AlertTriangle, Building2, Check, MapPin, Printer, Send, Truck, XCircle } from "lucide-react";
-import { useT } from "@/i18n/react";
+import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { handOffToCarrier, handOffToDriver } from "@/features/orders/api";
-import { carriersForAll, driverHandoffPlan, driversFor } from "@/features/orders/model";
+import { carrierRefusalMessage, carriersForAll, driverHandoffPlan, driversFor } from "@/features/orders/model";
 import type { BulkHandoff, DeliveryCompany, Driver, OrderListItem } from "@/features/orders/types";
 import { Button, Dialog, Field, LinkButton } from "@/components/ui";
 import { printLabelsHref } from "@/features/shipping-labels/model";
@@ -34,6 +34,7 @@ export function BulkHandoffDialog({
   onDone: () => void;
 }) {
   const t = useT("orders");
+  const locale = useLocale();
   const delivery = useT("delivery");
   const [kind, setKind] = useState<"carrier" | "driver">(kinds[0] ?? "carrier");
   const [targetId, setTargetId] = useState("");
@@ -99,7 +100,7 @@ export function BulkHandoffDialog({
                     <a href={`/orders/${item.orderId}`} className="shrink-0 font-semibold text-link hover:underline">
                       {item.orderNumber ?? item.orderId}
                     </a>
-                    <span className="text-end text-xs text-muted-foreground">{item.outcome === "refused" ? item.error.message : t("bulk.unconfirmed")}</span>
+                    <span className="text-end text-xs text-muted-foreground">{item.outcome === "refused" ? carrierRefusalMessage(item.error, t, locale) : t("bulk.unconfirmed")}</span>
                   </li>
                 ))}
             </ul>

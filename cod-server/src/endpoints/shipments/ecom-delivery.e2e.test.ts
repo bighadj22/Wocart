@@ -29,6 +29,7 @@ interface Parcel {
 /** E-com's API as far as Wocart uses it. */
 function ecomDouble() {
   const parcels = new Map<string, Parcel>();
+  const account = { minimum: 0, blocked: false };
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
   let next = 1;
   const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -43,8 +44,16 @@ function ecomDouble() {
       return json({ error: { code: "api_non_autorise", message: "Clé ou token API invalide" } }, 401);
     }
     if (method === "POST" && path === "/colis") {
+      if (account.blocked) return json({ error: { code: "fournisseur_bloque", message: "Création de colis bloquée pour ce compte" } }, 403);
       const resultats = (body as Array<Record<string, unknown>>).map((p, index) => {
         if (p.commune === "Nulle part") return { index, ok: false, tracking: null, id_colis: null, code: "validation", erreur: "commune introuvable dans la wilaya 16 (commune=Nulle part)" };
+        if (Number(p.total) < account.minimum) {
+          return {
+            index, ok: false, tracking: null, id_colis: null, code: "total_insuffisant",
+            details: { total_minimum: account.minimum, id_wilaya: p.id_wilaya, stopdesk: false },
+            erreur: `total minimum ${account.minimum} DA pour cette wilaya (compte non autorisé aux colis sans montant).`,
+          };
+        }
         const t = `EC${String(next++).padStart(3, "0")}TST`;
         parcels.set(t, { tracking: t, body: p, state: "preparation", history: [{ date: "2026-10-14 10:00:00+01:00", ville: 16, situation: "En Préparation", commentaire: "Création Api_v2" }] });
         return { index, ok: true, tracking: t, id_colis: next, tarif_si_livrer: 450, tarif_si_annuler: 0, code_stopdesk: null, nom_stopdesk: null, erreur: null };
@@ -84,6 +93,9 @@ function ecomDouble() {
     }
     if (method === "PUT") {
       if (parcel.state !== "preparation") return json({ tracking: parcel.tracking, ok: false, erreur: "colis non modifiable (plus en préparation)" });
+      if (Number((body as Record<string, unknown>).total) < account.minimum) {
+        return json({ error: { code: "total_insuffisant", message: `total minimum ${account.minimum} DA pour cette wilaya`, details: { total_minimum: account.minimum, id_wilaya: 16, stopdesk: false } } }, 422);
+      }
       parcel.body = { ...(body as Record<string, unknown>), id_externe: parcel.body.id_externe };
       return json({ tracking: parcel.tracking, ok: true, erreur: null });
     }
@@ -94,7 +106,7 @@ function ecomDouble() {
     }
     return json({ error: { code: "introuvable", message: "Not found" } }, 404);
   };
-  return { fetch, parcels, calls };
+  return { fetch, parcels, calls, account };
 }
 
 let d1: TestD1;
@@ -168,6 +180,31 @@ describe("handing an order to E-com Delivery", () => {
     expect(await d1.db.select().from(schema.shipments).all()).toHaveLength(0);
   });
 
+  it("an amount under the account's minimum creates no shipment, and says the minimum", async () => {
+    ecom.account.minimum = 5000;
+    await seedOrder({ id: "o1" });
+    const res = await req("POST", "/api/orders/o1/shipment", { kind: "carrier", companyId: "ecom" });
+    const body = (await res.json()) as { code: string; context: Record<string, unknown> };
+    expect(res.status).toBe(422);
+    expect(body.code).toBe("CARRIER_AMOUNT_BELOW_MINIMUM");
+    expect(body.context).toMatchObject({ minimum: 5000, carrierCode: "total_insuffisant" });
+    expect(await d1.db.select().from(schema.shipments).all()).toHaveLength(0);
+  });
+
+  it("a blocked account creates nothing, and says so for every order", async () => {
+    ecom.account.blocked = true;
+    await seedOrder({ id: "o1" });
+    await seedOrder({ id: "o2" });
+    const res = await req("POST", "/api/shipments/bulk", { companyId: "ecom", orderIds: ["o1", "o2"] });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const { data } = (await res.json()) as { data: { results: Array<{ outcome: string; error?: { code: string } }> } };
+    expect(data.results.map((r) => [r.outcome, r.error?.code])).toEqual([
+      ["refused", "CARRIER_ACCOUNT_BLOCKED"],
+      ["refused", "CARRIER_ACCOUNT_BLOCKED"],
+    ]);
+    expect(await d1.db.select().from(schema.shipments).all()).toHaveLength(0);
+  });
+
   it("hands many orders in one call to E-com", async () => {
     await seedOrder({ id: "o1" });
     await seedOrder({ id: "o2" });
@@ -187,6 +224,19 @@ describe("after the handoff", () => {
       nom_complet: "Karim B.", total: 2500, note_fournisseur: "Appeler le soir", commune: "Alger Centre", adresse: "12 Rue Didouche Mourad", id_externe: "ORD-o1",
     });
     expect((await shipmentRow(id))!.codAmount).toBe(2500);
+  });
+
+  it("an edit under the account's minimum is refused with the minimum, and changes nothing", async () => {
+    const { id, tracking } = await handedOff("o1");
+    ecom.account.minimum = 1000;
+    const before = { ...ecom.parcels.get(tracking)!.body };
+    const res = await req("PATCH", `/api/shipments/${id}`, { amount: 300 });
+    const body = (await res.json()) as { code: string; context: Record<string, unknown> };
+    expect(res.status).toBe(422);
+    expect(body.code).toBe("CARRIER_AMOUNT_BELOW_MINIMUM");
+    expect(body.context).toMatchObject({ minimum: 1000 });
+    expect(ecom.parcels.get(tracking)!.body).toEqual(before);
+    expect((await shipmentRow(id))!.codAmount).not.toBe(300);
   });
 
   it("validating confirms the parcel at E-com; after it, an edit is refused and E-com's parcel is unchanged", async () => {

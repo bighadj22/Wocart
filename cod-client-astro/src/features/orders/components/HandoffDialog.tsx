@@ -3,7 +3,7 @@ import { AlertTriangle, Building2, Check, MapPin, Search, Send, Truck } from "lu
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { handOffOrder, listStopDesks, type CarrierHandoff, type DriverHandoff } from "@/features/orders/api";
-import { carriersFor, driversFor, formatMoney, orderTotal } from "@/features/orders/model";
+import { carrierRefusalMessage, carriersFor, driversFor, formatMoney, orderTotal } from "@/features/orders/model";
 import type { DeliveryCompany, DeliveryType, Driver, HandoffItem, OrderBase, StopDesk } from "@/features/orders/types";
 import { Button, Dialog, Field, Input, LinkButton, Select, Textarea } from "@/components/ui";
 
@@ -179,7 +179,7 @@ export function HandoffDialog({
       }
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(carrierRefusalMessage(cause, t, locale));
     } finally {
       setBusy(false);
     }

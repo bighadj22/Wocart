@@ -123,6 +123,7 @@ describe("creating parcels (POST /colis)", () => {
     expect(items[1].ok).toBe(false);
     const refused = (items[1] as { error: CarrierError }).error;
     expect([refused.kind, refused.carrierCode]).toEqual(["rejected", "total_insuffisant"]);
+    expect(refused.refusal).toEqual({ reason: "amount_below_minimum", minimum: 500 });
     expect(refused.message).toMatch(/total minimum 500 DA/);
     expect((items[2] as { error: CarrierError }).error.kind).toBe("ambiguous");
   });
@@ -149,12 +150,20 @@ describe("creating parcels (POST /colis)", () => {
     );
     const error = await failure(carrier().createShipment(input));
     expect([error.kind, error.carrierCode, error.message]).toEqual(["rejected", "validation", "commune introuvable dans la wilaya 16 (commune=zzz)"]);
+    expect(error.refusal).toBeNull();
   });
 
   it("a blocked account is refused, not taken for wrong credentials", async () => {
     fetchMock.mockResolvedValueOnce(json({ error: { code: "fournisseur_bloque", message: "Compte bloqué" } }, 403));
     const error = await failure(carrier().createShipment(input));
     expect([error.kind, error.carrierCode]).toEqual(["rejected", "fournisseur_bloque"]);
+    expect(error.refusal).toEqual({ reason: "account_blocked" });
+  });
+
+  it("any other 403 is still the credentials", async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: { code: "api_non_autorise", message: "Non autorisé" } }, 403));
+    const error = await failure(carrier().createShipment(input));
+    expect([error.kind, error.carrierCode, error.refusal]).toEqual(["auth", "api_non_autorise", null]);
   });
 
   it("names the fields a whole-batch validation refuses", async () => {
@@ -271,7 +280,8 @@ describe("editing (PUT /colis/{tracking})", () => {
       json({ error: { code: "total_insuffisant", message: "total minimum 500 DA pour cette wilaya", details: { total_minimum: 500 } } }, 422),
     );
     const error = await failure(carrier().update!(ref("EC1"), { amount: 50 }));
-    expect(error.kind).toBe("rejected");
+    expect([error.kind, error.carrierCode]).toEqual(["rejected", "total_insuffisant"]);
+    expect(error.refusal).toEqual({ reason: "amount_below_minimum", minimum: 500 });
     expect(error.message).toContain("[total_insuffisant]");
   });
 });

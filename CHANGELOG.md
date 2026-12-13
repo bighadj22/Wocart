@@ -191,6 +191,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The storefront sells and counts only the variants a product's options
   offer, and an order taken while the editor is open keeps its stock on
   save.
+- **A product's options are saved with its variants, in one write.**
+  `PUT /api/products/{id}/variants` takes `options` beside `variants`; an
+  empty list turns variants off, and needs the product's own SKU. The
+  product editor keeps variants made through the API or the MCP tools with
+  no options declared (it reads their options from the variants, or leaves
+  them untouched when it cannot), and a combination left off with no SKU is
+  not created.
+- **E-com Delivery**: "Retour de Dispatche" starts a return, as "Retour
+  Navette" does, read from real parcels' histories.
+- **A carrier's refusal is explained in the merchant's language**: an
+  amount under the carrier's minimum (`CARRIER_AMOUNT_BELOW_MINIMUM`, with
+  the minimum when the carrier names it) and an account the carrier blocked
+  (`CARRIER_ACCOUNT_BLOCKED`), when handing over one order or several and
+  when changing a parcel. A blocked E-com account was taken for wrong
+  credentials.
 - **A placed order closes its abandoned checkout in the same write**, so a
   shopper who never reached the thank-you page is no longer on the callback
   list.

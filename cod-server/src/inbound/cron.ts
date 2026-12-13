@@ -127,10 +127,10 @@ export async function syncPullCarriers(env: Env, now = new Date()): Promise<{ sy
   return { synced, stopped };
 }
 
-/** One scheduled run of the inbound pipeline; a failing pass never stops the others. */
 /** The schedule as the author of what the team's rule does on its own. */
 const SCHEDULE: Author = { actor: { kind: "system", id: null, name: null }, origin: "schedule" };
 
+/** One scheduled run of the inbound pipeline; a failing pass never stops the others. */
 export async function runInboundCron(env: Env, now = new Date()): Promise<void> {
   const db = getDb(env.DB);
   const passes: Array<[string, () => Promise<unknown>]> = [

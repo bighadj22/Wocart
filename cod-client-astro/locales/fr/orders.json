@@ -379,6 +379,11 @@
     "driver_desk_to_door": "Le client a choisi le retrait en point relais. Votre livreur l'apporte à son adresse à la place ; le montant à encaisser ne change pas.",
     "missing_address_hint_driver": "Votre livreur livre à l'adresse du client. Modifiez la commande pour en ajouter une."
   },
+  "carrier_refusal": {
+    "amount_below_minimum": "Le transporteur n'accepte pas ce montant : il encaisse au moins {minimum} pour cette destination. Augmentez le montant, ou demandez-lui de l'autoriser.",
+    "amount_below_minimum_unknown": "Le transporteur n'accepte pas ce montant : il est sous son minimum pour cette destination. Augmentez le montant, ou demandez-lui de l'autoriser.",
+    "account_blocked": "Le transporteur n'accepte plus de nouveaux colis de ce compte. Les colis déjà remis restent suivis et imprimables. Contactez le transporteur pour le débloquer."
+  },
   "bulk": {
     "select": "Sélectionner",
     "as_asked": "Chaque commande part comme son client l'a demandé (domicile ou point relais).",

@@ -5,6 +5,9 @@
  * answers. Facts that shape this adapter:
  *   - Auth: `X-API-Key` (fixed) and `X-API-Token` (regenerable) on every call.
  *     Limits: 50 requests a minute, 2000 an hour, 20000 a day (429 beyond).
+ *     The cron pulls at most 20 parcels a company every five minutes, one
+ *     history call; a 429 ends that company's run and its oldest parcels go
+ *     first next time.
  *   - `POST /colis` takes 1 to 100 parcels and answers 201 even when a line
  *     fails: each line says `ok`, with a stable `code` when refused. Unknown
  *     fields, or a field over its length, refuse the whole call (422).
@@ -13,7 +16,10 @@
  *     (`POST /colis/confirmer`), after which neither is possible.
  *   - An account with `colis_0da: false` cannot collect less than its
  *     delivery price for the wilaya (`total_insuffisant`), and a blocked
- *     account is refused every creation (403 `fournisseur_bloque`).
+ *     account is refused every creation (403 `fournisseur_bloque`). Both
+ *     become refusals the merchant reads in their language; the minimum is
+ *     not checked before sending, since E-com names it in the refusal and a
+ *     copy of its rule here would go stale.
  *   - An account that keeps a stock needs a product reference from its own
  *     catalogue on every parcel: Wocart does not send one, so such an
  *     account is refused at connection.
@@ -32,6 +38,7 @@ import type { Interpretation } from "../../../../cod-shared/shipments/interpreta
 import {
   CarrierError,
   type CarrierAdapter,
+  type CarrierRefusal,
   type CarrierBulkItem,
   type CarrierCapabilities,
   type CarrierConnectionCheck,
@@ -130,12 +137,28 @@ export function ecomHttp(credentials: EcomCredentials): CarrierHttp {
       Accept: "application/json",
     }),
     describeError: (_status, json) => describe(json),
+    errorCode: (_status, json) => errorOf(json)?.code ?? null,
+    refusal: (_status, json) => refusalOf(errorOf(json)?.code, errorOf(json)?.details),
   });
+}
+
+const errorOf = (json: unknown) => (json as EcomErrorBody | null)?.error ?? (json as { detail?: EcomErrorBody } | null)?.detail?.error ?? null;
+
+/**
+ * E-com's codes the platform understands. `total_insuffisant` gives the amount
+ * to reach in `details.total_minimum` (never read from the sentence); a
+ * blocked account (`fournisseur_bloque`) still reads, edits and prints.
+ */
+function refusalOf(code: string | null | undefined, details: unknown): CarrierRefusal | null {
+  if (code === "fournisseur_bloque") return { reason: "account_blocked" };
+  if (code !== "total_insuffisant") return null;
+  const minimum = (details as { total_minimum?: unknown } | null)?.total_minimum;
+  return { reason: "amount_below_minimum", minimum: typeof minimum === "number" && Number.isFinite(minimum) ? minimum : null };
 }
 
 /** E-com's error body as one line: its message, the fields a validation names, and its code. */
 function describe(json: unknown): string | null {
-  const error = (json as EcomErrorBody | null)?.error ?? (json as { detail?: EcomErrorBody } | null)?.detail?.error;
+  const error = errorOf(json);
   if (!error) return null;
   const fields = Array.isArray(error.details)
     ? (error.details as Array<{ champ?: string; raison?: string }>).map((d) => `${d.champ ?? "?"}: ${d.raison ?? "?"}`).join(" | ")
@@ -147,7 +170,10 @@ function describe(json: unknown): string | null {
 const fit = (text: string | null | undefined, max: number) => (text ?? "").trim().slice(0, max);
 
 function lineRefusal(result: EcomCreateResult): CarrierError {
-  return new CarrierError("ecom_delivery", "rejected", result.erreur ?? `${LABEL} refused this parcel`, { carrierCode: result.code ?? null });
+  return new CarrierError("ecom_delivery", "rejected", result.erreur ?? `${LABEL} refused this parcel`, {
+    carrierCode: result.code ?? null,
+    refusal: refusalOf(result.code, result.details),
+  });
 }
 
 export class EcomDeliveryCarrier implements CarrierAdapter {
@@ -218,8 +244,12 @@ export class EcomDeliveryCarrier implements CarrierAdapter {
     try {
       res = await this.http.write<EcomCreateResponse>("POST", "/colis", sent.map(({ input }) => this.request(input)));
     } catch (error) {
-      if (error instanceof CarrierError && error.httpStatus === 403 && /fournisseur_bloque/.test(error.message)) {
-        throw new CarrierError("ecom_delivery", "rejected", `${LABEL} has blocked parcel creation on this account; parcels already sent can still be followed`, { httpStatus: 403, carrierCode: "fournisseur_bloque" });
+      if (error instanceof CarrierError && error.refusal?.reason === "account_blocked") {
+        throw new CarrierError("ecom_delivery", "rejected", `${LABEL} has blocked parcel creation on this account; parcels already sent can still be followed`, {
+          httpStatus: error.httpStatus,
+          carrierCode: error.carrierCode,
+          refusal: error.refusal,
+        });
       }
       throw error;
     }

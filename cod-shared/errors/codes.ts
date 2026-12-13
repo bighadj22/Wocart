@@ -159,6 +159,10 @@ export const ERROR_CODES = {
   SHIPMENT_ACTION_NOT_AVAILABLE: "SHIPMENT_ACTION_NOT_AVAILABLE",
   OPERATION_NOT_SUPPORTED: "OPERATION_NOT_SUPPORTED",
   CARRIER_REJECTED: "CARRIER_REJECTED",
+  /** The carrier refused the amount to collect: under its minimum for that destination (`context.minimum` in DZD, when the carrier says it). */
+  CARRIER_AMOUNT_BELOW_MINIMUM: "CARRIER_AMOUNT_BELOW_MINIMUM",
+  /** The carrier has stopped taking new parcels from this account; parcels already handed over can still be followed and printed. */
+  CARRIER_ACCOUNT_BLOCKED: "CARRIER_ACCOUNT_BLOCKED",
   CARRIER_AUTH_FAILED: "CARRIER_AUTH_FAILED",
   CARRIER_RATE_LIMITED: "CARRIER_RATE_LIMITED",
   CARRIER_UNAVAILABLE: "CARRIER_UNAVAILABLE",

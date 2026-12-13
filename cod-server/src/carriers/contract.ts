@@ -45,6 +45,14 @@ export const CARRIER_ERROR_KINDS = [
 ] as const;
 export type CarrierErrorKind = (typeof CARRIER_ERROR_KINDS)[number];
 
+/**
+ * A refusal the platform understands whatever the carrier, so the merchant is
+ * told what to do in their language: the amount to collect is under the
+ * carrier's minimum for that destination (`minimum`, when the carrier says
+ * it), or the carrier has stopped taking new parcels from this account.
+ */
+export type CarrierRefusal = { reason: "amount_below_minimum"; minimum: number | null } | { reason: "account_blocked" };
+
 export class CarrierError extends Error {
   readonly kind: CarrierErrorKind;
   readonly provider: CarrierProvider;
@@ -52,12 +60,13 @@ export class CarrierError extends Error {
   readonly retryAfterSec: number | null;
   /** The carrier's own business code when it sends one (e.g. EcoTrack 10002). */
   readonly carrierCode: string | null;
+  readonly refusal: CarrierRefusal | null;
 
   constructor(
     provider: CarrierProvider,
     kind: CarrierErrorKind,
     message: string,
-    details: { httpStatus?: number | null; retryAfterSec?: number | null; carrierCode?: string | number | null } = {},
+    details: { httpStatus?: number | null; retryAfterSec?: number | null; carrierCode?: string | number | null; refusal?: CarrierRefusal | null } = {},
   ) {
     super(message);
     this.name = "CarrierError";
@@ -66,6 +75,7 @@ export class CarrierError extends Error {
     this.httpStatus = details.httpStatus ?? null;
     this.retryAfterSec = details.retryAfterSec ?? null;
     this.carrierCode = details.carrierCode == null ? null : String(details.carrierCode);
+    this.refusal = details.refusal ?? null;
   }
 }
 

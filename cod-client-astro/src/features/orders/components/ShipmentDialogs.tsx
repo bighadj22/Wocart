@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { MessageSquare, Search, Send } from "lucide-react";
-import { useT } from "@/i18n/react";
+import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { addRemark, listRemarks, reportShipmentEvent, resolveHandoff, updateParcel } from "@/features/orders/api";
-import { reportsFor } from "@/features/orders/model";
+import { carrierRefusalMessage, reportsFor } from "@/features/orders/model";
 import type { OrderDetail, Shipment, ShipmentRemark } from "@/features/orders/types";
 import { Button, Dialog, Field, Input, Textarea } from "@/components/ui";
 import type { MerchantReport } from "../../../../../cod-shared/shipments/merchant-reports";
@@ -160,6 +160,7 @@ export function EditParcelDialog({
   onDone: () => void | Promise<void>;
 }) {
   const t = useT("orders");
+  const locale = useLocale();
   const [customerName, setCustomerName] = useState(order.customerName);
   const [phone, setPhone] = useState(order.phone);
   const [address, setAddress] = useState(order.address ?? "");
@@ -189,7 +190,7 @@ export function EditParcelDialog({
       await onDone();
       onClose();
     } catch (cause) {
-      setError(message(cause));
+      setError(carrierRefusalMessage(cause, t, locale));
     } finally {
       setBusy(false);
     }
