@@ -1,5 +1,5 @@
 ---
-description: Receive and verify Yalidine and ZR Express delivery events.
+description: Receive and verify Yalidine, ZR Express and E-com Delivery delivery events.
 ---
 
 # Carrier webhooks
@@ -8,7 +8,7 @@ Carriers push delivery updates to Wocart. The server verifies the signature, sto
 
 To receive your own store's events on your server, read [Webhooks](/webhooks) instead.
 
-Inbound webhooks exist for **Yalidine** and **ZR Express**. NOEST, E-com Delivery, the EcoTrack-platform companies and Guepex send none: their shipments are synced every five minutes, and on demand with `POST /shipments/{id}/sync` or `POST /delivery-companies/{id}/sync-shipments`.
+Inbound webhooks exist for **Yalidine** and **ZR Express**, and for **E-com Delivery** once the merchant turns its webhook on. NOEST, the EcoTrack-platform companies and Guepex send none: their shipments are synced every five minutes, and on demand with `POST /shipments/{id}/sync` or `POST /delivery-companies/{id}/sync-shipments`. E-com Delivery's shipments are synced that way too, with its webhook on or off.
 
 ## Endpoints
 
@@ -17,6 +17,7 @@ Inbound webhooks exist for **Yalidine** and **ZR Express**. NOEST, E-com Deliver
 | Yalidine | `POST /webhooks/yalidine` | A batch of events of one type | HMAC-SHA256 in `x-yalidine-signature` |
 | Yalidine | `GET /webhooks/yalidine` | CRC challenge | Echoes `crc_token` as plain text |
 | ZR Express | `POST /webhooks/zr_express` | One Svix event per request | Svix HMAC-SHA256 |
+| E-com Delivery | `POST /webhooks/ecom_delivery` | One event per request | HMAC-SHA256 in `x-webhook-signature` |
 
 The paths are the URLs the carriers hold. Do not put them behind auth: the carriers cannot send your API key. The signature is the authentication.
 
@@ -26,7 +27,7 @@ The paths are the URLs the carriers hold. Do not put them behind auth: the carri
 
 1. **Carrier to Wocart**
 
-   The carrier sends a signed `POST` to `/webhooks/yalidine` or `/webhooks/zr_express`.
+   The carrier sends a signed `POST` to `/webhooks/yalidine`, `/webhooks/zr_express` or `/webhooks/ecom_delivery`.
 
 1. **Verify and split**
 
@@ -50,7 +51,7 @@ The carrier gets its `200` as soon as the events are stored. Processing failures
 
 ## Set up a webhook
 
-Both flows start on the delivery company's credentials page in the dashboard.
+Each flow starts on the delivery company's credentials page in the dashboard.
 
 ### Yalidine
 
@@ -64,6 +65,17 @@ Both flows start on the delivery company's credentials page in the dashboard.
 1. Open the company's credentials page and choose **Register webhook**.
 2. The server registers the endpoint with ZR Express and fetches the signing secret for you.
 3. The card shows the endpoint as registered. Use **Unregister** to remove it.
+
+### E-com Delivery
+
+An E-com account has one webhook. Its updates are checked every five minutes either way; the webhook makes them arrive as they happen.
+
+1. Open the company's credentials page and choose **Turn on** in the real-time updates card.
+2. The server sets the account's webhook to `/webhooks/ecom_delivery` on this server, for every situation, with a new signing secret it keeps. If the account's webhook already goes to another address, the dashboard shows that address and asks before replacing it.
+3. E-com sends a test event at once; the dashboard says whether it arrived. A test event never changes a shipment.
+4. **Turn off** removes the account's webhook only while it still goes to this server.
+
+E-com sends only to a public https address: this server's `WORKER_SELF_URL`, or `CARRIER_WEBHOOKS_ORIGIN` for a tunnel to a local server. Otherwise turning it on is refused with `409 CARRIER_WEBHOOK_NEEDS_PUBLIC_URL`.
 
 Send a test event from the carrier and confirm the delivery company receives it.
 
@@ -87,16 +99,22 @@ ZR Express uses Svix. The signed content is:
 
 The signature arrives in `svix-signature`, and the server accepts any of the space-separated `v1,<base64>` entries. A missing `svix-id`, `svix-timestamp` or `svix-signature` is rejected.
 
+
+### E-com Delivery
+
+E-com signs the raw request body with HMAC-SHA256 under the secret the server gave it, and sends `x-webhook-signature: sha256=<hex>`. The server compares in constant time. The signature does not cover `x-webhook-timestamp`, and E-com retries a failed delivery for about nine hours, so the timestamp is not checked: an event sent again has the same `id`, which the inbox stores once. A test event (`id_situation`, `etat_logistique` and `id_etat_logistique` null) is stored as ignored.
+
 ## Idempotency and ordering
 
 - Yalidine batches many events in one request. Each event has its own `event_id`, which is the inbox key.
 - ZR Express sends one event per request. `svix-id` is the inbox key.
+- E-com Delivery sends one event per request. Its `id` (also in `x-webhook-id`) is the inbox key.
 - Duplicate deliveries are ignored by the inbox, so a carrier retry cannot apply the same event twice.
 - Events can arrive out of order. The server applies shipment milestones by their event timestamp, not by arrival order.
 
 ## Local development
 
-Carriers need a public HTTPS URL. Expose your local Worker with a tunnel you trust, then configure that origin with the carrier. For Yalidine, create the endpoint at `<tunnel-origin>/webhooks/yalidine` and save its secret in the company's webhook card. For ZR Express, send the tunnel origin as `X-Worker-URL` when you register, so the endpoint it creates points at the tunnel instead of `localhost`.
+Carriers need a public HTTPS URL. Expose your local Worker with a tunnel you trust, then configure that origin with the carrier. For Yalidine, create the endpoint at `<tunnel-origin>/webhooks/yalidine` and save its secret in the company's webhook card. For ZR Express, send the tunnel origin as `X-Worker-URL` when you register, so the endpoint it creates points at the tunnel instead of `localhost`. For E-com Delivery, set `CARRIER_WEBHOOKS_ORIGIN` to the tunnel origin in `.dev.vars`, restart the server, then choose **Turn on**.
 
 The local receiver is still `http://localhost:8787/webhooks/yalidine` or `/webhooks/zr_express`, so you can replay a signed payload with `curl` while developing:
 

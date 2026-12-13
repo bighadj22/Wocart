@@ -22,6 +22,7 @@ import { CompanyCredentialsFormCard } from "@/features/delivery/components/Compa
 import { CompanyCredentialsSidebar } from "@/features/delivery/components/CompanyCredentialsSidebar";
 import { CompanyWebhookSetupCard } from "@/features/delivery/components/CompanyWebhookSetupCard";
 import { CompanyZrWebhookCard } from "@/features/delivery/components/CompanyZrWebhookCard";
+import { CompanyEcomWebhookCard } from "@/features/delivery/components/CompanyEcomWebhookCard";
 import { notify } from "@/lib/notify";
 
 function Loading() {
@@ -257,6 +258,14 @@ export function CompanyCredentialsDetail({ providerCode }: { providerCode: strin
 
       {config && webhookSetup(config, company ?? null).kind === "register" && (
         <CompanyZrWebhookCard
+          company={company}
+          canManage={canManage}
+          onSaved={() => void load()}
+        />
+      )}
+
+      {config && webhookSetup(config, company ?? null).kind === "optional" && isConnected && (
+        <CompanyEcomWebhookCard
           company={company}
           canManage={canManage}
           onSaved={() => void load()}

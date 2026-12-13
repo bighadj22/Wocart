@@ -54,11 +54,11 @@ _Avoid_: Unmapped commune
 ### Updates
 
 **Webhook Carrier**:
-Yalidine and ZR Express push status updates. ZR's endpoint is registered in one click (its signing secret is fetched and stored); Yalidine's secret is pasted from its dashboard. A company is recognised by whose secret verifies the signature.
+Yalidine and ZR Express push status updates. ZR's endpoint is registered in one click (its signing secret is fetched and stored); Yalidine's secret is pasted from its dashboard. E-com Delivery pushes once the merchant turns its one webhook per account on (one click: the server sets it, with a secret it makes) and is still pulled on schedule. A company is recognised by whose secret verifies the signature.
 _Avoid_: Live carrier
 
 **Pull Carrier**:
-EcoTrack couriers, NOEST, E-com Delivery and Guepex push nothing: their open parcels are read every five minutes by the cron and on demand ("Check shipments now", `sync-shipments`).
+EcoTrack couriers, NOEST and Guepex push nothing, and E-com Delivery may push or not: their open parcels are read every five minutes by the cron and on demand ("Check shipments now", `sync-shipments`).
 _Avoid_: Polling carrier
 
 **Webhook Inbox**:

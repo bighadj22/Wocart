@@ -224,5 +224,21 @@
   "rates_failed": "تعذّر تحميل الأسعار. أعد المحاولة بعد لحظة.",
   "ecom_key": "مفتاح API ‏(KEY)",
   "ecom_token": "رمز API ‏(Token)",
-  "ecom_credentials_hint": "تجدهما في حسابك على E-com Delivery، في قسم «Identifiants API». الحسابات التي تدير مخزونًا غير مدعومة."
+  "ecom_credentials_hint": "تجدهما في حسابك على E-com Delivery، في قسم «Identifiants API». الحسابات التي تدير مخزونًا غير مدعومة.",
+  "ecom_webhook_title": "تحديثات فورية",
+  "ecom_webhook_status_on": "مفعّل",
+  "ecom_webhook_status_off": "غير مفعّل",
+  "ecom_webhook_off_hint": "يتحقق Wocart من طرود E-com كل 5 دقائق. فعّل الويب هوك لتُعلم E-com متجرك فور تغيّر أي طرد؛ ويستمر التحقق الدوري فلا يفوتك شيء.",
+  "ecom_webhook_on_hint": "تُعلم E-com متجرك فور تغيّر أي طرد، بتوقيع يحتفظ Wocart بسرّه. ويستمر التحقق كل 5 دقائق فلا يفوتك شيء.",
+  "ecom_webhook_turn_on": "تفعيل",
+  "ecom_webhook_turn_off": "إيقاف",
+  "ecom_webhook_turned_on": "تم تفعيل الويب هوك — وصل حدث الاختبار من E-com",
+  "ecom_webhook_turned_off": "تم إيقاف الويب هوك — يُتحقق من الطرود كل 5 دقائق",
+  "ecom_webhook_test_failed": "الويب هوك مفعّل، لكن حدث الاختبار من E-com لم يصل ({detail}). يبقى التحقق من الطرود كل 5 دقائق.",
+  "ecom_webhook_failed": "تعذّر تغيير الويب هوك",
+  "ecom_webhook_needs_public_url": "لا ترسل E-com الويب هوك إلا إلى عنوان https عام، وهذا الخادم لا يملك واحدًا.",
+  "ecom_webhook_one_per_account": "لحساب E-com ويب هوك واحد فقط. تفعيل ويب هوك Wocart يستبدله في صفحة Webhook بحسابك على E-com؛ وإن وجّهته إلى مكان آخر هناك، يستمر Wocart في التحقق كل 5 دقائق.",
+  "ecom_webhook_taken_title": "استبدال الويب هوك في E-com؟",
+  "ecom_webhook_taken_body": "حسابك على E-com يرسل الويب هوك حاليًا إلى {url}. للحساب ويب هوك واحد فقط: تفعيل ويب هوك Wocart يوقف الإرسال إلى هناك.",
+  "ecom_webhook_replace": "استبداله"
 }

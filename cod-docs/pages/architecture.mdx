@@ -52,7 +52,8 @@ error codes the other three import. It is not deployed on its own.
    once per order; when its answer is lost, the parcel is looked up, never
    sent twice.
 4. **Delivered.** The shipment follows the carrier:
-   - Yalidine and ZR Express call `/webhooks/*` on every change;
+   - Yalidine and ZR Express call `/webhooks/*` on every change, and E-com
+     Delivery does once its webhook is on;
    - NOEST, E-com Delivery, Guepex and the EcoTrack couriers are checked every five minutes,
      and on demand;
    - a driver's progress is reported from the dashboard.

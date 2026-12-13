@@ -153,3 +153,35 @@ export interface EcomStatusesResponse {
 export interface EcomErrorBody {
   error?: { code?: string; message?: string; details?: unknown };
 }
+
+/** GET or PUT /webhook: the account's one subscription; the secret is never returned. */
+export interface EcomWebhookSubscription {
+  actif: boolean;
+  url: string | null;
+  events: string[];
+}
+
+/** POST /webhook/test */
+export interface EcomWebhookTestResult {
+  ok: boolean;
+  detail: string | null;
+  event?: string;
+}
+
+/** What E-com POSTs to the subscribed URL, one event per delivery. */
+export interface EcomWebhookEvent {
+  id: string;
+  /** "2026-09-19 14:20:44+01:00" */
+  date: string;
+  tracking: string;
+  /** The wilaya where it happened. */
+  ville: number | null;
+  situation: string;
+  /** Null on a test event. */
+  id_situation: number | null;
+  etat_logistique: string | null;
+  id_etat_logistique: number | null;
+  commentaire: string | null;
+  /** Null when E-com cannot find the parcel. */
+  colis: { id_externe: string | null; commune: string | null; id_wilaya: number | null } | null;
+}

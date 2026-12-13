@@ -203,6 +203,8 @@ export interface ProviderConfig {
   platform?: "yalidine" | "guepex";
   /** How its updates reach CodFlow: pushed at once, or checked every few minutes. */
   updates: "webhook" | "pull";
+  /** The merchant may turn the carrier's webhook on (E-com): updates are then pushed as well as checked. */
+  optionalWebhook?: boolean;
   supportsHomeDelivery: boolean;
   supportsStopDesk: boolean;
   requiresUserGuid: boolean;
@@ -404,6 +406,7 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     apiEndpoint: "https://ecom-dz.com/api_v2",
     provider: "ecom_delivery",
     updates: "pull",
+    optionalWebhook: true,
     supportsHomeDelivery: true,
     supportsStopDesk: true,
     requiresUserGuid: true,

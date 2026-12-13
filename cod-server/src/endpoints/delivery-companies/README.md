@@ -33,7 +33,7 @@ The carrier adapters are in `src/carriers/` (one folder per provider, behind
 | `yalidine` | Yalidine, Guepex | `apiToken` (X-API-TOKEN), `apiUserGuid` (X-API-ID) | `platform` (`yalidine` \| `guepex`), `fromWilayaName` | Yalidine: webhook (pasted secret). Guepex: pulled every 5 minutes |
 | `zr_express` | ZR Express | `apiToken` (X-Api-Key), `apiUserGuid` (X-Tenant) | `statusMap` — the tenant's own state names by meaning | Webhook (registered in one click) |
 | `noest` | NOEST | `apiToken`, `apiUserGuid` | — | Pulled every 5 minutes |
-| `ecom_delivery` | E-com Delivery | `apiUserGuid` (X-API-Key, the KEY), `apiToken` (X-API-Token) | — | Pulled every 5 minutes |
+| `ecom_delivery` | E-com Delivery | `apiUserGuid` (X-API-Key, the KEY), `apiToken` (X-API-Token) | `webhook` (set only by `POST /webhook/register`) | Pulled every 5 minutes; pushed too once its webhook is registered |
 | `ecotrack` | 82 EcoTrack couriers (`<name>_ecotrack`) | `apiToken`, `apiEndpoint` (the courier's host) | — | Pulled every 5 minutes |
 
 A company is created with its `provider`; one created without it has none

@@ -13,6 +13,8 @@ import {
   statusMapFrom,
   webhookSetup,
   webhookNeedsAction,
+  pushesUpdates,
+  webhookRefusal,
   driverErrorMessage,
   driverFullName,
   isSettled,
@@ -209,6 +211,30 @@ describe("a company's webhook setup", () => {
     expect(webhookNeedsAction({ provider: "zr_express", updates: "webhook" }, company)).toBe(true);
     expect(webhookNeedsAction({ provider: "zr_express", updates: "webhook" }, { ...company, webhookEndpointId: "ep" })).toBe(false);
     expect(webhookNeedsAction({ provider: "ecotrack", updates: "pull" }, company)).toBe(false);
+  });
+
+  it("E-com's webhook is optional: offered, on once registered, never asked for", () => {
+    const company = { webhookEndpointId: null, webhookSecretSet: false };
+    const ecom = PROVIDER_CONFIGS.ecom_delivery;
+    expect(webhookSetup(ecom, company)).toEqual({ kind: "optional", ready: false });
+    expect(webhookSetup(ecom, { webhookEndpointId: "https://api.store.test/webhooks/ecom_delivery", webhookSecretSet: true })).toEqual({ kind: "optional", ready: true });
+    expect(webhookNeedsAction(ecom, company)).toBe(false);
+  });
+
+  it("updates are live when the company pushes them, by its own capabilities before its provider's", () => {
+    const ecom = PROVIDER_CONFIGS.ecom_delivery;
+    const capabilities = (updates: "webhook" | "pull") => ({ capabilities: { updates } as DeliveryCompany["capabilities"] });
+    expect(pushesUpdates(ecom, null)).toBe(false);
+    expect(pushesUpdates(ecom, capabilities("pull"))).toBe(false);
+    expect(pushesUpdates(ecom, capabilities("webhook"))).toBe(true);
+    expect(pushesUpdates({ updates: "webhook" }, null)).toBe(true);
+  });
+
+  it("says why turning a webhook on was refused: taken (with the address), or no public address", () => {
+    expect(webhookRefusal({ code: "CARRIER_WEBHOOK_TAKEN", context: { url: "https://tool.example/hook" } })).toEqual({ kind: "taken", url: "https://tool.example/hook" });
+    expect(webhookRefusal({ code: "CARRIER_WEBHOOK_NEEDS_PUBLIC_URL" })).toEqual({ kind: "needs_public_url" });
+    expect(webhookRefusal({ code: "CARRIER_AUTH_FAILED" })).toBeNull();
+    expect(webhookRefusal(new Error("x"))).toBeNull();
   });
 });
 

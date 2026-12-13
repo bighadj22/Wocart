@@ -19,8 +19,11 @@
  *     account is refused at connection.
  *   - History by batch of 40 (`POST /colis/historique`); a parcel is found by
  *     our reference with `POST /colis/statuts` (`id_externe`, 20 characters).
- *   - Webhooks exist, but one per account: registering Wocart's would replace
- *     the merchant's own. Updates are pulled.
+ *   - Webhooks are one per account (`./webhook.ts`). Updates are pulled until
+ *     the merchant turns Wocart's on (`webhook: true` in the settings, written
+ *     only by registering it); then they are pushed, and still pulled on
+ *     schedule, since the merchant can point that one webhook elsewhere from
+ *     E-com's portal at any time.
  *   - The label is a PDF behind the same credentials.
  */
 
@@ -41,11 +44,13 @@ import {
   type CarrierStatus,
   type CarrierStopDesk,
   type CarrierUpdate,
+  type CarrierWebhook,
 } from "../contract";
 import { createCarrierHttp, type CarrierHttp } from "../http";
 import { amount, deliveryPrice } from "../price";
 import { carrierInstant } from "../time";
 import { ECOM_VOCABULARY, interpretEcom } from "./interpret";
+import { ecomWebhook } from "./webhook";
 import type {
   EcomAccount,
   EcomCommune,
@@ -72,7 +77,10 @@ export const ECOM_LABEL_FORMAT = "10x10";
 /** The API's own ceilings: a value over one refuses the whole call. */
 export const ECOM_LIMITS = { name: 60, phone: 25, commune: 50, address: 100, article: 255, note: 255, reference: 20 } as const;
 
-export const ecomConfigSchema = z.object({}).strict();
+export const ecomConfigSchema = z.object({
+  /** Wocart's webhook is registered at E-com: set and cleared only by registering it. */
+  webhook: z.literal(true).optional(),
+});
 export type EcomConfig = z.infer<typeof ecomConfigSchema>;
 
 export interface EcomCredentials {
@@ -104,6 +112,27 @@ export const ECOM_CAPABILITIES: CarrierCapabilities = {
   verifyConnection: true,
 };
 
+/** With Wocart's webhook registered, updates are pushed as well as pulled. */
+export function ecomCapabilities(config: EcomConfig): CarrierCapabilities {
+  return config.webhook ? { ...ECOM_CAPABILITIES, updates: "webhook" } : ECOM_CAPABILITIES;
+}
+
+/** The API client for an account, shared by the adapter and the webhook subscription. */
+export function ecomHttp(credentials: EcomCredentials): CarrierHttp {
+  return createCarrierHttp({
+    provider: "ecom_delivery",
+    label: LABEL,
+    baseUrl: BASE_URL,
+    headers: () => ({
+      "X-API-Key": credentials.apiKey,
+      "X-API-Token": credentials.apiToken,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    }),
+    describeError: (_status, json) => describe(json),
+  });
+}
+
 /** E-com's error body as one line: its message, the fields a validation names, and its code. */
 function describe(json: unknown): string | null {
   const error = (json as EcomErrorBody | null)?.error ?? (json as { detail?: EcomErrorBody } | null)?.detail?.error;
@@ -123,22 +152,14 @@ function lineRefusal(result: EcomCreateResult): CarrierError {
 
 export class EcomDeliveryCarrier implements CarrierAdapter {
   readonly provider = "ecom_delivery" as const;
-  readonly capabilities = ECOM_CAPABILITIES;
+  readonly capabilities: CarrierCapabilities;
+  readonly webhook?: CarrierWebhook;
   private readonly http: CarrierHttp;
 
-  constructor(credentials: EcomCredentials, _config: EcomConfig = {}) {
-    this.http = createCarrierHttp({
-      provider: "ecom_delivery",
-      label: LABEL,
-      baseUrl: BASE_URL,
-      headers: () => ({
-        "X-API-Key": credentials.apiKey,
-        "X-API-Token": credentials.apiToken,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      }),
-      describeError: (_status, json) => describe(json),
-    });
+  constructor(credentials: EcomCredentials, config: EcomConfig = {}) {
+    this.http = ecomHttp(credentials);
+    this.capabilities = ecomCapabilities(config);
+    if (this.capabilities.updates === "webhook") this.webhook = ecomWebhook;
   }
 
   interpret(status: CarrierStatus): Interpretation {

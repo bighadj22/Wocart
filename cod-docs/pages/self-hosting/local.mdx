@@ -140,6 +140,7 @@ Each of these is off until you configure it, and the store works without it:
 | AI agents (MCP) | Set `MCP_LOGIN_TICKET_SECRET` in `cod-server/.dev.vars` |
 | Review photos and voice notes | Set `REVIEW_UPLOAD_SECRET` in `cod-server/.dev.vars`; without it reviews are text only |
 | Telegram | Telegram cannot call `localhost`: put a tunnel's https origin in `TELEGRAM_UPDATES_ORIGIN` |
+| E-com Delivery's webhook | E-com cannot call `localhost`: put a tunnel's https origin in `CARRIER_WEBHOOKS_ORIGIN`; its parcels are checked every five minutes without it |
 
 ## Run the tests
 

@@ -35,9 +35,11 @@ and the handoff, sync and webhook paths run end to end on a real database.
   maps it in the company's settings.
 - **E-com Delivery** accounts that manage a stock are refused when connecting:
   each of their parcels needs a product reference from the account's own
-  catalogue, which Wocart does not send. E-com's webhook is one per account,
-  so Wocart does not register it and checks the parcels instead.
-- **NOEST, E-com Delivery, Guepex and the EcoTrack couriers** send no webhooks. They are
+  catalogue, which Wocart does not send. E-com's webhook is one per account:
+  the merchant turns Wocart's on, and its parcels are checked on schedule
+  either way.
+- **NOEST, Guepex and the EcoTrack couriers** send no webhooks, nor does
+  **E-com Delivery** until its webhook is on. They are
   checked every five minutes: up to 20 open parcels per company per run, each
   at most every 30 minutes, and at once with **Sync**.
 - **Carrier payouts** (a carrier paying the merchant the cash it collected)
