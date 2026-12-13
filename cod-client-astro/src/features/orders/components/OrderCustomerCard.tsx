@@ -64,7 +64,11 @@ function CommuneRecord({ record }: { record: NonNullable<OrderDetail["communeRec
     <span className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground" data-commune-rate={rate}>
       {t("commune_record.delivered", { rate })}
       <InfoTip label={t("commune_record.label")}>
-        {t("commune_record.tip", { months: Math.round(record.days / 30), delivered: record.delivered, returned: record.returned })}
+        {t("commune_record.tip", {
+          months: t("commune_record.months", { count: Math.round(record.days / 30) }),
+          delivered: t("customer_record.delivered", { count: record.delivered }),
+          returned: t("customer_record.returned", { count: record.returned }),
+        })}
       </InfoTip>
     </span>
   );

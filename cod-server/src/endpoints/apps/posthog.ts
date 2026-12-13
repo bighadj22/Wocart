@@ -50,19 +50,9 @@ async function savePostHog(c: Context<AppContext>) {
   return c.json({ success: true, data: payload(parsePostHogSetup(saved?.posthogJson)) }, 200);
 }
 
-const ShareSchema = z.union([z.literal(1), z.literal(0.5), z.literal(0.25), z.literal(0.1)]);
+const ShareSchema = z.literal(POSTHOG_RECORD_SHARES);
 
-const SetupSchema = z
-  .object({
-    enabled: z.boolean(),
-    projectKey: z.string().openapi({ example: "phc_xxxxxxxxxxxxxxxxxxxxxxxx" }),
-    region: z.enum(POSTHOG_REGIONS),
-    recordSessions: z.boolean(),
-    recordShare: ShareSchema,
-    recordTypedText: z.boolean(),
-    captureClicks: z.boolean(),
-  })
-  .openapi("PostHogSetup");
+const SetupSchema = StorePostHogTagSchema.extend({ enabled: z.boolean() }).openapi("PostHogSetup");
 
 const ResponseSchema = z.object({
   success: z.boolean().openapi({ example: true }),

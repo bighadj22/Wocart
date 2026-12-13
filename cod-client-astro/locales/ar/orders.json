@@ -804,8 +804,14 @@
   },
   "commune_record": {
     "delivered": "{rate}% تم تسليمها هنا",
-    "tip": "الطلبات إلى هذه البلدية خلال آخر {months} أشهر، من كل الزبائن: {delivered} مُسلَّمة، {returned} مُرتجَعة.",
-    "label": "التوصيل إلى هذه البلدية"
+    "tip": "الطلبات إلى هذه البلدية خلال آخر {months}، من كل الزبائن: {delivered}، {returned}.",
+    "label": "التوصيل إلى هذه البلدية",
+    "months_zero": "{count} شهر",
+    "months_one": "شهر واحد",
+    "months_two": "شهرين",
+    "months_few": "{count} أشهر",
+    "months_many": "{count} شهرًا",
+    "months_other": "{count} شهر"
   },
   "margin": {
     "delivered": "الهامش",

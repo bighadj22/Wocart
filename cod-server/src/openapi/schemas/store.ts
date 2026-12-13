@@ -8,6 +8,7 @@ import { z } from "@hono/zod-openapi";
 import { ProductCategoryRowSchema } from "./products";
 import { MediaDeliverySchema, MediaImageSchema } from "./media";
 import { STORE_LOCALES } from "../../../../cod-shared/i18n/locales";
+import { POSTHOG_RECORD_SHARES, POSTHOG_REGIONS } from "../../../../cod-shared/tags/posthog";
 
 /** A store language (`cod-shared/i18n/locales.ts`). */
 export const StoreLocaleEnum = z.enum(STORE_LOCALES);
@@ -399,9 +400,9 @@ export const StoreClarityTagSchema = z
 export const StorePostHogTagSchema = z
   .object({
     projectKey: z.string().openapi({ description: "The PostHog project's public key.", example: "phc_xxxxxxxxxxxxxxxxxxxxxxxx" }),
-    region: z.enum(["eu", "us"]).openapi({ description: "Where the merchant's PostHog project keeps its data: PostHog Cloud EU or US. The SDK maps it to PostHog's own hosts." }),
+    region: z.enum(POSTHOG_REGIONS).openapi({ description: "Where the merchant's PostHog project keeps its data: PostHog Cloud EU or US. The SDK maps it to PostHog's own hosts." }),
     recordSessions: z.boolean().openapi({ description: "Session recordings on or off." }),
-    recordShare: z.union([z.literal(1), z.literal(0.5), z.literal(0.25), z.literal(0.1)]).openapi({ description: "The share of visits recorded (PostHog's `sampleRate`)." }),
+    recordShare: z.literal(POSTHOG_RECORD_SHARES).openapi({ description: "The share of visits recorded (PostHog's `sampleRate`)." }),
     recordTypedText: z.boolean().openapi({ description: "Whether recordings show what shoppers type; false masks every field and leaves request bodies out." }),
     captureClicks: z.boolean().openapi({ description: "PostHog's autocapture of clicks and form changes." }),
   })

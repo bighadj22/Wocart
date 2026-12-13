@@ -680,8 +680,10 @@
   },
   "commune_record": {
     "delivered": "{rate}% delivered here",
-    "tip": "Orders to this commune in the last {months} months, from every customer: {delivered} delivered, {returned} returned.",
-    "label": "Deliveries to this commune"
+    "tip": "Orders to this commune in the last {months}, from every customer: {delivered}, {returned}.",
+    "label": "Deliveries to this commune",
+    "months_one": "{count} month",
+    "months_other": "{count} months"
   },
   "margin": {
     "delivered": "Margin",

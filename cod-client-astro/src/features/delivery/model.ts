@@ -1,5 +1,6 @@
 import { ZR_MAPPABLE_MEANINGS } from "../../../../cod-shared/carriers/providers";
 import { RETRYABLE_RESULTS } from "../../../../cod-shared/inbound/results";
+import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import type {
   DeliveryCompany,
   Driver,
@@ -344,8 +345,8 @@ export function pushesUpdates(
 /** Why turning on a carrier's webhook failed, by what the server said: its one webhook goes elsewhere (with the address), or this server cannot be reached. */
 export function webhookRefusal(cause: unknown): { kind: "taken"; url: string } | { kind: "needs_public_url" } | null {
   const error = typeof cause === "object" && cause !== null ? (cause as { code?: unknown; context?: { url?: unknown } }) : null;
-  if (error?.code === "CARRIER_WEBHOOK_TAKEN") return { kind: "taken", url: typeof error.context?.url === "string" ? error.context.url : "" };
-  if (error?.code === "CARRIER_WEBHOOK_NEEDS_PUBLIC_URL") return { kind: "needs_public_url" };
+  if (error?.code === ERROR_CODES.CARRIER_WEBHOOK_TAKEN) return { kind: "taken", url: typeof error.context?.url === "string" ? error.context.url : "" };
+  if (error?.code === ERROR_CODES.CARRIER_WEBHOOK_NEEDS_PUBLIC_URL) return { kind: "needs_public_url" };
   return null;
 }
 

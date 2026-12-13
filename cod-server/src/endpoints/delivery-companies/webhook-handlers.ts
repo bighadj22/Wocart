@@ -43,7 +43,7 @@ export async function registerZrWebhook(c: Context<AppContext>) {
   const company = await getDeliveryCompanyRaw(db, id);
   if (!company) throw new NotFoundError("Delivery company", id);
   if (company.provider !== "zr_express") {
-    throw new ValidationError("Webhook registration is only supported for ZR Express", "OPERATION_NOT_SUPPORTED", { companyId: id });
+    throw new ValidationError("Only ZR Express and E-com Delivery have a webhook Wocart registers", "OPERATION_NOT_SUPPORTED", { companyId: id });
   }
   if (!company.apiToken) {
     throw new ValidationError("ZR Express API token not configured", "MISSING_API_CREDENTIALS", { companyId: id });
@@ -160,7 +160,7 @@ export async function unregisterZrWebhook(c: Context<AppContext>) {
   const company = await getDeliveryCompanyRaw(db, id);
   if (!company) throw new NotFoundError("Delivery company", id);
   if (company.provider !== "zr_express") {
-    throw new ValidationError("Only supported for ZR Express", "OPERATION_NOT_SUPPORTED", { companyId: id });
+    throw new ValidationError("Only ZR Express and E-com Delivery have a webhook Wocart registers", "OPERATION_NOT_SUPPORTED", { companyId: id });
   }
   if (!company.webhookEndpointId) {
     throw new ValidationError("No webhook endpoint is registered for this company", "OPERATION_NOT_SUPPORTED", { companyId: id });

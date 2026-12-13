@@ -24,7 +24,7 @@ function statusOf(row: { enabled: boolean } | undefined, troubled: boolean): App
   return troubled ? "needs_attention" : "on";
 }
 
-/** A Storefront Tag's status from its stored setup: a blob that no longer reads is not set up. */
+/** A Storefront Tag's status from its stored setup: a blob that no longer reads needs attention, and serves no tag. */
 function tagStatus(json: string | null | undefined, parse: (json: string | null | undefined) => { enabled: boolean } | null): AppStatus {
   if (json == null) return "not_set_up";
   const setup = parse(json);

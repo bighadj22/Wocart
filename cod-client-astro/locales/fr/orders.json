@@ -711,8 +711,11 @@
   },
   "commune_record": {
     "delivered": "{rate} % livrées ici",
-    "tip": "Commandes vers cette commune ces {months} derniers mois, tous clients confondus : {delivered} livrées, {returned} retournées.",
-    "label": "Livraisons vers cette commune"
+    "tip": "Commandes vers cette commune sur {months}, tous clients confondus : {delivered}, {returned}.",
+    "label": "Livraisons vers cette commune",
+    "months_one": "{count} mois",
+    "months_many": "{count} mois",
+    "months_other": "{count} mois"
   },
   "margin": {
     "delivered": "Marge",
