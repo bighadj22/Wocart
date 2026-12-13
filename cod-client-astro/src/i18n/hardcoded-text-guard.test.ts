@@ -9,12 +9,12 @@ const LOCALES = join(ROOT, "locales");
 /** Text that is the same in every language: a brand, a keyboard hint, an example. */
 const SAME_EVERYWHERE = new Set(["CodFlow", "Ctrl K", "English", "Français", "Alger", "Cloudflare Turnstile", "Français (WhatsApp)", "English (WhatsApp)"]);
 
-function tsxFiles(directory: string, acc: string[] = []): string[] {
+function componentFiles(directory: string, acc: string[] = []): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
-      if (!entry.name.startsWith("tiptap-")) tsxFiles(path, acc);
-    } else if (extname(entry.name) === ".tsx" && !entry.name.includes(".test.")) acc.push(path);
+      if (!entry.name.startsWith("tiptap-")) componentFiles(path, acc);
+    } else if ([".tsx", ".astro"].includes(extname(entry.name)) && !entry.name.includes(".test.")) acc.push(path);
   }
   return acc;
 }
@@ -38,8 +38,11 @@ const JSX_TEXT = /([>)])([^<>\n]*)</g;
 
 function hardcodedText(): string[] {
   const found: string[] = [];
-  for (const file of tsxFiles(SRC)) {
+  for (const file of componentFiles(SRC)) {
+    let fences = file.endsWith(".astro") ? 0 : 2;
     readFileSync(file, "utf8").split("\n").forEach((raw, index) => {
+      if (fences < 2 && raw.trim() === "---") fences++;
+      if (fences < 2) return;
       if (/^\s*(import |export type |type |interface |\/\/|\*|\/\*)/.test(raw)) return;
       const line = visibleParts(raw);
       const where = `${relative(SRC, file)}:${index + 1}`;

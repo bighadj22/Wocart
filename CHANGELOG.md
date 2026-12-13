@@ -210,6 +210,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shopper who never reached the thank-you page is no longer on the callback
   list.
 - In Arabic, a negative amount keeps its minus on the number.
+- The sign-in, forgot-password and reset-password pages say their headline
+  in the merchant's language, not only in English.
 - A refused save in Settings and the Apps shows the reason in its
   notification, not only beside the button.
 - **A local store's domain** may be `localhost` or `127.0.0.1`, with a port
