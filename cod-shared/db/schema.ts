@@ -1071,6 +1071,12 @@ export const stores = sqliteTable("stores", {
   logoKey: text("logo_key"),
   /** The share image's Media Key. */
   ogImageKey: text("og_image_key"),
+
+  // ── Storefront tags (appended by migration 0098) ──────────────────────────
+  /** The Clarity App's setup (cod-shared/tags/clarity.ts). NULL = not set up. */
+  clarityJson: text("clarity_json"),
+  /** The PostHog App's setup (cod-shared/tags/posthog.ts). NULL = not set up. */
+  posthogJson: text("posthog_json"),
 });
 
 /**

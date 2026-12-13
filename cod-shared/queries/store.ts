@@ -87,6 +87,7 @@ import {
 import { parseCheckoutFormPolicy } from "../checkout-form/policy";
 import { CouponNotApplicableError, raisedCouponRefusal, type CheckoutCoupon } from "./checkout-coupon";
 import { resolveStorefrontWidget } from "../whatsapp-widget/config";
+import { resolveStorefrontTags } from "../tags";
 import {
   serializeCustomFieldAnswers,
   type CustomFieldAnswer,
@@ -206,6 +207,8 @@ export async function getStoreConfig(
         freeShippingThreshold: stores.freeShippingThreshold,
         checkoutFormJson: stores.checkoutFormJson,
         whatsappWidgetJson: stores.whatsappWidgetJson,
+        clarityJson: stores.clarityJson,
+        posthogJson: stores.posthogJson,
       })
       .from(stores)
       .where(eq(stores.id, storeId))
@@ -282,6 +285,9 @@ export async function getStoreConfig(
       served.translate === null ? { primary: true } : { primary: false, translations: Object.fromEntries(widgetTranslations.map((row) => [row.key, row.value])) },
     ),
     pixelId: tracking.pixelId,
+    // The Storefront Tags its Apps turn on, each null unless set up and on:
+    // never a script address, which the storefront SDK owns.
+    tags: resolveStorefrontTags(store),
     pages,
     contact,
     otpEnabled: otpRow?.enabled === true,

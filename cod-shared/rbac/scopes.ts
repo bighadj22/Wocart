@@ -164,6 +164,14 @@ export const SCOPES = {
   TELEGRAM_READ: "telegram:read",
   /** Connect, test, steer and disconnect the Telegram App's bot */
   TELEGRAM_MANAGE: "telegram:manage",
+  /** See the Clarity App: whether it is on and its project id */
+  CLARITY_READ: "clarity:read",
+  /** Set up, turn on or off and remove the Clarity App */
+  CLARITY_MANAGE: "clarity:manage",
+  /** See the PostHog App: whether it is on, its project key, region and what it records */
+  POSTHOG_READ: "posthog:read",
+  /** Set up, turn on or off and remove the PostHog App, and choose what it records */
+  POSTHOG_MANAGE: "posthog:manage",
 
   // Integrations (the merchant's own systems: webhooks and the API key)
   /** See the store's webhooks and how their deliveries went */
@@ -348,6 +356,10 @@ export const SCOPE_CATEGORIES = {
       SCOPES.WHATSAPP_BUTTON_MANAGE,
       SCOPES.TELEGRAM_READ,
       SCOPES.TELEGRAM_MANAGE,
+      SCOPES.CLARITY_READ,
+      SCOPES.CLARITY_MANAGE,
+      SCOPES.POSTHOG_READ,
+      SCOPES.POSTHOG_MANAGE,
     ],
   },
   integrations: {

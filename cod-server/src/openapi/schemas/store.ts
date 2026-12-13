@@ -390,6 +390,36 @@ export const StoreOrderTrackingSchema = z
   })
   .openapi("StoreOrderTracking");
 
+export const StoreClarityTagSchema = z
+  .object({
+    projectId: z.string().openapi({ description: "The Clarity project id, from Clarity's Settings → Overview.", example: "3t0wlogvdz" }),
+  })
+  .openapi("StoreClarityTag");
+
+export const StorePostHogTagSchema = z
+  .object({
+    projectKey: z.string().openapi({ description: "The PostHog project's public key.", example: "phc_xxxxxxxxxxxxxxxxxxxxxxxx" }),
+    region: z.enum(["eu", "us"]).openapi({ description: "Where the merchant's PostHog project keeps its data: PostHog Cloud EU or US. The SDK maps it to PostHog's own hosts." }),
+    recordSessions: z.boolean().openapi({ description: "Session recordings on or off." }),
+    recordShare: z.union([z.literal(1), z.literal(0.5), z.literal(0.25), z.literal(0.1)]).openapi({ description: "The share of visits recorded (PostHog's `sampleRate`)." }),
+    recordTypedText: z.boolean().openapi({ description: "Whether recordings show what shoppers type; false masks every field and leaves request bodies out." }),
+    captureClicks: z.boolean().openapi({ description: "PostHog's autocapture of clicks and form changes." }),
+  })
+  .openapi("StorePostHogTag");
+
+export const StoreTagsSchema = z
+  .object({
+    clarity: StoreClarityTagSchema.nullable(),
+    posthog: StorePostHogTagSchema.nullable(),
+  })
+  .openapi("StoreTags", {
+    description:
+      "The Storefront Tags the store's Apps turn on, each null unless its App is set up and on. " +
+      "Never a script address: `@wocart/storefront` owns every vendor URL, loads the tags after " +
+      "the page's load event and hands them the shopper's steps, never a name, phone or address. " +
+      "A later tag is a new key; an SDK that does not know it ignores it.",
+  });
+
 export const StoreWhatsAppWidgetSchema = z
   .object({
     href: z.string().openapi({
@@ -585,6 +615,7 @@ export const StoreConfigSchema = z
         "normalises. A theme's entire gate is this being non-null and the current surface " +
         "being on in `surfaces`. The raw stored column is never exposed.",
     }),
+    tags: StoreTagsSchema,
   })
   .openapi("StoreConfig");
 

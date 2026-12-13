@@ -132,7 +132,7 @@ const DOMAIN_LABELS: Record<Lang, Record<string, string>> = {
     mcp: "AI app connections", coupons: "Coupons", checkout_form: "Checkout form",
     store_pages: "Store pages", collections: "Collections", navigation: "Navigation",
     meta: "Meta", dzverify: "DZVerify", turnstile: "Turnstile", sendili: "Sendili",
-    "whatsapp-button": "WhatsApp button", integrations: "Integrations", telegram: "Telegram",
+    "whatsapp-button": "WhatsApp button", integrations: "Integrations", telegram: "Telegram", clarity: "Clarity", posthog: "PostHog",
     "order-protection": "Order Protection", team: "Confirmation team", finance: "Finance",
   },
   fr: {
@@ -144,7 +144,7 @@ const DOMAIN_LABELS: Record<Lang, Record<string, string>> = {
     mcp: "Connexions d'apps IA", coupons: "Codes promo", checkout_form: "Formulaire de commande",
     store_pages: "Pages de la boutique", collections: "Collections", navigation: "Navigation",
     meta: "Meta", dzverify: "DZVerify", turnstile: "Turnstile", sendili: "Sendili",
-    "whatsapp-button": "Bouton WhatsApp", integrations: "Intégrations", telegram: "Telegram",
+    "whatsapp-button": "Bouton WhatsApp", integrations: "Intégrations", telegram: "Telegram", clarity: "Clarity", posthog: "PostHog",
     "order-protection": "Protection des commandes", team: "Équipe de confirmation", finance: "Finances",
   },
   ar: {
@@ -156,7 +156,7 @@ const DOMAIN_LABELS: Record<Lang, Record<string, string>> = {
     mcp: "اتصالات تطبيقات الذكاء الاصطناعي", coupons: "الكوبونات", checkout_form: "نموذج الطلب",
     store_pages: "صفحات المتجر", collections: "المجموعات", navigation: "التنقل",
     meta: "Meta", dzverify: "DZVerify", turnstile: "Turnstile", sendili: "Sendili",
-    "whatsapp-button": "زر واتساب", integrations: "التكاملات", telegram: "تيليغرام",
+    "whatsapp-button": "زر واتساب", integrations: "التكاملات", telegram: "تيليغرام", clarity: "Clarity", posthog: "PostHog",
     "order-protection": "حماية الطلبات", team: "فريق التأكيد", finance: "المالية",
   },
 };

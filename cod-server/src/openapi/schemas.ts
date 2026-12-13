@@ -169,6 +169,9 @@ export {
   StorePublicTrackingSchema,
   StoreOrderTrackingSchema,
   StoreWhatsAppWidgetSchema,
+  StoreClarityTagSchema,
+  StorePostHogTagSchema,
+  StoreTagsSchema,
   StoreConfigSchema,
   StorePagePublicSchema,
 } from "./schemas/store";
