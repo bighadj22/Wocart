@@ -136,7 +136,7 @@ export function OrderProductsCard({
         {order.couponCode && (order.couponDiscount > 0 || order.deliveryFee === 0) && (
           <div className="flex justify-between text-success">
             <span>{t("detail.coupon_row", { code: order.couponCode })}</span>
-            <span className="tabular-nums">{order.couponDiscount > 0 ? `−${formatMoney(order.couponDiscount, locale)}` : t("detail.coupon_free_delivery")}</span>
+            <span className="tabular-nums">{order.couponDiscount > 0 ? formatMoney(-order.couponDiscount, locale) : t("detail.coupon_free_delivery")}</span>
           </div>
         )}
         <div className="flex justify-between text-muted-foreground">
