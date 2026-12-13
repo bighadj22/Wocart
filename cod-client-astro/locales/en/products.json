@@ -122,7 +122,7 @@
     "error_name_price_required": "Name and price are required",
     "error_price_integer": "Price must be a whole number",
     "error_duplicate_variant_sku": "Two variant rows use the same SKU",
-    "error_variant_row": "Variant {variant} could not be saved",
+    "error_variants_save": "The variants could not be saved",
     "partial_save_redirect": "Product saved, but a variant failed: {message}. Opening the editor so you can fix it.",
     "error_save_failed": "Failed to save product",
     "error_required_variant_sku": "Every variant needs a SKU",

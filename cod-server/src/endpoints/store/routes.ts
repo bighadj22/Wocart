@@ -471,6 +471,8 @@ const createStoreOrderRoute = defineRoute({
 
 **All or nothing.** If any line cannot be satisfied — insufficient stock, missing SKU — the whole order is refused and nothing is written.
 
+**Variants.** A product sold by variant (\`hasVariants\`) is ordered by one of its variants: a line without \`variantId\` is refused with VARIANT_REQUIRED. The variant must be one the product page lists — active, and one of the combinations of the product's \`variantOptions\` when it has them — or the order is refused with VARIANT_NOT_FOUND: a variant the merchant removed, or left over from options since changed, never sells.
+
 **Delivery fee** is resolved per basket: a product's own shipping profile overrides the store default, a commune-level override beats the wilaya rule, and a basket spanning two profiles pays the highest applicable rate. Delivery is refused (not silently free) when any product cannot be shipped to the destination.
 
 **Offer selection:** send \`offerId\` to explicitly select the tier the customer chose. It is honoured only if it independently qualifies — reached, and able to give its benefit; otherwise the server picks the highest threshold that qualifies. Trigger quantity counts a product across all its lines, so two variants of one shirt are two shirts.
@@ -504,11 +506,12 @@ const createStoreOrderRoute = defineRoute({
         })
       ),
     },
+    400: { description: "A product sold by variant ordered without one (VARIANT_REQUIRED)" },
     404: { description: "Referenced SKU/product record missing (REQUIRED_FIELD_MISSING)" },
     409: { description: "The checkout key already placed an order for another phone (CHECKOUT_KEY_IN_USE)" },
     422: {
       description:
-        "Insufficient stock (INSUFFICIENT_STOCK), missing SKU before accepting orders, or a coupon that does not apply (COUPON_NOT_APPLICABLE)",
+        "Insufficient stock (INSUFFICIENT_STOCK), missing SKU before accepting orders, a product or variant that can no longer be ordered (PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND), or a coupon that does not apply (COUPON_NOT_APPLICABLE)",
     },
   },
   handler: h.createStoreOrder,

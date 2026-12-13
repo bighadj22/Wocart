@@ -1,6 +1,9 @@
-import { eq } from "drizzle-orm";
-import { products, productVariants, stockMovements } from "../db/schema";
+import { and, eq, inArray, ne, or } from "drizzle-orm";
+import { offers, products, productVariants, stockMovements } from "../db/schema";
 import type { AppDb } from "../db/client";
+import { planVariantSync, type DesiredVariant, type VariantSyncRefusal } from "../catalog/variants";
+import { parseVariantOptions } from "../i18n/translations";
+import { chunkIds } from "./d1-limits";
 
 type BatchStatement = Parameters<AppDb["batch"]>[0][number];
 
@@ -206,9 +209,158 @@ export async function updateVariant(db: AppDb, variantId: string, data: UpdateVa
  * Remove a variant. Order lines and abandoned checkouts that named it keep
  * their label and lose only the link, and its stock movements go with it
  * (the database does both, migration 0042): Σ(movements) stays reconciled to
- * the tracked pool, with no productId-level surrogate to double-count.
+ * the tracked pool, with no productId-level surrogate to double-count. An
+ * active offer locked to it is paused, not widened to every variant.
  */
 export async function deleteVariant(db: AppDb, variantId: string) {
-  await db.delete(productVariants).where(eq(productVariants.id, variantId));
-  return { success: true };
+  const now = new Date().toISOString();
+  const locked = or(eq(offers.triggerVariantId, variantId), eq(offers.rewardVariantId, variantId));
+  const paused = await db.select({ id: offers.id }).from(offers).where(and(eq(offers.status, "active"), locked)).all();
+  await db.batch([
+    db.update(offers).set({ status: "inactive", updatedAt: now }).where(and(eq(offers.status, "active"), locked)),
+    db.delete(productVariants).where(eq(productVariants.id, variantId)),
+  ]);
+  return { success: true, pausedOfferIds: paused.map((offer) => offer.id) };
+}
+
+/** A variant as the merchant's save gives it: `id` keeps one the product has, without it one is added. */
+export interface SyncVariantData extends DesiredVariant {
+  price: number;
+  /** Left out, a kept variant keeps its own; a new one has none (or 0 stock, alert at 5, active). */
+  compareAtPrice?: number | null;
+  costPrice?: number | null;
+  barcode?: string | null;
+  inventory?: number;
+  lowStockThreshold?: number;
+  weightKg?: number | null;
+  imageId?: string | null;
+  active?: boolean;
+}
+
+/** At most this many variants on one product. */
+export const MAX_VARIANTS_PER_PRODUCT = 250;
+
+export type SyncVariantsOutcome =
+  | { ok: true; variants: ReturnType<typeof parseVariant>[]; removed: string[]; pausedOfferIds: string[] }
+  | { ok: false; refusal: VariantSyncRefusal | { reason: "product_not_found" } | { reason: "sku_taken"; sku: string; by: "variant" | "product"; existingId: string } };
+
+/**
+ * Make `desired` the product's whole list of variants, in one batch: the
+ * variants it leaves out are removed, the others updated or added in its
+ * order, and stock changes enter the ledger. Nothing is written when the
+ * list is refused, and a failure part-way writes nothing either, so a
+ * removed variant can never outlive a save that changed its options.
+ *
+ * An active offer locked to a removed variant (its trigger or its reward) is
+ * paused in the same batch: the database would otherwise unlink the variant
+ * and the offer would apply to every variant of the product.
+ */
+export async function syncProductVariants(
+  db: AppDb,
+  productId: string,
+  desired: readonly SyncVariantData[],
+): Promise<SyncVariantsOutcome> {
+  const product = await db
+    .select({ hasVariants: products.hasVariants, variantOptions: products.variantOptions, trackInventory: products.trackInventory })
+    .from(products)
+    .where(eq(products.id, productId))
+    .get();
+  if (!product) return { ok: false, refusal: { reason: "product_not_found" } };
+
+  const existing = await db.select().from(productVariants).where(eq(productVariants.productId, productId)).all();
+  const options = product.hasVariants ? parseVariantOptions(product.variantOptions) : [];
+  const planned = planVariantSync({ options, existingIds: existing.map((row) => row.id), desired });
+  if (!planned.ok) return planned;
+  const { plan } = planned;
+
+  const skus = desired.map((row) => row.sku.trim());
+  const clashes = await Promise.all([
+    ...chunkIds(skus).map((chunk) =>
+      db.select({ id: productVariants.id, sku: productVariants.sku }).from(productVariants)
+        .where(and(inArray(productVariants.sku, chunk), ne(productVariants.productId, productId))).all()
+        .then((rows) => rows.map((row) => ({ ...row, by: "variant" as const }))),
+    ),
+    ...chunkIds(skus).map((chunk) =>
+      db.select({ id: products.id, sku: products.sku }).from(products)
+        .where(and(inArray(products.sku, chunk), ne(products.id, productId))).all()
+        .then((rows) => rows.map((row) => ({ ...row, by: "product" as const }))),
+    ),
+  ]);
+  const clash = clashes.flat()[0];
+  if (clash) return { ok: false, refusal: { reason: "sku_taken", sku: clash.sku!, by: clash.by, existingId: clash.id } };
+
+  const now = new Date().toISOString();
+  const byId = new Map(existing.map((row) => [row.id, row]));
+  const statements: BatchStatement[] = [];
+  const pausedOfferIds: string[] = [];
+
+  if (plan.remove.length > 0) {
+    for (const chunk of chunkIds(plan.remove)) {
+      const locked = await db
+        .select({ id: offers.id })
+        .from(offers)
+        .where(and(eq(offers.status, "active"), or(inArray(offers.triggerVariantId, chunk), inArray(offers.rewardVariantId, chunk))))
+        .all();
+      pausedOfferIds.push(...locked.map((offer) => offer.id));
+    }
+    for (const chunk of chunkIds(pausedOfferIds)) {
+      statements.push(db.update(offers).set({ status: "inactive", updatedAt: now }).where(and(inArray(offers.id, chunk), eq(offers.status, "active"))));
+    }
+    for (const chunk of chunkIds(plan.remove)) {
+      statements.push(db.delete(productVariants).where(and(inArray(productVariants.id, chunk), eq(productVariants.productId, productId))));
+    }
+  }
+
+  type Row = typeof productVariants.$inferSelect;
+  const fields = (row: SyncVariantData, position: number, before?: Row) => {
+    const kept = <K extends keyof Row>(key: K, given: Row[K] | undefined, fresh: Row[K]): Row[K] =>
+      given !== undefined ? given : before ? before[key] : fresh;
+    return {
+      variations: JSON.stringify(Object.fromEntries(Object.entries(row.variations).map(([name, value]) => [name.trim(), value.trim()]))),
+      price: row.price,
+      compareAtPrice: kept("compareAtPrice", row.compareAtPrice, null),
+      costPrice: kept("costPrice", row.costPrice, null),
+      sku: row.sku.trim(),
+      barcode: kept("barcode", row.barcode, null),
+      inventory: kept("inventory", row.inventory, 0),
+      lowStockThreshold: kept("lowStockThreshold", row.lowStockThreshold, 5),
+      weightKg: kept("weightKg", row.weightKg, null),
+      imageId: kept("imageId", row.imageId, null),
+      active: kept("active", row.active, true),
+      position,
+    };
+  };
+
+  // A SKU can move between two kept variants in one save (A↔B): each changed
+  // SKU is first parked on a value no other row holds, so no statement in the
+  // batch ever meets the unique index halfway.
+  const changed = plan.update.filter(({ id, position, row }) => {
+    const before = byId.get(id)!;
+    const after = fields(row, position, before);
+    return (Object.keys(after) as (keyof typeof after)[]).some((key) => before[key] !== after[key]);
+  });
+  for (const { id, row } of changed) {
+    if (byId.get(id)!.sku !== row.sku.trim()) {
+      statements.push(db.update(productVariants).set({ sku: `~sync~${id}` }).where(eq(productVariants.id, id)));
+    }
+  }
+  for (const { id, position, row } of changed) {
+    const after = fields(row, position, byId.get(id)!);
+    statements.push(db.update(productVariants).set({ ...after, updatedAt: now }).where(and(eq(productVariants.id, id), eq(productVariants.productId, productId))));
+    const before = byId.get(id)!.inventory;
+    if (product.trackInventory && after.inventory !== before) {
+      statements.push(buildInventoryMovement(db, { productId, variantId: id, delta: after.inventory - before, qtyBefore: before, qtyAfter: after.inventory, reason: "Variant inventory edited" }));
+    }
+  }
+  for (const { position, row } of plan.create) {
+    const id = crypto.randomUUID();
+    const after = fields(row, position);
+    statements.push(db.insert(productVariants).values({ id, productId, currency: "DZD", isDefault: false, ...after, createdAt: now, updatedAt: now }));
+    if (product.trackInventory && after.inventory > 0) {
+      statements.push(buildInventoryMovement(db, { productId, variantId: id, delta: after.inventory, qtyBefore: 0, qtyAfter: after.inventory, reason: "Opening stock — variant created" }));
+    }
+  }
+
+  if (statements.length > 0) await db.batch(statements as [BatchStatement, ...BatchStatement[]]);
+  return { ok: true, variants: await getVariantsByProduct(db, productId), removed: plan.remove, pausedOfferIds };
 }

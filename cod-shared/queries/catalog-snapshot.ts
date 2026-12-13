@@ -20,7 +20,8 @@ import type { CheckoutCoupon, CouponRefusal } from "./checkout-coupon";
 import type { AppDb } from "../db/client";
 import { chunkIds } from "./d1-limits";
 import { productIdsOf, variantIdsOf, type CartLine } from "./cart";
-import { variantLabel } from "../i18n/translations";
+import { parseVariantOptions, variantLabel } from "../i18n/translations";
+import { variantOffered } from "../catalog/variants";
 
 export interface CatalogProduct {
   id: string;
@@ -32,7 +33,9 @@ export interface CatalogProduct {
   status: string;
   visibility: boolean;
   showInStore: boolean;
-  /** Stored JSON, read to translate the product's variant labels. */
+  /** Sold by variant: every line names one of its variants. */
+  hasVariants: boolean;
+  /** Stored JSON: the options its variants are combinations of, and the source of their translated labels. */
   variantOptions: string | null;
 }
 
@@ -69,6 +72,7 @@ const PRODUCT_COLUMNS = {
   status: products.status,
   visibility: products.visibility,
   showInStore: products.showInStore,
+  hasVariants: products.hasVariants,
   variantOptions: products.variantOptions,
 } as const;
 
@@ -255,21 +259,44 @@ function productSells(product: CatalogProduct | undefined): product is CatalogPr
   return product != null && product.status === "ACTIVE" && product.visibility;
 }
 
-/** A line's variant, when it names one, is an active option of the line's product. */
-function variantSells(snapshot: CatalogSnapshot, line: CartLine): boolean {
-  if (line.variantId == null) return true;
-  const variant = snapshot.variants.get(line.variantId);
-  return variant != null && variant.productId === line.productId && variant.active;
+/**
+ * A variant sells when it is an active variant of a product sold by variant,
+ * and one of the combinations the product offers today (`variantOffered`): a
+ * variant left over from options the merchant has since changed never sells.
+ */
+export function variantSells(product: CatalogProduct, variant: CatalogVariant | undefined): variant is CatalogVariant {
+  if (variant == null || variant.productId !== product.id || !variant.active || !product.hasVariants) return false;
+  let variations: unknown;
+  try {
+    variations = JSON.parse(variant.variations);
+  } catch {
+    return false;
+  }
+  return variations != null && typeof variations === "object" && variantOffered(parseVariantOptions(product.variantOptions), variations as Record<string, string>);
 }
 
-/** The first line that can no longer be ordered, in basket order: its product, or its variant when only the variant is the reason. */
+/** A line's choice sells: the variant it names, or no variant on a product not sold by variant. */
+function choiceSells(snapshot: CatalogSnapshot, product: CatalogProduct, line: CartLine): boolean {
+  return line.variantId == null ? !product.hasVariants : variantSells(product, snapshot.variants.get(line.variantId));
+}
+
+/**
+ * The first line that can no longer be ordered, in basket order: its product;
+ * its variant when only the variant is the reason; or `variantRequired` when
+ * the product is sold by variant and the line names none.
+ */
 export function findUnorderableLine(
   snapshot: CatalogSnapshot,
   lines: CartLine[],
-): { productId: string; variantId?: string } | null {
+): { productId: string; variantId?: string; variantRequired?: true } | null {
   for (const line of lines) {
-    if (!productSells(snapshot.products.get(line.productId))) return { productId: line.productId };
-    if (!variantSells(snapshot, line)) return { productId: line.productId, variantId: line.variantId! };
+    const product = snapshot.products.get(line.productId);
+    if (!productSells(product)) return { productId: line.productId };
+    if (line.variantId == null) {
+      if (product.hasVariants) return { productId: line.productId, variantRequired: true };
+    } else if (!variantSells(product, snapshot.variants.get(line.variantId))) {
+      return { productId: line.productId, variantId: line.variantId };
+    }
   }
   return null;
 }
@@ -400,10 +427,10 @@ function catalogPrices(snapshot: CatalogSnapshot, lines: CartLine[]): PricedLine
   });
 }
 
-/** A product's default variant: its first active option. */
-function defaultVariant(snapshot: CatalogSnapshot, productId: string): CatalogVariant | undefined {
+/** A product's default variant: the first one that sells. */
+function defaultVariant(snapshot: CatalogSnapshot, product: CatalogProduct): CatalogVariant | undefined {
   return [...snapshot.variants.values()]
-    .filter((variant) => variant.productId === productId && variant.active)
+    .filter((variant) => variantSells(product, variant))
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))[0];
 }
 
@@ -421,9 +448,9 @@ function rewardPlacer(snapshot: CatalogSnapshot, lines: readonly CartLine[]): Pl
     const productId = offer.rewardProductId!;
     const product = snapshot.products.get(productId);
     if (!product) return null;
-    const variantId = offer.rewardVariantId ?? (productId === line.productId ? line.variantId : (defaultVariant(snapshot, productId)?.id ?? null));
+    const variantId = offer.rewardVariantId ?? (productId === line.productId ? line.variantId : (defaultVariant(snapshot, product)?.id ?? null));
     const variant = variantId ? snapshot.variants.get(variantId) : undefined;
-    if (variantId && !variant) return null;
+    if (variantId ? !variantSells(product, variant) : product.hasVariants) return null;
     if (product.trackInventory) {
       const taken = [
         ...lines.map((entry) => ({ productId: entry.productId, variantId: entry.variantId, quantity: entry.quantity })),
@@ -573,7 +600,7 @@ export function resolveCartLines(
     const product = snapshot.products.get(line.productId);
     const variant = line.variantId ? snapshot.variants.get(line.variantId) : undefined;
 
-    const sellable = productSells(product) && product.showInStore && variantSells(snapshot, line);
+    const sellable = productSells(product) && product.showInStore && choiceSells(snapshot, product, line);
 
     const maxQuantity = !product?.trackInventory
       ? null

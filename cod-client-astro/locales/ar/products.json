@@ -122,7 +122,7 @@
     "error_name_price_required": "الاسم والسعر حقلان مطلوبان",
     "error_price_integer": "يجب أن يكون السعر رقمًا صحيحًا",
     "error_duplicate_variant_sku": "صفّان من المتغيرات يستخدمان نفس SKU",
-    "error_variant_row": "تعذر حفظ المتغير {variant}",
+    "error_variants_save": "تعذر حفظ المتغيرات",
     "partial_save_redirect": "تم حفظ المنتج، لكن فشل أحد المتغيرات: {message}. جارٍ فتح المحرر لتصحيحه.",
     "error_save_failed": "فشل حفظ المنتج",
     "error_required_variant_sku": "كل متغير يتطلب رمزاً",

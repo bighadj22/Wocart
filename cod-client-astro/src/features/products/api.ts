@@ -89,6 +89,25 @@ export function updateVariant(productId: string, variantId: string, body: Partia
   return apiFetch<DataEnvelope<ProductVariant>>(`/api/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`, json({ method: "PATCH", body: JSON.stringify(body) }));
 }
 
+/** One variant as the product editor saves it: `id` keeps a saved one, without it one is added. */
+export interface VariantSave {
+  id: string | null;
+  variations: Record<string, string>;
+  price: number;
+  costPrice: number | null;
+  sku: string;
+  /** Left out, a saved variant keeps the stock it has now. */
+  inventory?: number;
+  lowStockThreshold: number;
+  active: boolean;
+  imageId: string | null;
+}
+
+/** Makes `variants` the product's whole list, in one write: the ones left out are removed. */
+export function syncVariants(productId: string, variants: VariantSave[]) {
+  return apiFetch<{ success: true; data: ProductVariant[]; removed: string[]; pausedOfferIds: string[] }>(`/api/products/${encodeURIComponent(productId)}/variants`, json({ method: "PUT", body: JSON.stringify({ variants }) }));
+}
+
 export function deleteVariant(productId: string, variantId: string) {
   return apiFetch<DataEnvelope<null>>(`/api/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`, { method: "DELETE" });
 }

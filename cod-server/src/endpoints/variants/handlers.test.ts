@@ -212,7 +212,7 @@ describe("Variants Endpoint - Error Scenarios", () => {
 
     it("should return 200 when variant is deleted successfully", async () => {
       // Mock successful deletion
-      vi.mocked(queries.deleteVariant).mockResolvedValue({ success: true });
+      vi.mocked(queries.deleteVariant).mockResolvedValue({ success: true, pausedOfferIds: [] });
 
       const res = await app.request("/products/prod_123/variants/var_123", {
         method: "DELETE",

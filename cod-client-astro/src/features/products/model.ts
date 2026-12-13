@@ -2,6 +2,8 @@ import type { Translate } from "@/i18n/core";
 import type { Consequence } from "@/components/ui/confirm-dialog";
 import type { Product, ProductRemoval, ProductStatus, StockAlertItem, StockMovement, VariantOption, VariantOptionFormState } from "./types";
 import { SEO_TEXT } from "../../../../cod-shared/lib/seo";
+import { combinationKey } from "../../../../cod-shared/catalog/variants";
+import type { VariantSave } from "./api";
 
 export type ProductSortKey = "name" | "price" | "totalInventory" | "createdAt";
 
@@ -153,15 +155,38 @@ export function productErrorMessage(cause: unknown, t: Translate) {
   return t("error_generic");
 }
 
+/** Every combination of the options, named as they are saved: trimmed, each value once. */
 export function generateCombinations(options: VariantOptionFormState[]): Array<{ key: string; variations: Record<string, string> }> {
-  const valid = options.filter((option) => option.name.trim() && option.values.some((value) => value.value.trim()));
+  const valid = apiVariantOptions(options).filter((option) => option.values.length > 0);
   if (!valid.length) return [];
   let result: Record<string, string>[] = [{}];
   for (const option of valid) {
-    const values = option.values.filter((value) => value.value.trim());
-    result = result.flatMap((existing) => values.map((value) => ({ ...existing, [option.name]: value.value })));
+    const values = [...new Set(option.values.map((value) => value.value))];
+    result = result.flatMap((existing) => values.map((value) => ({ ...existing, [option.name]: value })));
   }
   return result.map((variations) => ({ key: Object.values(variations).join(" / "), variations }));
+}
+
+/**
+ * The rows the editor shows for the options: one per combination, each
+ * keeping what it had (its saved variant, price, SKU, stock). A row is found
+ * by its combination first, so reordering the options keeps it, then by its
+ * values, so renaming an option keeps it too.
+ */
+export function rowsForOptions<R extends { key: string; variations: Record<string, string> }>(
+  options: VariantOptionFormState[],
+  previous: readonly R[],
+  fresh: (combo: { key: string; variations: Record<string, string> }) => R,
+): R[] {
+  const byCombination = new Map(previous.map((row) => [combinationKey(row.variations), row]));
+  const byValues = new Map(previous.map((row) => [Object.values(row.variations).map((value) => value.trim()).join(" / "), row]));
+  const taken = new Set<R>();
+  return generateCombinations(options).map((combo) => {
+    const match = [byCombination.get(combinationKey(combo.variations)), byValues.get(combo.key)].find((row) => row !== undefined && !taken.has(row));
+    if (!match) return fresh(combo);
+    taken.add(match);
+    return { ...match, key: combo.key, variations: combo.variations };
+  });
 }
 
 export function variantLabel(variations: Record<string, string>) {
@@ -294,4 +319,31 @@ function shorten(text: string, max: number): string {
   const cut = text.slice(0, max - 1);
   const space = cut.lastIndexOf(" ");
   return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/**
+ * The editor's rows as the product's whole list of variants, in the order
+ * shown. A saved variant's stock is sent only when the merchant changed it:
+ * orders placed while the editor was open have taken stock the editor never
+ * saw, and sending the number it loaded would give that stock back.
+ */
+export function variantSaves(
+  rows: readonly { variations: Record<string, string>; price: string; cost: string; sku: string; inventory: string; lowStockThreshold: string; active: boolean; existingId?: string; savedInventory?: number; imageId?: string | null }[],
+  threshold: (text: string) => number,
+): VariantSave[] {
+  return rows.map((row) => {
+    const inventory = Math.max(0, Math.floor(Number(row.inventory) || 0));
+    const unchanged = row.existingId !== undefined && row.savedInventory === inventory;
+    return {
+      id: row.existingId ?? null,
+      variations: row.variations,
+      price: Math.round(Number(row.price) || 0),
+      costPrice: row.cost.trim() === "" ? null : Math.max(0, Math.round(Number(row.cost) || 0)),
+      sku: row.sku.trim(),
+      ...(unchanged ? {} : { inventory }),
+      lowStockThreshold: threshold(row.lowStockThreshold),
+      active: row.active,
+      imageId: row.imageId ?? null,
+    };
+  });
 }

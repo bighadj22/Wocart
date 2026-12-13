@@ -311,6 +311,7 @@ async function orderForm(form: ProductForm, destination: Destination) {
 
 async function seedVariant(productId: string, price: number, colour: string) {
   const id = uid("var");
+  await harness.db.update(schema.products).set({ hasVariants: true }).where(eq(schema.products.id, productId));
   await harness.db.insert(schema.productVariants).values({
     id,
     productId,

@@ -30,6 +30,8 @@ export interface VariantRow {
   lowStockThreshold: string;
   active: boolean;
   existingId?: string;
+  /** The stock it had when the editor loaded it: left as is, the save sends none, so stock taken by orders meanwhile stays taken. */
+  savedInventory?: number;
   imageId?: string | null;
 }
 
