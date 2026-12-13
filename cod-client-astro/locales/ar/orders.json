@@ -779,5 +779,54 @@
       "confirmed": "عند تأكيد الطلب",
       "delivered": "عند تسليم الطلب"
     }
+  },
+  "customer_record": {
+    "first_order": "أول طلب",
+    "orders_zero": "{count} طلب",
+    "orders_one": "طلب واحد",
+    "orders_two": "طلبان",
+    "orders_few": "{count} طلبات",
+    "orders_many": "{count} طلبًا",
+    "orders_other": "{count} طلب",
+    "delivered_zero": "{count} مُسلَّم",
+    "delivered_one": "{count} مُسلَّم",
+    "delivered_two": "{count} مُسلَّمان",
+    "delivered_few": "{count} مُسلَّمة",
+    "delivered_many": "{count} مُسلَّمًا",
+    "delivered_other": "{count} مُسلَّم",
+    "returned_zero": "{count} مُرتجَع",
+    "returned_one": "{count} مُرتجَع",
+    "returned_two": "{count} مُرتجَعان",
+    "returned_few": "{count} مُرتجَعة",
+    "returned_many": "{count} مُرتجَعًا",
+    "returned_other": "{count} مُرتجَع",
+    "open_customer": "فتح ملف {name}"
+  },
+  "commune_record": {
+    "delivered": "{rate}% تم تسليمها هنا",
+    "tip": "الطلبات إلى هذه البلدية خلال آخر {months} أشهر، من كل الزبائن: {delivered} مُسلَّمة، {returned} مُرتجَعة.",
+    "label": "التوصيل إلى هذه البلدية"
+  },
+  "margin": {
+    "delivered": "الهامش",
+    "expected": "الهامش المتوقع",
+    "returned": "الهامش",
+    "unknown": "غير معروف",
+    "unknown_cost_zero": "{count} قطعة بلا سعر تكلفة",
+    "unknown_cost_one": "قطعة واحدة بلا سعر تكلفة",
+    "unknown_cost_two": "قطعتان بلا سعر تكلفة",
+    "unknown_cost_few": "{count} قطع بلا سعر تكلفة",
+    "unknown_cost_many": "{count} قطعة بلا سعر تكلفة",
+    "unknown_cost_other": "{count} قطعة بلا سعر تكلفة",
+    "unknown_delivery": "تكلفة التوصيل غير معروفة",
+    "collected": "المُحصَّل",
+    "to_collect": "للتحصيل",
+    "goods": "تكلفة المنتجات",
+    "delivery": "التوصيل",
+    "delivery_estimate": "التوصيل (تقدير)",
+    "return": "الإرجاع",
+    "returned_note": "عاد الطرد: منتجاته عادت إلى المخزون.",
+    "expected_note": "إن تم تسليم الطرد.",
+    "details": "كيف يُحسب الهامش"
   }
 }

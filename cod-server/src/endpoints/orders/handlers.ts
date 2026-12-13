@@ -15,6 +15,7 @@ import * as validation from "./validation";
 import { lineReturnRefusal, linesEditRefusal, refusalFor } from "./refusals";
 import { editOrderLines, quoteOrderLines } from "../../../../cod-shared/queries/order-lines";
 import { loadOrderDetail } from "./detail";
+import { mediaDeliveryOf } from "@/lib/media";
 import { orderDelivery } from "./delivery";
 import { quoteOrderDelivery } from "../../../../cod-shared/queries/delivery-quote";
 import { orderCustomerId } from "../../../../cod-shared/queries/customers";
@@ -64,7 +65,7 @@ export async function getOrder(c: Context<AppContext>) {
     throw new ValidationError("Order ID is required", ERROR_CODES.REQUIRED_FIELD_MISSING);
   }
 
-  const order = await loadOrderDetail(db, orderId, { withCosts: hasPermission(c.get("user").scopes, SCOPES.FINANCE_READ) });
+  const order = await loadOrderDetail(db, orderId, { withCosts: hasPermission(c.get("user").scopes, SCOPES.FINANCE_READ), delivery: mediaDeliveryOf(c.env) });
   if (!order) throw new NotFoundError("Order", orderId);
   return c.json({ success: true, data: order }, 200);
 }
@@ -331,7 +332,7 @@ export async function editLines(c: Context<AppContext>) {
   const outcome = await editOrderLines(db, orderId, body, c.get("author"), seen);
   if (!outcome.ok) throw linesEditRefusal(outcome, orderId);
 
-  const order = await loadOrderDetail(db, orderId, { withCosts: hasPermission(c.get("user").scopes, SCOPES.FINANCE_READ) });
+  const order = await loadOrderDetail(db, orderId, { withCosts: hasPermission(c.get("user").scopes, SCOPES.FINANCE_READ), delivery: mediaDeliveryOf(c.env) });
   if (!order) throw new NotFoundError("Order", orderId);
   if (outcome.changed) {
     await logActivity(db, c.get("user"), ACTIONS.ORDER_UPDATED, { type: "order", id: orderId, label: order.orderNumber }, { fields: outcome.changedFields });

@@ -33,6 +33,7 @@ import telegramAppRouter from "@/endpoints/apps/telegram";
 import webhooksRouter from "@/endpoints/webhooks/routes";
 import { TELEGRAM_SECRET_HEADER } from "@/endpoints/webhooks/telegram";
 import { seedOrder, seedStore, T0, type OrderSeed } from "@/endpoints/shipments/test/harness";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 const dbModule = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("@/db", () => dbModule);
@@ -54,12 +55,12 @@ beforeAll(async () => {
   app = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
   registerSpecEndpoint(app);
   app.use("/api/*", async (c, next) => {
-    c.env = { DB: d1.raw, WORKER_SELF_URL: "https://api.example.com/" } as never;
+    c.env = { DB: d1.raw, ...TEST_MEDIA_VARS, WORKER_SELF_URL: "https://api.example.com/" } as never;
     signIn(c, { id: "staff_1", email: "s@example.com", name: "Staff", role: "admin", status: "active", apiKey: "k", scopes: ["*"] } as never);
     await next();
   });
   app.use("/webhooks/*", async (c, next) => {
-    c.env = { DB: d1.raw } as never;
+    c.env = { DB: d1.raw, ...TEST_MEDIA_VARS } as never;
     await next();
   });
   app.onError(errorHandler);

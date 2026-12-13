@@ -209,17 +209,17 @@ describe("editing an order's products", () => {
 
 describe("the products card", () => {
   it("offers to edit the products only when the order allows it", () => {
-    act(() => root.render(<OrderProductsCard order={order} locale="en" canRecordRefused={false} onChanged={() => {}} />));
+    act(() => root.render(<OrderProductsCard order={order} locale="en" canRecordRefused={false} canOpenProducts={false} onChanged={() => {}} />));
     expect(button("Edit products")).toBeUndefined();
     const onEdit = vi.fn();
-    act(() => root.render(<OrderProductsCard order={order} locale="en" canRecordRefused={false} onChanged={() => {}} onEdit={onEdit} />));
+    act(() => root.render(<OrderProductsCard order={order} locale="en" canRecordRefused={false} canOpenProducts={false} onChanged={() => {}} onEdit={onEdit} />));
     act(() => button("Edit products").click());
     expect(onEdit).toHaveBeenCalled();
   });
 
   it("a coupon that no longer takes anything off, on a charged delivery, is not shown as free delivery", () => {
     const edited = { ...order, couponCode: "PROMO", couponDiscount: 0, deliveryFee: 400 } as OrderDetail;
-    act(() => root.render(<OrderProductsCard order={edited} locale="en" canRecordRefused={false} onChanged={() => {}} />));
+    act(() => root.render(<OrderProductsCard order={edited} locale="en" canRecordRefused={false} canOpenProducts={false} onChanged={() => {}} />));
     expect(host.textContent).not.toContain("PROMO");
   });
 });

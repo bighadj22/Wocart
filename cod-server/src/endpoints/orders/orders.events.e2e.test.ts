@@ -203,7 +203,7 @@ describe("every surface records the same event", () => {
     await placed(agentOrder);
     const res = await jsonRequest(shipmentsApp(d1, scopes), "PATCH", "/api/orders/dash/status", { status: "confirmed" });
     expect(res.status).toBe(200);
-    const tools = getOrderTools(db(), { userId: "u-ada", role: "admin", scopes: [], name: "Ada", email: "ada@example.com" });
+    const tools = getOrderTools(db(), {} as never, { userId: "u-ada", role: "admin", scopes: [], name: "Ada", email: "ada@example.com" });
     const outcome = await (tools.updateOrderStatus as unknown as { execute: (a: unknown) => Promise<{ success: boolean }> }).execute({ orderId: agentOrder, status: "confirmed" });
     expect(outcome).toEqual(expect.objectContaining({ success: true }));
     expect((outcome as { error?: string }).error).toBeUndefined();
@@ -217,7 +217,7 @@ describe("every surface records the same event", () => {
   });
 
   it("an order created and deleted through an AI agent records each, as the agent", async () => {
-    const tools = getOrderTools(db(), { userId: "u-ada", role: "admin", scopes: [], name: "Ada", email: "ada@example.com" }) as unknown as Record<string, { execute: (a: unknown) => Promise<Record<string, unknown>> }>;
+    const tools = getOrderTools(db(), {} as never, { userId: "u-ada", role: "admin", scopes: [], name: "Ada", email: "ada@example.com" }) as unknown as Record<string, { execute: (a: unknown) => Promise<Record<string, unknown>> }>;
     const created = await tools.createOrder!.execute({
       customerId: "c1", customerName: "Karim", phone: "0551234567", notes: "by-agent", wilayaId: 16, communeId: "c-16-001", address: "Rue 2", deliveryType: "home", orderType: "online",
       price: 2500, products: [{ productId: "robe", productName: "Robe", quantity: 1, pricePerUnit: 2500, lineTotal: 2500 }],

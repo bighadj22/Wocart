@@ -142,7 +142,7 @@ export function buildProductRows(lines: LineFact[], spendByProduct: ReadonlyMap<
     }
     if (outcome === "returned") row.returnedIds.add(line.orderId);
     if (outcome === "delivered" || outcome === "returned") {
-      const cost = deliveryCostOf({ ...line.order, goodsCost: 0, unknownCostUnits: 0 });
+      const cost = deliveryCostOf(line.order);
       if (cost === null) row.unknownIds.add(line.orderId);
       else if (outcome === "delivered") row.deliveryCost += cost.amount * share;
       else row.returnCost += cost.amount * share;

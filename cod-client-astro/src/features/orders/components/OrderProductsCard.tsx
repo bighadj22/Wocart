@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Package, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { Button, Card, Input } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
@@ -7,6 +7,8 @@ import { setLineReturn } from "@/features/orders/api";
 import { deliveryLabel, formatMoney, lineBeforeCoupon, lineReturnError, lineReturnNote, offerLineLabel, orderTotal, subtotalBeforeCoupon } from "@/features/orders/model";
 import type { OrderDetail, OrderProduct } from "@/features/orders/types";
 import type { Locale } from "@/i18n/config";
+import { ProductThumbnail } from "@/features/products/components/ProductThumbnail";
+import { OrderMarginRow } from "./OrderMarginRow";
 
 function RefusedUnits({ orderId, line, onChanged }: { orderId: string; line: OrderProduct; onChanged: () => void | Promise<void> }) {
   const t = useT("orders");
@@ -56,12 +58,15 @@ export function OrderProductsCard({
   order,
   locale,
   canRecordRefused,
+  canOpenProducts,
   onChanged,
   onEdit,
 }: {
-  order: Pick<OrderDetail, "id" | "stage" | "products" | "price" | "deliveryFee" | "couponCode" | "couponDiscount" | "deliveryOfferId" | "deliveryOfferName">;
+  order: Pick<OrderDetail, "id" | "stage" | "products" | "price" | "deliveryFee" | "couponCode" | "couponDiscount" | "deliveryOfferId" | "deliveryOfferName" | "margin">;
   locale: Locale;
   canRecordRefused: boolean;
+  /** Whether a line's name opens its product. */
+  canOpenProducts: boolean;
   onChanged: () => void | Promise<void>;
   /** Given while the lines can still change: before the handoff, on an order not cancelled. */
   onEdit?: () => void;
@@ -88,10 +93,24 @@ export function OrderProductsCard({
           const returned = lineReturnNote(order.stage, product, t);
           return (
             <div key={product.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-              <Package size={17} className="mt-0.5 text-muted-foreground" />
+              <ProductThumbnail image={product.image} size="md" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{product.productName}</p>
-                {product.variantLabel && <p className="text-xs text-muted-foreground">{product.variantLabel}</p>}
+                <p className="text-sm font-medium">
+                  {canOpenProducts && product.productId ? (
+                    <a href={`/products/${encodeURIComponent(product.productId)}`} className="underline-offset-4 hover:text-link hover:underline">
+                      <bdi>{product.productName}</bdi>
+                    </a>
+                  ) : (
+                    <bdi>{product.productName}</bdi>
+                  )}
+                </p>
+                {(product.variantLabel || product.sku) && (
+                  <p className="text-xs text-muted-foreground">
+                    {product.variantLabel && <bdi>{product.variantLabel}</bdi>}
+                    {product.variantLabel && product.sku && " · "}
+                    {product.sku && <span dir="ltr" className="font-mono text-[0.6875rem] tracking-tight">{product.sku}</span>}
+                  </p>
+                )}
                 {offerLabel && <p className="mt-1 text-xs font-medium text-success">{offerLabel}</p>}
                 {product.discount > 0 && (
                   <p className="mt-1 text-xs font-medium text-success">{t("detail.line_coupon", { amount: formatMoney(product.discount, locale) })}</p>
@@ -117,7 +136,7 @@ export function OrderProductsCard({
         {order.couponCode && (order.couponDiscount > 0 || order.deliveryFee === 0) && (
           <div className="flex justify-between text-success">
             <span>{t("detail.coupon_row", { code: order.couponCode })}</span>
-            <span className="tabular-nums">{order.couponDiscount > 0 ? `−${formatMoney(order.couponDiscount, locale)}` : t("detail.coupon_free_delivery")}</span>
+            <span className="tabular-nums">{order.couponDiscount > 0 ? formatMoney(-order.couponDiscount, locale) : t("detail.coupon_free_delivery")}</span>
           </div>
         )}
         <div className="flex justify-between text-muted-foreground">
@@ -128,6 +147,7 @@ export function OrderProductsCard({
           <span>{t("detail.total_price")}</span>
           <span className="tabular-nums">{formatMoney(orderTotal(order), locale)}</span>
         </div>
+        {order.margin && <OrderMarginRow margin={order.margin} locale={locale} />}
       </div>
     </Card>
   );

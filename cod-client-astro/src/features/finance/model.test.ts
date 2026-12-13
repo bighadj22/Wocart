@@ -59,16 +59,16 @@ describe("how a cost reads", () => {
 describe("dinars a summary counted", () => {
   it("rounds to the dinar from one dinar up", () => {
     expect(formatDinars(1_873.2, "en")).toBe("1,873 DA");
-    expect(formatDinars(-764.4, "en")).toBe("-764 DA");
+    expect(formatDinars(-764.4, "en")).toBe("\u2068-764\u2069 DA");
     expect(formatDinars(0.6, "en")).toBe("1 DA");
   });
 
   it("never shows an amount under one dinar as 0, nor a -0", () => {
     expect(formatDinars(0.34, "en")).toBe("0.34 DA");
-    expect(formatDinars(-0.34, "en")).toBe("-0.34 DA");
-    expect(formatDinars(-0.4, "fr")).toBe("-0,40 DA");
+    expect(formatDinars(-0.34, "en")).toBe("\u2068-0.34\u2069 DA");
+    expect(formatDinars(-0.4, "fr")).toBe("\u2068-0,40\u2069 DA");
     expect(formatDinars(0.004, "en")).toBe("0.004 DA");
-    expect(formatDinars(-0.34, "ar")).toBe("‎-0,34 DA");
+    expect(formatDinars(-0.34, "ar")).toBe("\u2068\u200e-0,34\u2069 DA");
   });
 
   it("shows nothing spent as 0 DA", () => {

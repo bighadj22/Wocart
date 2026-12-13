@@ -1,24 +1,22 @@
 import { Calendar, Package, Trash2, TrendingDown } from "lucide-react";
 import { Card, StatCard } from "@/components/ui";
 import { formatMoney } from "@/features/orders/model";
-import { calculateReturnRate } from "@/features/customers/model";
+import { returnedRateOf } from "../../../../../cod-shared/orders/delivery-record";
 import { useT } from "@/i18n/react";
-import type { Customer, CustomerOrderSummary } from "@/features/customers/types";
+import type { Customer } from "@/features/customers/types";
 import type { Locale } from "@/i18n/config";
 
 interface CustomerStatsSidebarProps {
-  customer: Pick<Customer, "totalOrders" | "totalSpent" | "createdAt">;
-  orders: CustomerOrderSummary[];
+  customer: Pick<Customer, "totalOrders" | "totalSpent" | "createdAt" | "deliveryRecord">;
   locale: Locale;
 }
 
 export function CustomerStatsSidebar({
   customer,
-  orders,
   locale,
 }: CustomerStatsSidebarProps) {
   const t = useT("customers");
-  const returnRate = calculateReturnRate(orders);
+  const returnRate = customer.deliveryRecord ? returnedRateOf(customer.deliveryRecord) : null;
 
   return (
     <aside className="space-y-4">
@@ -35,14 +33,16 @@ export function CustomerStatsSidebar({
       />
       <StatCard
         label={t("profile.return_rate")}
-        value={`${returnRate}%`}
+        value={returnRate === null ? "—" : `${returnRate}%`}
         icon={<Trash2 size={18} />}
         tone={
-          returnRate > 10
-            ? "critical"
-            : returnRate > 0
-              ? "warning"
-              : "success"
+          returnRate === null
+            ? "neutral"
+            : returnRate > 10
+              ? "critical"
+              : returnRate > 0
+                ? "warning"
+                : "success"
         }
       />
       <Card>

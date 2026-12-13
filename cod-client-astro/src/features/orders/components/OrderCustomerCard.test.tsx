@@ -90,3 +90,37 @@ describe("where an order goes", () => {
     expect(render({ wilayaId: 22 }).rows[0]?.[1]).toMatch(/^22 · /);
   });
 });
+
+describe("who the customer is to the store", () => {
+  const record = (over: Partial<{ orders: number; delivered: number; returned: number; tags: Array<{ id: string; name: string; color: string }> }> = {}) => ({ orders: 1, delivered: 0, returned: 0, tags: [], ...over });
+  function show(order: Record<string, unknown>, canOpenCustomer = false) {
+    act(() => root.render(<OrderCustomerCard order={{ ...base, customerId: "c1", ...order } as never} canOpenCustomer={canOpenCustomer} />));
+    return host;
+  }
+
+  it("says a first order is one", () => {
+    expect(show({ customerRecord: record() }).querySelector("[data-customer-record]")?.textContent).toBe("First order");
+  });
+
+  it("counts their orders, delivered and returned, and marks returns", () => {
+    const line = show({ customerRecord: record({ orders: 4, delivered: 2, returned: 1 }) }).querySelector("[data-customer-record]");
+    expect(line?.textContent).toBe("4 orders · 2 delivered · 1 returned");
+    expect(line?.querySelector(".font-semibold")?.textContent).toBe("1 returned");
+    expect(show({ customerRecord: record({ orders: 3, delivered: 1 }) }).querySelector("[data-customer-record]")?.textContent).toBe("3 orders · 1 delivered");
+  });
+
+  it("shows their tags", () => {
+    expect(show({ customerRecord: record({ tags: [{ id: "t1", name: "VIP", color: "#16a34a" }] }) }).textContent).toContain("VIP");
+  });
+
+  it("opens the customer from their name, only for a member who may see customers", () => {
+    expect(show({}, true).querySelector("a[href='/customers/c1']")).not.toBeNull();
+    expect(show({}, false).querySelector("a[href^='/customers/']")).toBeNull();
+  });
+
+  it("gives the commune's delivered rate once enough parcels finished", () => {
+    expect(show({ communeRecord: { orders: 9, delivered: 6, returned: 2, days: 180 } }).querySelector("[data-commune-rate]")?.textContent).toContain("75% delivered here");
+    expect(show({ communeRecord: { orders: 9, delivered: 3, returned: 1, days: 180 } }).querySelector("[data-commune-rate]")).toBeNull();
+    expect(show({ commune: null, communeRecord: { orders: 9, delivered: 6, returned: 2, days: 180 } }).querySelector("[data-commune-rate]")).toBeNull();
+  });
+});

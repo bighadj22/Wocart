@@ -70,7 +70,7 @@ export function formatDinars(amount: number, locale: Locale): string {
   const whole = Math.round(amount);
   if (whole !== 0 || amount === 0) return formatMoney(whole === 0 ? 0 : whole, locale);
   const fraction = Math.min(6, Math.max(2, 1 - Math.floor(Math.log10(Math.abs(amount)))));
-  return `${new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : `${locale}-DZ`, { minimumFractionDigits: 2, maximumFractionDigits: fraction }).format(amount)} DA`;
+  return formatMoney(amount, locale, "DA", { minimumFractionDigits: 2, maximumFractionDigits: fraction });
 }
 
 /** Where a cost stands on a day. */

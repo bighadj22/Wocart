@@ -409,13 +409,20 @@ export function deliveryTimeline(shipment: Pick<Shipment, "events">): ShipmentEv
   return [...(shipment.events ?? [])].sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || right.recordedAt.localeCompare(left.recordedAt));
 }
 
+/**
+ * An amount in dinars. A negative number is isolated from its currency, so in
+ * Arabic its minus stays on the number and the currency keeps its place, as
+ * beside every other amount.
+ */
 export function formatMoney(
   amount: number | null | undefined,
   locale: Locale,
   currency = "DA",
+  digits: Pick<Intl.NumberFormatOptions, "minimumFractionDigits" | "maximumFractionDigits"> = {},
 ): string {
   if (amount == null) return "-";
-  return `${new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : `${locale}-DZ`).format(amount)} ${currency}`;
+  const number = new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : `${locale}-DZ`, digits).format(amount);
+  return amount < 0 ? `\u2068${number}\u2069 ${currency}` : `${number} ${currency}`;
 }
 
 export function orderTotal(

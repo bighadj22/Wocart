@@ -1,9 +1,9 @@
-import { Copy, Package, Pencil, Trash2 } from "lucide-react";
+import { Copy, Pencil, Trash2 } from "lucide-react";
 import { Badge, CellEmpty, IconButton, RowActions, RowTitle, TableCell, TableRow, openRowOnClick } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
 import { formatMoneyValue, needsSku, productStockTone } from "@/features/products/model";
 import type { Product, ProductCategory } from "@/features/products/types";
-import { ProductPicture } from "./ProductPicture";
+import { ProductThumbnail } from "./ProductThumbnail";
 
 /** One status per product: what a shopper can do with it right now. */
 export function ProductStatusBadge({ product }: { product: Product }) {
@@ -24,19 +24,6 @@ function StockValue({ product, counted = false }: { product: Product; counted?: 
   return <>{counted ? t("in_stock_count", { count }) : count}</>;
 }
 
-function Thumbnail({ product, size }: { product: Product; size: "sm" | "md" }) {
-  return (
-    <span
-      className={`grid shrink-0 place-items-center overflow-hidden rounded-lg bg-muted shadow-card ${size === "sm" ? "size-9" : "size-11"}`}
-    >
-      {product.primaryImage ? (
-        <ProductPicture src={product.primaryImage.url} />
-      ) : (
-        <Package size={size === "sm" ? 15 : 18} aria-hidden="true" className="text-subtle-foreground" />
-      )}
-    </span>
-  );
-}
 
 interface RowProps {
   product: Product;
@@ -57,7 +44,7 @@ export function ProductDesktopRow({ product, categoryMap, canManage, onDelete, o
   return (
     <TableRow onClick={openRowOnClick(productHref(product))} className="cursor-pointer">
       <TableCell className="max-w-80">
-        <RowTitle href={productHref(product)} media={<Thumbnail product={product} size="sm" />}>
+        <RowTitle href={productHref(product)} media={<ProductThumbnail image={product.primaryImage} size="sm" />}>
           {product.name}
         </RowTitle>
       </TableCell>
@@ -103,7 +90,7 @@ export function ProductMobileCard({ product }: Pick<RowProps, "product">) {
   const locale = useLocale();
   return (
     <a href={productHref(product)} className="flex items-center gap-3 px-4 py-3 transition-colors active:bg-subtle">
-      <Thumbnail product={product} size="md" />
+      <ProductThumbnail image={product.primaryImage} size="md" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-foreground">{product.name}</span>
         <span className="mt-1 block">

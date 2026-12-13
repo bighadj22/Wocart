@@ -15,6 +15,7 @@ import type { McpProps } from "./props";
 import { handOffToDriver } from "../../../cod-shared/shipments/handoff";
 import { recordShipmentEvents } from "../../../cod-shared/shipments/record-events";
 import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 const dbModule = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("@/db", () => dbModule);
@@ -51,7 +52,7 @@ beforeEach(async () => {
 });
 
 async function run(name: string, args: Record<string, unknown>) {
-  const tool = buildToolsForUser({ DB: d1.raw } as never, ada)[name];
+  const tool = buildToolsForUser({ DB: d1.raw, ...TEST_MEDIA_VARS } as never, ada)[name];
   const result = await executeMcpTool({ db: d1.db, actor: { id: ada.userId, name: ada.name, role: ada.role }, name, tool, args });
   const out = result.structuredContent as { success: boolean; error?: string };
   expect(out, `${name}: ${out.error}`).toMatchObject({ success: true });
@@ -105,7 +106,7 @@ describe("an agent's writes are the granting person's", () => {
 describe("an agent acts with what its member granted, an admin's included", () => {
   const detailsAs = async (scopes: string[]) => {
     const props: McpProps = { ...ada, scopes };
-    const tool = buildToolsForUser({ DB: d1.raw } as never, props).getOrderDetails!;
+    const tool = buildToolsForUser({ DB: d1.raw, ...TEST_MEDIA_VARS } as never, props).getOrderDetails!;
     const result = await executeMcpTool({ db: d1.db, actor: { id: ada.userId, name: ada.name, role: ada.role }, name: "getOrderDetails", tool, args: { orderId: ORDER } });
     return (result.structuredContent as { order: { products: Record<string, unknown>[] } }).order.products[0]!;
   };
