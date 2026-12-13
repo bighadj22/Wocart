@@ -160,6 +160,18 @@ describe("products model", () => {
     ]);
   });
 
+  it("sends a saved variant's stock only when the merchant changed it, so stock orders took meanwhile stays taken", () => {
+    const row = { variations: { Size: "M" }, price: "4500", cost: "", sku: "KAF-M", lowStockThreshold: "5", active: true, existingId: "m", savedInventory: 8 };
+    const [untouched, edited, fresh] = variantSaves([
+      { ...row, inventory: "8" },
+      { ...row, inventory: "6" },
+      { ...row, existingId: undefined, savedInventory: undefined, inventory: "8" },
+    ], Number);
+    expect(untouched).not.toHaveProperty("inventory");
+    expect(edited.inventory).toBe(6);
+    expect(fresh.inventory).toBe(8);
+  });
+
   it("maps business error codes, slugs, and margin", () => {
     expect(productErrorMessage({ code: "PRODUCT_NOT_FOUND" }, t)).toBe("error_not_found");
     expect(productErrorMessage({ code: "DUPLICATE_SKU" }, t)).toBe("error_duplicate_sku");

@@ -524,6 +524,17 @@ export async function collectionCover(db: AppDb, handle: string, delivery: Media
   return row ? productImageView(row, delivery) : null;
 }
 
+/** A stored variant row is one of the combinations the options offer; a row whose variations cannot be read is not. */
+function variantOfferedRow(options: ReturnType<typeof parseVariantOptions>, variations: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(variations);
+  } catch {
+    return false;
+  }
+  return parsed != null && typeof parsed === "object" && variantOffered(options, parsed as Record<string, string>);
+}
+
 export async function getStoreProducts(
   db: AppDb,
   params: StoreProductsParams,
@@ -567,15 +578,15 @@ export async function getStoreProducts(
     db
       .select({
         productId: productVariants.productId,
-        total: sql<number>`COALESCE(SUM(${productVariants.inventory}), 0)`,
+        variations: productVariants.variations,
+        inventory: productVariants.inventory,
       })
       .from(productVariants)
-      .where(and(inArray(productVariants.productId, chunk), eq(productVariants.active, true)))
-      .groupBy(productVariants.productId),
+      .where(and(inArray(productVariants.productId, chunk), eq(productVariants.active, true))),
   );
 
   type ImageRow = typeof productImages.$inferSelect;
-  type InventoryRow = { productId: string; total: number };
+  type InventoryRow = { productId: string; variations: string; inventory: number };
   type BatchStatement = Parameters<AppDb["batch"]>[0][number];
 
   const statements: BatchStatement[] = [...imageStatements, ...inventoryStatements];
@@ -592,9 +603,13 @@ export async function getStoreProducts(
       coverImageByProduct.set(image.productId, image);
     }
   }
+  // A product sold by variant has in stock what its page can sell: the
+  // variants a leftover from changed options is not one of.
+  const optionsByProduct = new Map(sourceRows.map((row) => [row.id, parseVariantOptions(row.variantOptions)]));
   const variantInventoryByProduct = new Map<string, number>();
   for (const row of inventoryRows) {
-    variantInventoryByProduct.set(row.productId, Number(row.total));
+    if (!variantOfferedRow(optionsByProduct.get(row.productId) ?? [], row.variations)) continue;
+    variantInventoryByProduct.set(row.productId, (variantInventoryByProduct.get(row.productId) ?? 0) + Number(row.inventory));
   }
 
   return Promise.all(rows.map(async (p) => {
@@ -680,7 +695,7 @@ export async function getStoreProductByHandle(
   // variant, and none left over from options the merchant has since changed.
   const options = parseVariantOptions(source.variantOptions);
   const variants = product.hasVariants
-    ? variantRows.filter((variant) => variantOffered(options, JSON.parse(variant.variations) as Record<string, string>))
+    ? variantRows.filter((variant) => variantOfferedRow(options, variant.variations))
     : [];
 
   const now = new Date().toISOString();

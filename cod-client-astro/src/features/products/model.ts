@@ -321,20 +321,29 @@ function shorten(text: string, max: number): string {
   return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
-/** The editor's rows as the product's whole list of variants, in the order shown. */
+/**
+ * The editor's rows as the product's whole list of variants, in the order
+ * shown. A saved variant's stock is sent only when the merchant changed it:
+ * orders placed while the editor was open have taken stock the editor never
+ * saw, and sending the number it loaded would give that stock back.
+ */
 export function variantSaves(
-  rows: readonly { variations: Record<string, string>; price: string; cost: string; sku: string; inventory: string; lowStockThreshold: string; active: boolean; existingId?: string; imageId?: string | null }[],
+  rows: readonly { variations: Record<string, string>; price: string; cost: string; sku: string; inventory: string; lowStockThreshold: string; active: boolean; existingId?: string; savedInventory?: number; imageId?: string | null }[],
   threshold: (text: string) => number,
 ): VariantSave[] {
-  return rows.map((row) => ({
-    id: row.existingId ?? null,
-    variations: row.variations,
-    price: Math.round(Number(row.price) || 0),
-    costPrice: row.cost.trim() === "" ? null : Math.max(0, Math.round(Number(row.cost) || 0)),
-    sku: row.sku.trim(),
-    inventory: Math.max(0, Math.floor(Number(row.inventory) || 0)),
-    lowStockThreshold: threshold(row.lowStockThreshold),
-    active: row.active,
-    imageId: row.imageId ?? null,
-  }));
+  return rows.map((row) => {
+    const inventory = Math.max(0, Math.floor(Number(row.inventory) || 0));
+    const unchanged = row.existingId !== undefined && row.savedInventory === inventory;
+    return {
+      id: row.existingId ?? null,
+      variations: row.variations,
+      price: Math.round(Number(row.price) || 0),
+      costPrice: row.cost.trim() === "" ? null : Math.max(0, Math.round(Number(row.cost) || 0)),
+      sku: row.sku.trim(),
+      ...(unchanged ? {} : { inventory }),
+      lowStockThreshold: threshold(row.lowStockThreshold),
+      active: row.active,
+      imageId: row.imageId ?? null,
+    };
+  });
 }

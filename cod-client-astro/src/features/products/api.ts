@@ -96,7 +96,8 @@ export interface VariantSave {
   price: number;
   costPrice: number | null;
   sku: string;
-  inventory: number;
+  /** Left out, a saved variant keeps the stock it has now. */
+  inventory?: number;
   lowStockThreshold: number;
   active: boolean;
   imageId: string | null;

@@ -320,6 +320,8 @@ describe("the storefront sells only a variant the options offer", () => {
     await call("PATCH", `/products/${id}`, { variantOptions: optionsJson([{ name: "Color", values: ["Red"] }]) });
 
     expect(labels((await call("GET", `/store/products/${handle}`)).body.data.variants)).toEqual(["Red"]);
+    const listed = (await call("GET", "/store/products?limit=100")).body.data.find((p: any) => p.id === id);
+    expect(listed.inventory).toBe(10);
     const refused = await order(id, typo);
     expect(refused.status).toBe(422);
     expect(refused.body.code).toBe("VARIANT_NOT_FOUND");
@@ -409,6 +411,21 @@ describe("an offer locked to a removed variant", () => {
     expect((await call("DELETE", `/products/${id}/variants/${blue.id}`)).status).toBe(200);
     expect(await offer(onBlue)).toMatchObject({ status: "inactive" });
     expect(await offer(anyVariant)).toMatchObject({ status: "active" });
+  });
+
+  it("never gives as its reward a variant left over from options since changed", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Grreen"] }];
+    const { id } = await product(colors);
+    const made = (await save(id, colors, [row({ Color: "Red" }, "RW-R"), row({ Color: "Grreen" }, "RW-G")])).body.data;
+    const red = made.find((v: any) => v.variations.Color === "Red").id;
+    const typo = made.find((v: any) => v.variations.Color === "Grreen").id;
+    await offerOn(id, { rewardVariantId: typo });
+
+    await call("PATCH", `/products/${id}`, { variantOptions: optionsJson([{ name: "Color", values: ["Red"] }]) });
+
+    expect((await order(id, red)).status).toBe(201);
+    const lines = await db.select().from(schema.orderProducts).where(eq(schema.orderProducts.productId, id)).all();
+    expect(lines.map((line) => line.variantId)).toEqual([red]);
   });
 });
 

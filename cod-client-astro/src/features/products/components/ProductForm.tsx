@@ -221,6 +221,7 @@ export function ProductForm({ productId }: { productId?: string }) {
                 lowStockThreshold: String(variant.lowStockThreshold ?? 5),
                 active: variant.active,
                 existingId: variant.id,
+                savedInventory: variant.inventory,
                 imageId: variant.imageId ?? null,
               })),
             );
@@ -355,8 +356,13 @@ export function ProductForm({ productId }: { productId?: string }) {
         if (editing || hasVariants) {
           failedStep = "variants";
           const saved = (await syncVariants(savedId, hasVariants ? variantSaves(variantRows, thresholdOf) : [])).data;
-          const idOf = new Map(saved.map((variant) => [combinationKey(variant.variations), variant.id]));
-          setVariantRows((rows) => rows.map((row) => ({ ...row, existingId: idOf.get(combinationKey(row.variations)) })));
+          const savedOf = new Map(saved.map((variant) => [combinationKey(variant.variations), variant]));
+          setVariantRows((rows) =>
+            rows.map((row) => {
+              const variant = savedOf.get(combinationKey(row.variations));
+              return { ...row, existingId: variant?.id, savedInventory: variant?.inventory };
+            }),
+          );
         }
         failedStep = "images";
         await saveImages(savedId);
