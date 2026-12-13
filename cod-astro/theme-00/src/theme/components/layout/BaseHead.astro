@@ -6,7 +6,7 @@
 // every module chunk, so scripts loaded by a soft navigation pass the strict MIME check.
 
 import type { StoreConfig } from "@wocart/storefront";
-import { trackingHead } from "@wocart/storefront/astro";
+import { trackingHead, type TrackingPage } from "@wocart/storefront/astro";
 import { Font } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
 import { openGraphLocale } from "@/theme/utils/seo";
@@ -38,12 +38,14 @@ interface Props {
   isRTL: boolean;
   /** Client-side navigation to and from this page. */
   softNavigation?: boolean;
+  /** What the page is, for its pixel: a landing page, or the thank-you page's order. A store page passes none. */
+  tracking?: TrackingPage;
   /** The page's LCP images (landing page stack top) — preloaded in <head>
    *  so their fetch starts before the parser reaches the <img> tags. */
   preloadImages?: string[];
 }
 
-const { title, description, ogImage, noindex, config, locale, canonical, alternates, schemes, themeColor, fonts, radii, isRTL, preloadImages, softNavigation = true } = Astro.props;
+const { title, description, ogImage, noindex, config, locale, canonical, alternates, schemes, themeColor, fonts, radii, isRTL, preloadImages, softNavigation = true, tracking } = Astro.props;
 const subset = isRTL ? "arabic" : "latin";
 
 ---
@@ -100,8 +102,8 @@ const subset = isRTL ? "arabic" : "latin";
     <link rel="preload" as="image" href={src} fetchpriority={i === 0 ? "high" : undefined} />
   ))}
 
-  <!-- The page's pixel and Meta's library: the SDK's start() reports the page. -->
-  <Fragment set:html={trackingHead(config.pixelId)} />
+  <!-- The page's pixel, Meta's library and a landing page's credit, as the SDK decides them; start() reports the page. -->
+  <Fragment set:html={trackingHead(config, tracking)} />
 
   {/* The faces and corners of the store; `html:root` outranks the defaults of the stylesheet. */}
   <style set:html={`

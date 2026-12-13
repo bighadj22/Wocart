@@ -28,14 +28,13 @@ if (!orderNumber) {
 
 // The server returns the DECISION, not the configuration: the order's pixel,
 // the event (null when the merchant's conversion fires further down the
-// funnel) and its id. The head loads the order's pixel, not the store's;
+// funnel) and its id. The head loads the order's pixel, never the store's;
 // when the lookup failed none loads, and the server's copy arrives anyway.
-const pageConfig = { ...config, pixelId: tracking?.pixelId ?? null };
 
 ---
 
 <StoreLayout
-  config={pageConfig}
+  tracking={{ order: tracking }}
   title={`${content.thankYouPageTitle} — ${config.name}`}
   noindex={true}
   softNavigation={false}

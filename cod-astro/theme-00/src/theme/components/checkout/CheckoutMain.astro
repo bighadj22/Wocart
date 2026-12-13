@@ -100,14 +100,12 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
     <div id="checkout-main" class="space-y-5" hidden>
       <CheckoutSummary content={content} />
 
-      <form method="POST" action={actions.placeOrder} id="checkout-form" class="space-y-5" data-checkout data-astro-reload>
+      <form method="POST" action={actions.placeOrder} id="checkout-form" class="space-y-5" data-checkout="basket" data-astro-reload>
         {/* The basket, serialised at submit time so it always matches what the
             summary above is showing. */}
         <input type="hidden" name="items" value="" id="cart-items-input" />
         {/* WhatsApp OTP proof — set by the OTP step script after verification */}
         <input type="hidden" name="otpToken" id="otp-token-input" value="" />
-        {/* The landing page of the visit, filled at submit (scripts/landing-visit.ts). */}
-        <input type="hidden" name="landingPageSlug" value="" />
 
         <div
           class="rounded-[var(--radius-card)] border px-4 py-5 sm:px-5"
@@ -151,7 +149,4 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
 </Section>
 
 <script src="../../scripts/checkout.ts"></script>
-<script src="../../scripts/checkout-key.ts"></script>
-{/* Without this the basket path — the higher-value one — would capture no
-    abandoners at all, while product pages kept capturing them. */}
-<script src="../../scripts/track-abandonment.ts"></script>
+<script src="../../scripts/checkout-form.ts"></script>

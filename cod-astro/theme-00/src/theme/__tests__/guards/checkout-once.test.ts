@@ -15,8 +15,8 @@ describe("one checkout, one order", () => {
     expect(orderForms.map((form) => form.file).sort()).toEqual(["theme/components/checkout/CheckoutMain.astro", "theme/components/order/OrderForm.astro"]);
   });
 
-  it("gives every order form its checkout key, loaded beside it", () => {
+  it("binds every order form through the SDK's door, loaded beside it", () => {
     expect(orderForms.filter((form) => !/\bdata-checkout\b/.test(form.tag)).map((form) => form.file)).toEqual([]);
-    expect(orderForms.filter((form) => !/<script src="[^"]*scripts\/checkout-key\.ts"><\/script>/.test(form.content)).map((form) => form.file)).toEqual([]);
+    expect(orderForms.filter((form) => !/<script src="[^"]*scripts\/checkout-form\.ts"><\/script>/.test(form.content)).map((form) => form.file)).toEqual([]);
   });
 });

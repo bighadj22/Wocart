@@ -6,7 +6,7 @@
  * still invariants, and one of them broke in production.
  *
  * When the checkout page shipped it loaded its own controller, the OTP step
- * and Turnstile — but not `track-abandonment.ts`. Nothing failed. Product
+ * and Turnstile — but not the abandoned-checkout capture. Nothing failed. Product
  * pages went on capturing abandoners and the new, higher-value journey
  * captured none, which reads as "the cart is losing us leads" rather than as
  * a missing script tag. That is the class of bug these tests exist for.
@@ -110,15 +110,15 @@ describe("pages that take an order", () => {
     expect(pages).toEqual(expect.arrayContaining(["pages/checkout.astro", "pages/lp/[slug].astro", "theme/pages/ProductSurface.astro"]));
   });
 
-  it("every one of them captures abandoned checkouts", () => {
+  it("every one of them binds its form through the SDK, which captures abandoned checkouts", () => {
     const missing = checkoutPages()
-      .filter((page) => !page.scripts.has("track-abandonment"))
+      .filter((page) => !page.scripts.has("checkout-form"))
       .map((page) => relative(SRC_DIR, page.file));
 
     expect(
       missing,
       `These pages collect a name and a phone number but never load ` +
-        `track-abandonment.ts, so everyone who fills the form and leaves is ` +
+        `checkout-form.ts, so everyone who fills the form and leaves is ` +
         `invisible on the merchant's callback list: ${missing.join(", ")}`,
     ).toEqual([]);
   });
