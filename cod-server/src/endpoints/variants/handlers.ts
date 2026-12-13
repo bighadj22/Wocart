@@ -83,6 +83,11 @@ function syncRefused(productId: string, refusal: SyncRefusal) {
   switch (refusal.reason) {
     case "product_not_found":
       return new NotFoundError("Product", productId);
+    case "sku_required":
+      return new ValidationError("A product without options needs a SKU", ERROR_CODES.VALIDATION_FAILED, {
+        productId,
+        fields: [{ path: "sku", message: "A product without options needs a SKU", code: "custom" }],
+      });
     case "no_options":
       return new ValidationError("This product has no options: give it variantOptions (hasVariants: true) before its variants", ERROR_CODES.VALIDATION_FAILED, context);
     case "not_a_variant_of_product":
@@ -112,7 +117,7 @@ export async function syncVariants(c: Context<AppContext>) {
   const body: v.SyncVariantsInput = jsonData ?? v.syncVariantsSchema.parse(await c.req.json());
   let outcome: SyncVariantsOutcome;
   try {
-    outcome = await syncProductVariants(db, productId, body.variants);
+    outcome = await syncProductVariants(db, productId, body.variants, body.options);
   } catch (err) {
     // Race: another writer took a SKU between the check and the batch.
     if (err instanceof Error && /UNIQUE constraint failed: product_variants\.sku/i.test(err.message)) {

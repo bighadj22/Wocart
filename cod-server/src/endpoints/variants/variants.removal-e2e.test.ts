@@ -6,9 +6,10 @@
  * is a way that could happen, proven on the database and on what the
  * storefront serves and accepts:
  *
- * - the product editor saves the whole list of variants in one write
- *   (`PUT /products/{id}/variants`): what it leaves out is gone, a refused
- *   save writes nothing, and a SKU freed by a removal can be reused at once;
+ * - the product editor saves the options and the whole list of variants in
+ *   one write (`PUT /products/{id}/variants`): what it leaves out is gone, a
+ *   refused save writes nothing, options included, and a SKU freed by a
+ *   removal can be reused at once;
  * - a variant left over from options changed some other way is neither shown
  *   nor sold, and a product sold by variant is never sold without one;
  * - an offer locked to a removed variant is paused, never widened, and goes
@@ -32,6 +33,7 @@ import * as schema from "@/db/schema";
 import type { AppDb } from "@/db";
 import { TEST_MEDIA_VARS } from "@/test-utils/media";
 import { syncProductVariants } from "../../../../cod-shared/queries/variants";
+import { optionKey } from "../../../../cod-shared/i18n/translations";
 import { signIn } from "@/test-utils/sign-in";
 
 let db: AppDb;
@@ -205,6 +207,111 @@ describe("the merchant's report: a variant added by mistake, then removed", () =
     const swapped = await save(id, two, [row({ Size: "S" }, "A-002", { id: s.id }), row({ Size: "L" }, "A-001", { id: l.id })]);
     expect(swapped.status).toBe(200);
     expect((await variantsOf(id)).map((r) => [JSON.parse(r.variations).Size, r.sku])).toEqual([["S", "A-002"], ["L", "A-001"]]);
+  });
+});
+
+describe("the options and the variants in one write", () => {
+  const productRow = (productId: string) => db.select().from(schema.products).where(eq(schema.products.id, productId)).get();
+  const optionsOf = async (productId: string) => JSON.parse((await productRow(productId))!.variantOptions ?? "null");
+  const put = (productId: string, options: Options, rows: unknown[]) =>
+    call("PUT", `/products/${productId}/variants`, { options: optionsJson(options), variants: rows });
+
+  it("a save that sends the options writes them with the variants", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Blue"] }];
+    const { id } = await product(colors);
+    const [red, blue] = (await put(id, colors, [row({ Color: "Red" }, "OW-R"), row({ Color: "Blue" }, "OW-B")])).body.data;
+
+    const res = await put(id, [{ name: "Color", values: ["Red"] }], [row({ Color: "Red" }, "OW-R", { id: red.id })]);
+    expect(res.status).toBe(200);
+    expect(res.body.removed).toEqual([blue.id]);
+    expect(await optionsOf(id)).toEqual(optionsJson([{ name: "Color", values: ["Red"] }]));
+    expect(labels(await variantsOf(id))).toEqual(["Red"]);
+  });
+
+  it("a refused list leaves the options as they were", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Blue"] }];
+    const { id } = await product(colors);
+    const [red, blue] = (await put(id, colors, [row({ Color: "Red" }, "RL-R"), row({ Color: "Blue" }, "RL-B")])).body.data;
+    const other = await product(colors);
+    await put(other.id, colors, [row({ Color: "Red" }, "RL-TAKEN")]);
+    const before = await variantsOf(id);
+
+    const res = await put(id, [{ name: "Color", values: ["Red", "Green"] }], [
+      row({ Color: "Red" }, "RL-R", { id: red.id }),
+      row({ Color: "Green" }, "RL-TAKEN"),
+    ]);
+    expect(res.status).toBe(409);
+    expect(await optionsOf(id)).toEqual(optionsJson(colors));
+    expect(await variantsOf(id)).toEqual(before);
+    expect(before.map((v) => v.id)).toEqual([red.id, blue.id]);
+  });
+
+  it("a list that does not fit the options it sends writes neither", async () => {
+    const colors = [{ name: "Color", values: ["Red"] }];
+    const { id } = await product(colors);
+    await put(id, colors, [row({ Color: "Red" }, "NF-R")]);
+
+    const res = await put(id, [{ name: "Size", values: ["S"] }], [row({ Color: "Red" }, "NF-R")]);
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_FAILED");
+    expect(await optionsOf(id)).toEqual(optionsJson(colors));
+  });
+
+  it("no options and no variants make it a product sold by its own SKU", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Blue"] }];
+    const { id } = await product(colors, { sku: "SIMPLE-OFF" });
+    await put(id, colors, [row({ Color: "Red" }, "OFF2-R"), row({ Color: "Blue" }, "OFF2-B")]);
+
+    const res = await put(id, [], []);
+    expect(res.status).toBe(200);
+    expect(res.body.removed).toHaveLength(2);
+    expect(await productRow(id)).toMatchObject({ hasVariants: false, variantOptions: null, sku: "SIMPLE-OFF" });
+    expect(await variantsOf(id)).toEqual([]);
+  });
+
+  it("is refused without its own SKU, and nothing changes", async () => {
+    const colors = [{ name: "Color", values: ["Red"] }];
+    const { id } = await product(colors);
+    await put(id, colors, [row({ Color: "Red" }, "NOSKU-R")]);
+
+    const res = await put(id, [], []);
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_FAILED");
+    expect(res.body.context?.fields?.[0]?.path).toBe("sku");
+    expect(await productRow(id)).toMatchObject({ hasVariants: true });
+    expect(labels(await variantsOf(id))).toEqual(["Red"]);
+  });
+
+  it("gives a product sold by its own SKU options and variants", async () => {
+    const { id, handle } = await product([], { hasVariants: false, variantOptions: null, sku: "SIMPLE-ON" });
+    const sizes = [{ name: "Size", values: ["S", "M"] }];
+
+    const res = await put(id, sizes, [row({ Size: "S" }, "ON-S"), row({ Size: "M" }, "ON-M")]);
+    expect(res.status).toBe(200);
+    expect(await productRow(id)).toMatchObject({ hasVariants: true });
+    expect(await optionsOf(id)).toEqual(optionsJson(sizes));
+    expect(labels((await call("GET", `/store/products/${handle}`)).body.data.variants)).toEqual(["S", "M"]);
+  });
+
+  it("drops the translations of the values it removes, and keeps the others", async () => {
+    const colors = [{ name: "Color", values: ["Red", "Blue"] }];
+    const { id } = await product(colors);
+    const [red] = (await put(id, colors, [row({ Color: "Red" }, "TR-R"), row({ Color: "Blue" }, "TR-B")])).body.data;
+    for (const [key, value] of [[optionKey("Color", "Red"), "Rouge"], [optionKey("Color", "Blue"), "Bleu"]]) {
+      await db.insert(schema.translations).values({ resourceType: "product", resourceId: id, locale: "fr", key, value, sourceDigest: "d", updatedAt: NOW() });
+    }
+
+    await put(id, [{ name: "Color", values: ["Red"] }], [row({ Color: "Red" }, "TR-R", { id: red.id })]);
+    const kept = await db.select().from(schema.translations).where(eq(schema.translations.resourceId, id)).all();
+    expect(kept.map((t) => t.value)).toEqual(["Rouge"]);
+  });
+
+  it("a save without options keeps the stored ones", async () => {
+    const colors = [{ name: "Color", values: ["Red"] }];
+    const { id } = await product(colors);
+    const res = await call("PUT", `/products/${id}/variants`, { variants: [row({ Color: "Red" }, "KEEP-R")] });
+    expect(res.status).toBe(200);
+    expect(await optionsOf(id)).toEqual(optionsJson(colors));
   });
 });
 

@@ -2,8 +2,9 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { offers, products, productVariants, stockMovements } from "../db/schema";
 import type { AppDb } from "../db/client";
 import { planVariantSync, type DesiredVariant, type VariantSyncRefusal } from "../catalog/variants";
-import { parseVariantOptions } from "../i18n/translations";
+import { parseVariantOptions, type VariantOption } from "../i18n/translations";
 import { chunkIds } from "./d1-limits";
+import { pruneOptionTranslations } from "./translations";
 
 type BatchStatement = Parameters<AppDb["batch"]>[0][number];
 
@@ -265,7 +266,13 @@ export const MAX_VARIANTS_PER_PRODUCT = 250;
 
 export type SyncVariantsOutcome =
   | { ok: true; variants: ReturnType<typeof parseVariant>[]; removed: string[]; pausedOfferIds: string[] }
-  | { ok: false; refusal: VariantSyncRefusal | { reason: "product_not_found" } | { reason: "sku_taken"; sku: string; by: "variant" | "product"; existingId: string } };
+  | {
+      ok: false;
+      refusal:
+        | VariantSyncRefusal
+        | { reason: "product_not_found" | "sku_required" }
+        | { reason: "sku_taken"; sku: string; by: "variant" | "product"; existingId: string };
+    };
 
 /**
  * Make `desired` the product's whole list of variants, in one batch: the
@@ -274,25 +281,31 @@ export type SyncVariantsOutcome =
  * list is refused, and a failure part-way writes nothing either, so a
  * removed variant can never outlive a save that changed its options.
  *
- * An active offer locked to a removed variant (its trigger or its reward) is
- * paused in the same batch: the database would otherwise unlink the variant
- * and the offer would apply to every variant of the product.
+ * With `options`, the product's options are saved in the same batch and the
+ * list is judged against them: no options make it a product sold by its own
+ * SKU, refused when it has none. Without, the stored options stand.
+ *
+ * An offer locked to a removed variant (its trigger or its reward) is
+ * switched off in the same batch: the database would otherwise unlink the
+ * variant and the offer would apply to every variant of the product.
  */
 export async function syncProductVariants(
   db: AppDb,
   productId: string,
   desired: readonly SyncVariantData[],
+  options?: readonly VariantOption[],
 ): Promise<SyncVariantsOutcome> {
   const product = await db
-    .select({ hasVariants: products.hasVariants, variantOptions: products.variantOptions, trackInventory: products.trackInventory })
+    .select({ hasVariants: products.hasVariants, variantOptions: products.variantOptions, trackInventory: products.trackInventory, sku: products.sku })
     .from(products)
     .where(eq(products.id, productId))
     .get();
   if (!product) return { ok: false, refusal: { reason: "product_not_found" } };
+  if (options?.length === 0 && !product.sku) return { ok: false, refusal: { reason: "sku_required" } };
 
   const existing = await db.select().from(productVariants).where(eq(productVariants.productId, productId)).all();
-  const options = product.hasVariants ? parseVariantOptions(product.variantOptions) : [];
-  const planned = planVariantSync({ options, existingIds: existing.map((row) => row.id), desired });
+  const judgedBy = options ?? (product.hasVariants ? parseVariantOptions(product.variantOptions) : []);
+  const planned = planVariantSync({ options: judgedBy, existingIds: existing.map((row) => row.id), desired });
   if (!planned.ok) return planned;
   const { plan } = planned;
 
@@ -316,6 +329,13 @@ export async function syncProductVariants(
   const byId = new Map(existing.map((row) => [row.id, row]));
   const statements: BatchStatement[] = [];
   const pausedOfferIds: string[] = [];
+
+  if (options) {
+    statements.push(
+      db.update(products).set({ hasVariants: options.length > 0, variantOptions: options.length > 0 ? JSON.stringify(options) : null, updatedAt: now }).where(eq(products.id, productId)),
+      ...(await pruneOptionTranslations(db, productId, options)),
+    );
+  }
 
   if (plan.remove.length > 0) {
     const locked = await offersLockedTo(db, plan.remove);

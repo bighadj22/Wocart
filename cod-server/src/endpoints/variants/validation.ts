@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_VARIANTS_PER_PRODUCT } from "../../../../cod-shared/queries/variants";
+import { variantOptionSchema } from "../products/validation";
 
 export const createVariantSchema = z.object({
   variations: z.record(z.string(), z.string()), // {"Color": "Red", "Size": "M"}
@@ -52,6 +53,10 @@ export const syncVariantSchema = z.object({
 }).describe("One variant. A field left out keeps the listed variant's own value; a new variant takes none (stock 0, alert at 5, active).");
 
 export const syncVariantsSchema = z.object({
+  options: z
+    .array(variantOptionSchema)
+    .optional()
+    .describe("The product's options, saved with the list. Left out, the stored options stand; empty, the product is sold by its own SKU and the list is empty."),
   variants: z.array(syncVariantSchema).max(MAX_VARIANTS_PER_PRODUCT),
 });
 
