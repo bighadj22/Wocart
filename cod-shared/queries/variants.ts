@@ -295,14 +295,14 @@ export async function syncProductVariants(
   const pausedOfferIds: string[] = [];
 
   if (plan.remove.length > 0) {
+    const lockedIds = new Set<string>();
     for (const chunk of chunkIds(plan.remove)) {
-      const locked = await db
-        .select({ id: offers.id })
-        .from(offers)
-        .where(and(eq(offers.status, "active"), or(inArray(offers.triggerVariantId, chunk), inArray(offers.rewardVariantId, chunk))))
-        .all();
-      pausedOfferIds.push(...locked.map((offer) => offer.id));
+      for (const column of [offers.triggerVariantId, offers.rewardVariantId]) {
+        const locked = await db.select({ id: offers.id }).from(offers).where(and(eq(offers.status, "active"), inArray(column, chunk))).all();
+        for (const offer of locked) lockedIds.add(offer.id);
+      }
     }
+    pausedOfferIds.push(...lockedIds);
     for (const chunk of chunkIds(pausedOfferIds)) {
       statements.push(db.update(offers).set({ status: "inactive", updatedAt: now }).where(and(inArray(offers.id, chunk), eq(offers.status, "active"))));
     }
@@ -346,9 +346,11 @@ export async function syncProductVariants(
   }
   for (const { id, position, row } of changed) {
     const after = fields(row, position, byId.get(id)!);
-    statements.push(db.update(productVariants).set({ ...after, updatedAt: now }).where(and(eq(productVariants.id, id), eq(productVariants.productId, productId))));
+    const set: Partial<typeof after> = { ...after };
+    if (row.inventory === undefined) delete set.inventory;
+    statements.push(db.update(productVariants).set({ ...set, updatedAt: now }).where(and(eq(productVariants.id, id), eq(productVariants.productId, productId))));
     const before = byId.get(id)!.inventory;
-    if (product.trackInventory && after.inventory !== before) {
+    if (product.trackInventory && row.inventory !== undefined && after.inventory !== before) {
       statements.push(buildInventoryMovement(db, { productId, variantId: id, delta: after.inventory - before, qtyBefore: before, qtyAfter: after.inventory, reason: "Variant inventory edited" }));
     }
   }

@@ -29,6 +29,7 @@ import productsRouter from "../products/routes";
 import * as schema from "@/db/schema";
 import type { AppDb } from "@/db";
 import { TEST_MEDIA_VARS } from "@/test-utils/media";
+import { syncProductVariants } from "../../../../cod-shared/queries/variants";
 import { signIn } from "@/test-utils/sign-in";
 
 let db: AppDb;
@@ -441,5 +442,48 @@ describe("stock history", () => {
     const m = (await variantsOf(id)).find((r) => JSON.parse(r.variations).Size === "M")!;
     expect(byVariant(s.id)).toEqual([[0, 4], [4, 9]]);
     expect(byVariant(m.id)).toEqual([[0, 6]]);
+  });
+});
+
+describe("a save within D1's limits, and stock it does not send", () => {
+  it("removes 60 variants in one save and pauses the offers locked to them", async () => {
+    const sizes = Array.from({ length: 61 }, (_, i) => `S${i}`);
+    const all = [{ name: "Size", values: sizes }];
+    const { id } = await product(all);
+    const made = (await save(id, all, sizes.map((size) => row({ Size: size }, `BIG-${id}-${size}`)))).body.data;
+    expect(made).toHaveLength(61);
+    const offerId = `offer-${++seq}`;
+    await db.insert(schema.offers).values({
+      id: offerId, name: "Gift", triggerProductId: id, triggerQuantity: 1, triggerVariantId: made[60].id, rewardProductId: id,
+      rewardQuantity: 1, discountType: "free", status: "active", createdAt: NOW(), updatedAt: NOW(),
+    });
+
+    const res = await save(id, [{ name: "Size", values: ["S0"] }], [row({ Size: "S0" }, `BIG-${id}-S0`, { id: made[0].id })]);
+    expect(res.status).toBe(200);
+    expect(res.body.pausedOfferIds).toEqual([offerId]);
+    expect(labels(await variantsOf(id))).toEqual(["S0"]);
+  });
+
+  it("an order taken while the save runs keeps its stock when the save leaves stock out", async () => {
+    const colors = [{ name: "Color", values: ["Red"] }];
+    const { id } = await product(colors);
+    const [red] = (await save(id, colors, [row({ Color: "Red" }, `RACE-${id}`)])).body.data;
+    const orderMeanwhile = new Proxy(db, {
+      get(target, key) {
+        if (key === "batch") {
+          return async (statements: unknown) => {
+            await rawD1.prepare("UPDATE product_variants SET inventory = inventory - 1 WHERE id = ?").bind(red.id).run();
+            return (target as any).batch(statements);
+          };
+        }
+        const value = (target as any)[key];
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }) as AppDb;
+
+    const outcome = await syncProductVariants(orderMeanwhile, id, [{ id: red.id, variations: { Color: "Red" }, sku: `RACE-${id}`, price: 3100 }]);
+    expect(outcome.ok).toBe(true);
+    const [after] = await variantsOf(id);
+    expect(after).toMatchObject({ price: 3100, inventory: 9 });
   });
 });
