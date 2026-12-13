@@ -54,21 +54,24 @@ really delivered.
 - Products with variants, stock and low-stock alerts
 - Customers, groups and tags; abandoned checkouts
 - Team roles with fine-grained permissions, and API keys
-- Apps: Meta, DZVerify, Turnstile, Sendili email, WhatsApp button, Telegram
-  and Reviews
+- Apps: Meta, Microsoft Clarity, PostHog, DZVerify, Turnstile, Sendili
+  email, WhatsApp button, Telegram and Reviews
 
 **Delivery**
 
-- Four carrier platforms behind one contract: Yalidine (and Guepex),
-  ZR Express, NOEST and the EcoTrack platform
+- Five carrier platforms behind one contract: Yalidine (and Guepex),
+  ZR Express, NOEST, the EcoTrack platform and E-com Delivery
 - Your own drivers, with per-wilaya pay and cash settlement
-- Signed webhooks from Yalidine and ZR Express; the others are synced every
-  five minutes
+- Signed webhooks from Yalidine and ZR Express, and from E-com Delivery once
+  its webhook is on; NOEST, Guepex, the EcoTrack platform and E-com Delivery
+  are synced every five minutes
 
 **Growth and integration**
 
 - Meta Pixel and Conversions API, with the conversion you choose: `Lead` or
   `Purchase` at order, at confirmation or at delivery
+- Microsoft Clarity and PostHog on the storefront: recordings, heatmaps and
+  the product-to-order funnel, loaded after the page
 - Signed, retried webhooks for every order and delivery event
 - A documented REST API (OpenAPI) and an MCP server for AI agents
 
