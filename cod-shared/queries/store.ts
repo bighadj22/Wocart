@@ -68,6 +68,7 @@ import { normalizeOrderLines } from "./cart";
 import { capturedAttributionRow } from "../attribution/resolve";
 import type { CapturedTouches } from "../attribution/model";
 import { resolvePublicTracking } from "./tracking-config";
+import { abandonedCheckoutConverted } from "./abandoned-orders";
 import { chunkIds } from "./d1-limits";
 import { variantOffered } from "../catalog/variants";
 import type { MediaDelivery } from "../media/delivery";
@@ -144,6 +145,8 @@ export interface StoreOrderData {
   userAgent?: string;
   /** The checkout attempt's key: an order already placed with it is never placed again (migration 0062). */
   checkoutKey?: string;
+  /** The tab's abandoned-checkout session: the checkout it recorded is closed in this order's batch. */
+  checkoutSession?: string;
   /** The language the shopper checked out in: the one the storefront was served in. */
   locale: StoreLocale;
 }
@@ -1225,6 +1228,7 @@ export async function createStoreOrder(
 
     statements.push(recordEvent(db, { type: "order.created", subjectId: id, orderId: id, occurredAt: now, ...CHECKOUT, data: { order: orderSnapshot(id) } }));
     statements.push(assignedOnCreate(db, id, now, CHECKOUT));
+    if (data.checkoutSession) statements.push(abandonedCheckoutConverted(db, data.checkoutSession, { id, orderNumber }, now));
 
     try {
       await db.batch(statements as [BatchStatement, ...BatchStatement[]]);

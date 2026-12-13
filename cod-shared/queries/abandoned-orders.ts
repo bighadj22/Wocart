@@ -274,6 +274,20 @@ export async function upsertAbandonedOrder(
   return row?.id ?? id;
 }
 
+/**
+ * The abandoned checkout a tab recorded, closed by the order it became: a
+ * statement for the order's own batch (`createStoreOrder`), so the order and
+ * the closing are written together or not at all, whether or not the
+ * thank-you page ever loads. A checkout already converted is left as it is;
+ * a session that recorded nothing changes nothing.
+ */
+export function abandonedCheckoutConverted(db: AppDb, sessionId: string, order: { id: string; orderNumber: string }, now: string) {
+  return db
+    .update(abandonedOrders)
+    .set({ status: "converted", convertedOrderId: order.id, convertedOrderNumber: order.orderNumber, updatedAt: now })
+    .where(and(eq(abandonedOrders.sessionId, sessionId), sql`${abandonedOrders.status} != 'converted'`));
+}
+
 export async function markAbandonedOrderConverted(
   db: AppDb,
   sessionId: string,

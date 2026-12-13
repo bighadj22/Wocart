@@ -210,6 +210,13 @@ export const storeOrderSchema = z.object({
     (v) => (typeof v === "string" && v.length > 0 && v.length <= 512 ? v : undefined),
     z.string().optional()
   ),
+  // The tab's abandoned-checkout session (the SDK's `bindCheckoutForm`): the
+  // checkout it recorded is closed in the order's own batch. Anything but a
+  // UUID is dropped, never a reason to refuse the order.
+  checkoutSession: z.preprocess(
+    (v) => (typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : undefined),
+    z.string().optional()
+  ),
 })
   /**
    * An order is either a basket or a single product — never neither.
