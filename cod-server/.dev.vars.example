@@ -34,6 +34,8 @@
 # http://localhost:8787) and put its https origin here; WORKER_SELF_URL stays
 # as it is, since the dashboard's sign-in is checked against it.
 # TELEGRAM_UPDATES_ORIGIN=https://<name>.trycloudflare.com
+# The same for a carrier webhook Wocart registers itself (E-com Delivery):
+# CARRIER_WEBHOOKS_ORIGIN=https://<name>.trycloudflare.com
 
 # ── Sign-in ───────────────────────────────────────────────────────────────────
 # The dashboard's sign-in runs on this server, reached through the dashboard's

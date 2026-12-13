@@ -32,6 +32,11 @@ export function handleZrWebhook(c: Context<AppContext>) {
   return receive(c, "zr_express");
 }
 
+/** POST /webhooks/ecom_delivery — one event per delivery; its `id` is its key. */
+export function handleEcomWebhook(c: Context<AppContext>) {
+  return receive(c, "ecom_delivery");
+}
+
 /** POST /webhooks/yalidine — a batch of events of one type; each `event_id` is its key. */
 export function handleYalidineWebhook(c: Context<AppContext>) {
   return receive(c, "yalidine");

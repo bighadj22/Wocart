@@ -431,8 +431,13 @@ const registerWebhookRoute = defineRoute({
   path: "/{id}/webhook/register",
   auth: { scope: SCOPES.DELIVERY_MANAGE },
   tags: ["Delivery Companies"],
-  summary: "Register ZR Express webhook",
-  description: "Registers a webhook endpoint with ZR Express via their API. Stores the endpointId and signing secret.",
+  summary: "Register the carrier's webhook (ZR Express, E-com Delivery)",
+  description:
+    "Registers this server's webhook with the carrier through its API and stores the signing secret. " +
+    "**ZR Express:** a new endpoint replaces the one registered before. " +
+    "**E-com Delivery:** the account has one webhook; if it already goes to another address the call is refused with **409** `CARRIER_WEBHOOK_TAKEN` (the address is in the error's context) unless the JSON body says `{ \"replace\": true }`. " +
+    "A test event follows, and its outcome is in `test`; the company's updates are still pulled on schedule. " +
+    "The address is `CARRIER_WEBHOOKS_ORIGIN`, else `WORKER_SELF_URL`; one that is not public https is refused with **409** `CARRIER_WEBHOOK_NEEDS_PUBLIC_URL`.",
   params: idParams,
   responses: {
     200: {
@@ -442,11 +447,15 @@ const registerWebhookRoute = defineRoute({
           success: z.boolean(),
           webhookUrl: z.string().url().openapi({ example: "https://your-worker.workers.dev/webhooks/zr_express" }),
           endpointId: z.string().openapi({ example: "ep_1234567890" }),
+          test: z
+            .object({ ok: z.boolean(), detail: z.string().nullable() })
+            .optional()
+            .openapi({ description: "E-com Delivery: whether its test event reached this server" }),
         })
       ),
     },
   },
-  handler: webhookHandlers.registerZrWebhook,
+  handler: webhookHandlers.registerWebhook,
 });
 
 const unregisterWebhookRoute = defineRoute({
@@ -454,16 +463,17 @@ const unregisterWebhookRoute = defineRoute({
   path: "/{id}/webhook/register",
   auth: { scope: SCOPES.DELIVERY_MANAGE },
   tags: ["Delivery Companies"],
-  summary: "Unregister ZR Express webhook",
-  description: "Deletes the registered webhook endpoint from ZR Express and clears the DB fields.",
+  summary: "Unregister the carrier's webhook (ZR Express, E-com Delivery)",
+  description:
+    "Removes the webhook at the carrier and forgets its secret. **E-com Delivery:** the account's subscription is removed only while it still goes to this server (`removedAtCarrier`); the company goes back to being pulled only.",
   params: idParams,
   responses: {
     200: {
       description: "Webhook unregistered",
-      content: jsonContent(z.object({ success: z.boolean() })),
+      content: jsonContent(z.object({ success: z.boolean(), removedAtCarrier: z.boolean().optional() })),
     },
   },
-  handler: webhookHandlers.unregisterZrWebhook,
+  handler: webhookHandlers.unregisterWebhook,
 });
 
 const saveYalidineSecretRoute = defineRoute({

@@ -27,6 +27,7 @@ const T0 = "2026-10-14T08:00:00.000Z";
 const SECRET_A = "yal-secret-company-a";
 const SECRET_B = "yal-secret-company-b";
 const ZR_SECRET = `whsec_${btoa("zr-secret-bytes-0123456789")}`;
+const ECOM_SECRET = "ecom-webhook-secret-0123456789";
 let pending: Promise<unknown>[] = [];
 
 beforeAll(async () => {
@@ -54,6 +55,10 @@ beforeEach(async () => {
     { ...company, id: "yal-b", name: "Yalidine B", code: "yalidine_b", provider: "yalidine" as const, apiToken: "t", apiUserGuid: "b", webhookSecret: SECRET_B },
     { ...company, id: "guepex", name: "Guepex", code: "guepex", provider: "yalidine" as const, apiToken: "t", apiUserGuid: "g", providerConfig: JSON.stringify({ platform: "guepex" }) },
     { ...company, id: "zr", name: "ZR", code: "zr_express", provider: "zr_express" as const, apiToken: "k", apiUserGuid: "tenant", webhookSecret: ZR_SECRET },
+    {
+      ...company, id: "ecom", name: "E-com Delivery", code: "ecom_delivery", provider: "ecom_delivery" as const, apiToken: "t", apiUserGuid: "k",
+      webhookSecret: ECOM_SECRET, webhookEndpointId: "https://api.store.test/webhooks/ecom_delivery", providerConfig: JSON.stringify({ webhook: true }),
+    },
   ]) {
     await db.insert(schema.deliveryCompanies).values(row);
   }
@@ -102,6 +107,20 @@ async function zr(eventType: string, data: Record<string, unknown>, occurredAt =
   await drained();
   return res;
 }
+
+async function ecom(event: Record<string, unknown>, secret = ECOM_SECRET) {
+  const body = JSON.stringify(event);
+  const headers = { "Content-Type": "application/json", "x-webhook-signature": `sha256=${await hmacHex(body, secret)}`, "x-webhook-id": String(event.id), "x-webhook-timestamp": "1781204074" };
+  const res = await app.request("/webhooks/ecom_delivery", { method: "POST", body, headers }, env(), ctx());
+  await drained();
+  return res;
+}
+
+/** An event as E-com sends it. */
+const ecomStep = (tracking: string, situation: string, date = "2026-10-14 10:00:00+01:00") => ({
+  id: `evt_${tracking}_${situation}_${date}`, date, tracking, ville: 16, situation, id_situation: 1, etat_logistique: situation, id_etat_logistique: 4, commentaire: null,
+  colis: { id_externe: "ORD-oe", nom_complet: "Karim", mobile_1: "0551234567", mobile_2: null, adresse: "Rue 1", commune: "Kouba", id_wilaya: 16, wilaya: "Alger" },
+});
 
 async function shipmentAt(orderId: string, companyId: string, parcel: { carrierParcelId: string; trackingNumber: string | null } | "unknown", wilayaId = 16) {
   await d1.db.insert(schema.orders).values({
@@ -398,5 +417,51 @@ describe("Business Events", () => {
     const [handedOff] = await eventsOf(d1.db, "oa");
     expect(handedOff).toMatchObject({ type: "shipment.handed_off", actorKind: "carrier", actorId: "yal-a", origin: "carrier_webhook" });
     expect(handedOff!.type === "shipment.handed_off" && handedOff!.data.shipment.trackingNumber).toBe("yal-77");
+  });
+});
+
+describe("E-com Delivery's webhook", () => {
+  it("a signed event moves the shipment, at the time E-com gives; the same event again is stored once", async () => {
+    const id = await shipmentAt("oe", "ecom", { carrierParcelId: "EC1", trackingNumber: "EC1" });
+    const res = await ecom(ecomStep("EC1", "Sortir en livraison"));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ received: true });
+    expect((await shipment(id))!.providerStatus).toBe("Sortir en livraison");
+    const [step] = await events(id);
+    expect(step).toMatchObject({ providerStatus: "Sortir en livraison", occurredAt: "2026-10-14T09:00:00.000Z" });
+    expect((await inbox())[0]).toMatchObject({ companyId: "ecom", provider: "ecom_delivery", result: "ok", shipmentId: id, tracking: "EC1" });
+
+    expect((await ecom(ecomStep("EC1", "Sortir en livraison"))).status).toBe(200);
+    expect(await inbox()).toHaveLength(1);
+    expect(await events(id)).toHaveLength(1);
+  });
+
+  it("delivered by webhook closes the shipment as delivered", async () => {
+    const id = await shipmentAt("oe", "ecom", { carrierParcelId: "EC1", trackingNumber: "EC1" });
+    await ecom(ecomStep("EC1", "Livrée", "2026-10-14 15:30:00+01:00"));
+    expect((await shipment(id))!.deliveredAt).toBe("2026-10-14T14:30:00.000Z");
+  });
+
+  it("E-com's test event is acknowledged and changes nothing, even with a real tracking number", async () => {
+    const id = await shipmentAt("oe", "ecom", { carrierParcelId: "EC1", trackingNumber: "EC1" });
+    const res = await ecom({ ...ecomStep("EC1", "Livrée"), id_situation: null, etat_logistique: null, id_etat_logistique: null });
+    expect(res.status).toBe(200);
+    expect((await shipment(id))!.deliveredAt).toBeNull();
+    expect((await inbox())[0].result).toBe("ignored");
+  });
+
+  it("a delivery no secret verifies is refused, and nothing is stored", async () => {
+    await shipmentAt("oe", "ecom", { carrierParcelId: "EC1", trackingNumber: "EC1" });
+    const res = await ecom(ecomStep("EC1", "Livrée"), "someone-else's-secret");
+    expect(res.status).toBe(401);
+    expect(await inbox()).toHaveLength(0);
+  });
+
+  it("with the webhook turned off, a delivery is acknowledged and dropped: the company is pulled instead", async () => {
+    await d1.db.update(schema.deliveryCompanies).set({ providerConfig: null }).where(eq(schema.deliveryCompanies.id, "ecom"));
+    const id = await shipmentAt("oe", "ecom", { carrierParcelId: "EC1", trackingNumber: "EC1" });
+    expect((await ecom(ecomStep("EC1", "Livrée"))).status).toBe(200);
+    expect(await inbox()).toHaveLength(0);
+    expect((await shipment(id))!.deliveredAt).toBeNull();
   });
 });

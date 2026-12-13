@@ -19,7 +19,7 @@ import { ExternalLink, Settings } from "lucide-react";
 import { CompanyPlacesCard } from "@/features/delivery/components/CompanyPlacesCard";
 import { CompanySettingsSection } from "@/features/delivery/components/CompanySettingsSection";
 import { CompanyWebhookEventsCard } from "@/features/delivery/components/CompanyWebhookEventsCard";
-import { isCompanyConnected, placesReadError } from "@/features/delivery/model";
+import { isCompanyConnected, placesReadError, pushesUpdates } from "@/features/delivery/model";
 import { notify } from "@/lib/notify";
 
 function Loading() {
@@ -197,7 +197,7 @@ export function CompanyProfileDetail({ providerCode }: { providerCode: string })
             </a>
             {config.supportsHomeDelivery && <span>{t("capability_home")}</span>}
             {config.supportsStopDesk && <span>{t("capability_desk")}</span>}
-            <span>{t(config.updates === "webhook" ? "updates_live" : "updates_checked")}</span>
+            <span>{t(pushesUpdates(config, company) ? "updates_live" : "updates_checked")}</span>
           </span>
         }
         actions={
@@ -226,7 +226,7 @@ export function CompanyProfileDetail({ providerCode }: { providerCode: string })
         onSyncShipments={() => void handleSyncShipments()}
       />
 
-      {config.updates === "webhook" && <CompanyWebhookEventsCard company={company} canManage={canManage} />}
+      {pushesUpdates(config, company) && <CompanyWebhookEventsCard company={company} canManage={canManage} />}
     </div>
   );
 }

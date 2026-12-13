@@ -3,7 +3,7 @@
  *
  * Public router — NO auth middleware anywhere in this file. A carrier delivery
  * is authenticated by its signature, which also tells which company it is for
- * (Svix HMAC-SHA256 for ZR Express, HMAC-SHA256 for Yalidine); a Telegram
+ * (Svix HMAC-SHA256 for ZR Express, HMAC-SHA256 for Yalidine and E-com Delivery); a Telegram
  * update by the secret its bot was given (`./telegram.ts`).
  *
  * Mount order in index.ts:
@@ -25,6 +25,7 @@ import {
   handleYalidineChallenge,
   handleYalidineWebhook,
   handleZrWebhook,
+  handleEcomWebhook,
 } from "./handlers";
 import { handleTelegramUpdate, TELEGRAM_SECRET_HEADER } from "./telegram";
 
@@ -142,6 +143,31 @@ const zrWebhookRoute = defineRoute({
   handler: handleZrWebhook,
 });
 
+const ecomWebhookRoute = defineRoute({
+  method: "post",
+  path: "/ecom_delivery",
+  auth: "public",
+  tags: ["Webhooks"],
+  summary: "E-com Delivery event delivery",
+  description: `Receives E-com Delivery's webhook, which the dashboard registers on the account (one per account). One event per delivery; its \`id\` (also \`x-webhook-id\`) is the idempotency key, and a repeated delivery is stored once. The event is stored in the inbox and the request answered at once; processing follows, with retries.
+
+**Which company:** the one whose secret verifies \`x-webhook-signature: sha256=<hex>\`, an HMAC-SHA256 of the raw body; none verifying is a **401**. The signature does not cover \`x-webhook-timestamp\`, which is not checked.
+
+**Payload:** \`{ id, date, tracking, ville, situation, id_situation, etat_logistique, id_etat_logistique, commentaire, colis }\`. A test event (\`id_situation\` and both \`etat_logistique\` fields null) is acknowledged and ignored.`,
+  operationId: "ecomDeliveryWebhook",
+  headers: z.object({
+    "x-webhook-signature": z.string().openapi({ description: "sha256=<hex HMAC-SHA256 of the raw body>" }),
+    "x-webhook-id": z.string().optional().openapi({ description: "The event's id" }),
+    "x-webhook-timestamp": z.string().optional().openapi({ description: "Epoch seconds; not covered by the signature" }),
+  }),
+  responses: {
+    200: receivedResponse,
+    400: webhookErrorResponse("INVALID_WEBHOOK_PAYLOAD", "VALIDATION", "An unreadable delivery (INVALID_WEBHOOK_PAYLOAD)"),
+    401: webhookErrorResponse("INVALID_WEBHOOK_PAYLOAD", "VALIDATION", "The signature matches no company (INVALID_WEBHOOK_PAYLOAD)"),
+  },
+  handler: handleEcomWebhook,
+});
+
 const telegramUpdateRoute = defineRoute({
   method: "post",
   path: "/telegram/{consumerId}",
@@ -181,6 +207,7 @@ const webhooksRouter = new OpenAPIHono<AppContext>();
 webhooksRouter.openapi(yalidineChallengeRoute.route, yalidineChallengeRoute.handler);
 webhooksRouter.openapi(yalidineWebhookRoute.route, yalidineWebhookRoute.handler);
 webhooksRouter.openapi(zrWebhookRoute.route, zrWebhookRoute.handler);
+webhooksRouter.openapi(ecomWebhookRoute.route, ecomWebhookRoute.handler);
 webhooksRouter.openapi(telegramUpdateRoute.route, telegramUpdateRoute.handler);
 
 export default webhooksRouter;

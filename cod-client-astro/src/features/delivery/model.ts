@@ -247,6 +247,17 @@ export function shippingErrorMessage(cause: unknown, t: (key: string) => string)
 
 // ─── Delivery company settings ──────────────────────────────────────────────
 
+/** What the connect form calls a company's two credentials, in the merchant's language. */
+export function credentialLabels(
+  config: Pick<ProviderConfig, "provider" | "requiresEndpoint" | "tokenLabel" | "guidLabel" | "tokenLabelKey" | "guidLabelKey">,
+  t: (key: string) => string,
+): { token: string; guid: string } {
+  return {
+    token: config.tokenLabel ?? (config.tokenLabelKey ? t(config.tokenLabelKey) : config.requiresEndpoint ? t("ecotrack_token") : t("api_token")),
+    guid: config.guidLabel ?? (config.guidLabelKey ? t(config.guidLabelKey) : config.provider === "zr_express" ? t("tenant_id") : t("user_guid")),
+  };
+}
+
 /**
  * What connecting a company sends besides its credentials: its carrier
  * platform, and that platform's settings — Yalidine and Guepex take the
@@ -295,12 +306,15 @@ export function canRetryEvent(result: string): boolean {
 /**
  * How a company's updates are pushed to CodFlow, if they are: ZR registers
  * its webhook in one click, Yalidine's secret is pasted from its dashboard;
- * every other carrier is checked every few minutes and needs nothing.
+ * E-com's webhook is optional, turned on in one click, its updates checked
+ * every few minutes either way; every other carrier is checked every few
+ * minutes and needs nothing.
  */
 export function webhookSetup(
-  config: Pick<ProviderConfig, "provider" | "updates">,
+  config: Pick<ProviderConfig, "provider" | "updates" | "optionalWebhook">,
   company: Pick<DeliveryCompany, "webhookEndpointId" | "webhookSecretSet"> | null,
-): { kind: "none" } | { kind: "register" | "secret"; ready: boolean } {
+): { kind: "none" } | { kind: "register" | "secret" | "optional"; ready: boolean } {
+  if (config.optionalWebhook) return { kind: "optional", ready: Boolean(company?.webhookEndpointId) };
   if (config.updates !== "webhook") return { kind: "none" };
   if (config.provider === "zr_express") return { kind: "register", ready: Boolean(company?.webhookEndpointId) };
   return { kind: "secret", ready: Boolean(company?.webhookSecretSet) };
@@ -312,11 +326,27 @@ export function webhookSetup(
  * reach the store until it is.
  */
 export function webhookNeedsAction(
-  config: Pick<ProviderConfig, "provider" | "updates">,
+  config: Pick<ProviderConfig, "provider" | "updates" | "optionalWebhook">,
   company: Pick<DeliveryCompany, "webhookEndpointId" | "webhookSecretSet"> | null,
 ): boolean {
   const webhook = webhookSetup(config, company);
-  return webhook.kind !== "none" && !webhook.ready;
+  return (webhook.kind === "register" || webhook.kind === "secret") && !webhook.ready;
+}
+
+/** Whether a company's updates reach the store as they happen: its carrier pushes them, or it has turned its optional webhook on. */
+export function pushesUpdates(
+  config: Pick<ProviderConfig, "updates">,
+  company: Pick<DeliveryCompany, "capabilities"> | null,
+): boolean {
+  return (company?.capabilities?.updates ?? config.updates) === "webhook";
+}
+
+/** Why turning on a carrier's webhook failed, by what the server said: its one webhook goes elsewhere (with the address), or this server cannot be reached. */
+export function webhookRefusal(cause: unknown): { kind: "taken"; url: string } | { kind: "needs_public_url" } | null {
+  const error = typeof cause === "object" && cause !== null ? (cause as { code?: unknown; context?: { url?: unknown } }) : null;
+  if (error?.code === "CARRIER_WEBHOOK_TAKEN") return { kind: "taken", url: typeof error.context?.url === "string" ? error.context.url : "" };
+  if (error?.code === "CARRIER_WEBHOOK_NEEDS_PUBLIC_URL") return { kind: "needs_public_url" };
+  return null;
 }
 
 /** A carrier host the merchant typed: an http(s) address without trailing slashes, or null. */

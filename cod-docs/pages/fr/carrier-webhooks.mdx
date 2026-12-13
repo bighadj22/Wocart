@@ -1,5 +1,5 @@
 ---
-description: Recevez et vérifiez les événements de livraison Yalidine et ZR Express.
+description: Recevez et vérifiez les événements de livraison Yalidine, ZR Express et E-com Delivery.
 ---
 
 # Webhooks des transporteurs
@@ -8,7 +8,7 @@ Les transporteurs poussent les mises à jour de livraison vers CodFlow. Le serve
 
 Pour recevoir les événements de votre propre boutique sur votre serveur, lisez plutôt [Webhooks](/fr/webhooks).
 
-Les webhooks entrants existent pour **Yalidine** et **ZR Express**. NOEST et EcoTrack n'envoient pas de webhooks ; leurs expéditions sont synchronisées toutes les cinq minutes par une tâche cron et à la demande via les endpoints de synchronisation des expéditions.
+Les webhooks entrants existent pour **Yalidine** et **ZR Express**, et pour **E-com Delivery** une fois que le marchand active son webhook (`POST /webhooks/ecom_delivery`, signé HMAC-SHA256 dans `x-webhook-signature`). NOEST et EcoTrack n'envoient pas de webhooks ; leurs expéditions sont synchronisées toutes les cinq minutes par une tâche cron et à la demande via les endpoints de synchronisation des expéditions. Celles d'E-com Delivery le sont aussi, webhook activé ou non.
 
 ## Endpoints
 
@@ -17,6 +17,7 @@ Les webhooks entrants existent pour **Yalidine** et **ZR Express**. NOEST et Eco
 | Yalidine | `POST /webhooks/yalidine` | Un lot d'événements d'un même type | HMAC-SHA256 dans `x-yalidine-signature` |
 | Yalidine | `GET /webhooks/yalidine` | Challenge CRC | Renvoie `crc_token` en texte brut |
 | ZR Express | `POST /webhooks/zr_express` | Un événement Svix par requête | Svix HMAC-SHA256 |
+| E-com Delivery | `POST /webhooks/ecom_delivery` | Un événement par requête | HMAC-SHA256 dans `x-webhook-signature` |
 
 Les chemins sont les URL que détiennent les transporteurs. Ne les placez pas derrière une authentification : les transporteurs ne peuvent pas envoyer votre clé API. La signature est l'authentification.
 
@@ -26,7 +27,7 @@ Les chemins sont les URL que détiennent les transporteurs. Ne les placez pas de
 
 1. **Transporteur vers CodFlow**
 
-   Le transporteur envoie un `POST` signé à `/webhooks/yalidine` ou `/webhooks/zr_express`.
+   Le transporteur envoie un `POST` signé à `/webhooks/yalidine`, `/webhooks/zr_express` ou `/webhooks/ecom_delivery`.
 
 1. **Vérifier et découper**
 
@@ -50,7 +51,7 @@ Le transporteur reçoit son `200` dès que les événements sont stockés. Les �
 
 ## Configurer un webhook
 
-Les deux flux commencent sur la page d'identifiants de la société de livraison dans le tableau de bord.
+Chaque flux commence sur la page d'identifiants de la société de livraison dans le tableau de bord.
 
 ### Yalidine
 
@@ -64,6 +65,17 @@ Les deux flux commencent sur la page d'identifiants de la société de livraison
 1. Ouvrez la page d'identifiants de la société et choisissez **Register webhook**.
 2. Le serveur enregistre l'endpoint auprès de ZR Express et récupère le secret de signature pour vous.
 3. La carte affiche l'endpoint comme enregistré. Utilisez **Unregister** pour le supprimer.
+
+### E-com Delivery
+
+Un compte E-com a un seul webhook. Ses mises à jour sont vérifiées toutes les cinq minutes dans tous les cas ; le webhook les fait arriver au moment où elles se produisent.
+
+1. Ouvrez la page d'identifiants de la société et choisissez **Activer** dans la carte des mises à jour en temps réel.
+2. Le serveur règle le webhook du compte sur `/webhooks/ecom_delivery` de ce serveur, pour toutes les situations, avec un nouveau secret de signature qu'il conserve. Si le webhook du compte pointe déjà vers une autre adresse, le tableau de bord affiche cette adresse et demande avant de la remplacer.
+3. E-com envoie aussitôt un événement de test ; le tableau de bord indique s'il est arrivé. Un événement de test ne modifie jamais une expédition.
+4. **Désactiver** supprime le webhook du compte seulement s'il pointe encore vers ce serveur.
+
+E-com n'envoie qu'à une adresse https publique : le `WORKER_SELF_URL` de ce serveur, ou `CARRIER_WEBHOOKS_ORIGIN` pour un tunnel vers un serveur local. Sinon, l'activation est refusée avec `409 CARRIER_WEBHOOK_NEEDS_PUBLIC_URL`.
 
 Envoyez un événement de test depuis le transporteur et confirmez que la société de livraison le reçoit.
 
@@ -87,16 +99,21 @@ ZR Express utilise Svix. Le contenu signé est :
 
 La signature arrive dans `svix-signature`, et le serveur accepte n'importe quelle entrée `v1,<base64>` séparée par des espaces. Un `svix-id`, `svix-timestamp` ou `svix-signature` manquant est rejeté.
 
+### E-com Delivery
+
+E-com signe le corps brut de la requête avec HMAC-SHA256 sous le secret que le serveur lui a donné, et envoie `x-webhook-signature: sha256=<hex>`. Le serveur compare en temps constant. La signature ne couvre pas `x-webhook-timestamp`, et E-com réessaie une livraison échouée pendant environ neuf heures : l'horodatage n'est donc pas vérifié. Un événement renvoyé a le même `id`, que la boîte de réception ne stocke qu'une fois. Un événement de test (`id_situation`, `etat_logistique` et `id_etat_logistique` nuls) est stocké comme ignoré.
+
 ## Idempotence et ordre
 
 - Yalidine regroupe plusieurs événements dans une requête. Chaque événement possède son propre `event_id`, qui sert de clé dans la boîte de réception.
 - ZR Express envoie un événement par requête. `svix-id` est la clé de la boîte de réception.
+- E-com Delivery envoie un événement par requête. Son `id` (aussi dans `x-webhook-id`) est la clé de la boîte de réception.
 - Les livraisons en double sont ignorées par la boîte de réception, donc une nouvelle tentative du transporteur ne peut pas appliquer deux fois le même événement.
 - Les événements peuvent arriver dans le désordre. Le serveur applique les jalons d'expédition selon l'horodatage de l'événement, pas selon l'ordre d'arrivée.
 
 ## Développement local
 
-Les transporteurs ont besoin d'une URL HTTPS publique. Exposez votre Worker local avec un tunnel de confiance, puis configurez cette origine chez le transporteur. Pour Yalidine, créez l'endpoint à `<tunnel-origin>/webhooks/yalidine` et enregistrez son secret dans la carte webhook de la société. Pour ZR Express, envoyez l'origine du tunnel comme `X-Worker-URL` lors de l'enregistrement, afin que l'endpoint créé pointe vers le tunnel au lieu de `localhost`.
+Les transporteurs ont besoin d'une URL HTTPS publique. Exposez votre Worker local avec un tunnel de confiance, puis configurez cette origine chez le transporteur. Pour Yalidine, créez l'endpoint à `<tunnel-origin>/webhooks/yalidine` et enregistrez son secret dans la carte webhook de la société. Pour ZR Express, envoyez l'origine du tunnel comme `X-Worker-URL` lors de l'enregistrement, afin que l'endpoint créé pointe vers le tunnel au lieu de `localhost`. Pour E-com Delivery, réglez `CARRIER_WEBHOOKS_ORIGIN` sur l'origine du tunnel dans `.dev.vars`, redémarrez le serveur, puis choisissez **Activer**.
 
 Le récepteur local reste `http://localhost:8787/webhooks/yalidine` ou `/webhooks/zr_express`, ce qui vous permet de rejouer une charge utile signée avec `curl` pendant le développement :
 

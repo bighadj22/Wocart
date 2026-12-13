@@ -164,6 +164,10 @@ export const ERROR_CODES = {
   CARRIER_UNAVAILABLE: "CARRIER_UNAVAILABLE",
   CARRIER_OUTCOME_UNKNOWN: "CARRIER_OUTCOME_UNKNOWN",
   CARRIER_MISCONFIGURED: "CARRIER_MISCONFIGURED",
+  /** A carrier sends webhooks only to a public https address: this server's (`CARRIER_WEBHOOKS_ORIGIN`, else `WORKER_SELF_URL`) is not one. */
+  CARRIER_WEBHOOK_NEEDS_PUBLIC_URL: "CARRIER_WEBHOOK_NEEDS_PUBLIC_URL",
+  /** The carrier account's one webhook already goes to another address; replacing it needs the merchant's say. */
+  CARRIER_WEBHOOK_TAKEN: "CARRIER_WEBHOOK_TAKEN",
 
   // ============================================================================
   // BUSINESS LOGIC ERRORS - STOREFRONT OTP VERIFICATION (dzverify)

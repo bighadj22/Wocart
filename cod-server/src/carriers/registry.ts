@@ -8,6 +8,8 @@
  */
 
 import { CarrierError, type CarrierAdapter, type CarrierCapabilities, type CarrierProvider, type CarrierWebhook } from "./contract";
+import { EcomDeliveryCarrier, ecomCapabilities, ecomConfigSchema } from "./ecom_delivery/adapter";
+import { ecomWebhook } from "./ecom_delivery/webhook";
 import { ECOTRACK_CAPABILITIES, EcotrackCarrier, ecotrackConfigSchema } from "./ecotrack/adapter";
 import { NOEST_CAPABILITIES, NoestCarrier, noestConfigSchema } from "./noest/adapter";
 import { YalidineCarrier, yalidineCapabilities, yalidineConfigSchema, yalidineWebhook } from "./yalidine/adapter";
@@ -29,6 +31,7 @@ const CONFIG_SCHEMAS: Record<CarrierProvider, ConfigSchema> = {
   zr_express: zrConfigSchema,
   noest: noestConfigSchema,
   ecotrack: ecotrackConfigSchema,
+  ecom_delivery: ecomConfigSchema,
 };
 
 function misconfigured(provider: CarrierProvider, message: string): CarrierError {
@@ -83,6 +86,11 @@ export function buildCarrier(company: CarrierCompany): CarrierAdapter {
         { apiToken: required(provider, company.apiToken, "The API token"), baseUrl: required(provider, company.apiEndpoint, "The EcoTrack host") },
         config(provider, ecotrackConfigSchema, settings),
       );
+    case "ecom_delivery":
+      return new EcomDeliveryCarrier(
+        { apiKey: required(provider, company.apiUserGuid, "The API KEY"), apiToken: required(provider, company.apiToken, "The API Token") },
+        config(provider, ecomConfigSchema, settings),
+      );
   }
 }
 
@@ -110,6 +118,8 @@ export function providerCapabilities(provider: CarrierProvider | null, settings:
       return NOEST_CAPABILITIES;
     case "ecotrack":
       return ECOTRACK_CAPABILITIES;
+    case "ecom_delivery":
+      return ecomCapabilities({ webhook: (settings as { webhook?: unknown } | null | undefined)?.webhook === true ? true : undefined });
   }
 }
 
@@ -125,11 +135,27 @@ export function carrierWebhook(provider: CarrierProvider): CarrierWebhook | null
       return yalidineWebhook;
     case "zr_express":
       return zrWebhook;
+    case "ecom_delivery":
+      return ecomWebhook;
     case "noest":
     case "ecotrack":
       return null;
   }
 }
+
+/**
+ * Whether the scheduled sync pulls a company's updates: every carrier whose
+ * updates are pulled, and E-com even with Wocart's webhook on — its one
+ * webhook per account can be pointed elsewhere from its portal, and it gives
+ * up on a delivery after a few hours of retries.
+ */
+export function pulledOnSchedule(company: Pick<CarrierCompany, "provider" | "providerConfig">): boolean {
+  const capabilities = carrierCapabilities(company);
+  return !!capabilities?.history && (capabilities.updates === "pull" || company.provider === "ecom_delivery");
+}
+
+/** Settings only the server writes (by registering a webhook), never a settings change. */
+const SERVER_SETTINGS: Partial<Record<CarrierProvider, readonly string[]>> = { ecom_delivery: ["webhook"] };
 
 export type SettingsMerge = { ok: true; json: string } | { ok: false; message: string };
 
@@ -141,6 +167,8 @@ export type SettingsMerge = { ok: true; json: string } | { ok: false; message: s
 export function mergeProviderConfig(provider: CarrierProvider, stored: string | null, patch: Record<string, unknown>): SettingsMerge {
   const current = (parseJson(stored) as Record<string, unknown> | undefined) ?? {};
   const merged: Record<string, unknown> = { ...current };
+  const owned = Object.keys(patch).find((key) => SERVER_SETTINGS[provider]?.includes(key));
+  if (owned) return { ok: false, message: `${owned}: set by turning the webhook on or off, not by a settings change` };
   for (const [key, value] of Object.entries(patch)) {
     if (value === null) delete merged[key];
     else merged[key] = value;
