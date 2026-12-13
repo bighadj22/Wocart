@@ -5,6 +5,9 @@ import type { OrderStage } from "../../../../cod-shared/orders/stage";
 import type { HandoffState, ShipmentEventSource, ShipmentKind } from "../../../../cod-shared/shipments/model";
 import type { ShipmentAction } from "../../../../cod-shared/shipments/actions";
 import type { InterpretationKind, Milestone } from "../../../../cod-shared/shipments/interpretation";
+import type { MediaImage } from "../../../../cod-shared/media/model";
+import type { DeliveryRecord } from "../../../../cod-shared/orders/delivery-record";
+import type { OrderMargin } from "../../../../cod-shared/orders/margin";
 
 export type { OrderStatus, OrderStage, ShipmentAction, ShipmentKind, HandoffState, Milestone };
 export type DeliveryType = "home" | "stop_desk";
@@ -42,6 +45,10 @@ export interface OrderProduct {
   reward: boolean;
   /** The line's share of the order's coupon discount; `lineTotal` is already net of it. */
   discount: number;
+  /** What one unit cost the merchant, frozen on the line; only for a member who may see finance. */
+  unitCost?: number | null;
+  /** Its variant's picture, else its product's first; null when it has none. Detail view only. */
+  image?: MediaImage | null;
 }
 
 export interface OrderBase {
@@ -193,6 +200,12 @@ export interface OrderDetail extends OrderBase {
   assignmentHistory?: AssignmentStep[];
   /** The customer's other orders placed within 24 hours of this one, cancelled ones too, oldest first. */
   samePhoneOrders?: PhoneTwin[];
+  /** How the customer's orders went, this one included, and their tags. */
+  customerRecord?: DeliveryRecord & { tags: Array<{ id: string; name: string; color: string }> };
+  /** How deliveries to the order's commune went lately; null without a commune. */
+  communeRecord?: (DeliveryRecord & { days: number }) | null;
+  /** What the order earns; absent without finance:read, null for a cancelled order. */
+  margin?: OrderMargin | null;
   /** What Meta was told about the purchase; null when nothing was sent, tried or held back. */
   metaPurchase?: { state: "sent" | "failed" | "held_back"; at: string | null; stage: string | null; error: string | null; repeatOf: { id: string; orderNumber: string } | null } | null;
 }

@@ -214,8 +214,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr]">
         <div className="min-w-0 space-y-5">
-          <OrderCustomerCard order={order} />
-          <OrderProductsCard order={order} locale={locale} canRecordRefused={may("orders:update") && canRecordRefusedUnits(order.stage)} onChanged={load} onEdit={may("orders:update") && canEditOrder(facts) ? () => setEditingLines(true) : undefined} />
+          <OrderCustomerCard order={order} canOpenCustomer={may("customers:read")} />
+          <OrderProductsCard order={order} locale={locale} canRecordRefused={may("orders:update") && canRecordRefusedUnits(order.stage)} canOpenProducts={may("products:read")} onChanged={load} onEdit={may("orders:update") && canEditOrder(facts) ? () => setEditingLines(true) : undefined} />
           <OrderCustomAnswersCard customFieldsJson={order.customFieldsJson} />
           {order.notes && (
             <Card title={t("detail.notes")}>

@@ -667,5 +667,38 @@
       "confirmed": "When the order was confirmed",
       "delivered": "When the order was delivered"
     }
+  },
+  "customer_record": {
+    "first_order": "First order",
+    "orders_one": "{count} order",
+    "orders_other": "{count} orders",
+    "delivered_one": "{count} delivered",
+    "delivered_other": "{count} delivered",
+    "returned_one": "{count} returned",
+    "returned_other": "{count} returned",
+    "open_customer": "Open {name}'s profile"
+  },
+  "commune_record": {
+    "delivered": "{rate}% delivered here",
+    "tip": "Orders to this commune in the last {months} months, from every customer: {delivered} delivered, {returned} returned.",
+    "label": "Deliveries to this commune"
+  },
+  "margin": {
+    "delivered": "Margin",
+    "expected": "Expected margin",
+    "returned": "Margin",
+    "unknown": "Unknown",
+    "unknown_cost_one": "{count} unit has no cost price",
+    "unknown_cost_other": "{count} units have no cost price",
+    "unknown_delivery": "Delivery cost unknown",
+    "collected": "Collected",
+    "to_collect": "To collect",
+    "goods": "Products cost",
+    "delivery": "Delivery",
+    "delivery_estimate": "Delivery (estimate)",
+    "return": "Return",
+    "returned_note": "The parcel came back: its products are back in stock.",
+    "expected_note": "If the parcel is delivered.",
+    "details": "How the margin is counted"
   }
 }

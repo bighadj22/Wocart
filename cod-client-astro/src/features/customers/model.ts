@@ -41,17 +41,6 @@ export function paginateCustomers(customers: Customer[], page: number, pageSize:
   return customers.slice((safePage - 1) * safePageSize, safePage * safePageSize);
 }
 
-/**
- * Of the parcels that reached this customer, the share they refused (on its
- * way back, or back) — what a merchant weighs before shipping to them again.
- * Orders not yet delivered or refused do not count either way.
- */
-export function calculateReturnRate(orders: Pick<CustomerOrderSummary, "stage">[]) {
-  const refused = orders.filter((order) => order.stage === "returning" || order.stage === "returned").length;
-  const reached = refused + orders.filter((order) => order.stage === "delivered").length;
-  return reached === 0 ? 0 : Math.round((refused / reached) * 100);
-}
-
 export function customerCanDelete(customer: Pick<Customer, "totalOrders">) {
   return customer.totalOrders === 0;
 }

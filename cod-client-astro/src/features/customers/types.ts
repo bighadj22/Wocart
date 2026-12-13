@@ -1,3 +1,4 @@
+import type { DeliveryRecord } from "../../../../cod-shared/orders/delivery-record";
 import type { OrderStage, OrderStatus } from "@/features/orders/types";
 
 export interface Customer {
@@ -16,6 +17,8 @@ export interface Customer {
   createdAt: string;
   lastOrderAt: string | null;
   recentOrders?: Array<Record<string, unknown>>;
+  /** How their orders went; only on a single customer's read. */
+  deliveryRecord?: DeliveryRecord;
 }
 
 export interface CustomerOrderSummary {

@@ -695,5 +695,42 @@
       "confirmed": "À la confirmation",
       "delivered": "À la livraison"
     }
+  },
+  "customer_record": {
+    "first_order": "Première commande",
+    "orders_one": "{count} commande",
+    "orders_many": "{count} commandes",
+    "orders_other": "{count} commandes",
+    "delivered_one": "{count} livrée",
+    "delivered_many": "{count} livrées",
+    "delivered_other": "{count} livrées",
+    "returned_one": "{count} retournée",
+    "returned_many": "{count} retournées",
+    "returned_other": "{count} retournées",
+    "open_customer": "Ouvrir la fiche de {name}"
+  },
+  "commune_record": {
+    "delivered": "{rate} % livrées ici",
+    "tip": "Commandes vers cette commune ces {months} derniers mois, tous clients confondus : {delivered} livrées, {returned} retournées.",
+    "label": "Livraisons vers cette commune"
+  },
+  "margin": {
+    "delivered": "Marge",
+    "expected": "Marge prévue",
+    "returned": "Marge",
+    "unknown": "Inconnue",
+    "unknown_cost_one": "{count} article sans prix de revient",
+    "unknown_cost_many": "{count} articles sans prix de revient",
+    "unknown_cost_other": "{count} articles sans prix de revient",
+    "unknown_delivery": "Coût de livraison inconnu",
+    "collected": "Encaissé",
+    "to_collect": "À encaisser",
+    "goods": "Coût des produits",
+    "delivery": "Livraison",
+    "delivery_estimate": "Livraison (estimation)",
+    "return": "Retour",
+    "returned_note": "Le colis est revenu : ses produits sont de retour en stock.",
+    "expected_note": "Si le colis est livré.",
+    "details": "Comment la marge est calculée"
   }
 }
