@@ -87,7 +87,9 @@
     "tier_remove": "Remove this tier",
     "tier_add": "Add a tier",
     "tier_free_shipping": "Free delivery from this tier (when the order holds this product alone)",
-    "variant_removed_notice": "A variant this offer was locked to was removed, so it was switched off instead of applying to every variant. Choose its variants again, then switch it on and save."
+    "variant_removed_notice": "A variant this offer was locked to was removed, so it was switched off instead of applying to every variant. Choose its variants again, then switch it on and save.",
+    "choose_variant": "Choose a variant…",
+    "error_choose_variant": "Choose a variant here before switching the offer on."
   },
   "buy_x_get_y": "Buy {x}, get {y} free",
   "buy_x_free_shipping": "Buy {x}, get free shipping",

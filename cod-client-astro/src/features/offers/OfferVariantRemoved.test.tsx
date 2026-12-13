@@ -121,6 +121,16 @@ const click = async (element: Element | null | undefined) => {
   await act(async () => (element as HTMLElement).click());
   await settle();
 };
+const variantSelect = (anyValue: string) =>
+  Array.from(document.querySelectorAll("select")).find((select) => Array.from(select.options).some((option) => option.value === anyValue))!;
+const choose = async (select: HTMLSelectElement, value: string) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await settle();
+};
+const save = () => click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Save"));
 const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'));
 const openMenu = () => click(document.querySelector('button[aria-label^="Actions: Gift with a shirt"]'));
 
@@ -150,15 +160,38 @@ describe("an offer switched off because its variant was removed", () => {
     );
   });
 
-  it("its form explains, and a save sends the variants it chose", async () => {
+  it("its form explains, and will not switch the offer on until its variants are chosen", async () => {
     await act(async () => root.render(<OfferFormPageApp offerId="offer-1" />));
     await settle();
     expect(text()).toContain("A variant this offer was locked to was removed, so it was switched off instead of applying to every variant.");
+    expect(variantSelect("__any__").value).toBe("");
+    expect(variantSelect("__default__").value).toBe("");
 
-    await click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Save"));
+    await click(document.querySelector('[aria-labelledby="offer-active"]'));
+    await save();
+    expect(server.calls.some((call) => call.method === "PATCH")).toBe(false);
+    expect(text()).toContain("Choose a variant here before switching the offer on.");
+  });
+
+  it("saved while still off, it keeps the variants and the reason it was switched off", async () => {
+    await act(async () => root.render(<OfferFormPageApp offerId="offer-1" />));
+    await settle();
+    await save();
     const patch = server.calls.find((call) => call.method === "PATCH");
-    expect(patch?.body).toHaveProperty("triggerVariantId", null);
-    expect(patch?.body).toHaveProperty("rewardVariantId", null);
+    expect(patch?.body.status).toBe("inactive");
+    expect(patch?.body).not.toHaveProperty("triggerVariantId");
+    expect(patch?.body).not.toHaveProperty("rewardVariantId");
+  });
+
+  it("once each variant is chosen, “Any variant” included, they travel with the offer switched on", async () => {
+    await act(async () => root.render(<OfferFormPageApp offerId="offer-1" />));
+    await settle();
+    await choose(variantSelect("__any__"), "__any__");
+    await choose(variantSelect("__default__"), "var-red");
+    await click(document.querySelector('[aria-labelledby="offer-active"]'));
+    await save();
+    const patch = server.calls.find((call) => call.method === "PATCH");
+    expect(patch?.body).toMatchObject({ status: "active", triggerVariantId: null, rewardVariantId: "var-red" });
   });
 
   it("an offer the platform never switched off shows no notice", async () => {
