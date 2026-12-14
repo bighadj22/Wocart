@@ -9,6 +9,7 @@ import { errorHandler } from "@/middleware/error";
 import { openApiValidationHook } from "@/openapi/validation-hook";
 import { signIn } from "./sign-in";
 import type { TestD1 } from "./d1";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 /** A staff member holding exactly these permissions — never an admin, whose role skips every check. */
 export function staff(scopes: string[]): AuthUser {
@@ -33,7 +34,7 @@ export interface Api {
 export function apiAs(d1: TestD1, user: AuthUser, routers: Record<string, OpenAPIHono<AppContext>>, env: Record<string, unknown> = {}): Api {
   const app = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
   app.use("*", async (c, next) => {
-    c.env = { DB: d1.raw, ...env } as never;
+    c.env = { DB: d1.raw, ...TEST_MEDIA_VARS, ...env } as never;
     signIn(c, user);
     await next();
   });

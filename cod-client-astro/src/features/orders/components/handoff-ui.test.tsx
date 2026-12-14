@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Driver, OrderListItem } from "@/features/orders/types";
+import type { DeliveryCompany, Driver, OrderListItem, Shipment } from "@/features/orders/types";
 
 const api = vi.hoisted(() => ({
   listOrders: vi.fn(),
@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   handOffOrder: vi.fn(),
   handOffToCarrier: vi.fn(),
   handOffToDriver: vi.fn(),
+  updateParcel: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), ApiError: class ApiError extends Error {} }));
 vi.mock("@/features/orders/api", () => api);
@@ -27,6 +28,7 @@ import { ConfirmDialogProvider } from "@/components/ui";
 import { OrdersList } from "./OrdersList";
 import { HandoffDialog } from "./HandoffDialog";
 import { BulkHandoffDialog } from "./BulkHandoffDialog";
+import { EditParcelDialog } from "./ShipmentDialogs";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -171,5 +173,94 @@ describe("giving several orders to the store's driver", () => {
     await settle();
 
     expect(api.handOffToDriver).toHaveBeenCalledWith("dr1", ["a", "c"]);
+  });
+});
+
+const carrier = {
+  id: "co1",
+  name: "E-com Delivery",
+  nameAr: "إي كوم",
+  code: "ecom",
+  active: true,
+  isConnected: true,
+  provider: "ecom_delivery",
+  supportsHomeDelivery: true,
+  supportsStopDesk: true,
+  autoValidate: null,
+  capabilities: { homeDelivery: true, stopDesk: true, parcelFields: { weight: false, fragile: false, remarks: false } },
+} as unknown as DeliveryCompany;
+
+const refused = (code: string, context?: Record<string, unknown>) => Object.assign(new Error("Le total est inferieur au minimum"), { code, context });
+
+describe("a carrier that refuses a parcel", () => {
+  it("names its minimum amount in the merchant's language", async () => {
+    api.handOffOrder.mockRejectedValue(refused("CARRIER_AMOUNT_BELOW_MINIMUM", { minimum: 5000 }));
+    await render(<HandoffDialog order={order("a")} kinds={["carrier"]} companies={[carrier]} drivers={[]} onClose={vi.fn()} onDone={vi.fn()} />);
+    await act(async () => { choose(/E-com Delivery/).click(); });
+    await act(async () => { buttonNamed(/Hand to the delivery company/).click(); });
+    await settle();
+
+    const alert = document.querySelector('[role="alert"]')?.textContent ?? "";
+    expect(alert).toContain("it collects at least");
+    expect(alert).toMatch(/5[\s,.  ]?000/);
+    expect(alert).not.toContain("inferieur");
+  });
+
+  it("says so in Arabic", async () => {
+    window.localStorage.setItem("locale", "ar");
+    api.handOffOrder.mockRejectedValue(refused("CARRIER_AMOUNT_BELOW_MINIMUM"));
+    await render(<HandoffDialog order={order("a")} kinds={["carrier"]} companies={[carrier]} drivers={[]} onClose={vi.fn()} onDone={vi.fn()} />);
+    await act(async () => { choose(/إي كوم|E-com Delivery/).click(); });
+    await act(async () => { Array.from(document.querySelectorAll<HTMLButtonElement>("button")).at(-1)!.click(); });
+    await settle();
+
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("أقل من حدّها الأدنى");
+  });
+
+  it("keeps the carrier's own words for a refusal the platform does not know", async () => {
+    api.handOffOrder.mockRejectedValue(refused("CARRIER_REJECTED"));
+    await render(<HandoffDialog order={order("a")} kinds={["carrier"]} companies={[carrier]} drivers={[]} onClose={vi.fn()} onDone={vi.fn()} />);
+    await act(async () => { choose(/E-com Delivery/).click(); });
+    await act(async () => { buttonNamed(/Hand to the delivery company/).click(); });
+    await settle();
+
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Le total est inferieur au minimum");
+  });
+
+  it("explains a blocked account beside each order a bulk hand-off left behind", async () => {
+    api.handOffToCarrier.mockResolvedValue({
+      results: [
+        { orderId: "a", orderNumber: "ORD-a", outcome: "refused", error: { code: "CARRIER_ACCOUNT_BLOCKED", message: "fournisseur_bloque" } },
+        { orderId: "b", orderNumber: "ORD-b", outcome: "refused", error: { code: "CARRIER_AMOUNT_BELOW_MINIMUM", message: "total_insuffisant", context: { minimum: 1000 } } },
+      ],
+      summary: { accepted: 0, unknown: 0, refused: 2 },
+    });
+    await render(<BulkHandoffDialog orders={[order("a"), order("b")]} kinds={["carrier"]} companies={[carrier]} drivers={[]} onClose={vi.fn()} onDone={vi.fn()} />);
+    await act(async () => { choose(/E-com Delivery/).click(); });
+    await act(async () => { buttonNamed(/Ship 2 orders/).click(); });
+    await settle();
+
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("has stopped taking new parcels from this account");
+    expect(text).toContain("it collects at least");
+    expect(text).not.toContain("fournisseur_bloque");
+  });
+
+  it("names its minimum when a parcel's amount is lowered under it", async () => {
+    api.updateParcel.mockRejectedValue(refused("CARRIER_AMOUNT_BELOW_MINIMUM", { minimum: 1000 }));
+    const shipment = { id: "s1", codAmount: 1900, carrierName: "E-com Delivery", weight: null, isFragile: false } as unknown as Shipment;
+    await render(
+      <EditParcelDialog shipment={shipment} order={{ customerName: "Karim", phone: "0551234567", address: "12 Rue Didouche" }} fields={{ weight: false, fragile: false, remarks: false }} onClose={vi.fn()} onDone={vi.fn()} />,
+    );
+    const amount = document.querySelector<HTMLInputElement>('input[type="number"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(amount, "500");
+      amount.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { buttonNamed(/Save changes/).click(); });
+    await settle();
+
+    expect(api.updateParcel).toHaveBeenCalledWith("s1", { amount: 500 });
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("it collects at least");
   });
 });

@@ -188,15 +188,28 @@ export function wasConfirmed(order: Pick<OrderFact, "status" | "confirmedAt" | "
   return order.confirmedAt !== null || order.status === "confirmed" || order.status === "preparing" || order.status === "ready" || order.shipmentKind !== null;
 }
 
-/** What delivering (or bringing back) the parcel cost, and how sure that is. */
-export function deliveryCostOf(order: OrderFact): { amount: number; source: "carrier" | "driver" | "estimate" } | null {
-  const outcome = outcomeOf(order);
-  if (outcome !== "delivered" && outcome !== "returned") return null;
+/** What a parcel's delivery cost the merchant, and how sure that is. */
+export interface DeliveryCost {
+  amount: number;
+  source: "carrier" | "driver" | "estimate";
+}
+
+/** The facts a parcel's delivery cost is read from. */
+export type DeliveryCostFacts = Pick<OrderFact, "shipmentKind" | "driverFee" | "shippingCost" | "returnFee" | "deliveryFee">;
+
+/** What delivering the parcel, or bringing it back, costs; null when nothing says. */
+export function deliveryCostFor(leg: "delivered" | "returned", order: DeliveryCostFacts): DeliveryCost | null {
   if (order.shipmentKind === "driver") return order.driverFee !== null ? { amount: order.driverFee, source: "driver" } : null;
-  const carrier = outcome === "delivered" ? order.shippingCost : order.returnFee;
+  const carrier = leg === "delivered" ? order.shippingCost : order.returnFee;
   if (carrier !== null) return { amount: carrier, source: "carrier" };
-  if (outcome === "delivered" && order.deliveryFee > 0) return { amount: order.deliveryFee, source: "estimate" };
+  if (leg === "delivered" && order.deliveryFee > 0) return { amount: order.deliveryFee, source: "estimate" };
   return null;
+}
+
+/** What delivering (or bringing back) the parcel cost, once it was delivered or returned. */
+export function deliveryCostOf(order: Parameters<typeof outcomeOf>[0] & DeliveryCostFacts): DeliveryCost | null {
+  const outcome = outcomeOf(order);
+  return outcome === "delivered" || outcome === "returned" ? deliveryCostFor(outcome, order) : null;
 }
 
 /** The rate in force for a currency on a day; 100 centimes for a dinar; null when none was set. */

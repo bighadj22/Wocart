@@ -56,6 +56,8 @@ function storeRow(overrides: Record<string, any> = {}) {
     shippingLabelJson: null,
     logoKey: null,
     ogImageKey: null,
+    clarityJson: null,
+    posthogJson: null,
     ...overrides,
   };
 }

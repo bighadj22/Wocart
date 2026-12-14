@@ -1,6 +1,6 @@
 import { sqliteTable, text, integer, real, uniqueIndex, index, primaryKey, foreignKey, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { MENU_DESTINATION_TYPES } from "../navigation/menus";
-import { OFFER_KINDS } from "../offers/model";
+import { OFFER_KINDS, OFFER_PAUSE_REASONS } from "../offers/model";
 import { HANDOFF_STATES, SETTLEMENT_COMPONENTS, SHIPMENT_EVENT_SOURCES, SHIPMENT_KINDS } from "../shipments/model";
 import { INTERPRETATION_KIND_VALUES, MILESTONES } from "../shipments/interpretation";
 import { CARRIER_PROVIDERS } from "../carriers/providers";
@@ -1071,6 +1071,12 @@ export const stores = sqliteTable("stores", {
   logoKey: text("logo_key"),
   /** The share image's Media Key. */
   ogImageKey: text("og_image_key"),
+
+  // ── Storefront tags (appended by migration 0098) ──────────────────────────
+  /** The Clarity App's setup (cod-shared/tags/clarity.ts). NULL = not set up. */
+  clarityJson: text("clarity_json"),
+  /** The PostHog App's setup (cod-shared/tags/posthog.ts). NULL = not set up. */
+  posthogJson: text("posthog_json"),
 });
 
 /**
@@ -1576,6 +1582,10 @@ export const offers = sqliteTable("offers", {
 
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
+
+  // ── Appended by migration 0099 ────────────────────────────────────────────
+  /** Why the platform switched it off (offers/model.ts `OFFER_PAUSE_REASONS`); NULL when it did not. */
+  pausedReason: text("paused_reason", { enum: OFFER_PAUSE_REASONS }),
 });
 
 /**

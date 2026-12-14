@@ -26,6 +26,7 @@ import { teamResults } from "../../../../cod-shared/team/queries";
 import type { OrderStatus } from "../../../../cod-shared/orders/lifecycle";
 import ordersRouter from "./routes";
 import analyticsRouter from "../analytics/routes";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 let d1: TestD1;
 let app: OpenAPIHono<AppContext>;
@@ -39,7 +40,7 @@ beforeAll(async () => {
   d1 = await createTestD1();
   app = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
   app.use("*", async (c, next) => {
-    c.env = { DB: d1.raw } as AppContext["Bindings"];
+    c.env = { DB: d1.raw, ...TEST_MEDIA_VARS } as AppContext["Bindings"];
     signIn(c, { id: "u-samira", name: "Samira", role: "admin", status: "active", scopes: ["*"] } as never);
     await next();
   });

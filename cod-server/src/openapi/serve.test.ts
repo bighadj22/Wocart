@@ -164,7 +164,7 @@ describe("GET /api/openapi.json (merged spec)", () => {
     // Webhook endpoints
     const registerWebhook = spec.paths["/api/delivery-companies/{id}/webhook/register"]?.post;
     expect(registerWebhook).toBeDefined();
-    expect(registerWebhook.summary).toBe("Register ZR Express webhook");
+    expect(registerWebhook.summary).toBe("Register the carrier's webhook (ZR Express, E-com Delivery)");
 
     // Schemas
     expect(spec.components.schemas.DeliveryCompany).toBeDefined();

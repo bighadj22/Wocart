@@ -1,0 +1,83 @@
+---
+description: See how shoppers use the storefront with Microsoft Clarity and PostHog, through the Clarity and PostHog Apps.
+---
+
+# Clarity and PostHog
+
+Two Apps put an analytics tool on every storefront page, and a store can use
+none, one or both:
+
+- **Clarity** ([Microsoft Clarity](https://clarity.microsoft.com)): session
+  recordings and heatmaps. Free, with no limit.
+- **PostHog** ([PostHog](https://posthog.com)): analytics and session
+  recordings. Its free plan covers 1 million events and 5,000 recordings a
+  month.
+
+Both receive the same steps: `product_viewed`, `added_to_cart`,
+`checkout_started` and `order_placed`, with product ids, quantities, prices,
+the value and the currency. Never a name, a phone or an address.
+
+## Clarity
+
+In Clarity, add a project with the store's address, then open
+**Settings → Overview** and copy the **Project ID**.
+
+Dashboard → **Apps → Clarity**: paste the Project ID (or Clarity's whole
+tracking code, or its `clarity.ms/tag/<id>` address: the ID is taken from
+it), turn on **Record my storefront**, and save.
+
+Masking is Clarity's own setting. Clarity always hides what shoppers type; to
+see the pages' own text in recordings, set **Settings → Masking** to
+**Relaxed** in Clarity.
+
+## PostHog
+
+When you sign up, PostHog asks where to keep the data: **EU** or **US**. In
+the project's settings, copy the **Project API key** (it starts with `phc_`),
+or the whole install snippet.
+
+Dashboard → **Apps → PostHog**: paste the key or the snippet, choose the same
+region, and save. The region is never assumed: a key works only in its own
+region. Pasted from a snippet, the region is read from its `api_host`, and a
+region that contradicts it is refused.
+
+The merchant chooses what PostHog does:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Record visits | on | Session recordings |
+| Visits recorded | 100 % | The share of visits recorded: 100, 50, 25 or 10 %. Below 5,000 visits a month, the free plan records them all |
+| Show what shoppers type | on | On, recordings show what shoppers type in the order form, name and phone included. Off, every field is hidden in recordings, and request bodies are left out |
+| Capture clicks | on | PostHog's autocapture of clicks and form changes |
+
+Events stay anonymous (no person profiles), the cheapest kind on PostHog's
+plans.
+
+## How the storefront loads them
+
+The server decides which tags run, `/store/config` carries them in `tags`,
+and `@wocart/storefront` 4.9.0 or later loads them: after the page's `load`
+event, when the browser is idle, from each vendor's own address. A theme
+built on the SDK's tracking head needs no change; see
+[Storefront tags](/sdk/storefront/presentation#storefront-tags).
+
+- A change reaches each page the next time the storefront renders it: a
+  page the theme caches shows it once that cache refreshes (Theme-00 keeps
+  most pages for a minute, legal pages for an hour).
+- Turning an App off keeps its setup; removing it forgets it.
+- A theme's editor preview loads no tag.
+- A vendor that fails to load never breaks the page or the Meta pixel.
+
+Tell shoppers in the store's privacy policy that it uses these tools.
+
+## API
+
+`GET` and `PUT /api/apps/clarity` and `/api/apps/posthog`, and `DELETE` to
+remove either. Each answer carries `preview`: exactly what `/store/config`
+serves for that setup. A refused setup lists every problem in
+`context.issues`, each with a `code`.
+
+## Permissions
+
+`clarity:read` and `posthog:read` to see an App, `clarity:manage` and
+`posthog:manage` to change, turn off or remove it.

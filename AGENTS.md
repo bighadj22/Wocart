@@ -187,10 +187,12 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   Never dispatch a side effect from a handler. A deployed cod-server needs the
   `EVENTS_QUEUE` producer and consumer, and both crons
   (`"0 * * * *"`, `"*/5 * * * *"`), as `wrangler.toml.example` declares.
-- **Carriers.** Only Yalidine and ZR Express send webhooks; they land in the
+- **Carriers.** Yalidine and ZR Express send webhooks, and E-com Delivery once
+  the merchant turns its one webhook per account on; they land in the
   `webhook_events` inbox and are processed after the answer
-  (`cod-server/src/inbound`). NOEST, EcoTrack-platform companies and Guepex
-  are synced by the five-minute cron and on demand. Tell carriers apart by
+  (`cod-server/src/inbound`). NOEST, EcoTrack-platform companies, Guepex and
+  E-com Delivery (webhook or not) are synced by the five-minute cron and on
+  demand. Tell carriers apart by
   `provider` and `capabilities`, never by company code.
 - **The dashboard never re-implements delivery rules.** It reads the lifecycle,
   the stages and each shipment action's permission from cod-shared

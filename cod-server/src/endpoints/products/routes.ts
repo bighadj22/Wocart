@@ -15,7 +15,7 @@ import {
   duplicateProductSchema,
   productFiltersSchema,
 } from "./validation";
-import { createVariantSchema, updateVariantSchema } from "../variants/validation";
+import { createVariantSchema, updateVariantSchema, syncVariantsSchema } from "../variants/validation";
 import {
   ProductSchema,
   ProductDetailSchema,
@@ -352,6 +352,33 @@ const createVariantRoute = defineRoute({
   handler: vh.createVariant,
 });
 
+const syncVariantsRoute = defineRoute({
+  method: "put",
+  path: "/{productId}/variants",
+  auth: { scope: SCOPES.PRODUCTS_MANAGE },
+  tags: ["Products"],
+  summary: "Save all product variants",
+  description:
+    "Makes `variants` the product's whole list of variants, in one write. A listed `id` keeps that variant and updates it; a row without `id` adds one; every variant the list leaves out is removed (order lines keep their label and lose only the link). The list's order is the variants' `position`. With `options`, the product's options are saved in the same write and the list is judged against them (empty `options` make it a product sold by its own SKU, which it must have: VALIDATION_FAILED otherwise); left out, the stored `variantOptions` stand. Each row names every option once, with one of its values; no combination or SKU appears twice. An offer locked to a removed variant is switched off with `pausedReason: \"variant_removed\"`, never widened to the other variants; `pausedOfferIds` lists the ones that were on. Refused as a whole, writing nothing, options included: a combination that does not fit the options (VALIDATION_FAILED), a repeated combination or id (DUPLICATE_ENTITY), a repeated SKU or one held elsewhere (DUPLICATE_SKU), an `id` that is not this product's (VARIANT_NOT_FOUND). An empty list removes every variant.",
+  operationId: "syncVariants",
+  params: productIdParams,
+  body: syncVariantsSchema,
+  responses: {
+    200: {
+      description: "The product's variants as saved, ordered by position",
+      content: jsonContent(
+        z.object({
+          success: z.literal(true),
+          data: z.array(ProductVariantSchema),
+          removed: z.array(z.string()).openapi({ description: "Ids of the variants removed" }),
+          pausedOfferIds: z.array(z.string()).openapi({ description: "Offers that were on and are now switched off because they were locked to a removed variant" }),
+        }),
+      ),
+    },
+  },
+  handler: vh.syncVariants,
+});
+
 const getVariantRoute = defineRoute({
   method: "get",
   path: "/{productId}/variants/{variantId}",
@@ -395,7 +422,7 @@ const deleteVariantRoute = defineRoute({
   tags: ["Products"],
   summary: "Delete product variant",
   description:
-    "Permanently deletes the variant. Any order line items referencing this variant will have their `variantId` set to null — order history is fully preserved.",
+    "Permanently deletes the variant. Any order line items referencing this variant will have their `variantId` set to null — order history is fully preserved. An offer locked to it (as its trigger or its reward) is switched off with `pausedReason: \"variant_removed\"`, never widened to the product's other variants. To change several variants at once, `PUT /products/{productId}/variants` saves the whole list in one write.",
   operationId: "deleteVariant",
   params: variantIdParams,
   responses: {
@@ -431,6 +458,7 @@ router.openapi(productRemovalRoute.route, productRemovalRoute.handler);
 
 router.openapi(listVariantsRoute.route, listVariantsRoute.handler);
 router.openapi(createVariantRoute.route, createVariantRoute.handler);
+router.openapi(syncVariantsRoute.route, syncVariantsRoute.handler);
 router.openapi(getVariantRoute.route, getVariantRoute.handler);
 router.openapi(updateVariantRoute.route, updateVariantRoute.handler);
 router.openapi(deleteVariantRoute.route, deleteVariantRoute.handler);

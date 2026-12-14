@@ -108,6 +108,7 @@ describe("Customers Endpoint - Error Scenarios", () => {
         lastOrderAt: new Date("2024-01-15").toISOString(),
         email: null,
         recentOrders: [],
+        deliveryRecord: { orders: 0, delivered: 0, returned: 0 },
       });
 
       const res = await app.request("/customers/cust_123", {
@@ -190,6 +191,7 @@ describe("Customers Endpoint - Error Scenarios", () => {
         lastOrderAt: null,
         email: null,
         recentOrders: [],
+        deliveryRecord: { orders: 0, delivered: 0, returned: 0 },
       });
 
       const res = await app.request("/customers", {
@@ -326,6 +328,7 @@ describe("Customers Endpoint - Error Scenarios", () => {
         lastOrderAt: new Date("2024-01-15").toISOString(),
         email: null,
         recentOrders: [],
+        deliveryRecord: { orders: 0, delivered: 0, returned: 0 },
       });
 
       // Mock deleteCustomer to throw error with order count
@@ -368,6 +371,7 @@ describe("Customers Endpoint - Error Scenarios", () => {
         lastOrderAt: new Date("2024-01-15").toISOString(),
         email: null,
         recentOrders: [],
+        deliveryRecord: { orders: 0, delivered: 0, returned: 0 },
       });
 
       // Mock deleteCustomer to throw error with specific order count
@@ -403,6 +407,7 @@ describe("Customers Endpoint - Error Scenarios", () => {
         lastOrderAt: null,
         email: null,
         recentOrders: [],
+        deliveryRecord: { orders: 0, delivered: 0, returned: 0 },
       });
       
       vi.mocked(queries.deleteCustomer).mockResolvedValue({ success: true });
@@ -455,6 +460,7 @@ describe("Customers Endpoint - Error Scenarios", () => {
         lastOrderAt: new Date("2024-01-15").toISOString(),
         email: null,
         recentOrders: [],
+        deliveryRecord: { orders: 0, delivered: 0, returned: 0 },
       });
 
       vi.mocked(queries.deleteCustomer).mockRejectedValue(

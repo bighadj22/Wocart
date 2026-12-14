@@ -68,7 +68,9 @@ import { normalizeOrderLines } from "./cart";
 import { capturedAttributionRow } from "../attribution/resolve";
 import type { CapturedTouches } from "../attribution/model";
 import { resolvePublicTracking } from "./tracking-config";
+import { abandonedCheckoutConverted } from "./abandoned-orders";
 import { chunkIds } from "./d1-limits";
+import { variantOffered } from "../catalog/variants";
 import type { MediaDelivery } from "../media/delivery";
 import { categoryView, imageOf, productImageView, productImageViews, servedDescription } from "../media/views";
 import { getFooterPages, getPublicContact } from "./store-pages";
@@ -85,6 +87,7 @@ import {
 import { parseCheckoutFormPolicy } from "../checkout-form/policy";
 import { CouponNotApplicableError, raisedCouponRefusal, type CheckoutCoupon } from "./checkout-coupon";
 import { resolveStorefrontWidget } from "../whatsapp-widget/config";
+import { resolveStorefrontTags } from "../tags";
 import {
   serializeCustomFieldAnswers,
   type CustomFieldAnswer,
@@ -143,6 +146,8 @@ export interface StoreOrderData {
   userAgent?: string;
   /** The checkout attempt's key: an order already placed with it is never placed again (migration 0062). */
   checkoutKey?: string;
+  /** The tab's abandoned-checkout session: the checkout it recorded is closed in this order's batch. */
+  checkoutSession?: string;
   /** The language the shopper checked out in: the one the storefront was served in. */
   locale: StoreLocale;
 }
@@ -202,6 +207,8 @@ export async function getStoreConfig(
         freeShippingThreshold: stores.freeShippingThreshold,
         checkoutFormJson: stores.checkoutFormJson,
         whatsappWidgetJson: stores.whatsappWidgetJson,
+        clarityJson: stores.clarityJson,
+        posthogJson: stores.posthogJson,
       })
       .from(stores)
       .where(eq(stores.id, storeId))
@@ -278,6 +285,9 @@ export async function getStoreConfig(
       served.translate === null ? { primary: true } : { primary: false, translations: Object.fromEntries(widgetTranslations.map((row) => [row.key, row.value])) },
     ),
     pixelId: tracking.pixelId,
+    // The Storefront Tags its Apps turn on, each null unless set up and on:
+    // never a script address, which the storefront SDK owns.
+    tags: resolveStorefrontTags(store),
     pages,
     contact,
     otpEnabled: otpRow?.enabled === true,
@@ -523,6 +533,17 @@ export async function collectionCover(db: AppDb, handle: string, delivery: Media
   return row ? productImageView(row, delivery) : null;
 }
 
+/** A stored variant row is one of the combinations the options offer; a row whose variations cannot be read is not. */
+function variantOfferedRow(options: ReturnType<typeof parseVariantOptions>, variations: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(variations);
+  } catch {
+    return false;
+  }
+  return parsed != null && typeof parsed === "object" && variantOffered(options, parsed as Record<string, string>);
+}
+
 export async function getStoreProducts(
   db: AppDb,
   params: StoreProductsParams,
@@ -566,15 +587,15 @@ export async function getStoreProducts(
     db
       .select({
         productId: productVariants.productId,
-        total: sql<number>`COALESCE(SUM(${productVariants.inventory}), 0)`,
+        variations: productVariants.variations,
+        inventory: productVariants.inventory,
       })
       .from(productVariants)
-      .where(and(inArray(productVariants.productId, chunk), eq(productVariants.active, true)))
-      .groupBy(productVariants.productId),
+      .where(and(inArray(productVariants.productId, chunk), eq(productVariants.active, true))),
   );
 
   type ImageRow = typeof productImages.$inferSelect;
-  type InventoryRow = { productId: string; total: number };
+  type InventoryRow = { productId: string; variations: string; inventory: number };
   type BatchStatement = Parameters<AppDb["batch"]>[0][number];
 
   const statements: BatchStatement[] = [...imageStatements, ...inventoryStatements];
@@ -591,9 +612,13 @@ export async function getStoreProducts(
       coverImageByProduct.set(image.productId, image);
     }
   }
+  // A product sold by variant has in stock what its page can sell: the
+  // variants a leftover from changed options is not one of.
+  const optionsByProduct = new Map(sourceRows.map((row) => [row.id, parseVariantOptions(row.variantOptions)]));
   const variantInventoryByProduct = new Map<string, number>();
   for (const row of inventoryRows) {
-    variantInventoryByProduct.set(row.productId, Number(row.total));
+    if (!variantOfferedRow(optionsByProduct.get(row.productId) ?? [], row.variations)) continue;
+    variantInventoryByProduct.set(row.productId, (variantInventoryByProduct.get(row.productId) ?? 0) + Number(row.inventory));
   }
 
   return Promise.all(rows.map(async (p) => {
@@ -643,7 +668,7 @@ export async function getStoreProductByHandle(
   const translated = await translateProducts(db, [source], locale);
   const product = translated.products[0]!;
 
-  const [category, variants, images, reviewStatsRow] = await Promise.all([
+  const [category, variantRows, images, reviewStatsRow] = await Promise.all([
     product.categoryId
       ? db
           .select()
@@ -674,6 +699,13 @@ export async function getStoreProductByHandle(
       .where(and(eq(reviews.productId, product.id), eq(reviews.status, "approved")))
       .get(),
   ]);
+
+  // Only the variants a shopper can order: none on a product not sold by
+  // variant, and none left over from options the merchant has since changed.
+  const options = parseVariantOptions(source.variantOptions);
+  const variants = product.hasVariants
+    ? variantRows.filter((variant) => variantOfferedRow(options, variant.variations))
+    : [];
 
   const now = new Date().toISOString();
   // The live offers, kept to those a shopper can earn: the pricing path says,
@@ -1202,6 +1234,7 @@ export async function createStoreOrder(
 
     statements.push(recordEvent(db, { type: "order.created", subjectId: id, orderId: id, occurredAt: now, ...CHECKOUT, data: { order: orderSnapshot(id) } }));
     statements.push(assignedOnCreate(db, id, now, CHECKOUT));
+    if (data.checkoutSession) statements.push(abandonedCheckoutConverted(db, data.checkoutSession, { id, orderNumber }, now));
 
     try {
       await db.batch(statements as [BatchStatement, ...BatchStatement[]]);

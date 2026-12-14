@@ -12,8 +12,9 @@
  * can pick a different one from the Conversions API, and Meta then records two
  * conversions in two ad accounts instead of merging them into one.
  *
- * So the rule is: the theme RENDERS a pixel the server resolved. It never
- * works one out.
+ * So the rule is: the theme says what the page is (a landing page, the
+ * thank-you page's order) and the SDK's trackingHead renders the pixel the
+ * server resolved for it. The theme never works one out.
  */
 
 import { describe, it, expect } from "vitest";
@@ -26,11 +27,10 @@ function read(relativePath: string): string {
   return readFileSync(resolve(SRC, relativePath), "utf8");
 }
 
-/** The identifier a page hands to StoreLayout — what BaseHead initialises. */
-function layoutConfigOf(source: string): string {
-  const match = source.match(/<StoreLayout[\s\S]*?config=\{([A-Za-z0-9_$.]+)\}/);
-  expect(match, "page must pass a config to StoreLayout").not.toBeNull();
-  return match![1];
+/** What a page tells StoreLayout it is, for its pixel. */
+function layoutTrackingOf(source: string): string | null {
+  const match = source.match(/<StoreLayout[\s\S]*?tracking=\{(\{[^}]*\})\}/);
+  return match ? match[1] : null;
 }
 
 /** Every file of the theme's source: no pixel call may live anywhere in it. */
@@ -60,8 +60,12 @@ describe("the theme calls no pixel itself", () => {
     }
   });
 
-  it("renders the head the SDK builds, from the pixel the layout is given", () => {
-    expect(baseHead).toMatch(/set:html=\{trackingHead\(config\.pixelId\)\}/);
+  it("renders the head the SDK builds, from the request's config and what the page is", () => {
+    expect(baseHead).toMatch(/set:html=\{trackingHead\(config, tracking\)\}/);
+    // A preview's config is marked by the SDK and renders no pixel; a page
+    // handing the layout a config of its own would lose that mark.
+    expect(storeLayout).toMatch(/const config = store\.config;/);
+    expect(storeLayout).not.toMatch(/config\?: StoreConfig/);
   });
 
   it("starts the page's tracking once, from the layout", () => {
@@ -70,13 +74,9 @@ describe("the theme calls no pixel itself", () => {
 });
 
 describe("the landing page", () => {
-  it("renders the pixel the server resolved for it, not the store's", () => {
-    // `landing.tracking` is computed by cod-shared inside the batch the page
-    // read runs. Falling back to `config.pixelId` would put a page with its
-    // own pixel back on the store's.
-    expect(landingSurface).toMatch(/const pageConfig = \{ \.\.\.config, pixelId: landing\.tracking\.pixelId \};/);
-    expect(layoutConfigOf(landingSurface)).toBe("pageConfig");
-    expect(landingSurface).not.toMatch(/config\.pixelId/);
+  it("hands the layout the page, for the pixel the server resolved for it", () => {
+    expect(layoutTrackingOf(landingSurface)).toBe("{ landing }");
+    expect(landingSurface).not.toMatch(/pixelId/);
   });
 });
 
@@ -86,9 +86,8 @@ describe("the thank-you page", () => {
     // best-effort server-side, so any slug it might read from the URL could
     // name a pixel the server never recorded against this order.
     expect(thankYou).toMatch(/orders\.tracking\(/);
-    expect(thankYou).toMatch(/pixelId: tracking\?\.pixelId \?\? null/);
-    expect(layoutConfigOf(thankYou)).toBe("pageConfig");
-    expect(thankYou).not.toMatch(/config\.pixelId/);
+    expect(layoutTrackingOf(thankYou)).toBe("{ order: tracking }");
+    expect(thankYou).not.toMatch(/pixelId/);
   });
 
   it("renders the server's sale for the SDK to fire, never one of its own", () => {
@@ -99,22 +98,16 @@ describe("the thank-you page", () => {
 
 describe("the landing page of the visit is credited to the order placed after it", () => {
   const orderForm = read("theme/components/order/OrderForm.astro");
-  const checkoutMain = read("theme/components/checkout/CheckoutMain.astro");
-  const productScript = read("theme/scripts/product.ts");
-  const checkoutScript = read("theme/scripts/checkout.ts");
+  const formsScript = read("theme/scripts/checkout-form.ts");
 
-  it("is remembered by a live landing page, never by the editor's preview", () => {
-    expect(landingSurface).toContain("{!preview && <span hidden data-landing-visit={landing.slug}></span>}");
-    expect(landingSurface).toMatch(/bindEach<HTMLElement>\("\[data-landing-visit\]", \(marker\) => rememberLanding\(marker\.dataset\.landingVisit \?\? ""\)\)/);
+  it("is marked by the SDK's head, never by the theme", () => {
+    for (const { path, text } of themeSources()) {
+      expect(text, path).not.toMatch(/data-landing-visit|rememberLanding|wocart:landing/);
+    }
   });
 
-  it("has a field on every order form: a landing page's own, the product page's and the basket's", () => {
+  it("a landing page's own form names its page; every other form is filled by the SDK's door", () => {
     expect(orderForm).toContain('<input type="hidden" name="landingPageSlug" value={landingPageSlug ?? ""} />');
-    expect(checkoutMain).toContain('<input type="hidden" name="landingPageSlug" value="" />');
-  });
-
-  it("is filled as each form is sent", () => {
-    expect(productScript).toMatch(/form\?\.addEventListener\("submit", \(\) => \{[^}]*creditLandingOfThisVisit\(form\);/);
-    expect(checkoutScript).toMatch(/"submit",\s*\(\) => \{[\s\S]{0,200}creditLandingOfThisVisit\(form\);/);
+    expect(formsScript).toMatch(/bindCheckoutForm\(form,/);
   });
 });

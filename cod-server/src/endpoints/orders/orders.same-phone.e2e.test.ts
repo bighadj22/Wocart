@@ -15,6 +15,7 @@ import { createTestD1, type TestD1 } from "@/test-utils/d1";
 import { signIn } from "@/test-utils/sign-in";
 import * as schema from "@/db/schema";
 import ordersRouter from "./routes";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 let d1: TestD1;
 let app: OpenAPIHono<AppContext>;
@@ -24,7 +25,7 @@ beforeAll(async () => {
   d1 = await createTestD1();
   app = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
   app.use("*", async (c, next) => {
-    c.env = { DB: d1.raw } as AppContext["Bindings"];
+    c.env = { DB: d1.raw, ...TEST_MEDIA_VARS } as AppContext["Bindings"];
     signIn(c, { id: "u-samira", name: "Samira", role: "admin", status: "active", scopes: ["*"] } as never);
     await next();
   });

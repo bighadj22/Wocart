@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProductImage, ProductVariant } from "@/features/products/types";
+import type { ProductImage, ProductVariant, VariantOption } from "@/features/products/types";
 
 const server = vi.hoisted(() => ({
   images: [] as ProductImage[],
@@ -13,9 +13,7 @@ const server = vi.hoisted(() => ({
 
 const api = vi.hoisted(() => ({
   createProduct: vi.fn(),
-  createVariant: vi.fn(),
   deleteProductImage: vi.fn(),
-  deleteVariant: vi.fn(),
   getProduct: vi.fn(),
   listProductGroups: vi.fn(),
   listProductImages: vi.fn(),
@@ -23,8 +21,8 @@ const api = vi.hoisted(() => ({
   listVariants: vi.fn(),
   reorderProductImages: vi.fn(),
   saveProductImage: vi.fn(),
+  syncVariants: vi.fn(),
   updateProduct: vi.fn(),
-  updateVariant: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), ApiError: class ApiError extends Error {} }));
 vi.mock("@/features/products/api", () => api);
@@ -41,6 +39,8 @@ vi.mock("@/features/uploads/useImageUpload", () => ({
 }));
 
 import { ConfirmDialogProvider } from "@/components/ui";
+import { planVariantSync } from "../../../../../cod-shared/catalog/variants";
+import type { VariantSave } from "@/features/products/api";
 import { ProductForm } from "./ProductForm";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -97,22 +97,25 @@ beforeEach(() => {
 
   api.getProduct.mockImplementation(async () => server.product);
   api.listVariants.mockImplementation(async () => [...server.variants]);
-  api.createVariant.mockImplementation(async (_id: string, body: Partial<ProductVariant>) => {
-    if (server.variants.some((variant) => variant.sku === body.sku))
-      throw serverRejects(409, "DUPLICATE_SKU");
-    const created = { ...body, id: `variant-${server.nextId++}`, productId: PRODUCT_ID } as ProductVariant;
-    server.variants.push(created);
-    return { data: created };
-  });
-  api.updateVariant.mockImplementation(async (_id: string, variantId: string, body: Partial<ProductVariant>) => {
-    const variant = server.variants.find((item) => item.id === variantId);
-    if (!variant) throw serverRejects(404, "VARIANT_NOT_FOUND");
-    Object.assign(variant, body);
-    return { data: variant };
+  api.syncVariants.mockImplementation(async (_id: string, rows: VariantSave[], options: VariantOption[]) => {
+    const planned = planVariantSync({ options, existingIds: server.variants.map((v) => v.id), desired: rows });
+    if (!planned.ok) throw serverRejects(planned.refusal.reason === "duplicate_sku" ? 409 : 400, planned.refusal.reason);
+    server.product = { ...server.product, hasVariants: options.length > 0, variantOptions: options.length > 0 ? options : null };
+    const before = new Map(server.variants.map((v) => [v.id, v]));
+    server.variants = rows.map((row, index) => ({
+      ...(row.id ? before.get(row.id)! : { id: `variant-${server.nextId++}`, productId: PRODUCT_ID, currency: "DZD", isDefault: false, createdAt: "", updatedAt: "" }),
+      ...row,
+      id: row.id ?? `variant-${server.nextId - 1}`,
+      position: index + 1,
+    })) as ProductVariant[];
+    return { success: true, data: [...server.variants], removed: planned.plan.remove, pausedOfferIds: [] };
   });
   api.listProductGroups.mockResolvedValue([]);
   api.listShippingProfiles.mockResolvedValue([]);
-  api.updateProduct.mockResolvedValue({ data: { id: PRODUCT_ID } });
+  api.updateProduct.mockImplementation(async (_id: string, body: Record<string, unknown>) => {
+    server.product = { ...server.product, ...body };
+    return { data: { id: PRODUCT_ID } };
+  });
   api.listProductImages.mockImplementation(async () => ordered());
   api.saveProductImage.mockImplementation(async (_id: string, body: { mediaKey: string; position?: number }) => {
     if (body.position !== undefined && (!Number.isInteger(body.position) || body.position < 1))
@@ -319,24 +322,31 @@ function type(input: HTMLInputElement, value: string) {
 const buttonLabelled = (label: string) =>
   Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.trim() === label)!;
 
+const sizes = (...values: string[]) => [{ name: "Size", values: values.map((value) => ({ value })) }];
+const saved = () => server.variants.map((item) => [item.id, item.variations, item.sku]);
+const inputWithValue = (value: string) =>
+  Array.from(host.querySelectorAll<HTMLInputElement>("input")).find((input) => input.value === value)!;
+const removeValueButton = (value: string) =>
+  inputWithValue(value).parentElement!.querySelector<HTMLButtonElement>('button[aria-label="Cancel"]')!;
+const variantSkuInputs = () => Array.from(host.querySelectorAll<HTMLInputElement>('input[placeholder="e.g., PROD-001"]'));
+const offRows = () => Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).filter((box) => !box.checked);
+async function switchOnEveryRow() {
+  for (let box = offRows()[0]; box; box = offRows()[0]) await click(box as unknown as HTMLButtonElement);
+}
+
 describe("editing a product's variants", () => {
   it("retries a save that failed part-way without creating a variant twice", async () => {
-    server.product = {
-      ...server.product,
-      hasVariants: true,
-      variantOptions: [{ name: "Size", values: [{ value: "M" }, { value: "L" }, { value: "XL" }] }],
-    };
+    server.product = { ...server.product, hasVariants: true, variantOptions: sizes("M", "L", "XL") };
     server.variants = [variant("variant-m", "M", "KAF-M")];
     await mountEditor();
 
+    await switchOnEveryRow();
     type(host.querySelector<HTMLInputElement>('input[placeholder="SKU prefix"]')!, "KAF");
     await click(buttonLabelled("Auto SKU"));
-    const realCreate = api.createVariant.getMockImplementation()!;
-    api.createVariant
-      .mockImplementationOnce(realCreate)
-      .mockImplementationOnce(async () => { throw serverRejects(503, "SERVICE_UNAVAILABLE"); });
+    api.syncVariants.mockImplementationOnce(async () => { throw serverRejects(503, "SERVICE_UNAVAILABLE"); });
     await save();
-    expect(alertText()).toContain("Variant XL could not be saved");
+    expect(alertText()).toContain("The variants could not be saved");
+    expect(saved()).toEqual([["variant-m", { Size: "M" }, "KAF-M"]]);
 
     await save();
 
@@ -346,7 +356,167 @@ describe("editing a product's variants", () => {
       ["L", "KAF-002"],
       ["XL", "KAF-003"],
     ]);
+    expect(server.variants[0]!.id).toBe("variant-m");
     expect(assign).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
+  });
+
+  it("removing a value added by mistake removes its variant and keeps the others", async () => {
+    server.product = { ...server.product, hasVariants: true, sku: null, variantOptions: sizes("M", "L", "XLL") };
+    server.variants = [variant("variant-m", "M", "KAF-M"), variant("variant-l", "L", "KAF-L"), variant("variant-xll", "XLL", "KAF-XLL")];
+    await mountEditor();
+
+    await click(removeValueButton("XLL"));
+    await save();
+
+    expect(api.syncVariants).toHaveBeenCalledTimes(1);
+    expect(saved()).toEqual([
+      ["variant-m", { Size: "M" }, "KAF-M"],
+      ["variant-l", { Size: "L" }, "KAF-L"],
+    ]);
+    expect(server.product.variantOptions).toEqual([{ name: "Size", values: [{ value: "M", hexColor: null }, { value: "L", hexColor: null }] }]);
+  });
+
+  it("fixing a mistyped value saves under its old SKU, with no leftover", async () => {
+    server.product = { ...server.product, hasVariants: true, sku: null, variantOptions: sizes("M", "Lrg") };
+    server.variants = [variant("variant-m", "M", "KAF-M"), variant("variant-lrg", "Lrg", "KAF-L")];
+    await mountEditor();
+
+    type(inputWithValue("Lrg"), "L");
+    for (const input of variantSkuInputs().filter((input) => input.value === "")) type(input, "KAF-L");
+    await save();
+
+    expect(alertText()).toBe("");
+    expect(server.variants.map((item) => [item.variations, item.sku])).toEqual([
+      [{ Size: "M" }, "KAF-M"],
+      [{ Size: "L" }, "KAF-L"],
+    ]);
+  });
+
+  it("renaming an option keeps every variant, its SKU and its stock", async () => {
+    server.product = { ...server.product, hasVariants: true, sku: null, variantOptions: sizes("M", "L") };
+    server.variants = [{ ...variant("variant-m", "M", "KAF-M"), inventory: 7 }, variant("variant-l", "L", "KAF-L")];
+    await mountEditor();
+
+    type(inputWithValue("Size"), "Taille");
+    await save();
+
+    expect(server.variants.map((item) => [item.id, item.variations, item.sku, item.inventory])).toEqual([
+      ["variant-m", { Taille: "M" }, "KAF-M", 7],
+      ["variant-l", { Taille: "L" }, "KAF-L", 2],
+    ]);
+  });
+
+  it("reordering the options keeps every variant", async () => {
+    server.product = {
+      ...server.product, hasVariants: true, sku: null,
+      variantOptions: [{ name: "Size", values: [{ value: "M" }] }, { name: "Color", values: [{ value: "Red" }] }],
+    };
+    server.variants = [{ ...variant("variant-red-m", "M", "KAF-RM"), variations: { Color: "Red", Size: "M" } }];
+    await mountEditor();
+    await save();
+
+    expect(saved()).toEqual([["variant-red-m", { Size: "M", Color: "Red" }, "KAF-RM"]]);
+  });
+
+  it("a variant saved with spaces in its value is kept by a plain save", async () => {
+    server.product = { ...server.product, hasVariants: true, sku: null, variantOptions: sizes("M") };
+    server.variants = [{ ...variant("variant-m", "M", "KAF-M"), variations: { Size: "M " } }];
+    await mountEditor();
+    await save();
+
+    expect(saved()).toEqual([["variant-m", { Size: "M" }, "KAF-M"]]);
+  });
+});
+
+describe("the options travel with the variants", () => {
+  it("an edit saves the options in the variants' write, never in the product's", async () => {
+    server.product = { ...server.product, hasVariants: true, sku: null, variantOptions: sizes("M", "XLL") };
+    server.variants = [variant("variant-m", "M", "KAF-M"), variant("variant-xll", "XLL", "KAF-XLL")];
+    await mountEditor();
+
+    await click(removeValueButton("XLL"));
+    await save();
+
+    const patch = api.updateProduct.mock.calls[0]![1] as Record<string, unknown>;
+    expect(patch).not.toHaveProperty("hasVariants");
+    expect(patch).not.toHaveProperty("variantOptions");
+    expect(api.syncVariants).toHaveBeenCalledWith(PRODUCT_ID, [expect.objectContaining({ id: "variant-m" })], [{ name: "Size", values: [{ value: "M", hexColor: null }] }]);
+  });
+
+  it("a refused list leaves the options as they were", async () => {
+    server.product = { ...server.product, hasVariants: true, sku: null, variantOptions: sizes("M", "XLL") };
+    server.variants = [variant("variant-m", "M", "KAF-M"), variant("variant-xll", "XLL", "KAF-XLL")];
+    await mountEditor();
+
+    await click(removeValueButton("XLL"));
+    api.syncVariants.mockImplementationOnce(async () => { throw serverRejects(409, "DUPLICATE_SKU"); });
+    await save();
+
+    expect(alertText()).toContain("The variants could not be saved");
+    expect(server.product.variantOptions).toEqual(sizes("M", "XLL"));
+    expect(saved()).toEqual([["variant-m", { Size: "M" }, "KAF-M"], ["variant-xll", { Size: "XLL" }, "KAF-XLL"]]);
+  });
+});
+
+describe("variants made through the API, with no options declared", () => {
+  const made = (id: string, variations: Record<string, string>, sku: string): ProductVariant => ({ ...variant(id, "", sku), variations });
+
+  it("are kept by a plain save, with the options they name", async () => {
+    server.product = { ...server.product, hasVariants: true, sku: null, variantOptions: null };
+    server.variants = [made("variant-red", { Color: "Red" }, "KAF-R"), made("variant-blue", { Color: "Blue" }, "KAF-B")];
+    await mountEditor();
+    await save();
+
+    expect(alertText()).toBe("");
+    expect(saved()).toEqual([["variant-red", { Color: "Red" }, "KAF-R"], ["variant-blue", { Color: "Blue" }, "KAF-B"]]);
+    expect(server.product.variantOptions).toEqual([{ name: "Color", values: [{ value: "Red", hexColor: null }, { value: "Blue", hexColor: null }] }]);
+  });
+
+  it("a combination they do not have is shown off, and a save does not make it", async () => {
+    server.product = { ...server.product, hasVariants: true, sku: null, variantOptions: null };
+    server.variants = [made("variant-red-s", { Color: "Red", Size: "S" }, "KAF-RS"), made("variant-blue-m", { Color: "Blue", Size: "M" }, "KAF-BM")];
+    await mountEditor();
+    expect(offRows().length).toBeGreaterThan(0);
+    expect(host.textContent).toContain("Combinations switched off with no SKU are not created.");
+
+    await save();
+
+    expect(alertText()).toBe("");
+    expect(saved()).toEqual([
+      ["variant-red-s", { Color: "Red", Size: "S" }, "KAF-RS"],
+      ["variant-blue-m", { Color: "Blue", Size: "M" }, "KAF-BM"],
+    ]);
+  });
+
+  it("a missing combination switched on needs its SKU, then is made", async () => {
+    server.product = { ...server.product, hasVariants: true, sku: null, variantOptions: null };
+    server.variants = [made("variant-red-s", { Color: "Red", Size: "S" }, "KAF-RS"), made("variant-blue-m", { Color: "Blue", Size: "M" }, "KAF-BM")];
+    await mountEditor();
+
+    await switchOnEveryRow();
+    await save();
+    expect(host.textContent).toContain("Every variant needs a SKU");
+    expect(api.syncVariants).not.toHaveBeenCalled();
+
+    const empty = variantSkuInputs().filter((input) => input.value === "");
+    expect(empty.length).toBeGreaterThan(0);
+    for (const [index, input] of variantSkuInputs().entries()) if (input.value === "") type(input, `KAF-NEW-${index}`);
+    await save();
+    expect(server.variants).toHaveLength(4);
+    expect(server.variants.slice(0, 1).concat(server.variants.slice(3)).map((v) => v.id)).toEqual(["variant-red-s", "variant-blue-m"]);
+  });
+
+  it("variants that do not all name the same options are shown as they are and left alone", async () => {
+    server.product = { ...server.product, hasVariants: true, sku: null, variantOptions: null };
+    server.variants = [made("variant-red", { Color: "Red" }, "KAF-R"), made("variant-red-s", { Color: "Red", Size: "S" }, "KAF-RS")];
+    await mountEditor();
+    expect(host.textContent).toContain("do not all name the same options");
+
+    await save();
+    expect(alertText()).toBe("");
+    expect(api.syncVariants).not.toHaveBeenCalled();
+    expect((api.updateProduct.mock.calls[0]![1] as Record<string, unknown>).lowStockThreshold).toBeUndefined();
+    expect(saved()).toEqual([["variant-red", { Color: "Red" }, "KAF-R"], ["variant-red-s", { Color: "Red", Size: "S" }, "KAF-RS"]]);
   });
 });
 
@@ -398,7 +568,10 @@ describe("turning a product's options off", () => {
     await turnOptionsOff();
     type(host.querySelector<HTMLInputElement>('input[placeholder="e.g., PROD-001"]')!, "KAF");
     await save();
-    expect(api.updateProduct).toHaveBeenCalledWith(PRODUCT_ID, expect.objectContaining({ hasVariants: false, sku: "KAF" }));
+    expect(api.updateProduct).toHaveBeenCalledWith(PRODUCT_ID, expect.objectContaining({ sku: "KAF" }));
+    expect(api.syncVariants).toHaveBeenCalledWith(PRODUCT_ID, [], []);
+    expect(server.variants).toEqual([]);
+    expect(server.product).toMatchObject({ hasVariants: false, variantOptions: null });
   });
 });
 

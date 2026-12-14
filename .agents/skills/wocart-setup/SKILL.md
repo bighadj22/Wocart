@@ -501,8 +501,11 @@ All are off until the merchant turns them on in the dashboard (**Apps**):
 Meta Pixel and Conversions API, Meta ads reporting (a Meta token pasted in
 **Apps → Meta → Ads reporting**), WhatsApp phone verification (DZVerify), bot
 protection (Turnstile), email (Sendili), the WhatsApp button, Telegram
-notifications and reviews. Carriers are added under delivery companies;
-Yalidine and ZR Express each need their webhook secret. Offer them after
+notifications, reviews, and Microsoft Clarity and PostHog on the storefront
+(the merchant pastes the id or key from their own account). Carriers are
+added under delivery companies; Yalidine and ZR Express each need their
+webhook secret, and E-com Delivery's optional webhook is turned on from its
+credentials page. Offer them after
 step 9, never set them up unasked. Guides: `cod-docs/pages/features/`.
 
 ## Studio, added by default

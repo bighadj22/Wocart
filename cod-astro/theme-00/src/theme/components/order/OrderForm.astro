@@ -75,8 +75,8 @@ const comparePrice = getProductView(product).comparePrice;
         the shopper is reading matches what gets submitted. */}
     {/* WhatsApp OTP proof — set by the OTP step script after verification */}
     <input type="hidden" name="otpToken" id="otp-token-input" value="" />
-    {/* Landing page attribution: this page's own on a landing page, otherwise
-        the visit's, filled at submit (scripts/landing-visit.ts). */}
+    {/* Landing page attribution: this page's own on a landing page; left
+        empty, the SDK sends the visit's (bindCheckoutForm). */}
     <input type="hidden" name="landingPageSlug" value={landingPageSlug ?? ""} />
 
     <div class="order-choices">
@@ -222,4 +222,4 @@ const comparePrice = getProductView(product).comparePrice;
   .order-note { color: var(--clr-text); font-size: var(--text-sm); text-align: center; }
 </style>
 
-<script src="../../scripts/checkout-key.ts"></script>
+<script src="../../scripts/checkout-form.ts"></script>

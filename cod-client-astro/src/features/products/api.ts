@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import type { Product, ProductCategory, ProductImage, ProductRemoval, ProductStatus, ProductVariant, ShippingProfile, StockAdjustStockResult, StockHistoryResponse, StockMovement, StockOverview, StockAlertItem } from "./types";
+import type { Product, ProductCategory, ProductImage, ProductRemoval, ProductStatus, ProductVariant, ShippingProfile, VariantOption, StockAdjustStockResult, StockHistoryResponse, StockMovement, StockOverview, StockAlertItem } from "./types";
 
 interface ListEnvelope<T> {
   success: boolean;
@@ -87,6 +87,26 @@ export function createVariant(productId: string, body: Partial<ProductVariant>) 
 
 export function updateVariant(productId: string, variantId: string, body: Partial<ProductVariant>) {
   return apiFetch<DataEnvelope<ProductVariant>>(`/api/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`, json({ method: "PATCH", body: JSON.stringify(body) }));
+}
+
+/** One variant as the product editor saves it: `id` keeps a saved one, without it one is added. */
+export interface VariantSave {
+  id: string | null;
+  variations: Record<string, string>;
+  price: number;
+  costPrice: number | null;
+  sku: string;
+  /** Left out, a saved variant keeps the stock it has now. */
+  inventory?: number;
+  lowStockThreshold: number;
+  active: boolean;
+  imageId: string | null;
+}
+
+/** Makes `variants` the product's whole list, in one write: the ones left out are removed. */
+/** The product's options and its whole list of variants, saved in one write. */
+export function syncVariants(productId: string, variants: VariantSave[], options: VariantOption[]) {
+  return apiFetch<{ success: true; data: ProductVariant[]; removed: string[]; pausedOfferIds: string[] }>(`/api/products/${encodeURIComponent(productId)}/variants`, json({ method: "PUT", body: JSON.stringify({ options, variants }) }));
 }
 
 export function deleteVariant(productId: string, variantId: string) {

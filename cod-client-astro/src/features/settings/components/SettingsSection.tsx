@@ -45,7 +45,7 @@ export function SettingsSection({
           : t("store.save_error");
       setError(detail);
       setStatus("error");
-      notify.error(t("store.save_error"));
+      notify.error(detail);
       window.setTimeout(() => setStatus("idle"), 4000);
     } finally {
       setBusy(false);

@@ -8,9 +8,7 @@ import { notify } from "@/lib/notify";
 import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 import {
   createProduct,
-  createVariant,
   deleteProductImage,
-  deleteVariant,
   getProduct,
   listProductGroups,
   listProductImages,
@@ -18,24 +16,28 @@ import {
   listVariants,
   reorderProductImages,
   saveProductImage,
+  syncVariants,
   updateProduct,
-  updateVariant,
 } from "@/features/products/api";
 import {
   apiVariantOptions,
   calcMargin,
-  generateCombinations,
+  isUnmade,
   optionalDescription,
   optionalId,
   optionalMoney,
+  optionsOfVariants,
   productErrorMessage,
+  rowsForOptions,
   toSlug,
-  variantLabel,
+  variantSaves,
 } from "@/features/products/model";
+import { combinationKey } from "../../../../../cod-shared/catalog/variants";
 import type {
   ProductImage,
   ProductStatus,
   ShippingProfile,
+  VariantOption,
   VariantOptionFormState,
 } from "@/features/products/types";
 import { Alert, Card, FormPage, useConfirmDialog } from "@/components/ui";
@@ -56,6 +58,16 @@ import { ProductCollectionsCard } from "@/features/products/components/ProductCo
 import { ProductSeoCard } from "@/features/products/components/ProductSeoCard";
 import { listCollections } from "@/features/collections/api";
 import type { CollectionSummary } from "@/features/collections/types";
+
+const tempId = () => `tmp-${Math.random().toString(36).slice(2)}`;
+
+function formOptions(options: readonly VariantOption[]): VariantOptionFormState[] {
+  return options.map((option) => ({
+    id: tempId(),
+    name: option.name,
+    values: option.values.map((value) => ({ id: tempId(), value: value.value, hexColor: value.hexColor ?? "" })),
+  }));
+}
 
 /** The alert threshold as typed: 0 is a real choice (no alert); only an empty box takes the default. */
 function thresholdOf(text: string): number {
@@ -109,6 +121,8 @@ export function ProductForm({ productId }: { productId?: string }) {
   const [hasVariantsSwitch, setHasVariantsSwitch] = useState(false);
   const [variantOptions, setVariantOptions] = useState<VariantOptionFormState[]>([]);
   const [variantRows, setVariantRows] = useState<VariantRow[]>([]);
+  /** Variants made through the API that no list of options can hold: a save leaves them as they are. */
+  const [variantsUnreadable, setVariantsUnreadable] = useState(false);
 
   const canManage = canScope(identity, SCOPES.PRODUCTS_MANAGE);
   const canSave = editing
@@ -197,34 +211,27 @@ export function ProductForm({ productId }: { productId?: string }) {
         setLowStockThreshold(String(product.lowStockThreshold ?? 5));
         if (product.hasVariants) {
           setHasVariantsSwitch(true);
-          if (product.variantOptions) {
-            setVariantOptions(
-              product.variantOptions.map((option) => ({
-                id: `tmp-${Math.random().toString(36).slice(2)}`,
-                name: option.name,
-                values: option.values.map((value) => ({
-                  id: `tmp-${Math.random().toString(36).slice(2)}`,
-                  value: value.value,
-                  hexColor: value.hexColor ?? "",
-                })),
-              })),
-            );
-          }
-          if (loadedVariants.length > 0) {
-            setVariantRows(
-              loadedVariants.map((variant) => ({
-                key: Object.values(variant.variations).join(" / "),
-                variations: variant.variations,
-                price: String(variant.price),
-                cost: variant.costPrice == null ? "" : String(variant.costPrice),
-                sku: variant.sku ?? "",
-                inventory: String(variant.inventory),
-                lowStockThreshold: String(variant.lowStockThreshold ?? 5),
-                active: variant.active,
-                existingId: variant.id,
-                imageId: variant.imageId ?? null,
-              })),
-            );
+          const declared = product.variantOptions?.length ? product.variantOptions : null;
+          const options = declared ?? optionsOfVariants(loadedVariants);
+          if (options) {
+            const shown = formOptions(options);
+            const saved: VariantRow[] = loadedVariants.map((variant) => ({
+              key: Object.values(variant.variations).join(" / "),
+              variations: variant.variations,
+              price: String(variant.price),
+              cost: variant.costPrice == null ? "" : String(variant.costPrice),
+              sku: variant.sku ?? "",
+              inventory: String(variant.inventory),
+              lowStockThreshold: String(variant.lowStockThreshold ?? 5),
+              active: variant.active,
+              existingId: variant.id,
+              savedInventory: variant.inventory,
+              imageId: variant.imageId ?? null,
+            }));
+            setVariantOptions(shown);
+            setVariantRows(rowsForOptions(shown, saved, (combo) => freshRow(combo, false)));
+          } else if (loadedVariants.length > 0) {
+            setVariantsUnreadable(true);
           }
         }
       })
@@ -239,23 +246,16 @@ export function ProductForm({ productId }: { productId?: string }) {
     };
   }, [productId, identity?.role, identity?.scopes.join(",")]);
 
+  /** A row for a combination the product does not have yet: on when the merchant just made it, off when it was already missing. */
+  function freshRow(combo: { key: string; variations: Record<string, string> }, active: boolean): VariantRow {
+    return { ...combo, price: priceRef.current, cost: "", sku: "", inventory: "0", lowStockThreshold: "5", active, imageId: null };
+  }
+
   useEffect(() => {
-    const combos = generateCombinations(variantOptions);
-    setVariantRows((prev) => {
-      const byKey = Object.fromEntries(prev.map((row) => [row.key, row]));
-      return combos.map((combo) => ({
-        ...combo,
-        price: byKey[combo.key]?.price ?? priceRef.current,
-        cost: byKey[combo.key]?.cost ?? "",
-        sku: byKey[combo.key]?.sku ?? "",
-        inventory: byKey[combo.key]?.inventory ?? "0",
-        lowStockThreshold: byKey[combo.key]?.lowStockThreshold ?? "5",
-        active: byKey[combo.key]?.active ?? true,
-        existingId: byKey[combo.key]?.existingId,
-        imageId: byKey[combo.key]?.imageId ?? null,
-      }));
-    });
+    setVariantRows((prev) => rowsForOptions(variantOptions, prev, (combo) => freshRow(combo, true)));
   }, [variantOptions]);
+
+  const madeRows = variantRows.filter((row) => !isUnmade(row));
 
   function validate() {
     const next: Record<string, string> = {};
@@ -266,10 +266,10 @@ export function ProductForm({ productId }: { productId?: string }) {
       next.price = t("form.error_price_integer");
     if (!hasVariantsSwitch && !sku.trim())
       next.sku = t("form.error_sku_required");
-    if (hasVariantsSwitch && variantRows.some((row) => !row.sku.trim()))
+    if (hasVariantsSwitch && !variantsUnreadable && madeRows.some((row) => !row.sku.trim()))
       next.variantRowsSku = t("form.error_required_variant_sku");
-    if (hasVariantsSwitch) {
-      const skus = variantRows
+    if (hasVariantsSwitch && !variantsUnreadable) {
+      const skus = madeRows
         .map((row) => row.sku.trim())
         .filter(Boolean);
       if (new Set(skus).size !== skus.length)
@@ -314,39 +314,7 @@ export function ProductForm({ productId }: { productId?: string }) {
     setMessage(null);
     {
       const apiOptions = apiVariantOptions(variantOptions);
-      const hasVariants = apiOptions.length > 0 && variantRows.length > 0;
-      const variantsToDelete: string[] = [];
-      const orphanedIds = new Set<string>();
-
-      if (editing && productId) {
-        const existingVariants = await listVariants(productId);
-        if (!hasVariantsSwitch) {
-          for (const variant of existingVariants) {
-            variantsToDelete.push(variant.id);
-            orphanedIds.add(variant.id);
-          }
-        } else {
-          for (const variant of existingVariants) {
-            const isStillValid =
-              apiOptions.length > 0 &&
-              Object.entries(variant.variations).every(
-                ([optionName, optionValue]) => {
-                  const match = apiOptions.find(
-                    (option) => option.name === optionName,
-                  );
-                  return (
-                    match !== undefined &&
-                    match.values.some((value) => value.value === optionValue)
-                  );
-                },
-              );
-            if (!isStillValid) {
-              variantsToDelete.push(variant.id);
-              orphanedIds.add(variant.id);
-            }
-          }
-        }
-      }
+      const hasVariants = variantsUnreadable || (hasVariantsSwitch && apiOptions.length > 0 && madeRows.length > 0);
 
       const data: Record<string, unknown> = {
         name,
@@ -370,15 +338,13 @@ export function ProductForm({ productId }: { productId?: string }) {
           ? {}
           : { inventory: hasVariants ? 0 : Number(inventory) || 0 }),
         lowStockThreshold: hasVariants ? undefined : thresholdOf(lowStockThreshold),
-        hasVariants,
-        variantOptions: hasVariants ? apiOptions : null,
+        ...(editing ? {} : { hasVariants, variantOptions: hasVariants ? apiOptions : null }),
       };
 
       // Track how far the multi-step save got so the failure message can say
       // WHAT failed and the retry can never duplicate the product.
       let savedId: string | null = null;
       let failedStep: "variants" | "images" | null = null;
-      let failedVariantLabel: string | null = null;
       try {
         if (editing && productId) {
           await updateProduct(productId, data as never);
@@ -387,36 +353,22 @@ export function ProductForm({ productId }: { productId?: string }) {
           savedId = (await createProduct(data as never)).data.id;
         }
 
-        if (hasVariants) {
+        // One write makes the options and the rows shown the product's whole
+        // list of variants: the ones the merchant took away are removed with it.
+        if (!variantsUnreadable && (editing || hasVariants)) {
           failedStep = "variants";
-          for (const row of variantRows) {
-            if (row.existingId && orphanedIds.has(row.existingId)) continue;
-            const variantData = {
-              variations: row.variations,
-              price: Math.round(Number(row.price) || 0),
-              costPrice: row.cost.trim() === "" ? null : Math.max(0, Math.round(Number(row.cost) || 0)),
-              sku: row.sku.trim(),
-              inventory: Number(row.inventory) || 0,
-              lowStockThreshold: thresholdOf(row.lowStockThreshold),
-              active: row.active,
-              imageId: row.imageId ?? null,
-            };
-            failedVariantLabel = variantLabel(row.variations) || row.sku.trim();
-            if (row.existingId)
-              await updateVariant(savedId, row.existingId, variantData as never);
-            else {
-              const created = (await createVariant(savedId, variantData as never)).data;
-              setVariantRows((rows) =>
-                rows.map((item) => (item.key === row.key ? { ...item, existingId: created.id } : item)),
-              );
-            }
-          }
-          failedVariantLabel = null;
+          const saved = (
+            await syncVariants(savedId, hasVariants ? variantSaves(madeRows, thresholdOf) : [], hasVariants ? apiOptions : [])
+          ).data;
+          const savedOf = new Map(saved.map((variant) => [combinationKey(variant.variations), variant]));
+          setVariantRows((rows) =>
+            rows.map((row) => {
+              const variant = savedOf.get(combinationKey(row.variations));
+              return { ...row, existingId: variant?.id, savedInventory: variant?.inventory };
+            }),
+          );
         }
         failedStep = "images";
-        for (const variantId of variantsToDelete) {
-          await deleteVariant(savedId, variantId);
-        }
         await saveImages(savedId);
         failedStep = null;
         notify.flashSuccess(t(editing ? "form.success_edit" : "form.success_add"));
@@ -425,8 +377,8 @@ export function ProductForm({ productId }: { productId?: string }) {
       } catch (cause) {
         const detail = productErrorMessage(cause, t);
         let message = detail;
-        if (failedStep === "variants" && failedVariantLabel) {
-          message = `${t("form.error_variant_row", { variant: failedVariantLabel })} — ${detail}`;
+        if (failedStep === "variants") {
+          message = `${t("form.error_variants_save")} — ${detail}`;
         }
 
         // Partial-save trap: the product row EXISTS (created or updated) but
@@ -562,6 +514,7 @@ export function ProductForm({ productId }: { productId?: string }) {
           busy={busy}
           showImageCol={showImageCol}
           productCost={costPrice}
+          unreadable={variantsUnreadable}
         />
 
         <ProductSeoCard

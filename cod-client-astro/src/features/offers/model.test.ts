@@ -16,6 +16,7 @@ const offer = (overrides: Partial<Offer> = {}): Offer => ({
   name: "Buy 2 Get 1",
   status: "active",
   state: "live",
+  pausedReason: null,
   triggerQuantity: 2,
   rewardQuantity: 1,
   discountType: "free",

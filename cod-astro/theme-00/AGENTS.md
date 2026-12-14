@@ -130,7 +130,7 @@ expect(validateThemeDefinition(theme, { contentKeys: Object.keys(pack) })).toEqu
   Scripts are attached directly by the pages/components that require them (e.g.
   `<script src="../../theme/scripts/product.ts"></script>`). The page contract
   tests (`src/theme/__tests__/contracts/page-contracts.test.ts`) protect required
-  page/script relationships (e.g. `track-abandonment.ts`, `turnstile-field.ts`).
+  page/script relationships (e.g. `checkout-form.ts`, `turnstile-field.ts`).
   Do NOT introduce a custom script registry, global bundle, or `pageScripts()`
   abstraction.
 - `ASTRO_KEY` (repo-root `.env`, build-time) keeps server-island props
@@ -166,10 +166,13 @@ expect(validateThemeDefinition(theme, { contentKeys: Object.keys(pack) })).toEqu
   twice — one tap adding two items. Import for side effect; `initCart()`,
   `initCheckout()` and `initProductPage()` are idempotent per root and return a
   teardown. Pages that render Turnstile opt out of client-side navigation.
-- **Every page that renders the customer form must load
-  `track-abandonment.ts`.** Forgetting it loses the merchant's callback leads
-  silently. `src/theme/__tests__/contracts/page-contracts.test.ts` enforces this for every page that
-  loads `otp-step.ts`.
+- **Every order form loads `checkout-form.ts`**, which binds it with the
+  SDK's `bindCheckoutForm`: the checkout key, the visit's landing page, the
+  checkout's session (the order closes the checkout it recorded) and the
+  unfinished checkout kept for a callback. Forgetting it loses the merchant's
+  callback leads silently. `src/theme/__tests__/contracts/page-contracts.test.ts`
+  enforces it for every page that reaches the customer form, and
+  `guards/checkout-once.test.ts` for every order form.
 - The same-origin proxies in `src/pages/api/*` validate with the **SDK's**
   schemas and **Zod strips unknown keys** — a field missing from an SDK schema
   never reaches cod-server, however correct the caller is. Fix the schema in
@@ -297,9 +300,11 @@ expect(validateThemeDefinition(theme, { contentKeys: Object.keys(pack) })).toEqu
   string values for keys the pack declares — a nested or unknown shape in
   the store's per-language overrides is ignored by design.
 - **The browser talks to the platform only through the SDK.** The order form
-  and the basket quote with `createQuoter`; an unfinished checkout is tracked
-  by `createBrowserAbandonedCheckoutTracker` and converted on the thank-you
-  page by `convertAbandonedCheckout`; the review form runs on
+  and the basket quote with `createQuoter`; every order form is bound with
+  `bindCheckoutForm` (`scripts/checkout-form.ts`), and the thank-you page
+  still calls `convertAbandonedCheckout` for an older platform; the head
+  renders `trackingHead(config, tracking)`, told what the page is (a landing
+  page, the thank-you page's order), never which pixel; the review form runs on
   `createReviewSession`; an offer chosen piece by piece goes into the basket
   through `addSelections`, and AddToCart reports `addedLines`. The paths those
   call are the SDK's `STOREFRONT_API_PATHS` (`storefrontApiPath` fills a

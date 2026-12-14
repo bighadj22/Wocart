@@ -1,6 +1,7 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { AlertCircle } from "lucide-react";
 import {
+  Alert,
   Button,
   Card,
   Table,
@@ -14,6 +15,7 @@ import {
 import { useT } from "@/i18n/react";
 import { ProductOptionsManager } from "@/features/products/components/ProductOptionsManager";
 import { VariantImagePicker } from "@/features/products/components/VariantImagePicker";
+import { isUnmade } from "@/features/products/model";
 import type {
   ProductImage,
   VariantOptionFormState,
@@ -30,6 +32,8 @@ export interface VariantRow {
   lowStockThreshold: string;
   active: boolean;
   existingId?: string;
+  /** The stock it had when the editor loaded it: left as is, the save sends none, so stock taken by orders meanwhile stays taken. */
+  savedInventory?: number;
   imageId?: string | null;
 }
 
@@ -47,6 +51,8 @@ interface ProductVariantsCardProps {
   showImageCol: boolean;
   /** The product's cost, shown where a variant has none of its own. */
   productCost: string;
+  /** Its variants were made through the API with options no list can hold: shown as a notice, left as they are. */
+  unreadable?: boolean;
 }
 
 export function ProductVariantsCard({
@@ -62,6 +68,7 @@ export function ProductVariantsCard({
   busy,
   showImageCol,
   productCost,
+  unreadable = false,
 }: ProductVariantsCardProps) {
   const t = useT("products");
   const common = useT("common");
@@ -87,6 +94,13 @@ export function ProductVariantsCard({
   }
 
   const hasVariants = variantRows.length > 0;
+
+  if (unreadable)
+    return (
+      <Card title={t("form.section_options")}>
+        <Alert tone="info">{t("form.variants_unreadable")}</Alert>
+      </Card>
+    );
 
   return (
     <>
@@ -117,6 +131,9 @@ export function ProductVariantsCard({
       {hasVariantsSwitch && hasVariants && (
         <Card title={t("form.variants_count", { count: variantRows.length })} help={t("form.variants_hint")}>
           <div className="space-y-5">
+            {variantRows.some(isUnmade) && (
+              <p className="text-xs text-muted-foreground">{t("form.variants_unmade_hint")}</p>
+            )}
             {errors.variantRowsSku && (
               <p className="flex items-center gap-1 text-xs font-semibold text-destructive">
                 <AlertCircle size={12} />
@@ -174,10 +191,9 @@ export function ProductVariantsCard({
                     const prefix = bulkSkuPrefix.trim();
                     if (prefix) {
                       setVariantRows((prev) =>
-                        prev.map((row, i) => ({
-                          ...row,
-                          sku: `${prefix}-${String(i + 1).padStart(3, "0")}`,
-                        })),
+                        prev.map((row, i) =>
+                          isUnmade(row) ? row : { ...row, sku: `${prefix}-${String(i + 1).padStart(3, "0")}` },
+                        ),
                       );
                       setErrors((prev) => ({ ...prev, variantRowsSku: "" }));
                     }

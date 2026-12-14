@@ -114,6 +114,35 @@ describe("carrier HTTP — what a failure means", () => {
   });
 });
 
+describe("carrier HTTP — the carrier's own code, and refusals the platform understands", () => {
+  const coded = () =>
+    createCarrierHttp({
+      provider: "ecom_delivery",
+      baseUrl: "https://carrier.test",
+      headers: () => ({}),
+      errorCode: (_status, json) => (json as { code?: string }).code ?? null,
+      refusal: (_status, json) => ((json as { code?: string }).code === "blocked" ? { reason: "account_blocked" } : null),
+    });
+
+  it("a refusal is rejected, even on a 403, and keeps the carrier's code", async () => {
+    fetchMock.mockResolvedValueOnce(respond(403, '{"code":"blocked"}'));
+    const error = await failure(coded().write("POST", "/parcels", {}));
+    expect([error.kind, error.carrierCode, error.refusal]).toEqual(["rejected", "blocked", { reason: "account_blocked" }]);
+  });
+
+  it("any other 403 is still the credentials, with the carrier's code", async () => {
+    fetchMock.mockResolvedValueOnce(respond(403, '{"code":"denied"}'));
+    const error = await failure(coded().write("POST", "/parcels", {}));
+    expect([error.kind, error.carrierCode, error.refusal]).toEqual(["auth", "denied", null]);
+  });
+
+  it("a carrier without the hooks keeps no code", async () => {
+    fetchMock.mockResolvedValueOnce(respond(422, '{"message":"bad","code":"x"}'));
+    const error = await failure(http().write("POST", "/parcels", {}));
+    expect([error.kind, error.carrierCode, error.refusal]).toEqual(["rejected", null, null]);
+  });
+});
+
 describe("carrier HTTP — reads retry once, writes never", () => {
   it("a read that fails then succeeds returns the second answer", async () => {
     fetchMock.mockResolvedValueOnce(respond(503, "{}")).mockResolvedValueOnce(respond(200, '{"v":2}'));

@@ -13,7 +13,7 @@ import { TranslationsCard } from "@/features/translations/components/Translation
 import { createOffer, getOffer, updateOffer } from "@/features/offers/api";
 import { formTiers, formTiersProblem, offerBody, offerErrorMessage, tierSaving } from "@/features/offers/model";
 import { toLocalInput } from "@/lib/datetime-local";
-import type { OfferFormValues } from "@/features/offers/types";
+import type { Offer, OfferFormValues } from "@/features/offers/types";
 import { listProducts } from "@/features/products/api";
 import type { Product, ProductVariant } from "@/features/products/types";
 import { Alert, Button, Card, Field, FormPage, IconButton, InfoTip, Input, Select, Switch } from "@/components/ui";
@@ -53,6 +53,8 @@ function OfferForm({ offerId }: { offerId?: string }) {
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
+  const [pausedReason, setPausedReason] = useState<Offer["pausedReason"]>(null);
+  const [chosen, setChosen] = useState({ trigger: false, reward: false });
 
   const canManage = canScope(identity, SCOPES.OFFERS_MANAGE);
   const canSave = editing
@@ -70,23 +72,24 @@ function OfferForm({ offerId }: { offerId?: string }) {
       .then(([nextProducts, offer]) => {
         if (!alive) return;
         setProducts(nextProducts);
-        if (offer)
-          setForm({
-            name: offer.name,
-            discountType: offer.discountType,
-            triggerProductId: offer.triggerProduct?.id ?? "",
-            triggerVariantId: offer.triggerVariant?.id ?? "",
-            triggerQuantity: String(offer.triggerQuantity),
-            rewardProductId: offer.rewardProduct?.id ?? "",
-            rewardVariantId: offer.rewardVariant?.id ?? "",
-            rewardQuantity: String(offer.rewardQuantity),
-            tiers: offer.tiers.length
-              ? offer.tiers.map((tier) => ({ quantity: String(tier.quantity), price: String(tier.price), freeShipping: tier.freeShipping }))
-              : EMPTY_FORM.tiers,
-            startsAt: toLocalInput(offer.startsAt),
-            endsAt: toLocalInput(offer.endsAt),
-            status: offer.status,
-          });
+        if (!offer) return;
+        setPausedReason(offer.pausedReason);
+        setForm({
+          name: offer.name,
+          discountType: offer.discountType,
+          triggerProductId: offer.triggerProduct?.id ?? "",
+          triggerVariantId: offer.triggerVariant?.id ?? "",
+          triggerQuantity: String(offer.triggerQuantity),
+          rewardProductId: offer.rewardProduct?.id ?? "",
+          rewardVariantId: offer.rewardVariant?.id ?? "",
+          rewardQuantity: String(offer.rewardQuantity),
+          tiers: offer.tiers.length
+            ? offer.tiers.map((tier) => ({ quantity: String(tier.quantity), price: String(tier.price), freeShipping: tier.freeShipping }))
+            : EMPTY_FORM.tiers,
+          startsAt: toLocalInput(offer.startsAt),
+          endsAt: toLocalInput(offer.endsAt),
+          status: offer.status,
+        });
       })
       .catch((cause) => {
         if (alive) setMessage(offerErrorMessage(cause, t));
@@ -131,6 +134,10 @@ function OfferForm({ offerId }: { offerId?: string }) {
     [rewardProduct],
   );
   const rewardIsSameProduct = form.rewardProductId === form.triggerProductId;
+  const mustChoose = pausedReason === "variant_removed";
+  const triggerUnchosen = mustChoose && !chosen.trigger && triggerVariants.length > 0;
+  const rewardUnchosen = mustChoose && !chosen.reward && form.discountType === "free" && rewardVariants.length > 0;
+  const choose = (side: "trigger" | "reward") => setChosen((current) => ({ ...current, [side]: true }));
 
   function validate() {
     const next: Record<string, string> = {};
@@ -148,6 +155,8 @@ function OfferForm({ offerId }: { offerId?: string }) {
     }
     if (form.startsAt && form.endsAt && form.endsAt <= form.startsAt)
       next.endsAt = t("error_invalid.schedule_ends_before_start");
+    if (form.status === "active" && triggerUnchosen) next.triggerVariantId = t("form.error_choose_variant");
+    if (form.status === "active" && rewardUnchosen) next.rewardVariantId = t("form.error_choose_variant");
     if (form.discountType === "free") {
       const rewardQty = parseInt(form.rewardQuantity, 10);
       if (Number.isNaN(rewardQty) || rewardQty < 1)
@@ -162,7 +171,7 @@ function OfferForm({ offerId }: { offerId?: string }) {
     setBusy(true);
     setMessage(null);
     try {
-      const body = offerBody(form, editing);
+      const body = offerBody(form, editing, !mustChoose || (!triggerUnchosen && !rewardUnchosen));
       if (offerId) await updateOffer(offerId, body);
       else await createOffer(body);
       notify.flashSuccess(t(offerId ? "form.success_edit" : "form.success_add"));
@@ -198,6 +207,7 @@ function OfferForm({ offerId }: { offerId?: string }) {
       onChange={(event) => {
         update(key, event.currentTarget.value);
         update(variantKey, "");
+        choose(key === "triggerProductId" ? "trigger" : "reward");
       }}
       disabled={busy}
     >
@@ -221,6 +231,7 @@ function OfferForm({ offerId }: { offerId?: string }) {
       onSave={() => void save()}
       saving={busy}
     >
+      {pausedReason === "variant_removed" && <Alert tone="warning">{t("form.variant_removed_notice")}</Alert>}
       <Card>
         <div className="space-y-4">
           <Field label={t("form.name_label")} error={errors.name}>
@@ -268,12 +279,16 @@ function OfferForm({ offerId }: { offerId?: string }) {
             {productSelect("triggerProductId", "triggerVariantId", t("form.trigger_product_placeholder"))}
           </Field>
           {triggerVariants.length > 0 && (
-            <Field label={t("form.trigger_variant_label")}>
+            <Field label={t("form.trigger_variant_label")} error={errors.triggerVariantId}>
               <Select
-                value={form.triggerVariantId || "__any__"}
-                onChange={(event) => update("triggerVariantId", event.currentTarget.value === "__any__" ? "" : event.currentTarget.value)}
+                value={triggerUnchosen ? "" : form.triggerVariantId || "__any__"}
+                onChange={(event) => {
+                  update("triggerVariantId", event.currentTarget.value === "__any__" ? "" : event.currentTarget.value);
+                  choose("trigger");
+                }}
                 disabled={busy}
               >
+                {triggerUnchosen && <option value="" disabled>{t("form.choose_variant")}</option>}
                 <option value="__any__">{t("form.trigger_variant_any")}</option>
                 {triggerVariants.map((variant) => (
                   <option key={variant.id} value={variant.id}>
@@ -298,12 +313,16 @@ function OfferForm({ offerId }: { offerId?: string }) {
               {productSelect("rewardProductId", "rewardVariantId", t("form.reward_product_placeholder"))}
             </Field>
             {rewardVariants.length > 0 && (
-              <Field label={t("form.reward_variant_label")}>
+              <Field label={t("form.reward_variant_label")} error={errors.rewardVariantId}>
                 <Select
-                  value={form.rewardVariantId || "__default__"}
-                  onChange={(event) => update("rewardVariantId", event.currentTarget.value === "__default__" ? "" : event.currentTarget.value)}
+                  value={rewardUnchosen ? "" : form.rewardVariantId || "__default__"}
+                  onChange={(event) => {
+                    update("rewardVariantId", event.currentTarget.value === "__default__" ? "" : event.currentTarget.value);
+                    choose("reward");
+                  }}
                   disabled={busy}
                 >
+                  {rewardUnchosen && <option value="" disabled>{t("form.choose_variant")}</option>}
                   <option value="__default__">{rewardIsSameProduct ? t("form.reward_variant_same") : t("form.reward_variant_any")}</option>
                   {rewardVariants.map((variant) => (
                     <option key={variant.id} value={variant.id}>

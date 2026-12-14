@@ -534,7 +534,7 @@ These are real bugs the theme shipped fixes for. Do not re-introduce them.
    shouldn't be touching DB code anyway — see §8 DO NOT TOUCH.)
 
 7. **Browser scripts use Astro's native `<script src>` processing.**
-   Browser scripts use Astro's native `<script src>` processing. Scripts are attached by the pages/components that require them (e.g. `<script src="../../theme/scripts/product.ts"></script>`). The page contract tests (`src/theme/__tests__/contracts/page-contracts.test.ts`) protect required page/script relationships (e.g. `track-abandonment.ts`, `turnstile-field.ts`). No custom script registry or `pageScripts()` abstraction is required.
+   Browser scripts use Astro's native `<script src>` processing. Scripts are attached by the pages/components that require them (e.g. `<script src="../../theme/scripts/product.ts"></script>`). The page contract tests (`src/theme/__tests__/contracts/page-contracts.test.ts`) protect required page/script relationships (e.g. `checkout-form.ts`, `turnstile-field.ts`). No custom script registry or `pageScripts()` abstraction is required.
 
 ---
 

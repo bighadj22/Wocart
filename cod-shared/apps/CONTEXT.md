@@ -11,8 +11,9 @@ third-party apps stay outside.
 
 **App**:
 An optional product a store can have, named after what it brings — Meta,
-DZVerify, Turnstile, Sendili, the WhatsApp button, Telegram, Reviews. One App,
-one page, one on/off, however many things it does inside the store.
+DZVerify, Turnstile, Sendili, the WhatsApp button, Telegram, Reviews,
+Clarity, PostHog. One App, one page, one on/off, however many things it does
+inside the store.
 _Avoid_: Plugin, extension, add-on, integration, module
 
 **App Key**:
@@ -78,6 +79,14 @@ _Avoid_: Guard, gate, middleware
 A Connection Point that puts something on the storefront — Meta's pixel,
 Turnstile's widget, the WhatsApp button, the review form and list.
 _Avoid_: Script, embed, widget
+
+**Storefront Tag**:
+A Storefront Add-on that is a third-party script on every page, receiving the
+shopper's steps — Clarity, PostHog. The server decides which run and with
+what (`/store/config.tags`, `cod-shared/tags`); `@wocart/storefront` owns
+every vendor address and loads them after the page; a theme only places the
+head. Never a script the merchant pastes. Meta's pixel keeps its own path.
+_Avoid_: Pixel (Meta's word), snippet, destination, integration
 
 **Email Sender**:
 A Connection Point the store sends its own emails through — Sendili.

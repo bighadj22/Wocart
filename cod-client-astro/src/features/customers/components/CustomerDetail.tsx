@@ -204,11 +204,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             />
           )}
         </div>
-        <CustomerStatsSidebar
-          customer={customer}
-          orders={orders}
-          locale={locale}
-        />
+        <CustomerStatsSidebar customer={customer} locale={locale} />
       </div>
     </div>
   );

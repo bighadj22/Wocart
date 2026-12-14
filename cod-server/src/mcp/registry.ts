@@ -489,7 +489,7 @@ const PLATFORM_TOOLS: ToolRegistryEntry[] = [
   // ─── Orders ───────────────────────────────────────────────────────────────
   {
     requires: [SCOPES.ORDERS_READ],
-    build: (db, _env, props) => pick(getOrderTools(db, props), [
+    build: (db, env, props) => pick(getOrderTools(db, env, props), [
       "listOrders",
       "getOrderDetails",
     ]),
@@ -497,18 +497,18 @@ const PLATFORM_TOOLS: ToolRegistryEntry[] = [
   // A confirmation team member who sees only their own orders reads them the same way; the tools hold them to theirs.
   {
     requires: [SCOPES.ORDERS_READ_ASSIGNED],
-    build: (db, _env, props) => pick(getOrderTools(db, props), [
+    build: (db, env, props) => pick(getOrderTools(db, env, props), [
       "listOrders",
       "getOrderDetails",
     ]),
   },
   {
     requires: [SCOPES.ORDERS_CREATE],
-    build: (db, _env, props) => pick(getOrderTools(db, props), ["createOrder"]),
+    build: (db, env, props) => pick(getOrderTools(db, env, props), ["createOrder"]),
   },
   {
     requires: [SCOPES.ORDERS_UPDATE],
-    build: (db, _env, props) => pick(getOrderTools(db, props), [
+    build: (db, env, props) => pick(getOrderTools(db, env, props), [
       "updateOrderStatus",
       "recordOrderProductReturn",
       "archiveOrder",
@@ -517,7 +517,7 @@ const PLATFORM_TOOLS: ToolRegistryEntry[] = [
   },
   {
     requires: [SCOPES.ORDERS_DELETE],
-    build: (db, _env, props) => pick(getOrderTools(db, props), ["deleteOrder"]),
+    build: (db, env, props) => pick(getOrderTools(db, env, props), ["deleteOrder"]),
   },
 
   // ─── Delivery: an order's shipment ────────────────────────────────────────

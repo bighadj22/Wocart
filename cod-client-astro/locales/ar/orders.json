@@ -394,6 +394,11 @@
     "driver_desk_to_door": "اختار الزبون الاستلام من مكتب. سيوصله سائقك إلى عنوانه بدلًا من ذلك؛ المبلغ المطلوب لا يتغير.",
     "missing_address_hint_driver": "يوصل سائقك إلى عنوان الزبون. عدّل الطلب لإضافة عنوان."
   },
+  "carrier_refusal": {
+    "amount_below_minimum": "لا تقبل شركة التوصيل هذا المبلغ: أقل مبلغ تحصّله لهذه الوجهة هو {minimum}. ارفع المبلغ، أو اطلب منها السماح به.",
+    "amount_below_minimum_unknown": "لا تقبل شركة التوصيل هذا المبلغ: إنه أقل من حدّها الأدنى لهذه الوجهة. ارفع المبلغ، أو اطلب منها السماح به.",
+    "account_blocked": "أوقفت شركة التوصيل استلام طرود جديدة من هذا الحساب. الطرود المسلَّمة من قبل تبقى قابلة للتتبع والطباعة. تواصل مع شركة التوصيل لرفع الإيقاف."
+  },
   "bulk": {
     "select": "تحديد",
     "as_asked": "يُشحن كل طلب كما طلب زبونه (منزل أو مكتب).",
@@ -779,5 +784,60 @@
       "confirmed": "عند تأكيد الطلب",
       "delivered": "عند تسليم الطلب"
     }
+  },
+  "customer_record": {
+    "first_order": "أول طلب",
+    "orders_zero": "{count} طلب",
+    "orders_one": "طلب واحد",
+    "orders_two": "طلبان",
+    "orders_few": "{count} طلبات",
+    "orders_many": "{count} طلبًا",
+    "orders_other": "{count} طلب",
+    "delivered_zero": "{count} مُسلَّم",
+    "delivered_one": "{count} مُسلَّم",
+    "delivered_two": "{count} مُسلَّمان",
+    "delivered_few": "{count} مُسلَّمة",
+    "delivered_many": "{count} مُسلَّمًا",
+    "delivered_other": "{count} مُسلَّم",
+    "returned_zero": "{count} مُرتجَع",
+    "returned_one": "{count} مُرتجَع",
+    "returned_two": "{count} مُرتجَعان",
+    "returned_few": "{count} مُرتجَعة",
+    "returned_many": "{count} مُرتجَعًا",
+    "returned_other": "{count} مُرتجَع",
+    "open_customer": "فتح ملف {name}"
+  },
+  "commune_record": {
+    "delivered": "{rate}% تم تسليمها هنا",
+    "tip": "الطلبات إلى هذه البلدية خلال آخر {months}، من كل الزبائن: {delivered}، {returned}.",
+    "label": "التوصيل إلى هذه البلدية",
+    "months_zero": "{count} شهر",
+    "months_one": "شهر واحد",
+    "months_two": "شهرين",
+    "months_few": "{count} أشهر",
+    "months_many": "{count} شهرًا",
+    "months_other": "{count} شهر"
+  },
+  "margin": {
+    "delivered": "الهامش",
+    "expected": "الهامش المتوقع",
+    "returned": "الهامش",
+    "unknown": "غير معروف",
+    "unknown_cost_zero": "{count} قطعة بلا سعر تكلفة",
+    "unknown_cost_one": "قطعة واحدة بلا سعر تكلفة",
+    "unknown_cost_two": "قطعتان بلا سعر تكلفة",
+    "unknown_cost_few": "{count} قطع بلا سعر تكلفة",
+    "unknown_cost_many": "{count} قطعة بلا سعر تكلفة",
+    "unknown_cost_other": "{count} قطعة بلا سعر تكلفة",
+    "unknown_delivery": "تكلفة التوصيل غير معروفة",
+    "collected": "المُحصَّل",
+    "to_collect": "للتحصيل",
+    "goods": "تكلفة المنتجات",
+    "delivery": "التوصيل",
+    "delivery_estimate": "التوصيل (تقدير)",
+    "return": "الإرجاع",
+    "returned_note": "عاد الطرد: منتجاته عادت إلى المخزون.",
+    "expected_note": "إن تم تسليم الطرد.",
+    "details": "كيف يُحسب الهامش"
   }
 }

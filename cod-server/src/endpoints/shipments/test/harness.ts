@@ -16,6 +16,7 @@ import type { TestD1 } from "@/test-utils/d1";
 import * as schema from "@/db/schema";
 import ordersRouter from "../../orders/routes";
 import shipmentsRouter from "../routes";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 export const T0 = "2026-10-14T08:00:00.000Z";
 
@@ -23,7 +24,7 @@ export const T0 = "2026-10-14T08:00:00.000Z";
 export function shipmentsApp(d1: TestD1, scopes: () => string[], more: Record<string, OpenAPIHono<AppContext>> = {}) {
   const app = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
   app.use("*", async (c, next) => {
-    c.env = { DB: d1.raw } as never;
+    c.env = { DB: d1.raw, ...TEST_MEDIA_VARS } as never;
     signIn(c, { id: "staff_1", email: "s@example.com", name: "Staff", role: "staff", status: "active", apiKey: "k", scopes: scopes() } as never);
     await next();
   });

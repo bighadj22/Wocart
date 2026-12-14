@@ -2,7 +2,7 @@
  * Delivery Company Webhook Management Handlers
  *
  * Handles registration, unregistration, and configuration of webhooks
- * for ZR Express (programmatic) and Yalidine (manual setup).
+ * for ZR Express and E-com Delivery (programmatic) and Yalidine (manual setup).
  *
  * All handlers require delivery:manage scope (enforced in routes.ts).
  */
@@ -13,7 +13,12 @@ import { getDb } from "@/db";
 import { eq } from "drizzle-orm";
 import { deliveryCompanies } from "@/db/schema";
 import { getDeliveryCompanyRaw } from "./queries";
-import { NotFoundError, ValidationError, ExternalApiError } from "@/lib/errors/classes";
+import { AppError, ConflictError, NotFoundError, ValidationError, ExternalApiError } from "@/lib/errors/classes";
+import { callCarrier } from "@/carriers/app-errors";
+import { ecomHttp } from "@/carriers/ecom_delivery/adapter";
+import { EcomWebhookSubscriptions } from "@/carriers/ecom_delivery/webhook";
+import { ERROR_CATEGORIES, ERROR_CODES } from "../../../../cod-shared/errors/codes";
+import type { Env } from "@/types/env";
 
 const ZR_BASE_URL = "https://api.zrexpress.app";
 
@@ -38,7 +43,7 @@ export async function registerZrWebhook(c: Context<AppContext>) {
   const company = await getDeliveryCompanyRaw(db, id);
   if (!company) throw new NotFoundError("Delivery company", id);
   if (company.provider !== "zr_express") {
-    throw new ValidationError("Webhook registration is only supported for ZR Express", "OPERATION_NOT_SUPPORTED", { companyId: id });
+    throw new ValidationError("Only ZR Express and E-com Delivery have a webhook Wocart registers", "OPERATION_NOT_SUPPORTED", { companyId: id });
   }
   if (!company.apiToken) {
     throw new ValidationError("ZR Express API token not configured", "MISSING_API_CREDENTIALS", { companyId: id });
@@ -155,7 +160,7 @@ export async function unregisterZrWebhook(c: Context<AppContext>) {
   const company = await getDeliveryCompanyRaw(db, id);
   if (!company) throw new NotFoundError("Delivery company", id);
   if (company.provider !== "zr_express") {
-    throw new ValidationError("Only supported for ZR Express", "OPERATION_NOT_SUPPORTED", { companyId: id });
+    throw new ValidationError("Only ZR Express and E-com Delivery have a webhook Wocart registers", "OPERATION_NOT_SUPPORTED", { companyId: id });
   }
   if (!company.webhookEndpointId) {
     throw new ValidationError("No webhook endpoint is registered for this company", "OPERATION_NOT_SUPPORTED", { companyId: id });
@@ -231,4 +236,138 @@ export async function saveYalidineSecret(c: Context<AppContext>) {
     .where(eq(deliveryCompanies.id, id));
 
   return c.json({ success: true }, 200);
+}
+
+// ─── Register / unregister, by provider ───────────────────────────────────────
+
+/** POST /api/delivery-companies/:id/webhook/register — ZR Express or E-com Delivery. */
+export async function registerWebhook(c: Context<AppContext>) {
+  const company = await webhookCompany(c);
+  if (company.provider === "ecom_delivery") return registerEcomWebhook(c, company);
+  return registerZrWebhook(c);
+}
+
+/** DELETE /api/delivery-companies/:id/webhook/register — ZR Express or E-com Delivery. */
+export async function unregisterWebhook(c: Context<AppContext>) {
+  const company = await webhookCompany(c);
+  if (company.provider === "ecom_delivery") return unregisterEcomWebhook(c, company);
+  return unregisterZrWebhook(c);
+}
+
+async function webhookCompany(c: Context<AppContext>) {
+  const { id } = (c.req as any).valid?.("param") ?? { id: c.req.param("id")! };
+  const company = await getDeliveryCompanyRaw(getDb(c.env.DB), id);
+  if (!company) throw new NotFoundError("Delivery company", id);
+  return company;
+}
+
+type CompanyRow = NonNullable<Awaited<ReturnType<typeof getDeliveryCompanyRaw>>>;
+
+// ─── E-com Delivery ───────────────────────────────────────────────────────────
+
+/**
+ * Where E-com sends Wocart's webhook: `CARRIER_WEBHOOKS_ORIGIN` when set (a
+ * tunnel to a local server), else this server's public origin. E-com takes
+ * only a public https address.
+ */
+function ecomWebhookUrl(env: Env): string {
+  let origin: URL | null = null;
+  try {
+    origin = new URL(env.CARRIER_WEBHOOKS_ORIGIN || env.WORKER_SELF_URL || "");
+  } catch {
+    origin = null;
+  }
+  const local = !origin || ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname) || origin.hostname.endsWith(".localhost");
+  if (origin?.protocol !== "https:" || local) {
+    throw new AppError(
+      "E-com Delivery sends its webhook only to a public https address: set this server's public URL (WORKER_SELF_URL, or CARRIER_WEBHOOKS_ORIGIN for a tunnel)",
+      ERROR_CODES.CARRIER_WEBHOOK_NEEDS_PUBLIC_URL,
+      ERROR_CATEGORIES.BUSINESS_LOGIC,
+      409,
+    );
+  }
+  return `${origin!.origin}/webhooks/ecom_delivery`;
+}
+
+function ecomSubscriptions(company: CompanyRow): EcomWebhookSubscriptions {
+  if (!company.apiToken || !company.apiUserGuid) {
+    throw new ValidationError("E-com Delivery is not connected: add its KEY and Token first", "MISSING_API_CREDENTIALS", { companyId: company.id });
+  }
+  return new EcomWebhookSubscriptions(ecomHttp({ apiKey: company.apiUserGuid, apiToken: company.apiToken }));
+}
+
+function settingsWith(company: CompanyRow, webhook: boolean): string {
+  let stored: Record<string, unknown> = {};
+  try {
+    stored = (JSON.parse(company.providerConfig ?? "{}") as Record<string, unknown> | null) ?? {};
+  } catch {
+    stored = {};
+  }
+  const { webhook: _previous, ...rest } = stored;
+  return JSON.stringify(webhook ? { ...rest, webhook: true } : rest);
+}
+
+/** 48 hex characters: E-com takes a secret of at most 50. */
+function newWebhookSecret(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Turn Wocart's webhook on at E-com: the account's one subscription is set to
+ * this server, every situation, signed with a new secret kept here. A
+ * subscription already going to another address is replaced only when the
+ * request says `replace: true`. A test event follows, and its outcome is in
+ * the answer; updates are still pulled on schedule either way.
+ */
+async function registerEcomWebhook(c: Context<AppContext>, company: CompanyRow) {
+  const db = getDb(c.env.DB);
+  const context = { companyId: company.id };
+  const body = ((await c.req.json().catch(() => ({}))) ?? {}) as { replace?: unknown };
+  const url = ecomWebhookUrl(c.env);
+  const subscriptions = ecomSubscriptions(company);
+
+  const current = await callCarrier(context, () => subscriptions.current());
+  if (current.url && current.url !== url && body.replace !== true) {
+    throw new ConflictError(
+      `This E-com Delivery account already sends its webhook to ${current.url}; it has only one`,
+      ERROR_CODES.CARRIER_WEBHOOK_TAKEN,
+      { ...context, url: current.url, active: current.actif },
+    );
+  }
+
+  const secret = newWebhookSecret();
+  await callCarrier(context, () => subscriptions.subscribe(url, secret));
+  await db
+    .update(deliveryCompanies)
+    .set({ webhookEndpointId: url, webhookSecret: secret, providerConfig: settingsWith(company, true), updatedAt: new Date().toISOString() })
+    .where(eq(deliveryCompanies.id, company.id));
+
+  const test = await subscriptions.test().then(
+    (result) => ({ ok: result.ok === true, detail: result.detail ?? null }),
+    (error: unknown) => ({ ok: false, detail: (error as Error)?.message ?? String(error) }),
+  );
+  return c.json({ success: true, webhookUrl: url, endpointId: url, test }, 200);
+}
+
+/**
+ * Turn it off: E-com's subscription is removed only while it still goes to
+ * this server — one the merchant has since pointed elsewhere is left alone —
+ * and the company goes back to being pulled only.
+ */
+async function unregisterEcomWebhook(c: Context<AppContext>, company: CompanyRow) {
+  const db = getDb(c.env.DB);
+  const context = { companyId: company.id };
+  if (!company.webhookEndpointId) {
+    throw new ValidationError("No webhook is registered for this company", "OPERATION_NOT_SUPPORTED", context);
+  }
+  const subscriptions = ecomSubscriptions(company);
+  const current = await callCarrier(context, () => subscriptions.current());
+  const removed = current.url === company.webhookEndpointId;
+  if (removed) await callCarrier(context, () => subscriptions.remove());
+  await db
+    .update(deliveryCompanies)
+    .set({ webhookEndpointId: null, webhookSecret: null, providerConfig: settingsWith(company, false), updatedAt: new Date().toISOString() })
+    .where(eq(deliveryCompanies.id, company.id));
+  return c.json({ success: true, removedAtCarrier: removed }, 200);
 }

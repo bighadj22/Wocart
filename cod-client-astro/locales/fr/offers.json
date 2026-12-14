@@ -7,6 +7,7 @@
   "error_generic": "Une erreur est survenue. Veuillez réessayer.",
   "error_expired": "Cette offre a expiré",
   "error_not_active": "Cette offre n'est pas active",
+  "error_variant_removed": "Une variante liée à cette offre a été supprimée. Ouvrez l'offre, choisissez de nouveau ses variantes, puis activez-la.",
   "table": {
     "name": "Nom de l'offre",
     "trigger": "Produit",
@@ -22,6 +23,9 @@
     "expired": "Expirée",
     "inactive": "Désactivée"
   },
+  "paused": {
+    "variant_removed": "Variante supprimée"
+  },
   "empty_state": {
     "title": "Aucune offre active",
     "description": "Créez des offres attrayantes comme 'Achetez X obtenez Y' ou 'Livraison gratuite' pour augmenter vos ventes et récompenser vos clients.",
@@ -31,7 +35,8 @@
     "edit": "Modifier",
     "delete": "Supprimer",
     "activate": "Activer",
-    "deactivate": "Désactiver"
+    "deactivate": "Désactiver",
+    "choose_variant": "Choisir la variante"
   },
   "discount_type": {
     "free": "Article gratuit",
@@ -81,7 +86,10 @@
     "tier_each": "{perUnit} l'unité",
     "tier_remove": "Retirer ce palier",
     "tier_add": "Ajouter un palier",
-    "tier_free_shipping": "Livraison gratuite à partir de ce palier (quand la commande ne contient que ce produit)"
+    "tier_free_shipping": "Livraison gratuite à partir de ce palier (quand la commande ne contient que ce produit)",
+    "variant_removed_notice": "Une variante liée à cette offre a été supprimée : l'offre a été désactivée au lieu de s'appliquer à toutes les variantes. Choisissez de nouveau ses variantes, puis activez-la et enregistrez.",
+    "choose_variant": "Choisissez une variante…",
+    "error_choose_variant": "Choisissez une variante ici avant d'activer l'offre."
   },
   "buy_x_get_y": "Achetez {x}, recevez {y} gratuitement",
   "buy_x_free_shipping": "Achetez {x}, livraison gratuite",

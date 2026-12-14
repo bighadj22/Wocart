@@ -1,6 +1,8 @@
 /**
  * An order as the API and the AI tools show it: the order, its delivery (the
- * shipment, with its history and actions) and where it stands overall.
+ * shipment, with its history and actions), where it stands overall, each
+ * line's picture, the customer's and the commune's delivery records, and —
+ * for a member who may see finance — what the order earns.
  */
 
 import type { AppDb } from "@/db";
@@ -8,15 +10,39 @@ import * as queries from "./queries";
 import { loadShipmentView } from "../shipments/view";
 import { getOrderShipment } from "../../../../cod-shared/shipments/queries";
 import { orderNeedsAttention, orderStage } from "../../../../cod-shared/orders/stage";
+import { orderMarginOf } from "../../../../cod-shared/orders/margin";
+import { getOrderInsights } from "../../../../cod-shared/queries/order-insights";
+import type { MediaDelivery } from "../../../../cod-shared/media/delivery";
 
-export async function loadOrderDetail(db: AppDb, orderId: string, options: { withCosts?: boolean } = {}) {
+export async function loadOrderDetail(db: AppDb, orderId: string, options: { withCosts?: boolean; delivery: MediaDelivery }) {
   const order = await queries.getOrderById(db, orderId, options);
   if (!order) return null;
-  const shipment = (await getOrderShipment(db, orderId)) ?? null;
+  const [shipment, insights] = await Promise.all([getOrderShipment(db, orderId), getOrderInsights(db, order, options.delivery)]);
+  const margin = options.withCosts
+    ? orderMarginOf({
+        status: order.status,
+        deliveryFee: order.deliveryFee,
+        owed: order.codAmount,
+        shipmentKind: shipment?.kind ?? null,
+        handoffState: shipment?.handoffState ?? null,
+        deliveredAt: shipment?.deliveredAt ?? null,
+        returnedAt: shipment?.returnedAt ?? null,
+        cancelledAt: shipment?.cancelledAt ?? null,
+        codAmount: shipment?.codAmount ?? null,
+        shippingCost: shipment?.shippingCost ?? null,
+        returnFee: shipment?.returnFee ?? null,
+        driverFee: shipment?.driverFee ?? null,
+        lines: order.products.map((line) => ({ quantity: line.quantity, returnedQuantity: line.returnedQuantity, unitCost: "unitCost" in line ? line.unitCost : null })),
+      })
+    : undefined;
   return {
     ...order,
+    products: order.products.map((line) => ({ ...line, image: insights.linePictures.get(line.id) ?? null })),
+    customerRecord: insights.customer,
+    communeRecord: insights.commune,
+    ...(margin === undefined ? {} : { margin }),
     shipment: shipment ? await loadShipmentView(db, shipment.id, { events: true }) : null,
-    stage: orderStage(order.status, shipment),
-    needsAttention: orderNeedsAttention(shipment),
+    stage: orderStage(order.status, shipment ?? null),
+    needsAttention: orderNeedsAttention(shipment ?? null),
   };
 }

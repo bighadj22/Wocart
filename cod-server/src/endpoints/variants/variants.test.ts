@@ -230,13 +230,13 @@ describe("deleteVariant", () => {
     // run() calls (update + delete) never consume from queue
     const db = makeMockDb([]);
     const result = await deleteVariant(db as any, "var_1");
-    expect(result).toEqual({ success: true });
+    expect(result).toMatchObject({ success: true });
   });
 
   it("succeeds when variant is not in any order", async () => {
     // orderProducts.get() → null → DELETE (run) → succeeds
     const db = makeMockDb([f(null)]);
     const result = await deleteVariant(db as any, "var_1");
-    expect(result).toEqual({ success: true });
+    expect(result).toMatchObject({ success: true });
   });
 });

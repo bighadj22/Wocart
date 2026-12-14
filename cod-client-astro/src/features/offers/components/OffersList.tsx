@@ -148,7 +148,7 @@ export function OffersList() {
       setOffers(
         (current) =>
           current?.map((item) =>
-            item.id === offer.id ? { ...item, status: saved.status, state: saved.state } : item,
+            item.id === offer.id ? { ...item, status: saved.status, state: saved.state, pausedReason: saved.pausedReason } : item,
           ) ?? current,
       );
       notify.success(common("feedback.updated"));

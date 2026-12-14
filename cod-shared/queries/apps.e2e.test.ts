@@ -47,6 +47,8 @@ describe("App Status", () => {
       "whatsapp-button": "not_set_up",
       telegram: "not_set_up",
       reviews: "on",
+      clarity: "not_set_up",
+      posthog: "not_set_up",
     });
   });
 
@@ -56,7 +58,15 @@ describe("App Status", () => {
     await d1.db.insert(schema.storeTurnstileConfig).values({ id: "t", storeId: STORE, siteKey: "s", secretKey: "x", enabled: true, ...at });
     await d1.db.insert(schema.storeOrderProtectionConfig).values({ id: "op", storeId: STORE, enabled: true, ...at });
     await d1.db.insert(schema.storeEmailConfig).values({ id: "e", storeId: STORE, apiKey: "k", fromEmail: "a@b.dz", enabled: false, ...at });
-    await d1.db.update(schema.stores).set({ whatsappWidgetJson: widget({ enabled: true, phone: "0551234567" }), reviewsEnabled: false }).where(eq(schema.stores.id, STORE));
+    await d1.db
+      .update(schema.stores)
+      .set({
+        whatsappWidgetJson: widget({ enabled: true, phone: "0551234567" }),
+        reviewsEnabled: false,
+        clarityJson: JSON.stringify({ enabled: true, projectId: "3t0wlogvdz" }),
+        posthogJson: JSON.stringify({ enabled: false, projectKey: "phc_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdEF", region: "eu" }),
+      })
+      .where(eq(schema.stores.id, STORE));
 
     expect(await appStatuses(d1.db, STORE)).toEqual({
       meta: "on",
@@ -67,6 +77,8 @@ describe("App Status", () => {
       "whatsapp-button": "on",
       telegram: "not_set_up",
       reviews: "off",
+      clarity: "on",
+      posthog: "off",
     });
   });
 

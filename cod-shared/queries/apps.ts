@@ -12,6 +12,8 @@ import { APP_CATALOG, consumerOwner, type AppKey, type RemovableAppKey } from ".
 import { parseWhatsAppWidgetConfig, toWhatsAppHref } from "../whatsapp-widget/config";
 import { forgetWidgetTranslations } from "./whatsapp-widget";
 import { forgetTelegramBot } from "./telegram";
+import { parseClaritySetup } from "../tags/clarity";
+import { parsePostHogSetup } from "../tags/posthog";
 
 export const APP_STATUSES = ["not_set_up", "on", "off", "needs_attention"] as const;
 export type AppStatus = (typeof APP_STATUSES)[number];
@@ -20,6 +22,14 @@ function statusOf(row: { enabled: boolean } | undefined, troubled: boolean): App
   if (!row) return "not_set_up";
   if (!row.enabled) return "off";
   return troubled ? "needs_attention" : "on";
+}
+
+/** A Storefront Tag's status from its stored setup: a blob that no longer reads needs attention, and serves no tag. */
+function tagStatus(json: string | null | undefined, parse: (json: string | null | undefined) => { enabled: boolean } | null): AppStatus {
+  if (json == null) return "not_set_up";
+  const setup = parse(json);
+  if (!setup) return "needs_attention";
+  return setup.enabled ? "on" : "off";
 }
 
 function whatsappButtonStatus(json: string | null | undefined): AppStatus {
@@ -36,7 +46,8 @@ export async function appStatuses(db: AppDb, storeId: string): Promise<Record<Ap
     db.select({ enabled: storeTurnstileConfig.enabled }).from(storeTurnstileConfig).where(eq(storeTurnstileConfig.storeId, storeId)).get(),
     db.select({ enabled: storeOrderProtectionConfig.enabled }).from(storeOrderProtectionConfig).where(eq(storeOrderProtectionConfig.storeId, storeId)).get(),
     db.select({ enabled: storeEmailConfig.enabled }).from(storeEmailConfig).where(eq(storeEmailConfig.storeId, storeId)).get(),
-    db.select({ whatsappWidgetJson: stores.whatsappWidgetJson, reviewsEnabled: stores.reviewsEnabled }).from(stores).where(eq(stores.id, storeId)).get(),
+    db
+      .select({ whatsappWidgetJson: stores.whatsappWidgetJson, reviewsEnabled: stores.reviewsEnabled, clarityJson: stores.clarityJson, posthogJson: stores.posthogJson }).from(stores).where(eq(stores.id, storeId)).get(),
     db
       .select({ kind: eventConsumers.kind, enabled: eventConsumers.enabled, failingSince: eventConsumers.failingSince, disabledReason: eventConsumers.disabledReason })
       .from(eventConsumers)
@@ -63,6 +74,8 @@ export async function appStatuses(db: AppDb, storeId: string): Promise<Record<Ap
     "whatsapp-button": whatsappButtonStatus(store?.whatsappWidgetJson),
     telegram: statusOf(telegram && { enabled: telegram.enabled || telegram.disabledReason !== "merchant" }, troubled("telegram")),
     reviews: store?.reviewsEnabled ? "on" : "off",
+    clarity: tagStatus(store?.clarityJson, parseClaritySetup),
+    posthog: tagStatus(store?.posthogJson, parsePostHogSetup),
   };
 }
 
@@ -94,6 +107,12 @@ export async function removeApp(db: AppDb, storeId: string, key: RemovableAppKey
       return;
     case "telegram":
       await forgetTelegramBot(db, new Date());
+      return;
+    case "clarity":
+      await db.update(stores).set({ clarityJson: null, updatedAt: new Date().toISOString() }).where(eq(stores.id, storeId));
+      return;
+    case "posthog":
+      await db.update(stores).set({ posthogJson: null, updatedAt: new Date().toISOString() }).where(eq(stores.id, storeId));
       return;
     default:
       throw new Error(`No removal for the App ${key satisfies never}`);

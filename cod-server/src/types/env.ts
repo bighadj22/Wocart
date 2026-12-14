@@ -63,6 +63,12 @@ export interface Env {
    */
   TELEGRAM_UPDATES_ORIGIN?: string;
   /**
+   * Where a carrier whose webhook Wocart registers itself (E-com Delivery)
+   * sends it, when it is not `WORKER_SELF_URL` — a tunnel to a local server.
+   * Optional; must be https.
+   */
+  CARRIER_WEBHOOKS_ORIGIN?: string;
+  /**
    * A local fake of Meta's Graph API (`http://127.0.0.1:<port>`), for
    * developing ads reporting without a live token. Only a loopback address is
    * accepted; anything else is ignored and Meta itself is called.

@@ -15,6 +15,7 @@ const OFFER_WORDS: Record<Exclude<OfferWriteProblem["reason"], "conflict">, stri
   invalid_tier: `Each tier is {quantity: a whole number from 1 to ${MAX_TIER_QUANTITY}, price: a whole number of DZD of at least 0}.`,
   unknown_product: "triggerProductId or rewardProductId names no product: listProducts gives their ids.",
   variant_not_of_product: "triggerVariantId or rewardVariantId is not a variant of its product: listProductVariants gives them.",
+  variant_removed: 'A variant this offer was locked to was removed, so it was switched off (pausedReason "variant_removed"). To switch it on, send triggerVariantId, and rewardVariantId for a "free" offer, with status "active": a variant id from listProductVariants, or null for any variant. Ask the merchant which they want.',
 };
 
 /** Why an offer was refused, in words an agent acts on. */

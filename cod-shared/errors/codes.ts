@@ -159,11 +159,19 @@ export const ERROR_CODES = {
   SHIPMENT_ACTION_NOT_AVAILABLE: "SHIPMENT_ACTION_NOT_AVAILABLE",
   OPERATION_NOT_SUPPORTED: "OPERATION_NOT_SUPPORTED",
   CARRIER_REJECTED: "CARRIER_REJECTED",
+  /** The carrier refused the amount to collect: under its minimum for that destination (`context.minimum` in DZD, when the carrier says it). */
+  CARRIER_AMOUNT_BELOW_MINIMUM: "CARRIER_AMOUNT_BELOW_MINIMUM",
+  /** The carrier has stopped taking new parcels from this account; parcels already handed over can still be followed and printed. */
+  CARRIER_ACCOUNT_BLOCKED: "CARRIER_ACCOUNT_BLOCKED",
   CARRIER_AUTH_FAILED: "CARRIER_AUTH_FAILED",
   CARRIER_RATE_LIMITED: "CARRIER_RATE_LIMITED",
   CARRIER_UNAVAILABLE: "CARRIER_UNAVAILABLE",
   CARRIER_OUTCOME_UNKNOWN: "CARRIER_OUTCOME_UNKNOWN",
   CARRIER_MISCONFIGURED: "CARRIER_MISCONFIGURED",
+  /** A carrier sends webhooks only to a public https address: this server's (`CARRIER_WEBHOOKS_ORIGIN`, else `WORKER_SELF_URL`) is not one. */
+  CARRIER_WEBHOOK_NEEDS_PUBLIC_URL: "CARRIER_WEBHOOK_NEEDS_PUBLIC_URL",
+  /** The carrier account's one webhook already goes to another address; replacing it needs the merchant's say. */
+  CARRIER_WEBHOOK_TAKEN: "CARRIER_WEBHOOK_TAKEN",
 
   // ============================================================================
   // BUSINESS LOGIC ERRORS - STOREFRONT OTP VERIFICATION (dzverify)
@@ -276,6 +284,8 @@ export const ERROR_CODES = {
   INVALID_OFFER: "INVALID_OFFER",
   /** Quantity pricing scheduled beside another live offer for the same product: a product gets one offer per order. */
   OFFER_CONFLICT: "OFFER_CONFLICT",
+  /** The offer was switched off because a variant it was locked to was removed: switching it on needs its variants chosen again (`triggerVariantId`, and `rewardVariantId` for Buy X Get Y; null is "any variant"). */
+  OFFER_VARIANT_REMOVED: "OFFER_VARIANT_REMOVED",
 
   // ============================================================================
   // BUSINESS LOGIC ERRORS - COUPONS

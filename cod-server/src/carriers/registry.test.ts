@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { CARRIER_PROVIDERS, CarrierError, OPTIONAL_MEMBER_CAPABILITY, type CarrierAdapter } from "./contract";
-import { buildCarrier, carrierCapabilities, carrierWebhook, mergeProviderConfig, type CarrierCompany } from "./registry";
+import { buildCarrier, carrierCapabilities, carrierWebhook, mergeProviderConfig, pulledOnSchedule, type CarrierCompany } from "./registry";
 
 const companies: Record<string, CarrierCompany> = {
   yalidine: { provider: "yalidine", providerConfig: null, apiToken: "t", apiUserGuid: "id", apiEndpoint: null },
@@ -8,6 +8,8 @@ const companies: Record<string, CarrierCompany> = {
   zr_express: { provider: "zr_express", providerConfig: null, apiToken: "k", apiUserGuid: "tenant", apiEndpoint: null },
   noest: { provider: "noest", providerConfig: null, apiToken: "t", apiUserGuid: "guid", apiEndpoint: null },
   ecotrack: { provider: "ecotrack", providerConfig: null, apiToken: "t", apiUserGuid: null, apiEndpoint: "https://packers.ecotrack.dz" },
+  ecom_delivery: { provider: "ecom_delivery", providerConfig: null, apiToken: "token", apiUserGuid: "key", apiEndpoint: null },
+  ecom_webhook: { provider: "ecom_delivery", providerConfig: JSON.stringify({ webhook: true }), apiToken: "token", apiUserGuid: "key", apiEndpoint: null },
 };
 
 const adapters = (): CarrierAdapter[] => Object.values(companies).map(buildCarrier);
@@ -67,6 +69,23 @@ describe("a company's capabilities without its credentials", () => {
     for (const name of ["yalidine", "zr_express", "noest", "ecotrack"] as const) {
       expect(carrierWebhook(name) ?? undefined).toBe(buildCarrier(companies[name]).webhook);
     }
+    expect(carrierWebhook("ecom_delivery")).toBe(buildCarrier(companies.ecom_webhook).webhook);
+  });
+
+  it("E-com is pulled until its webhook is on, then pushes — and is still pulled on schedule", () => {
+    expect(carrierCapabilities(companies.ecom_delivery)!.updates).toBe("pull");
+    expect(buildCarrier(companies.ecom_delivery).webhook).toBeUndefined();
+    expect(carrierCapabilities(companies.ecom_webhook)!.updates).toBe("webhook");
+    expect(pulledOnSchedule(companies.ecom_delivery)).toBe(true);
+    expect(pulledOnSchedule(companies.ecom_webhook)).toBe(true);
+    expect(pulledOnSchedule(companies.zr_express)).toBe(false);
+    expect(pulledOnSchedule(companies.noest)).toBe(true);
+  });
+
+  it("E-com's webhook setting is written only by registering it, never by a settings change", () => {
+    expect(mergeProviderConfig("ecom_delivery", null, { webhook: true }).ok).toBe(false);
+    expect(mergeProviderConfig("ecom_delivery", JSON.stringify({ webhook: true }), { webhook: null }).ok).toBe(false);
+    expect(mergeProviderConfig("ecom_delivery", JSON.stringify({ webhook: true }), {})).toEqual({ ok: true, json: JSON.stringify({ webhook: true }) });
   });
 });
 
@@ -81,6 +100,8 @@ describe("building a company's adapter", () => {
       { ...companies.zr_express, apiToken: "  " },
       { ...companies.ecotrack, apiEndpoint: null },
       { ...companies.noest, apiUserGuid: null },
+      { ...companies.ecom_delivery, apiUserGuid: null },
+      { ...companies.ecom_delivery, apiToken: " " },
     ]) {
       expect(refusal(() => buildCarrier(company)).kind).toBe("misconfigured");
     }

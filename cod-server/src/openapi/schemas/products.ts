@@ -5,6 +5,7 @@
  */
 
 import { z } from "@hono/zod-openapi";
+import { OFFER_KINDS, OFFER_PAUSE_REASONS } from "../../../../cod-shared/offers/model";
 import { MediaImageSchema, MediaKeySchema } from "./media";
 
 export const ProductVariantOptionSchema = z.object({
@@ -395,10 +396,19 @@ export const OfferSchema = z
       description: "Number of free reward units added to the order. 0 for `free_shipping` offers.",
       example: 1,
     }),
-    discountType: z.enum(["free", "free_shipping"]).openapi({
+    discountType: z.enum(OFFER_KINDS).openapi({
       description:
-        "`free` = reward product added at price 0. `free_shipping` = delivery fee waived (no reward product).",
+        "`free` = reward product added at price 0. `free_shipping` = delivery fee waived (no reward product). `quantity_price` = priced by how many are bought, through `tiers`.",
     }),
+    tiers: z
+      .array(
+        z.object({
+          quantity: z.number().int().min(1).openapi({ description: "From this many units", example: 2 }),
+          price: z.number().int().min(0).openapi({ description: "The whole price for that many, in DZD", example: 3500 }),
+          freeShipping: z.boolean().openapi({ description: "Delivery is free from this tier" }),
+        }),
+      )
+      .openapi({ description: "Quantity pricing's tiers, in increasing quantity; empty for the other kinds." }),
     startsAt: z.string().datetime().nullable().openapi({
       description: "UTC ISO-8601 datetime when the offer becomes active. null = no start restriction.",
       example: null,
@@ -410,6 +420,11 @@ export const OfferSchema = z
     status: z.enum(["active", "inactive"]).openapi({
       description: "Only `active` offers within the schedule window are auto-applied to store orders.",
       example: "active",
+    }),
+    pausedReason: z.enum(OFFER_PAUSE_REASONS).nullable().openapi({
+      description:
+        "Why the platform switched the offer off, or null. `variant_removed`: a variant it was locked to was removed; it is switched on only by an update that chooses its variants again (`triggerVariantId`, and `rewardVariantId` for `free`).",
+      example: null,
     }),
     state: z.enum(["inactive", "scheduled", "expired", "live"]).openapi({
       description: "Where the offer stands now: switched off, not started, ended, or live — the only state shoppers see it in.",

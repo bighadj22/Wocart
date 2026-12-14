@@ -2,8 +2,8 @@
  * getStoreProducts — Slice 5 mock-queue coverage.
  *
  * Call shape: ONE main select (products + review subqueries), then ONE read
- * batch containing the cover-image select(s) and active-variant inventory
- * aggregate(s). No per-row queries.
+ * batch containing the cover-image select(s) and the active variants' stock.
+ * No per-row queries.
  */
 
 import { describe, it, expect } from "vitest";
@@ -25,12 +25,18 @@ function imageRow(id: string, mediaKey: string, position: number) {
 
 describe("getStoreProducts", () => {
   it("maps cover image, variant inventory, and review stats from one batch", async () => {
+    const colors = JSON.stringify([{ name: "Color", values: [{ value: "Red" }, { value: "Blue" }] }]);
     const db = makeMockDb([
       a([
-        listedRow({ has_variants: 1, inventory: 999 }, { avg_rating: 4.7, review_count: 12 }),
+        listedRow({ has_variants: 1, inventory: 999, variant_options: colors }, { avg_rating: 4.7, review_count: 12 }),
       ]),
       a([imageRow("img_1", "products/cover.jpg", 2)]),
-      a([{ productId: "prod_1", total: 14 }]),
+      a([
+        { productId: "prod_1", variations: JSON.stringify({ Color: "Red" }), inventory: 9 },
+        { productId: "prod_1", variations: JSON.stringify({ Color: "Blue" }), inventory: 5 },
+        { productId: "prod_1", variations: JSON.stringify({ Color: "Gren" }), inventory: 50 },
+        { productId: "prod_1", variations: "not json", inventory: 7 },
+      ]),
     ]);
 
     const rows = await getStoreProducts(db, {}, null, TEST_DELIVERY);

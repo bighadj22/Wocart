@@ -8,7 +8,7 @@ const seoText = (max: number) =>
   z.string().trim().max(max).transform((value) => (value === "" ? null : value)).nullable().optional();
 
 // Capped like their translations, so every option can be translated in full.
-const variantOptionSchema = z.object({
+export const variantOptionSchema = z.object({
   name: z.string().min(1).max(OPTION_TEXT.maxLength),
   values: z.array(z.object({
     value: z.string().min(1).max(OPTION_TEXT.maxLength),

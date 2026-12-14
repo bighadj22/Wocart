@@ -25,7 +25,7 @@ import { getDb, type AppDb } from "@/db";
 import { deliveryCompanies, shipments } from "@/db/schema";
 import type { Env } from "@/types";
 import { isCarrierError } from "@/carriers/contract";
-import { carrierCapabilities } from "@/carriers/registry";
+import { carrierCapabilities, pulledOnSchedule } from "@/carriers/registry";
 import { markHandoffUnknown, recordSynced } from "../../../cod-shared/shipments/handoff";
 import { connectedCarrier, resolveHandoff } from "@/endpoints/shipments/carrier-handoff";
 import { syncShipments } from "@/endpoints/shipments/sync";
@@ -88,11 +88,11 @@ export async function lookUpUnknownHandoffs(db: AppDb, now = new Date()): Promis
   return outcome;
 }
 
-/** 3. Sync open shipments of pull-only carriers, oldest first. A company that throttles or fails stops for this run. */
+/** 3. Sync open shipments of the carriers pulled on schedule (`pulledOnSchedule`), oldest first. A company that throttles or fails stops for this run. */
 export async function syncPullCarriers(env: Env, now = new Date()): Promise<{ synced: string[]; stopped: string[] }> {
   const db = getDb(env.DB);
   const companies = (await db.select().from(deliveryCompanies).where(eq(deliveryCompanies.active, true)).all()).filter(
-    (company) => company.apiToken && carrierCapabilities(company)?.updates === "pull",
+    (company) => company.apiToken && pulledOnSchedule(company),
   );
   const synced: string[] = [];
   const stopped: string[] = [];
@@ -127,10 +127,10 @@ export async function syncPullCarriers(env: Env, now = new Date()): Promise<{ sy
   return { synced, stopped };
 }
 
-/** One scheduled run of the inbound pipeline; a failing pass never stops the others. */
 /** The schedule as the author of what the team's rule does on its own. */
 const SCHEDULE: Author = { actor: { kind: "system", id: null, name: null }, origin: "schedule" };
 
+/** One scheduled run of the inbound pipeline; a failing pass never stops the others. */
 export async function runInboundCron(env: Env, now = new Date()): Promise<void> {
   const db = getDb(env.DB);
   const passes: Array<[string, () => Promise<unknown>]> = [

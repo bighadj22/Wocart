@@ -5,8 +5,10 @@
 // The route reads the page first (a draft, archived or unknown slug goes to
 // the store home) and primes the read cache, so every section takes the same
 // page. Its head loads the pixel the page reports to, resolved by the server,
-// and leaves out the header and footer when the page's document does. No
-// phone tab bar: the page leads to its order form, not around the store.
+// and credits the page with the order its visit places later (the SDK's
+// trackingHead); it leaves out the header and footer when the page's document
+// does. No phone tab bar: the page leads to its order form, not around the
+// store.
 import { createReadCache } from "@wocart/theme/astro";
 import { isAreaShown, landingSurface, resolveSurfaceDocument } from "@wocart/theme";
 import type { LandingPage } from "@wocart/storefront";
@@ -37,12 +39,11 @@ const page = resolveSurfaceDocument(landingCatalog, surface, document, { content
 const shown = (key: string) => area === `area:${key}` || isAreaShown(theme00, page, key);
 const images = [...landing.images].sort((a, b) => a.position - b.position);
 const cover = images[0];
-const pageConfig = { ...config, pixelId: landing.tracking.pixelId };
 const title = landing.metaTitle || (landing.product ? `${landing.product.name} â€” ${config.name}` : config.name);
 ---
 
 <StoreLayout
-  config={pageConfig}
+  tracking={{ landing }}
   softNavigation={softNavigation}
   title={title}
   description={landing.metaDescription || config.metaDescription || undefined}
@@ -55,16 +56,8 @@ const title = landing.metaTitle || (landing.product ? `${landing.product.name} â
   preloadImages={images.slice(0, 2).map((image) => imageSource(image.url, config.media, 1080))}
 >
   <Sections theme={landingCatalog} surface={surface} document={page} preview={preview} params={{ slug: landing.slug, surface: "landing", preview: preview ? "true" : undefined }} reads={reads} />
-  {!preview && <span hidden data-landing-visit={landing.slug}></span>}
   <slot />
 </StoreLayout>
 
 <script src="../scripts/product.ts"></script>
 <script src="../scripts/sticky-cta.ts"></script>
-<script src="../scripts/track-abandonment.ts"></script>
-<script>
-  import { bindEach } from "@wocart/theme/lifecycle";
-  import { rememberLanding } from "../scripts/landing-visit";
-
-  bindEach<HTMLElement>("[data-landing-visit]", (marker) => rememberLanding(marker.dataset.landingVisit ?? ""));
-</script>

@@ -262,11 +262,12 @@ executes it.
 
 ```astro
 ---
-import { trackingHead } from "@wocart/storefront/astro";
+import { trackingHead, type TrackingPage } from "@wocart/storefront/astro";
+interface Props { tracking?: TrackingPage }
 const { config } = Astro.locals.store;
 ---
 <head>
-  <Fragment set:html={trackingHead(config.pixelId)} />
+  <Fragment set:html={trackingHead(config, Astro.props.tracking)} />
 </head>
 <script>
   import { storefrontTracking } from "@wocart/storefront";
@@ -274,12 +275,32 @@ const { config } = Astro.locals.store;
 </script>
 ```
 
-`trackingHead(pixelId)` renders the `wocart:pixel` meta tag, Meta's library
-and the no-script page view, or nothing when the page reports to no pixel.
-Pass the pixel of the page: the store's `config.pixelId`, a landing page's
-`tracking.pixelId`, or on the thank-you page the order's (see
-[Checkout and OTP](/sdk/storefront/checkout)). `start()` initialises that
-pixel and reports the page and every page a soft navigation brings.
+`trackingHead(config, page)` renders the `wocart:pixel` meta tag, Meta's
+library and the no-script page view, or nothing when the page reports to no
+pixel. The layout hands it the request's store config and what the page is;
+the SDK picks the pixel:
+
+| Page | Passed | Reports to |
+| --- | --- | --- |
+| A store page | nothing | the store's pixel (`config.pixelId`) |
+| A landing page | `{ landing }` | the landing page's own pixel, as the server resolved it (`landing.tracking.pixelId`) |
+| The thank-you page | `{ order: tracking }` | the order's pixel, or none when the lookup failed (see [Checkout and OTP](/sdk/storefront/checkout)); never the store's |
+| An editor's preview | anything | nothing: a preview is not a visit |
+
+Always pass `Astro.locals.store.config` itself: a preview's config carries
+the SDK's mark, and a config the page builds for itself would lose it.
+
+On a landing page the head also writes a `wocart:landing` meta tag. `start()`
+remembers that slug for the tab, and `bindCheckoutForm` sends it with the
+order placed later in the visit, on any page (see
+[The order form](/sdk/storefront/checkout#the-order-form)), so the landing
+page gets the credit. `start()` initialises the page's pixel and reports the
+page and every page a soft navigation brings, once each: it drops the
+no-script page view from a page Astro brings without a reload, where it
+would otherwise count the page twice.
+
+`trackingHead(pixelId)`, the older form, still renders that pixel's head; it
+knows nothing of the page or of a preview.
 
 Report the shopper's steps where they happen:
 
@@ -300,6 +321,30 @@ catalog shape with `currency: "DZD"`. `addedToCart` reports what the tap put
 in — never the whole basket: a shopper adding one piece to a basket of five
 did not add six. `checkoutStarted` is reported once per page; send it on the
 first real interaction with the order form, with the value the server quoted.
+
+### Storefront tags
+
+From 4.9.0, the store's Apps can put storefront tags on its pages: Microsoft
+Clarity and PostHog. They arrive in `config.tags`, and a theme adds nothing
+for them: `trackingHead(config, page)` writes them into the head, and
+`start()` loads them.
+
+- Each tag loads after the window's `load` event, when the browser is idle,
+  from its vendor's official snippet: Clarity from `www.clarity.ms`, PostHog
+  from the region the merchant chose (EU or US). The server never sends a
+  script address. One script per vendor per page, and a vendor that fails
+  never breaks the page or Meta.
+- They receive the steps above as `product_viewed`, `added_to_cart` and
+  `checkout_started`, and `order_placed` once per order in a session, from
+  the thank-you page's `conversionTag`. A step taken before the tags load
+  waits for them.
+- They never receive a name, a phone or an address: product ids,
+  quantities, prices, the value and `DZD`. PostHog's events stay anonymous;
+  what it records follows the merchant's choices on the PostHog App's page.
+- A preview loads no tag. A platform older than the tags sends no `tags`,
+  and a tag the SDK cannot read is off: the store still renders.
+
+See [Clarity and PostHog](/features/storefront-tags) for the merchant's side.
 
 
 ## A presentation checklist

@@ -15,6 +15,7 @@ import { createTestD1, type TestD1 } from "@/test-utils/d1";
 import * as schema from "@/db/schema";
 import ordersRouter from "./routes";
 import { getOrderTools } from "./ai-tools";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 
 const dbModule = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("@/db", () => dbModule);
@@ -28,7 +29,7 @@ beforeAll(async () => {
   d1 = await createTestD1();
   app = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
   app.use("*", async (c, next) => {
-    c.env = { DB: d1.raw } as never;
+    c.env = { DB: d1.raw, ...TEST_MEDIA_VARS } as never;
     signIn(c, { id: "u1", email: "s@example.com", name: "Staff", role: "admin", status: "active", apiKey: "k", scopes: [] } as never);
     await next();
   });
@@ -88,7 +89,7 @@ describe("an order staff enter", () => {
   });
 
   it("says it was entered by the AI agent", async () => {
-    const tools = getOrderTools(d1.db, { userId: "u1", role: "admin", scopes: [], name: "Staff", email: "s@example.com" });
+    const tools = getOrderTools(d1.db, { DB: d1.raw, ...TEST_MEDIA_VARS } as never, { userId: "u1", role: "admin", scopes: [], name: "Staff", email: "s@example.com" });
     const result = await (tools.createOrder as unknown as { execute: (args: unknown) => Promise<any> }).execute(entered());
     expect(result.success).toBe(true);
     const order = (await d1.db.select({ id: schema.orders.id }).from(schema.orders).get())!;

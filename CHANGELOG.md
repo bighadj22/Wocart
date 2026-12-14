@@ -9,6 +9,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **E-com Delivery, a fifth carrier platform** (`ecom_delivery`, E-com's API
+  v2 with its KEY and Token). Home and stop-desk parcels are created in
+  batches of up to 100, edited while in preparation, confirmed, deleted
+  before confirmation, and printed as E-com's 10x10 PDF label; places,
+  prices (service and packaging fees included) and all its stop desks are
+  read at connection. Accounts that manage a stock are refused. Updates are
+  pulled by the five-minute sync; the optional webhook (E-com allows one per
+  account) is turned on from the company's credentials page, signed with a
+  secret the server keeps, and replaces a subscription that points elsewhere
+  only after the merchant agrees. Guide:
+  https://docs.wocart.store/carrier-webhooks.
+- **An order's page knows more** (migration 0097, an index, additive): each
+  line's picture, the customer's orders delivered and returned with their
+  tags, how deliveries to the commune went over 180 days (once five parcels
+  finished), and, with `finance:read`, the order's margin by the Ads
+  report's rules (unknown, never zero, when a cost is missing). The customer
+  page reads the same record.
+- **Microsoft Clarity and PostHog Apps** (migration 0098, two nullable
+  columns on `stores`, additive). Each puts its tool on every storefront
+  page while it is on: recordings and heatmaps (Clarity), product funnel
+  events and recordings (PostHog). The merchant pastes an id, a key or the
+  vendor's install code; PostHog's region is chosen or read from the
+  snippet, never assumed, and its recordings, share recorded, typed text and
+  clicks are the merchant's switches. `/store/config` serves them as `tags`;
+  themes on `@wocart/storefront` 4.9.0 load them after the page has loaded,
+  with no change to the theme. Events carry products, prices and the order's
+  value, never a shopper's name, phone or address; PostHog's recordings show
+  what shoppers type unless the merchant hides it (Clarity always hides it).
+  Meta is unchanged.
+  Guide: https://docs.wocart.store/features/storefront-tags.
+
 - **`npm run setup`**: from a clone, one command installs Wocart and every
   theme in `cod-astro/`, creates a local store, starts its API and dashboard
   in the background, publishes Arabic, French and English, points each
@@ -148,6 +179,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A removed variant is gone for good.** The product editor saves the whole
+  variant list in one write (`PUT /api/products/{id}/variants`), so one
+  refused row no longer leaves a removed variant on sale. Renaming an option
+  no longer deletes every variant, adding one no longer keeps the old ones,
+  a value with a trailing space keeps its variant, and an offer locked to a
+  removed variant is switched off instead of widened (migration 0099, one
+  nullable column on `offers`, additive): it says why in the dashboard and
+  the API (`pausedReason: "variant_removed"`), and goes live again only
+  once its variants are chosen again (`OFFER_VARIANT_REMOVED` otherwise).
+  The storefront sells and counts only the variants a product's options
+  offer, and an order taken while the editor is open keeps its stock on
+  save.
+- **A product's options are saved with its variants, in one write.**
+  `PUT /api/products/{id}/variants` takes `options` beside `variants`; an
+  empty list turns variants off, and needs the product's own SKU. The
+  product editor keeps variants made through the API or the MCP tools with
+  no options declared (it reads their options from the variants, or leaves
+  them untouched when it cannot), and a combination left off with no SKU is
+  not created.
+- **E-com Delivery**: "Retour de Dispatche" starts a return, as "Retour
+  Navette" does, read from real parcels' histories.
+- **A carrier's refusal is explained in the merchant's language**: an
+  amount under the carrier's minimum (`CARRIER_AMOUNT_BELOW_MINIMUM`, with
+  the minimum when the carrier names it) and an account the carrier blocked
+  (`CARRIER_ACCOUNT_BLOCKED`), when handing over one order or several and
+  when changing a parcel. A blocked E-com account was taken for wrong
+  credentials.
+- **A placed order closes its abandoned checkout in the same write**, so a
+  shopper who never reached the thank-you page is no longer on the callback
+  list.
+- In Arabic, a negative amount keeps its minus on the number.
+- The sign-in, forgot-password and reset-password pages say their headline
+  in the merchant's language, not only in English.
+- A refused save in Settings and the Apps shows the reason in its
+  notification, not only beside the button.
 - **A local store's domain** may be `localhost` or `127.0.0.1`, with a port
   (Settings → General → Storefront domain), so Studio finds a storefront run
   on this machine.

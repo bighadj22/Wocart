@@ -48,7 +48,7 @@ const line = (returnedQuantity: number): OrderProduct => ({
 
 function render(stage: OrderStage, returnedQuantity: number) {
   const order = { id: "o1", stage, products: [line(returnedQuantity)], price: 6000, deliveryFee: 400, couponCode: null, couponDiscount: 0, deliveryOfferId: null, deliveryOfferName: null } as unknown as OrderDetail;
-  act(() => root.render(<OrderProductsCard order={order} locale="en" canRecordRefused={false} onChanged={() => {}} />));
+  act(() => root.render(<OrderProductsCard order={order} locale="en" canRecordRefused={false} canOpenProducts={false} onChanged={() => {}} />));
   return host.textContent ?? "";
 }
 
@@ -85,5 +85,47 @@ describe("what became of an order's units", () => {
       expect(text).not.toContain("refused");
       expect(text).not.toContain("back in stock");
     }
+  });
+});
+
+describe("each line as the merchant recognises it", () => {
+  const picture = { key: "products/robe.webp", url: "https://media.example/products/robe.webp", width: 800, height: 1000 };
+  function show(over: Partial<OrderProduct>, canOpenProducts: boolean, margin?: OrderDetail["margin"]) {
+    const order = { id: "o1", stage: "new", products: [{ ...line(0), ...over }], price: 6000, deliveryFee: 400, couponCode: null, couponDiscount: 0, deliveryOfferId: null, deliveryOfferName: null, margin } as unknown as OrderDetail;
+    act(() => root.render(<OrderProductsCard order={order} locale="en" canRecordRefused={false} canOpenProducts={canOpenProducts} onChanged={() => {}} />));
+    return host;
+  }
+
+  it("shows the line's picture, else a package icon", () => {
+    expect(show({ image: picture }, false).querySelector("img")?.getAttribute("src")).toBe(picture.url);
+    const bare = show({ image: null }, false);
+    expect(bare.querySelector("img")).toBeNull();
+    expect(bare.querySelector("svg.lucide-package")).not.toBeNull();
+  });
+
+  it("opens the product from its name, for a member who may see products and a product still there", () => {
+    expect(show({}, true).querySelector("a")?.getAttribute("href")).toBe("/products/p1");
+    expect(show({}, false).querySelector("a")).toBeNull();
+    expect(show({ productId: null }, true).querySelector("a")).toBeNull();
+  });
+
+  it("names the variant and its SKU", () => {
+    expect(show({ variantLabel: "Rouge / M", sku: "ROBE-RM" }, false).textContent).toContain("Rouge / M · ROBE-RM");
+    expect(show({ variantLabel: null, sku: "ROBE" }, false).textContent).toContain("ROBE");
+  });
+
+  it("shows no margin without finance, nor for a cancelled order", () => {
+    expect(show({}, false).querySelector("[data-margin-basis]")).toBeNull();
+    expect(show({}, false, null).querySelector("[data-margin-basis]")).toBeNull();
+  });
+
+  it("shows the margin under the total, and why when it cannot be known", () => {
+    const known = show({}, false, { basis: "delivered", collected: 6400, goodsCost: 2400, unknownCostUnits: 0, delivery: { amount: 450, source: "carrier" }, margin: 3550 });
+    expect(known.querySelector("[data-margin-basis='delivered']")?.textContent).toMatch(/Margin.*3,550 DA/);
+    const expected = show({}, false, { basis: "expected", collected: 6400, goodsCost: 0, unknownCostUnits: 2, delivery: null, margin: null });
+    const row = expected.querySelector("[data-margin-basis='expected']")?.textContent ?? "";
+    expect(row).toContain("Expected margin");
+    expect(row).toContain("Unknown");
+    expect(row).toContain("2 units have no cost price · Delivery cost unknown");
   });
 });

@@ -12,7 +12,7 @@
  * blind retry could ship a parcel twice.
  */
 
-import { CarrierError, type CarrierProvider } from "./contract";
+import { CarrierError, type CarrierProvider, type CarrierRefusal } from "./contract";
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
 const READ_RETRY_DELAY_MS = 300;
@@ -27,6 +27,10 @@ export interface CarrierHttpConfig {
   headers: () => Record<string, string>;
   /** The carrier's human message for a failed response, or null to use the status. */
   describeError?: (status: number, json: unknown) => string | null;
+  /** The carrier's own code for a failed response, when its body names one. */
+  errorCode?: (status: number, json: unknown) => string | null;
+  /** A refusal the platform understands (`CarrierRefusal`): it is `rejected` whatever the status, never the credentials. */
+  refusal?: (status: number, json: unknown) => CarrierRefusal | null;
   timeoutMs?: number;
 }
 
@@ -110,7 +114,9 @@ export function createCarrierHttp(config: CarrierHttpConfig): CarrierHttp {
     const described = json !== null ? config.describeError?.(status, json) ?? null : null;
     const snippet = text.replace(/\s+/g, " ").slice(0, 180);
     const message = `${label} HTTP ${status}${described ? `: ${described}` : snippet ? ` (${snippet})` : ""}`;
-    const details = { httpStatus: status };
+    const carrierCode = json !== null ? config.errorCode?.(status, json) ?? null : null;
+    const refusal = json !== null ? config.refusal?.(status, json) ?? null : null;
+    const details = { httpStatus: status, carrierCode };
 
     if (status === 429) {
       return new CarrierError(provider, "rate_limited", message, {
@@ -121,6 +127,7 @@ export function createCarrierHttp(config: CarrierHttpConfig): CarrierHttp {
     if (status >= 500) return new CarrierError(provider, isWrite ? "ambiguous" : "unavailable", message, details);
     // An edge block page (HTML, not the carrier's API) never reached the carrier.
     if (!parsed.ok) return new CarrierError(provider, "unavailable", message, details);
+    if (refusal) return new CarrierError(provider, "rejected", message, { ...details, refusal });
     if (status === 401 || status === 403) return new CarrierError(provider, "auth", message, details);
     return new CarrierError(provider, "rejected", message, details);
   }

@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  calculateReturnRate,
   customerCanDelete,
   filterCustomers,
   paginateCustomers,
   parseCustomerRoute,
   sortCustomers,
 } from "./model";
-import type { Customer, CustomerOrderSummary } from "./types";
+import type { Customer } from "./types";
 
 const customer = (overrides: Partial<Customer> = {}): Customer => ({
   id: "customer-1",
@@ -27,20 +26,6 @@ const customer = (overrides: Partial<Customer> = {}): Customer => ({
   ...overrides,
 });
 
-const order = (stage: CustomerOrderSummary["stage"]): CustomerOrderSummary => ({
-  id: crypto.randomUUID(),
-  orderNumber: "ORD-001",
-  status: "ready",
-  stage,
-  unansweredCalls: 0,
-  price: 9000,
-  createdAt: "2026-08-26T00:00:00.000Z",
-  wilayaId: 16,
-  communeId: "c-16-001",
-  wilaya: "الجزائر",
-  commune: "باب الزوار",
-});
-
 describe("customers model", () => {
   it("filters by customer fields and wilaya", () => {
     expect(filterCustomers([customer(), customer({ id: "2", name: "Salima", phone: "0771234567", wilayaId: 31 })], { query: "0551", wilaya: "all" }).map((item) => item.id)).toEqual(["customer-1"]);
@@ -53,13 +38,6 @@ describe("customers model", () => {
     expect(sortCustomers(rows, "name", "asc").map((item) => item.id)).toEqual(["2", "3", "1"]);
     expect(sortCustomers(rows, "totalSpent", "desc").map((item) => item.id)).toEqual(["2", "3", "1"]);
     expect(paginateCustomers(rows, 2, 2).map((item) => item.id)).toEqual(["3"]);
-  });
-
-  it("the return rate is the share of the parcels that reached the customer they refused", () => {
-    expect(calculateReturnRate([])).toBe(0);
-    expect(calculateReturnRate([order("returned"), order("delivered"), order("returning")])).toBe(67);
-    expect(calculateReturnRate([order("returned"), order("delivered"), order("in_transit"), order("new"), order("cancelled")])).toBe(50);
-    expect(calculateReturnRate([order("in_transit"), order("confirmed")])).toBe(0);
   });
 
   it("deletes only a customer with no order", () => {

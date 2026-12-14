@@ -7,11 +7,13 @@
  * edit can never leave an incoherent offer behind, and quantity pricing is
  * never scheduled beside another live offer for the same product: a product
  * gets one offer per order, and a merchant should see which one in advance.
+ * An offer switched off because a variant it was locked to was removed is
+ * switched back on only by an edit that chooses its variants again.
  */
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { offerPriceTiers, offers, productVariants, products } from "../db/schema";
 import type { AppDb } from "../db/client";
-import { offerProblem, offerState, schedulesOverlap, type OfferKind, type OfferProblem, type OfferShape, type PriceTier } from "../offers/model";
+import { choosesVariants, offerProblem, offerState, schedulesOverlap, type OfferKind, type OfferProblem, type OfferShape, type PriceTier } from "../offers/model";
 
 export type OfferStatus = "active" | "inactive";
 
@@ -37,7 +39,8 @@ export type OfferPatch = Partial<OfferInput>;
 export type OfferWriteProblem =
   | { reason: OfferProblem }
   | { reason: "unknown_product" | "variant_not_of_product" }
-  | { reason: "conflict"; offerId: string; offerName: string; endsAt: string | null };
+  | { reason: "conflict"; offerId: string; offerName: string; endsAt: string | null }
+  | { reason: "variant_removed" };
 
 type OfferRow = typeof offers.$inferSelect;
 
@@ -69,6 +72,7 @@ async function detail(db: AppDb, offer: OfferRow, tiers: PriceTier[], now: strin
     name: offer.name,
     status: offer.status,
     state: offerState(offer, now),
+    pausedReason: offer.pausedReason ?? null,
     discountType: offer.discountType,
     triggerQuantity: offer.triggerQuantity,
     rewardQuantity: offer.rewardQuantity,
@@ -195,10 +199,13 @@ export async function updateOffer(
     startsAt: patch.startsAt !== undefined ? patch.startsAt : stored.startsAt,
     endsAt: patch.endsAt !== undefined ? patch.endsAt : stored.endsAt,
   });
+  const chosen = choosesVariants(patch, shape.discountType);
+  if (stored.pausedReason === "variant_removed" && !chosen && shape.status === "active") return { ok: false, reason: "variant_removed" };
   const problem = await writeProblem(db, id, shape);
   if (problem) return { ok: false, ...problem };
+  const pausedReason = chosen ? null : stored.pausedReason;
   const statements: BatchStatement[] = [
-    db.update(offers).set({ ...rowOf(shape), updatedAt: new Date().toISOString() }).where(eq(offers.id, id)),
+    db.update(offers).set({ ...rowOf(shape), pausedReason, updatedAt: new Date().toISOString() }).where(eq(offers.id, id)),
     db.delete(offerPriceTiers).where(eq(offerPriceTiers.offerId, id)),
     ...(shape.tiers.length ? [db.insert(offerPriceTiers).values(tierRows(id, shape.tiers))] : []),
   ];

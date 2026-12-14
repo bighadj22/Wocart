@@ -10,7 +10,7 @@ import { builtByWocart } from "@/theme/sdk";
 import { alternateLinks, canonicalUrl, matchStorefrontPath, showsWidgetOn, type WhatsAppPage } from "@wocart/storefront";
 import { storeWhatsApp } from "@/theme/utils/whatsapp";
 import { message } from "@/theme/content/messages";
-import type { StoreConfig } from "@wocart/storefront";
+import type { TrackingPage } from "@wocart/storefront/astro";
 import { schemeClass } from "@wocart/theme";
 import { settingsOf } from "@/theme/runtime/settings";
 import { BODY_FONT, HEADING_FONT, cardAspect, cornerRadii, schemeBackground, themeFont } from "@/theme/appearance";
@@ -21,12 +21,11 @@ interface Props {
   ogImage?: string;
   noindex?: boolean;
   /**
-   * Optional override of the request's store config — only for pages that must
-   * point the pixel somewhere else (landing page `lp.tracking`, thank-you
-   * `orders.tracking`). Everything else comes from `Astro.locals.store`,
-   * which middleware sets once per request (Theme Zero S2).
+   * What the page is, for its tracking: a landing page (`{ landing }`) or the
+   * thank-you page's order (`{ order }`). The SDK decides the pixel from it;
+   * a store page passes none.
    */
-  config?: StoreConfig;
+  tracking?: TrackingPage;
   hideMobileNav?: boolean;
   /** Whether the page shows the store's header and footer areas: a landing page may leave them out. */
   header?: boolean;
@@ -39,7 +38,7 @@ interface Props {
   whatsapp?: Omit<WhatsAppPage, "url">;
 }
 
-const { title, description, ogImage, noindex, header = true, footer = true, preloadImages, softNavigation = true, hideMobileNav = false, whatsapp: whatsappPage = { kind: "general" } } = Astro.props;
+const { title, description, ogImage, noindex, header = true, footer = true, preloadImages, softNavigation = true, hideMobileNav = false, whatsapp: whatsappPage = { kind: "general" }, tracking } = Astro.props;
 
 // Client-side navigation: the page content lifts out and settles in, so a move
 // between pages reads as one motion. The header and footer stay in place.
@@ -56,7 +55,7 @@ const pageMotion = {
 };
 
 const store = Astro.locals.store;
-const config = Astro.props.config ?? store.config;
+const config = store.config;
 const content = store.content;
 const locale = store.locale;
 const isRTL = store.isRTL;
@@ -89,6 +88,7 @@ const fonts = { body: themeFont(settings.font, BODY_FONT), heading: themeFont(se
     ogImage={pageOg}
     noindex={noindex}
     config={config}
+    tracking={tracking}
     locale={locale}
     canonical={canonical}
     alternates={alternates}

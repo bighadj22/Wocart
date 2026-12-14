@@ -173,17 +173,13 @@ describe("browser policy bindings", () => {
     expect(otp?.content).not.toContain("inFlight");
   });
 
-  it("the abandonment binding delegates capture policy to the SDK", () => {
-    const abandonment = scripts.find(
-      (f) => f.relPath === "theme/scripts/track-abandonment.ts",
-    );
+  it("the order forms delegate key, landing credit and abandonment capture to the SDK", () => {
+    const forms = scripts.find((f) => f.relPath === "theme/scripts/checkout-form.ts");
 
-    expect(abandonment?.content).toContain("createBrowserAbandonedCheckoutTracker");
-    // The page wiring — session storage, Meta cookies, keepalive POST, beacon — is the SDK's too.
-    expect(abandonment?.content).not.toMatch(/sessionStorage|sendBeacon|document\.cookie|keepalive/);
-    expect(abandonment?.content).toContain("tracker.schedule");
-    expect(abandonment?.content).toContain("tracker.captureOnExit");
-    expect(abandonment?.content).not.toContain("toLocalAlgerianMobile");
+    expect(forms?.content).toContain("bindCheckoutForm(");
+    // The page wiring — session storage, Meta cookies, keepalive POST, beacon, debounce — is the SDK's.
+    expect(forms?.content).not.toMatch(/sessionStorage|sendBeacon|document\.cookie|keepalive|setTimeout|createBrowserAbandonedCheckoutTracker/);
+    expect(scripts.filter((f) => /createBrowserAbandonedCheckoutTracker|wocart:landing/.test(f.content)).map((f) => f.relPath)).toEqual([]);
   });
 
   it("every script that checks a phone uses the SDK rule", () => {

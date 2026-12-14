@@ -203,6 +203,8 @@ export interface ProviderConfig {
   platform?: "yalidine" | "guepex";
   /** How its updates reach CodFlow: pushed at once, or checked every few minutes. */
   updates: "webhook" | "pull";
+  /** The merchant may turn the carrier's webhook on (E-com): updates are then pushed as well as checked. */
+  optionalWebhook?: boolean;
   supportsHomeDelivery: boolean;
   supportsStopDesk: boolean;
   requiresUserGuid: boolean;
@@ -210,6 +212,13 @@ export interface ProviderConfig {
   guidHint?: string;
   tokenLabel?: string;
   tokenHint?: string;
+  /** Keys (delivery_companies) of the platform's own words for its credentials, and where to find them. */
+  tokenLabelKey?: string;
+  guidLabelKey?: string;
+  credentialsHintKey?: string;
+  /** What the empty fields show: the words the carrier's own page uses. */
+  tokenPlaceholder?: string;
+  guidPlaceholder?: string;
   requiresFromWilaya?: boolean;
   requiresEndpoint?: boolean;
   endpointLabel?: string;
@@ -388,6 +397,24 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     guidLabel: "X-API-ID",
     guidHint: "Your Guepex API ID — found in dashboard → API settings",
     requiresFromWilaya: true,
+  },
+  ecom_delivery: {
+    code: "ecom_delivery",
+    name: "E-com Delivery",
+    nameAr: "إيكوم ديليفري",
+    website: "https://ecom-dz.com",
+    apiEndpoint: "https://ecom-dz.com/api_v2",
+    provider: "ecom_delivery",
+    updates: "pull",
+    optionalWebhook: true,
+    supportsHomeDelivery: true,
+    supportsStopDesk: true,
+    requiresUserGuid: true,
+    tokenLabelKey: "ecom_token",
+    guidLabelKey: "ecom_key",
+    credentialsHintKey: "ecom_credentials_hint",
+    tokenPlaceholder: "Token",
+    guidPlaceholder: "KEY",
   },
   ...ECOTRACK_PROVIDER_ENTRIES,
 };

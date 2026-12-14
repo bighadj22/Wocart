@@ -1,7 +1,7 @@
 # Delivery Companies API
 
 The carrier companies a store ships with — Yalidine, Guepex, ZR Express,
-NOEST and the EcoTrack-platform couriers: their credentials and settings,
+NOEST, E-com Delivery and the EcoTrack-platform couriers: their credentials and settings,
 what their carrier can do, how their updates reach Wocart, their stop desks,
 and their webhook inbox.
 
@@ -33,12 +33,13 @@ The carrier adapters are in `src/carriers/` (one folder per provider, behind
 | `yalidine` | Yalidine, Guepex | `apiToken` (X-API-TOKEN), `apiUserGuid` (X-API-ID) | `platform` (`yalidine` \| `guepex`), `fromWilayaName` | Yalidine: webhook (pasted secret). Guepex: pulled every 5 minutes |
 | `zr_express` | ZR Express | `apiToken` (X-Api-Key), `apiUserGuid` (X-Tenant) | `statusMap` — the tenant's own state names by meaning | Webhook (registered in one click) |
 | `noest` | NOEST | `apiToken`, `apiUserGuid` | — | Pulled every 5 minutes |
+| `ecom_delivery` | E-com Delivery | `apiUserGuid` (X-API-Key, the KEY), `apiToken` (X-API-Token) | `webhook` (set only by `POST /webhook/register`) | Pulled every 5 minutes; pushed too once its webhook is registered |
 | `ecotrack` | 82 EcoTrack couriers (`<name>_ecotrack`) | `apiToken`, `apiEndpoint` (the courier's host) | — | Pulled every 5 minutes |
 
 A company is created with its `provider`; one created without it has none
 and cannot take parcels — the provider is never guessed from the code.
-`autoValidate` defaults to `false` for EcoTrack couriers (their parcels lock
-when validated) and `true` for the others.
+`autoValidate` defaults to `false` for the carriers whose parcels lock when
+validated (EcoTrack couriers, NOEST, E-com Delivery) and `true` for the others.
 
 ## A company as the API shows it
 

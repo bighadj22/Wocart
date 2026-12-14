@@ -96,6 +96,7 @@ export function offerErrorMessage(cause: unknown, t: Translate) {
   if (code === "OFFER_NOT_FOUND") return t("error_not_found");
   if (code === "OFFER_EXPIRED") return t("error_expired");
   if (code === "OFFER_NOT_ACTIVE") return t("error_not_active");
+  if (code === "OFFER_VARIANT_REMOVED") return t("error_variant_removed");
   return t("error_generic");
 }
 
@@ -121,20 +122,24 @@ export function tierSaving(tier: PriceTier, unitPrice: number): { perUnit: numbe
  * `null` clears a stored value while a missing key keeps it — so when editing,
  * an emptied end date, variant or reward must travel as `null`, and a type with
  * no reward product (free shipping) must clear the reward it used to have.
- * A create has nothing stored, so empty fields are left out.
+ * A create has nothing stored, so empty fields are left out. Without
+ * `variantsChosen` the variants stay as stored: an offer switched off because
+ * its variant was removed keeps that reason until its variants are chosen.
  */
-export function offerBody(form: OfferFormValues, editing: boolean): CreateOfferData {
+export function offerBody(form: OfferFormValues, editing: boolean, variantsChosen = true): CreateOfferData {
   const empty = editing ? null : undefined;
   const isFree = form.discountType === "free";
   const pricing = form.discountType === "quantity_price";
+  const variants = variantsChosen
+    ? { triggerVariantId: form.triggerVariantId || empty, rewardVariantId: isFree ? form.rewardVariantId || empty : empty }
+    : {};
   return {
     name: form.name.trim(),
     discountType: form.discountType,
     triggerProductId: form.triggerProductId,
-    triggerVariantId: form.triggerVariantId || empty,
     ...(pricing ? { tiers: formTiers(form) ?? [] } : { triggerQuantity: parseInt(form.triggerQuantity, 10) }),
     rewardProductId: isFree ? form.rewardProductId : empty,
-    rewardVariantId: isFree ? form.rewardVariantId || empty : empty,
+    ...variants,
     rewardQuantity: isFree ? parseInt(form.rewardQuantity, 10) : 0,
     startsAt: fromLocalInput(form.startsAt) ?? empty,
     endsAt: fromLocalInput(form.endsAt) ?? empty,

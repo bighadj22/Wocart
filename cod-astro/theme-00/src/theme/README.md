@@ -114,9 +114,10 @@ platform owns those paths (guarded by `__tests__/guards/page-paths.test.ts`).
 - `product.ts` - Client-side product-page interactions (variants, quantity, shipping)
 - `checkout.ts` / `cart.ts` / `cart-ui.ts` / `cart-render.ts` - Basket checkout controller and drawer
 - `product.test.ts` - Fast-check property tests for the product script
-- `track-abandonment.ts` - Abandoned-order tracking: sends the theme's
-  same-origin abandoned-checkout route when a visitor typed a valid name + phone and stays on the page without
-  submitting (one record per tab via sessionId upsert)
+- `checkout-form.ts` - Binds every order form (`form[data-checkout]`) with the
+  SDK's `bindCheckoutForm`: the checkout key, the visit's landing page, the
+  checkout's session, and the unfinished checkout recorded for a callback (the
+  basket checkout as the basket, a product's form as its product)
 
 ### `utils/`
 - `seo.ts` - SEO helpers (`getProductJsonLd`, JSON-LD structured data)

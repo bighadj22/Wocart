@@ -374,6 +374,11 @@
     "driver_desk_to_door": "The customer chose stop-desk pickup. Your driver brings it to their address instead; the amount to collect does not change.",
     "missing_address_hint_driver": "Your driver delivers to the customer's address. Edit the order to add one."
   },
+  "carrier_refusal": {
+    "amount_below_minimum": "The carrier does not take this amount: it collects at least {minimum} for this destination. Raise the amount, or ask the carrier to allow it.",
+    "amount_below_minimum_unknown": "The carrier does not take this amount: it is under its minimum for this destination. Raise the amount, or ask the carrier to allow it.",
+    "account_blocked": "The carrier has stopped taking new parcels from this account. Parcels already handed over can still be followed and printed. Contact the carrier to unblock it."
+  },
   "bulk": {
     "select": "Select",
     "as_asked": "Each order travels as its customer asked (home or stop desk).",
@@ -667,5 +672,40 @@
       "confirmed": "When the order was confirmed",
       "delivered": "When the order was delivered"
     }
+  },
+  "customer_record": {
+    "first_order": "First order",
+    "orders_one": "{count} order",
+    "orders_other": "{count} orders",
+    "delivered_one": "{count} delivered",
+    "delivered_other": "{count} delivered",
+    "returned_one": "{count} returned",
+    "returned_other": "{count} returned",
+    "open_customer": "Open {name}'s profile"
+  },
+  "commune_record": {
+    "delivered": "{rate}% delivered here",
+    "tip": "Orders to this commune in the last {months}, from every customer: {delivered}, {returned}.",
+    "label": "Deliveries to this commune",
+    "months_one": "{count} month",
+    "months_other": "{count} months"
+  },
+  "margin": {
+    "delivered": "Margin",
+    "expected": "Expected margin",
+    "returned": "Margin",
+    "unknown": "Unknown",
+    "unknown_cost_one": "{count} unit has no cost price",
+    "unknown_cost_other": "{count} units have no cost price",
+    "unknown_delivery": "Delivery cost unknown",
+    "collected": "Collected",
+    "to_collect": "To collect",
+    "goods": "Products cost",
+    "delivery": "Delivery",
+    "delivery_estimate": "Delivery (estimate)",
+    "return": "Return",
+    "returned_note": "The parcel came back: its products are back in stock.",
+    "expected_note": "If the parcel is delivered.",
+    "details": "How the margin is counted"
   }
 }

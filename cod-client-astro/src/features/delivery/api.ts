@@ -197,6 +197,18 @@ export async function saveYalidineSecret(companyId: string, secret: string) {
   return await apiFetch<{ success: boolean }>(`/api/delivery-companies/${encodeURIComponent(companyId)}/webhook/secret`, json({ method: "PATCH", body: JSON.stringify({ secret }) }));
 }
 
+/** Turn on a carrier's webhook it registers through its API (E-com): `replace` replaces the account's webhook going elsewhere. */
+export async function registerCarrierWebhook(companyId: string, options: { replace?: boolean } = {}) {
+  return await apiFetch<{ success: boolean; webhookUrl: string; test?: { ok: boolean; detail: string | null } }>(
+    `/api/delivery-companies/${encodeURIComponent(companyId)}/webhook/register`,
+    json({ method: "POST", body: JSON.stringify(options.replace ? { replace: true } : {}) }),
+  );
+}
+
+export async function unregisterCarrierWebhook(companyId: string) {
+  return await apiFetch<{ success: boolean; removedAtCarrier?: boolean }>(`/api/delivery-companies/${encodeURIComponent(companyId)}/webhook/register`, { method: "DELETE" });
+}
+
 // ─── Webhook Events ────────────────────────────────────────────────────────────
 
 export interface WebhookEventRow {

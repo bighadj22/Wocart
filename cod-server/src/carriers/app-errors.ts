@@ -6,7 +6,7 @@
 
 import { ERROR_CATEGORIES, ERROR_CODES, type ErrorCode } from "../../../cod-shared/errors/codes";
 import { AppError, BusinessLogicError, type ErrorContext } from "@/lib/errors/classes";
-import { CarrierError, type CarrierErrorKind } from "./contract";
+import { CarrierError, type CarrierErrorKind, type CarrierRefusal } from "./contract";
 
 const MAPPING: Record<CarrierErrorKind, { code: ErrorCode; status: number; category: (typeof ERROR_CATEGORIES)[keyof typeof ERROR_CATEGORIES] }> = {
   rejected: { code: ERROR_CODES.CARRIER_REJECTED, status: 422, category: ERROR_CATEGORIES.BUSINESS_LOGIC },
@@ -18,11 +18,18 @@ const MAPPING: Record<CarrierErrorKind, { code: ErrorCode; status: number; categ
   misconfigured: { code: ERROR_CODES.CARRIER_MISCONFIGURED, status: 409, category: ERROR_CATEGORIES.BUSINESS_LOGIC },
 };
 
+const REFUSALS: Record<CarrierRefusal["reason"], ErrorCode> = {
+  amount_below_minimum: ERROR_CODES.CARRIER_AMOUNT_BELOW_MINIMUM,
+  account_blocked: ERROR_CODES.CARRIER_ACCOUNT_BLOCKED,
+};
+
 export class CarrierRequestError extends AppError {
   constructor(error: CarrierError, context: ErrorContext = {}) {
-    const { code, status, category } = MAPPING[error.kind];
+    const { status, category } = MAPPING[error.kind];
+    const code = error.refusal ? REFUSALS[error.refusal.reason] : MAPPING[error.kind].code;
     super(error.message, code, category, status, {
       ...context,
+      ...(error.refusal?.reason === "amount_below_minimum" && error.refusal.minimum !== null ? { minimum: error.refusal.minimum } : {}),
       provider: error.provider,
       kind: error.kind,
       ...(error.carrierCode ? { carrierCode: error.carrierCode } : {}),

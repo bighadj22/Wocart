@@ -86,6 +86,20 @@ export const APP_CATALOG = [
     consumerKinds: [],
     removable: false,
   },
+  {
+    key: "clarity",
+    category: "marketing",
+    permissions: { read: SCOPES.CLARITY_READ, manage: SCOPES.CLARITY_MANAGE },
+    consumerKinds: [],
+    removable: true,
+  },
+  {
+    key: "posthog",
+    category: "marketing",
+    permissions: { read: SCOPES.POSTHOG_READ, manage: SCOPES.POSTHOG_MANAGE },
+    consumerKinds: [],
+    removable: true,
+  },
 ] as const satisfies readonly App[];
 
 export type AppKey = (typeof APP_CATALOG)[number]["key"];

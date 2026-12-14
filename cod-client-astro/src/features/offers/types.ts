@@ -1,4 +1,4 @@
-import type { OfferKind, OfferState, PriceTier } from "../../../../cod-shared/offers/model";
+import type { OfferKind, OfferPauseReason, OfferState, PriceTier } from "../../../../cod-shared/offers/model";
 
 export type OfferDiscountType = OfferKind;
 export type { OfferState, PriceTier };
@@ -21,6 +21,8 @@ export interface Offer {
   status: OfferStatus;
   /** Where the offer stands now, as the server judges it: only a live offer reaches shoppers. */
   state: OfferState;
+  /** Why the platform switched it off, or null: `variant_removed` waits for its variants to be chosen again. */
+  pausedReason: OfferPauseReason | null;
   triggerQuantity: number;
   rewardQuantity: number;
   discountType: OfferDiscountType;

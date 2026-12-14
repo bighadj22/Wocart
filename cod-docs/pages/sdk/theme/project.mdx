@@ -85,10 +85,12 @@ Everything the browser runs is in `src/scripts/`. Each script binds through
 `bindEach` or `onEachPage` from `@wocart/theme/lifecycle`, so it works again
 when Studio's preview swaps a section.
 
-- `src/scripts/order-form.ts` binds every order form and wires its parts in
+- `src/scripts/order-form.ts` binds every order form with the SDK's
+  `bindCheckoutForm` (the checkout key, the visit's landing page, the
+  unfinished checkout kept for a callback) and wires its parts in
   `src/scripts/checkout/`: delivery (wilaya, commune, delivery type), quote
   (`createQuoter`, the store's price for the order), coupon, otp (the phone
-  check), submit and tracking (unfinished checkouts and the Meta Pixel).
+  check), submit and tracking (`checkoutStarted`).
 - `src/scripts/cart.ts` keeps the basket in the shopper's browser and has
   each line re-priced by the store.
 - `src/scripts/reviews.ts` runs the review form (`createReviewSession`).
@@ -160,7 +162,7 @@ is checked by a test you can run on its own with `npx vitest run <file> -t
 | Every section has a colour scheme and a style, and renders through `Section.astro` | `guards.test.ts` "gives every section a colour scheme and a style" |
 | Browser scripts bind through the SDK's lifecycle | `guards.test.ts` "binds every behaviour through the SDK's lifecycle" |
 | Browser code imports no Zod, no schema and no server-only module | `guards.test.ts` "the theme's browser code" |
-| Every order form posts to the `placeOrder` action, with its checkout key | `guards.test.ts` "gives every order form its checkout key" |
+| Every order form posts to the `placeOrder` action and is bound with `bindCheckoutForm` | `guards.test.ts` "binds every order form through the SDK's door" |
 | A missing resource answers `notFound(Astro)` | `guards.test.ts` "through the SDK's notFound" |
 | Every cached page carries the `pages` tag, written as `PAGES_CACHE_TAG` | `studio.test.ts` "caches every composed route", "reaches every cached page" |
 | Every same-origin API path is the SDK's, mounted by exactly one file | `guards.test.ts` "mounts a route file at every API path" |

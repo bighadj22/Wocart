@@ -399,6 +399,9 @@ describe("money", () => {
   it("calculates the COD total from product price and delivery fee", () => {
     expect(orderTotal({ price: 9000, deliveryFee: 400 })).toBe(9400);
     expect(formatMoney(9400, "en")).toBe("9,400 DA");
+    expect(formatMoney(-1000, "en")).toBe("\u2068-1,000\u2069 DA");
+    expect(formatMoney(-1000, "ar")).toBe("\u2068\u200e-1.000\u2069 DA");
+    expect(formatMoney(0, "ar")).toBe("0 DA");
   });
 });
 
