@@ -9,6 +9,8 @@ const SWATCHES: Record<Palette, string[]> = {
   pastel: ["#a9d2f1", "#a7e1ca", "#f1e08f", "#f6b4a3"],
   ocean: ["#173f5f", "#9fcbef", "#9fdce0", "#8fc6d6"],
   sage: ["#234a3a", "#bfe0c4", "#ece2a8", "#e9c9a7"],
+  lavender: ["#2a2142", "#cfc4f2", "#f5c9de", "#c3d8f5"],
+  sand: ["#3a2c20", "#eed7b0", "#f4c3a0", "#d6d9a8"],
 };
 
 const THEME_ICON = { light: Sun, dark: Moon } as const;

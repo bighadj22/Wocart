@@ -3,7 +3,7 @@ export type Theme = (typeof THEMES)[number];
 export const DEFAULT_THEME: Theme = "light";
 
 /** The colours the dashboard is drawn in. Mono, black and white, is the default; status colours keep their meaning in every palette. */
-export const PALETTES = ["mono", "pastel", "ocean", "sage"] as const;
+export const PALETTES = ["mono", "pastel", "ocean", "sage", "lavender", "sand"] as const;
 export type Palette = (typeof PALETTES)[number];
 export const DEFAULT_PALETTE: Palette = "mono";
 

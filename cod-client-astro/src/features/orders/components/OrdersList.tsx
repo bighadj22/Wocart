@@ -326,8 +326,8 @@ export function OrdersList() {
   const stepLabel = (key: ConfirmStep | null) =>
     key === null ? t("calls.all") : key === "new" ? t("stage.new") : key === "call3" ? t("calls.call_or_more", { call: 3 }) : t("calls.call", { call: key === "call1" ? 1 : 2 });
   const tabClass = (active: boolean) =>
-    `inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors pointer-coarse:h-9 ${
-      active ? "bg-foreground/[0.08] font-semibold text-foreground" : "font-medium text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
+    `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors pointer-coarse:h-9 ${
+      active ? "cf-on-primary font-semibold" : "font-medium text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground"
     }`;
 
   return (
@@ -390,7 +390,7 @@ export function OrdersList() {
               role="tab"
               aria-selected={view === "attention"}
               onClick={() => choose(view === "attention" ? "all" : "attention")}
-              className={`ms-auto inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[var(--tone-critical-text)] transition-colors pointer-coarse:h-9 ${
+              className={`ms-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-[var(--tone-critical-text)] transition-colors pointer-coarse:h-9 ${
                 view === "attention" ? "bg-[var(--tone-critical-bg)] font-semibold" : "hover:bg-[var(--tone-critical-bg)]"
               }`}
             >
@@ -411,7 +411,7 @@ export function OrdersList() {
                   onClick={() => chooseStep(key)}
                   className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors pointer-coarse:h-9 ${
                     step === key
-                      ? "border-foreground/20 bg-foreground/[0.08] font-semibold text-foreground"
+                      ? "border-transparent bg-secondary font-semibold text-secondary-foreground"
                       : `border-border font-medium hover:bg-foreground/[0.04] hover:text-foreground ${count === 0 ? "text-muted-foreground/60" : "text-muted-foreground"}`
                   }`}
                 >

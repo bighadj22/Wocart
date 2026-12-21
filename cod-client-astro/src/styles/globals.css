@@ -352,144 +352,224 @@ html[lang="ar"] body {
   --tile-fg: #111111;
 }
 
-/* Pastel, ocean and sage share one colourful base; mono, black and white, is the default above.
+/* Palettes. Mono, black and white, is the default above; every other palette names a few seeds
+   (its canvas, ink, accent, dock, lights and four tiles) and the shared rules below derive the rest.
    Status colours keep their meaning in every palette. */
-html[data-palette="pastel"],
-html[data-palette="ocean"],
-html[data-palette="sage"] {
-  --background: #e6ecef;
-  --foreground: #14202a;
-  --card: #fbfcfd;
-  --card-foreground: #14202a;
-  --popover: #fbfcfd;
-  --popover-foreground: #14202a;
-  --primary: #14202a;
-  --primary-foreground: #f3f7f8;
-  --secondary: #d6e8f5;
-  --secondary-foreground: #14202a;
-  --muted: #e9eff2;
-  --muted-foreground: #4c5a65;
-  --subtle: #f3f6f8;
-  --subtle-foreground: #5f6d78;
-  --accent: #d6e8f5;
-  --accent-foreground: #1d5578;
-  --border: rgb(20 32 42 / 0.09);
-  --input: rgb(20 32 42 / 0.16);
-  --ring: #14202a;
-  --sidebar: #e6ecef;
-  --sidebar-foreground: #14202a;
-  --sidebar-border: rgb(20 32 42 / 0.09);
-  --link: #1d5578;
-  --brand: #2a6f9a;
+html[data-palette] {
+  --background: var(--p-bg);
+  --foreground: var(--p-ink);
+  --card: color-mix(in srgb, #ffffff 86%, var(--p-bg));
+  --card-foreground: var(--p-ink);
+  --popover: color-mix(in srgb, #ffffff 90%, var(--p-bg));
+  --popover-foreground: var(--p-ink);
+  --primary: var(--p-accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--p-soft);
+  --secondary-foreground: var(--p-ink);
+  --muted: color-mix(in srgb, var(--p-accent) 7%, #ffffff);
+  --muted-foreground: color-mix(in srgb, var(--p-ink) 74%, #ffffff);
+  --subtle: color-mix(in srgb, var(--p-accent) 4%, #ffffff);
+  --subtle-foreground: color-mix(in srgb, var(--p-ink) 64%, #ffffff);
+  --accent: var(--p-soft);
+  --accent-foreground: var(--p-accent-ink);
+  --border: color-mix(in srgb, var(--p-ink) 10%, transparent);
+  --input: color-mix(in srgb, var(--p-ink) 19%, transparent);
+  --ring: var(--p-accent);
+  --sidebar: var(--p-bg);
+  --sidebar-foreground: var(--p-ink);
+  --sidebar-border: color-mix(in srgb, var(--p-ink) 10%, transparent);
+  --link: var(--p-accent-ink);
+  --brand: var(--p-accent);
   --brand-foreground: #ffffff;
-  --chart-trend: #2a6f9a;
-  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.82), 0 0 0 1px rgb(20 32 42 / 0.05), 0 24px 48px -30px rgb(28 60 82 / 0.3);
-  --mesh-a: #bcd9f2;
-  --mesh-b: #bfe6d6;
-  --mesh-c: #f6cfc7;
-  --dock: #14202a;
-  --tile-1: #a9d2f1;
-  --tile-1-fg: #14202a;
+  --chart-trend: var(--p-accent);
+  --overlay: color-mix(in srgb, var(--p-ink) 45%, transparent);
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.8), 0 0 0 1px color-mix(in srgb, var(--p-ink) 6%, transparent), 0 24px 48px -30px color-mix(in srgb, var(--p-dock) 45%, transparent);
+  --elev-button: inset 0 0 0 1px color-mix(in srgb, var(--p-ink) 19%, transparent);
+  --tone-neutral-bg: color-mix(in srgb, var(--p-ink) 9%, #ffffff);
+  --tone-neutral-text: color-mix(in srgb, var(--p-ink) 80%, #ffffff);
+  --tone-magic-bg: var(--p-soft);
+  --tone-magic-text: var(--p-accent-ink);
+  --tone-magic-border: color-mix(in srgb, var(--p-accent) 30%, #ffffff);
+  --mesh-a: var(--p-mesh-a);
+  --mesh-b: var(--p-mesh-b);
+  --mesh-c: var(--p-mesh-c);
+  --dock: var(--p-dock);
+  --tile-1: var(--p-tile-1);
+  --tile-1-fg: var(--p-tile-ink);
   --tile-1-up: #1b5e4a;
   --tile-1-down: #8f3220;
-  --tile-2: #a7e1ca;
-  --tile-3: #f1e08f;
-  --tile-4: #f6b4a3;
-  --tile-fg: #14202a;
+  --tile-2: var(--p-tile-2);
+  --tile-3: var(--p-tile-3);
+  --tile-4: var(--p-tile-4);
+  --tile-fg: var(--p-tile-ink);
+}
+
+html.dark[data-palette] {
+  --background: var(--p-bg);
+  --foreground: var(--p-ink);
+  --card: color-mix(in srgb, #ffffff 5%, var(--p-bg));
+  --card-foreground: var(--p-ink);
+  --popover: color-mix(in srgb, #ffffff 9%, var(--p-bg));
+  --popover-foreground: var(--p-ink);
+  --primary: var(--p-accent);
+  --primary-foreground: var(--p-bg);
+  --secondary: color-mix(in srgb, var(--p-accent) 18%, var(--p-bg));
+  --secondary-foreground: var(--p-ink);
+  --muted: color-mix(in srgb, #ffffff 8%, var(--p-bg));
+  --muted-foreground: color-mix(in srgb, var(--p-ink) 70%, var(--p-bg));
+  --subtle: color-mix(in srgb, #ffffff 3%, var(--p-bg));
+  --subtle-foreground: color-mix(in srgb, var(--p-ink) 58%, var(--p-bg));
+  --accent: color-mix(in srgb, var(--p-accent) 16%, transparent);
+  --accent-foreground: var(--p-accent);
+  --border: rgb(255 255 255 / 0.085);
+  --input: rgb(255 255 255 / 0.16);
+  --sidebar: var(--p-bg);
+  --sidebar-border: rgb(255 255 255 / 0.085);
+  --link: var(--p-accent);
+  --brand-foreground: var(--p-bg);
+  --overlay: rgb(0 0 0 / 0.65);
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.075), 0 24px 48px -30px rgb(0 0 0 / 0.7);
+  --elev-button: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  --tone-neutral-bg: rgb(255 255 255 / 0.08);
+  --tone-neutral-text: color-mix(in srgb, var(--p-ink) 80%, var(--p-bg));
+  --tone-magic-bg: color-mix(in srgb, var(--p-accent) 16%, transparent);
+  --tone-magic-text: var(--p-accent);
+  --tone-magic-border: color-mix(in srgb, var(--p-accent) 32%, transparent);
+}
+
+html[data-palette="pastel"] {
+  --p-bg: #e6ecef;
+  --p-ink: #14202a;
+  --p-tile-ink: #14202a;
+  --p-accent: #2a6f9a;
+  --p-accent-ink: #1d5578;
+  --p-soft: #d6e8f5;
+  --p-dock: #14202a;
+  --p-mesh-a: #bcd9f2;
+  --p-mesh-b: #bfe6d6;
+  --p-mesh-c: #f6cfc7;
+  --p-tile-1: #a9d2f1;
+  --p-tile-2: #a7e1ca;
+  --p-tile-3: #f1e08f;
+  --p-tile-4: #f6b4a3;
+}
+
+html.dark[data-palette="pastel"] {
+  --p-bg: #0c1216;
+  --p-ink: #e8eef1;
+  --p-accent: #79b6e3;
+  --p-dock: #16212a;
+  --p-mesh-a: rgb(70 140 200 / 0.32);
+  --p-mesh-b: rgb(46 160 128 / 0.24);
+  --p-mesh-c: rgb(230 120 95 / 0.15);
 }
 
 html[data-palette="ocean"] {
-  --background: #e4ebf0;
-  --mesh-a: #b4d3ef;
-  --mesh-b: #b6e2e6;
-  --mesh-c: #cfe0f3;
-  --dock: #173f5f;
-  --tile-1: #9fcbef;
-  --tile-2: #9fdce0;
-  --tile-3: #cfe3f5;
-  --tile-4: #8fc6d6;
-}
-
-html[data-palette="sage"] {
-  --background: #e9ebe4;
-  --secondary: #dcede3;
-  --muted: #eaeee8;
-  --subtle: #f4f6f2;
-  --accent: #dcede3;
-  --accent-foreground: #245640;
-  --link: #245640;
-  --brand: #2f6b4f;
-  --chart-trend: #2f6b4f;
-  --mesh-a: #cfe3c8;
-  --mesh-b: #e6e2c6;
-  --mesh-c: #c9e2d6;
-  --dock: #234a3a;
-  --tile-1: #bfe0c4;
-  --tile-2: #a9dcc6;
-  --tile-3: #ece2a8;
-  --tile-4: #e9c9a7;
-}
-
-html.dark[data-palette="pastel"],
-html.dark[data-palette="ocean"],
-html.dark[data-palette="sage"] {
-  --background: #0c1216;
-  --foreground: #e8eef1;
-  --card: #141c22;
-  --card-foreground: #e8eef1;
-  --popover: #1a242b;
-  --popover-foreground: #e8eef1;
-  --primary: #e8eef1;
-  --primary-foreground: #0f171c;
-  --secondary: #1f2c35;
-  --secondary-foreground: #e8eef1;
-  --muted: #18222a;
-  --muted-foreground: #a7b3bb;
-  --subtle: #111a20;
-  --subtle-foreground: #8d9aa3;
-  --accent: rgb(121 182 227 / 0.15);
-  --accent-foreground: #a9d2f1;
-  --border: rgb(255 255 255 / 0.085);
-  --input: rgb(255 255 255 / 0.16);
-  --ring: #e8eef1;
-  --sidebar: #0c1216;
-  --sidebar-foreground: #e8eef1;
-  --sidebar-border: rgb(255 255 255 / 0.085);
-  --link: #a9d2f1;
-  --brand: #79b6e3;
-  --brand-foreground: #0f171c;
-  --chart-trend: #79b6e3;
-  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.075), 0 24px 48px -30px rgb(0 0 0 / 0.7);
-  --mesh-a: rgb(70 140 200 / 0.32);
-  --mesh-b: rgb(46 160 128 / 0.24);
-  --mesh-c: rgb(230 120 95 / 0.15);
-  --dock: #16212a;
+  --p-bg: #e4ebf0;
+  --p-ink: #102a3c;
+  --p-tile-ink: #102a3c;
+  --p-accent: #1f5f8a;
+  --p-accent-ink: #173f5f;
+  --p-soft: #d3e6f3;
+  --p-dock: #173f5f;
+  --p-mesh-a: #b4d3ef;
+  --p-mesh-b: #b6e2e6;
+  --p-mesh-c: #cfe0f3;
+  --p-tile-1: #9fcbef;
+  --p-tile-2: #9fdce0;
+  --p-tile-3: #cfe3f5;
+  --p-tile-4: #8fc6d6;
 }
 
 html.dark[data-palette="ocean"] {
-  --background: #0a1118;
-  --mesh-a: rgb(60 130 200 / 0.34);
-  --mesh-b: rgb(40 160 170 / 0.24);
-  --mesh-c: rgb(90 140 210 / 0.16);
-  --dock: #122233;
+  --p-bg: #0a1118;
+  --p-ink: #e6eef4;
+  --p-accent: #6fb3e6;
+  --p-dock: #122233;
+  --p-mesh-a: rgb(60 130 200 / 0.34);
+  --p-mesh-b: rgb(40 160 170 / 0.24);
+  --p-mesh-c: rgb(90 140 210 / 0.16);
+}
+
+html[data-palette="sage"] {
+  --p-bg: #e9ebe4;
+  --p-ink: #18261f;
+  --p-tile-ink: #18261f;
+  --p-accent: #2f6b4f;
+  --p-accent-ink: #245640;
+  --p-soft: #dcede3;
+  --p-dock: #234a3a;
+  --p-mesh-a: #cfe3c8;
+  --p-mesh-b: #e6e2c6;
+  --p-mesh-c: #c9e2d6;
+  --p-tile-1: #bfe0c4;
+  --p-tile-2: #a9dcc6;
+  --p-tile-3: #ece2a8;
+  --p-tile-4: #e9c9a7;
 }
 
 html.dark[data-palette="sage"] {
-  --background: #0c120f;
-  --card: #131b17;
-  --popover: #18221d;
-  --muted: #17201b;
-  --subtle: #101714;
-  --secondary: #1d2a23;
-  --accent: rgb(143 209 173 / 0.15);
-  --accent-foreground: #b9e3c8;
-  --link: #b9e3c8;
-  --brand: #8fd1ad;
-  --chart-trend: #8fd1ad;
-  --mesh-a: rgb(80 160 110 / 0.28);
-  --mesh-b: rgb(200 180 90 / 0.14);
-  --mesh-c: rgb(60 150 130 / 0.2);
-  --dock: #15201a;
+  --p-bg: #0c120f;
+  --p-ink: #e7efe9;
+  --p-accent: #8fd1ad;
+  --p-dock: #15201a;
+  --p-mesh-a: rgb(80 160 110 / 0.28);
+  --p-mesh-b: rgb(200 180 90 / 0.14);
+  --p-mesh-c: rgb(60 150 130 / 0.2);
+}
+
+html[data-palette="lavender"] {
+  --p-bg: #ebe8f2;
+  --p-ink: #221c33;
+  --p-tile-ink: #221c33;
+  --p-accent: #5b4a9e;
+  --p-accent-ink: #47397f;
+  --p-soft: #e3ddf5;
+  --p-dock: #2a2142;
+  --p-mesh-a: #d6cdf2;
+  --p-mesh-b: #f2d3e4;
+  --p-mesh-c: #cfdcf5;
+  --p-tile-1: #cfc4f2;
+  --p-tile-2: #f5c9de;
+  --p-tile-3: #c3d8f5;
+  --p-tile-4: #f3e3a6;
+}
+
+html.dark[data-palette="lavender"] {
+  --p-bg: #100d18;
+  --p-ink: #ece8f5;
+  --p-accent: #b3a3f0;
+  --p-dock: #1c1729;
+  --p-mesh-a: rgb(140 110 220 / 0.3);
+  --p-mesh-b: rgb(220 110 170 / 0.18);
+  --p-mesh-c: rgb(100 140 230 / 0.16);
+}
+
+html[data-palette="sand"] {
+  --p-bg: #efe9df;
+  --p-ink: #2a2118;
+  --p-tile-ink: #2a2118;
+  --p-accent: #8a5a2b;
+  --p-accent-ink: #6e4520;
+  --p-soft: #f1e3cf;
+  --p-dock: #3a2c20;
+  --p-mesh-a: #f0dcc0;
+  --p-mesh-b: #e8d9b5;
+  --p-mesh-c: #f3cdbd;
+  --p-tile-1: #eed7b0;
+  --p-tile-2: #f4c3a0;
+  --p-tile-3: #d6d9a8;
+  --p-tile-4: #ebc4b8;
+}
+
+html.dark[data-palette="sand"] {
+  --p-bg: #13100c;
+  --p-ink: #f1ebe3;
+  --p-accent: #e0b07a;
+  --p-dock: #211a13;
+  --p-mesh-a: rgb(220 160 90 / 0.26);
+  --p-mesh-b: rgb(200 170 100 / 0.16);
+  --p-mesh-c: rgb(230 130 100 / 0.14);
 }
 
 @layer base {
@@ -714,6 +794,18 @@ html.dark[data-palette="sage"] {
   --sidebar-active: #ededeb;
   --sidebar-active-foreground: #111111;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 20px 40px -18px rgb(0 0 0 / 0.6);
+}
+
+html[data-palette] .cf-dock {
+  --sidebar-active-foreground: var(--p-dock);
+}
+
+/* A chosen pill in the primary colour, whose quieter text stays readable on it. */
+.cf-on-primary {
+  --foreground: var(--primary-foreground);
+  --muted-foreground: color-mix(in srgb, var(--primary-foreground) 72%, transparent);
+  background: var(--primary);
+  color: var(--foreground);
 }
 
 /* Tiles: solid colour fields whose contents read on them. A row of figures takes the four tiles
