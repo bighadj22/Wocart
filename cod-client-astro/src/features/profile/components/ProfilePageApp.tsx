@@ -1,5 +1,5 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
-import { KeyRound, UserRound } from "lucide-react";
+import { KeyRound, Palette, UserRound } from "lucide-react";
 import { RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
 import { PageHeader, Input, Select, Button, Alert } from "@/components/ui";
@@ -7,6 +7,7 @@ import { authClient } from "@/lib/auth/client";
 import { fetchIdentity } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { useT } from "@/i18n/react";
+import { AppearancePicker } from "@/components/layout/AppearancePicker";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -115,7 +116,7 @@ function ProfileContent() {
     <div className="space-y-6">
       <form onSubmit={saveProfile} className="rounded-xl bg-card shadow-card" noValidate>
         <div className="flex items-start gap-3 border-b border-border px-5 py-4">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
             <UserRound size={18} aria-hidden="true" />
           </span>
           <div>
@@ -180,7 +181,7 @@ function ProfileContent() {
 
       <form onSubmit={changePassword} className="rounded-xl bg-card shadow-card" noValidate>
         <div className="flex items-start gap-3 border-b border-border px-5 py-4">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
             <KeyRound size={18} aria-hidden="true" />
           </span>
           <div>
@@ -251,7 +252,30 @@ function ProfileContent() {
           </Button>
         </div>
       </form>
+
+      <AppearanceCard />
     </div>
+  );
+}
+
+function AppearanceCard() {
+  const tN = useT("navigation");
+  return (
+    <section id="appearance" className="scroll-mt-6 rounded-xl bg-card shadow-card">
+      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
+          <Palette size={18} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">{tN("theme.label")}</h2>
+          <p className="text-xs text-muted-foreground">{tN("theme.appearance_hint")}</p>
+        </div>
+      </div>
+      <div className="space-y-2 px-5 py-5">
+        <AppearancePicker roomy />
+        <p className="pt-1 text-xs text-muted-foreground">{tN("theme.palette_hint")}</p>
+      </div>
+    </section>
   );
 }
 

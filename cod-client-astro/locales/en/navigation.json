@@ -40,7 +40,31 @@
   "theme": {
     "label": "Appearance",
     "light": "Light",
-    "dark": "Dark"
+    "dark": "Dark",
+    "palette": "Colour",
+    "palette_hint": "Black and white by default. Status colours keep their meaning in every palette.",
+    "appearance_hint": "For this device only.",
+    "palettes": {
+      "mono": "Mono",
+      "pastel": "Pastel",
+      "ocean": "Ocean",
+      "sage": "Sage",
+      "lavender": "Lavender",
+      "sand": "Sand",
+      "custom": "Your colours"
+    },
+    "sidebar": "Sidebar",
+    "sidebars": {
+      "dark": "Dark",
+      "light": "Light",
+      "colour": "Colour"
+    },
+    "custom_make": "Make your own",
+    "custom_hint": "Pick your brand colour. The dashboard works out the rest and keeps every text easy to read, in light and dark.",
+    "custom_colour": "Brand colour",
+    "custom_code": "Colour code",
+    "custom_try": "Try one",
+    "custom_remove": "Remove my colours"
   },
   "menu": {
     "open": "Open menu",

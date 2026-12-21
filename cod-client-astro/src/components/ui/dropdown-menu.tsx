@@ -151,7 +151,7 @@ export function DropdownMenu({
               role="menu"
               aria-label={triggerLabel}
               style={position}
-              className={`fixed z-[80] max-h-[min(28rem,calc(100dvh-5rem))] min-w-48 animate-pop overflow-y-auto overscroll-contain rounded-xl bg-popover p-1.5 shadow-popover ${menuClassName}`}
+              className={`fixed z-[80] max-h-[min(28rem,calc(100dvh-5rem))] min-w-48 animate-pop overflow-y-auto overscroll-contain rounded-[18px] bg-popover p-1.5 shadow-popover ${menuClassName}`}
             >
               {children}
             </div>
@@ -189,7 +189,7 @@ export function DropdownItem({
         }
       }}
       disabled={disabled}
-      className={`flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-start text-sm transition-colors disabled:opacity-40 select-none pointer-coarse:min-h-10 [&_svg]:size-4 [&_svg]:shrink-0 ${
+      className={`flex min-h-9 w-full items-center gap-2 rounded-[11px] px-2.5 text-start text-sm transition-colors disabled:opacity-40 select-none pointer-coarse:min-h-10 [&_svg]:size-4 [&_svg]:shrink-0 ${
         danger
           ? "text-destructive hover:bg-[var(--tone-critical-bg)] focus-visible:bg-[var(--tone-critical-bg)]"
           : "text-foreground hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06]"
@@ -221,7 +221,7 @@ export function DropdownLink({
         props.onClick?.(event);
         close();
       }}
-      className={`flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-start text-sm text-foreground transition-colors hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] select-none pointer-coarse:min-h-10 [&_svg]:size-4 [&_svg]:shrink-0 ${className}`}
+      className={`flex min-h-9 w-full items-center gap-2 rounded-[11px] px-2.5 text-start text-sm text-foreground transition-colors hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] select-none pointer-coarse:min-h-10 [&_svg]:size-4 [&_svg]:shrink-0 ${className}`}
     >
       {children}
     </a>

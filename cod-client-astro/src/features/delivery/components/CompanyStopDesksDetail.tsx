@@ -276,7 +276,7 @@ export function CompanyStopDesksDetail({ providerCode }: { providerCode: string 
               {loading ? "—" : desks.length}
             </span>
           </span>
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
             <Building2 size={17} aria-hidden="true" />
           </span>
         </div>

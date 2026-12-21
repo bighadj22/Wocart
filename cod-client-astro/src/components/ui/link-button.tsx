@@ -27,13 +27,13 @@ export function IconButton({
 }) {
   const variants = {
     ghost: "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/[0.09]",
-    solid: "bg-primary text-primary-foreground shadow-button-primary hover:bg-primary/88",
+    solid: "bg-primary text-primary-foreground hover:bg-primary/85",
     secondary: "bg-card text-foreground shadow-button hover:bg-subtle active:bg-muted",
     danger: "text-muted-foreground hover:bg-[var(--tone-critical-bg)] hover:text-destructive active:bg-[var(--tone-critical-bg)]",
   };
   const sizeClasses = {
-    default: "size-8 rounded-lg pointer-coarse:size-10",
-    sm: "size-7 rounded-md pointer-coarse:size-9",
+    default: "size-9 rounded-full pointer-coarse:size-10",
+    sm: "size-8 rounded-full pointer-coarse:size-9",
   };
   return (
     <button

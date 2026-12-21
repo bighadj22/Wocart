@@ -232,7 +232,7 @@ function Gated() {
       <PageHeader
         title={
           <span className="inline-flex items-center gap-2.5">
-            <span className="grid size-9 place-items-center rounded-xl bg-[var(--tone-magic-bg)] text-[var(--tone-magic-text)] shadow-[inset_0_0_0_1px_var(--tone-magic-border)]">
+            <span className="grid size-10 place-items-center rounded-full bg-accent text-accent-foreground">
               <LayoutGrid size={17} aria-hidden="true" />
             </span>
             <span>{t("page.title")}</span>

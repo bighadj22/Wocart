@@ -207,7 +207,7 @@ export function OrderShipmentCard({
     <Card title={t("delivery.title")}>
       <div className="space-y-4">
         <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
               {shipment.kind === "carrier" ? <Building2 size={17} /> : <Truck size={17} />}
             </span>
             <div className="min-w-0">

@@ -11,30 +11,30 @@ export type ButtonVariant =
 export type ButtonSize = "default" | "sm" | "lg" | "icon";
 
 const base =
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-semibold transition-[background-color,box-shadow,color,transform] duration-150 ease-out select-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-px disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0";
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-[background-color,box-shadow,color,transform] duration-150 ease-out select-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-px disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0";
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-primary-foreground shadow-button-primary hover:bg-primary/88 active:shadow-none",
+    "bg-primary text-primary-foreground hover:bg-primary/85",
   secondary:
-    "bg-card text-card-foreground shadow-button hover:bg-subtle active:bg-muted active:shadow-xs",
+    "bg-card text-card-foreground shadow-button hover:bg-subtle active:bg-muted",
   ghost:
-    "text-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/[0.09]",
+    "text-foreground/80 hover:bg-foreground/[0.07] hover:text-foreground active:bg-foreground/[0.1]",
   danger:
-    "bg-destructive text-destructive-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.18),inset_0_-1px_0_rgb(0_0_0/0.35),0_0_0_1px_var(--destructive)] hover:bg-destructive/90 active:shadow-none",
+    "bg-destructive text-destructive-foreground hover:bg-destructive/90",
   dangerOutline:
-    "bg-card text-destructive shadow-button hover:bg-[var(--tone-critical-bg)] active:shadow-xs",
+    "bg-card text-destructive shadow-[inset_0_0_0_1px_var(--tone-critical-border)] hover:bg-[var(--tone-critical-bg)]",
   outline:
-    "bg-transparent text-foreground shadow-[0_0_0_1px_var(--input)] hover:bg-foreground/[0.04] active:bg-foreground/[0.07]",
+    "bg-transparent text-foreground shadow-[inset_0_0_0_1px_var(--input)] hover:bg-foreground/[0.04] active:bg-foreground/[0.07]",
   brand:
-    "bg-brand text-brand-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.2),inset_0_-1px_0_rgb(0_0_0/0.3),0_0_0_1px_var(--brand)] hover:bg-brand/90 active:shadow-none",
+    "bg-brand text-brand-foreground hover:bg-brand/85",
 };
 
 const sizes: Record<ButtonSize, string> = {
-  default: "h-8 px-3 text-sm pointer-coarse:h-10 pointer-coarse:px-4",
-  sm: "h-7 px-2.5 text-xs pointer-coarse:h-9",
-  lg: "h-10 px-4 text-sm",
-  icon: "size-8 p-0 pointer-coarse:size-10",
+  default: "h-9 px-4 text-sm pointer-coarse:h-10 pointer-coarse:px-4",
+  sm: "h-8 px-3 text-xs pointer-coarse:h-9",
+  lg: "h-11 px-5 text-sm",
+  icon: "size-9 p-0 pointer-coarse:size-10",
 };
 
 export function buttonVariants(

@@ -14,46 +14,53 @@ function descriptionText(html: string | null | undefined): string {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[10rem_1fr] sm:gap-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-sm text-foreground">{children}</dd>
+    <div className="py-3 first:pt-0 last:pb-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 min-w-0 text-sm text-foreground">{children}</dd>
     </div>
   );
 }
 
+/** What the product is, in the store's default language, as a shopper reads it: clamped to four lines until asked for more. */
+export function ProductDescriptionCard({ product }: { product: Product }) {
+  const t = useT("products");
+  const [open, setOpen] = useState(false);
+  const text = useMemo(() => descriptionText(product.description), [product.description]);
+  const long = text.length > 280 || text.split("\n").length > 4;
+
+  return (
+    <Card title={t("detail.about_title")}>
+      {text ? (
+        <>
+          <p style={{ unicodeBidi: "plaintext" }} className={`whitespace-pre-line text-left text-sm leading-relaxed rtl:text-right ${open ? "" : "line-clamp-4"}`}>
+            {text}
+          </p>
+          {long && (
+            <button type="button" onClick={() => setOpen((value) => !value)} className="mt-2 text-xs font-semibold text-link hover:underline">
+              {open ? t("detail.show_less") : t("detail.show_more")}
+            </button>
+          )}
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("detail.no_description")}</p>
+      )}
+    </Card>
+  );
+}
+
 /**
- * What the product is, in the store's default language: its description and
- * where it sits in the catalog — category, collections, tags — and what
- * shoppers said of it. Everything a merchant checks before an ad or a call.
+ * Where the product sits in the catalog — category, collections, tags —
+ * what shoppers said of it, and its address in the store.
  */
 export function ProductAboutCard({ product, category, collections }: { product: Product; category: string | null; collections: { id: string; title: string }[] }) {
   const t = useT("products");
   const locale = useLocale();
-  const [open, setOpen] = useState(false);
-  const text = useMemo(() => descriptionText(product.description), [product.description]);
-  const long = text.length > 280 || text.split("\n").length > 4;
   const none = <span className="text-muted-foreground">—</span>;
   const reviews = product.reviewCount ?? 0;
 
   return (
-    <Card title={t("detail.about_title")}>
+    <Card title={t("detail.catalog_title")}>
       <dl className="divide-y divide-border">
-        <Row label={t("form.description_label")}>
-          {text ? (
-            <>
-              <p dir="auto" className={`whitespace-pre-line leading-relaxed ${open ? "" : "line-clamp-4"}`}>
-                {text}
-              </p>
-              {long && (
-                <button type="button" onClick={() => setOpen((value) => !value)} className="mt-1 text-xs font-semibold text-primary hover:underline">
-                  {open ? t("detail.show_less") : t("detail.show_more")}
-                </button>
-              )}
-            </>
-          ) : (
-            <span className="text-muted-foreground">{t("detail.no_description")}</span>
-          )}
-        </Row>
         <Row label={t("detail.category")}>{category ? <bdi>{category}</bdi> : none}</Row>
         <Row label={t("detail.collections")}>
           {collections.length > 0 ? (
@@ -95,8 +102,8 @@ export function ProductAboutCard({ product, category, collections }: { product: 
           )}
         </Row>
         <Row label={t("detail.link")}>
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground" dir="ltr">
-            <ExternalLink size={13} aria-hidden="true" />
+          <span className="inline-flex min-w-0 items-center gap-1.5 break-all text-muted-foreground" dir="ltr">
+            <ExternalLink size={13} aria-hidden="true" className="shrink-0" />
             /products/{product.handle}
           </span>
         </Row>

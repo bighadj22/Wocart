@@ -71,7 +71,7 @@ function OrderEvents({ orderId, canSeeDeliveries }: { orderId: string; canSeeDel
     <ol className="space-y-3">
       {events.map((event) => (
         <li key={event.id} className="flex items-start gap-3">
-          <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+          <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
             <Radio size={12} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">

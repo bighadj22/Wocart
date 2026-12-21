@@ -88,7 +88,7 @@ function BotSection({ app, canManage, onChanged }: { app: TelegramAppView | null
         {app?.bot && (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
                 <Bot size={18} aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -222,7 +222,7 @@ function ChatSection({ app, canManage, onChanged, reload }: { app: TelegramAppVi
       <div className="space-y-4">
         {app.chat ? (
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
               <MessageCircle size={18} aria-hidden="true" />
             </span>
             <div className="min-w-0">

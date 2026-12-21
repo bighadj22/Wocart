@@ -393,6 +393,7 @@
   },
   "detail": {
     "about_title": "عن هذا المنتج",
+    "catalog_title": "في الكتالوج",
     "was": "كان",
     "no_cost": "أضف سعر التكلفة لرؤيته",
     "cost": "التكلفة {amount} · {rate}%",

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlarmClock, CheckCircle2, PhoneCall, PhoneMissed, UserRound, UserX } from "lucide-react";
+import { AlarmClock, CalendarClock, CheckCircle2, PhoneCall, PhoneMissed, UserRound, UserX } from "lucide-react";
 import { useTeamError } from "@/features/confirmation/errors";
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
@@ -28,6 +28,7 @@ export function OrderTeamCard({ order, canUpdate, canManage, onChanged }: { orde
   const callbackLabel = useCallbackLabel();
   const [giving, setGiving] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
   const waiting = order.status === "new" || order.status === "unreachable";
@@ -38,6 +39,7 @@ export function OrderTeamCard({ order, canUpdate, canManage, onChanged }: { orde
       await setOrderCallback(order.id, at);
       notify.success(at ? t("order.callback_saved", { time: callbackLabel(at) }) : t("order.callback_cleared"));
       setPicking(false);
+      setChoosing(false);
       setCustom("");
       onChanged();
     } catch (cause) {
@@ -54,7 +56,7 @@ export function OrderTeamCard({ order, canUpdate, canManage, onChanged }: { orde
       <div className="space-y-3 text-sm">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2.5">
-            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
               {order.assigneeId ? <UserRound size={16} aria-hidden="true" /> : <UserX size={16} aria-hidden="true" />}
             </span>
             <div className="min-w-0">
@@ -101,7 +103,7 @@ export function OrderTeamCard({ order, canUpdate, canManage, onChanged }: { orde
                 </p>
                 {canUpdate && (
                   <div className="flex gap-1.5">
-                    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setPicking((open) => !open)}>
+                    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setPicking(!picking); setChoosing(!picking); }}>
                       {t("order.callback_pick")}
                     </Button>
                     <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void saveCallback(null)}>
@@ -124,19 +126,28 @@ export function OrderTeamCard({ order, canUpdate, canManage, onChanged }: { orde
                       {t(`order.choices.${choice.key}`)}
                     </Button>
                   ))}
+                  {!choosing && (
+                    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setChoosing(true)}>
+                      <CalendarClock size={14} aria-hidden="true" />
+                      {t("order.callback_pick")}
+                    </Button>
+                  )}
                 </div>
-                <div className="flex gap-1.5">
-                  <Input
-                    type="datetime-local"
-                    aria-label={t("order.callback_pick")}
-                    value={custom || (order.callbackAt ? toStoreInput(order.callbackAt) : "")}
-                    onChange={(event) => setCustom(event.currentTarget.value)}
-                    className="min-w-0 flex-1"
-                  />
-                  <Button type="button" size="sm" disabled={busy || !fromStoreInput(custom)} onClick={() => void saveCallback(fromStoreInput(custom))}>
-                    {t("order.callback_set")}
-                  </Button>
-                </div>
+                {choosing && (
+                  <div className="flex gap-1.5">
+                    <Input
+                      type="datetime-local"
+                      aria-label={t("order.callback_pick")}
+                      value={custom || (order.callbackAt ? toStoreInput(order.callbackAt) : "")}
+                      onChange={(event) => setCustom(event.currentTarget.value)}
+                      className="min-w-0 flex-1"
+                      autoFocus
+                    />
+                    <Button type="button" size="sm" disabled={busy || !fromStoreInput(custom)} onClick={() => void saveCallback(fromStoreInput(custom))}>
+                      {t("order.callback_set")}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </div>

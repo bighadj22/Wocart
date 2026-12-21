@@ -39,7 +39,7 @@ import type {
 import { CustomerContactCard } from "@/features/customers/components/CustomerContactCard";
 import { CustomerOrdersCard } from "@/features/customers/components/CustomerOrdersCard";
 import { CustomerSegmentsCard } from "@/features/customers/components/CustomerSegmentsCard";
-import { CustomerStatsSidebar } from "@/features/customers/components/CustomerStatsSidebar";
+import { CustomerFigures } from "@/features/customers/components/CustomerFigures";
 
 type Tab = "orders" | "segments";
 
@@ -145,9 +145,19 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       <PageHeader
         title={customer.name}
         subtitle={
-          <span className="inline-flex items-center gap-2" dir="ltr">
-            <Phone size={14} />
-            {customer.phone}
+          <>
+            <span className="inline-flex items-center gap-1.5 tabular-nums" dir="ltr">
+              <Phone size={13} aria-hidden="true" />
+              {customer.phone}
+            </span>
+            {" · "}
+            {t("profile.customer_since")}{" "}
+            {new Intl.DateTimeFormat(locale === "ar" ? "ar-DZ" : `${locale}-DZ`, { dateStyle: "medium" }).format(new Date(customer.createdAt))}
+          </>
+        }
+        media={
+          <span className="grid size-12 place-items-center rounded-full bg-accent text-base font-semibold text-accent-foreground" aria-hidden="true">
+            {Array.from(customer.name.trim())[0]?.toUpperCase() ?? "?"}
           </span>
         }
         backHref="/customers"
@@ -177,9 +187,9 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
           <span>{error}</span>
         </Alert>
       )}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="space-y-5">
-          <CustomerContactCard customer={customer} />
+      <CustomerFigures customer={customer} locale={locale} />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-4 max-lg:order-last">
           <Tabs
             label={t("profile.order_history")}
             value={tab}
@@ -204,7 +214,9 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             />
           )}
         </div>
-        <CustomerStatsSidebar customer={customer} locale={locale} />
+        <div className="min-w-0 lg:sticky lg:top-5 lg:self-start">
+          <CustomerContactCard customer={customer} />
+        </div>
       </div>
     </div>
   );

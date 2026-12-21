@@ -243,7 +243,7 @@ function Onboarding() {
   return (
     <Card>
       <div className="mx-auto flex max-w-xl flex-col items-center py-8 text-center">
-        <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground">
+        <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-accent text-accent-foreground">
           <Megaphone size={20} />
         </span>
         <h2 className="mt-4 text-lg font-semibold text-foreground">{t("page.empty_title")}</h2>

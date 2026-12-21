@@ -74,16 +74,16 @@ function triggerClasses(variant: SelectVariant, size: SelectSize): string {
   const dimensions =
     variant === "default"
       ? size === "sm"
-        ? "h-7 text-xs px-2.5 pe-7 pointer-coarse:h-9"
-        : "h-8 text-sm px-3 pe-8 pointer-coarse:h-10"
+        ? "h-8 text-xs px-3 pe-7 pointer-coarse:h-9"
+        : "h-9 text-sm px-3.5 pe-8 pointer-coarse:h-10"
       : "";
   const perVariant: Record<SelectVariant, string> = {
     default:
-      "border border-input bg-card text-foreground hover:border-foreground/45 focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)]",
+      "rounded-[14px] border border-input bg-card text-foreground hover:border-foreground/35 focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)]",
     bare: "h-8 bg-transparent ps-0.5 pe-6 text-sm text-foreground focus:ring-2 focus:ring-ring/20",
     inverted:
       "h-8 bg-white/10 px-2.5 pe-8 text-xs font-medium text-white hover:bg-white/15 focus:ring-2 focus:ring-white/30",
-    pill: "h-7 min-w-0 rounded-lg border border-dashed border-input px-2.5 pe-7 text-xs font-medium text-foreground hover:bg-foreground/[0.04] hover:border-foreground/45 focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)] pointer-coarse:h-9",
+    pill: "h-8 min-w-0 rounded-full border border-dashed border-input px-2.5 pe-7 text-xs font-medium text-foreground hover:bg-foreground/[0.04] hover:border-foreground/45 focus:border-ring focus:shadow-[0_0_0_1px_var(--ring)] pointer-coarse:h-9",
   };
   return `${triggerBase} ${perVariant[variant]} ${dimensions}`;
 }
@@ -294,7 +294,7 @@ export function Select({
             ? { left: pos.left, top: pos.top, width: Math.max(pos.width, 180) }
             : undefined
         }
-        className="fixed z-[80] max-h-72 animate-pop overflow-y-auto overscroll-contain rounded-xl bg-popover p-1.5 text-popover-foreground shadow-popover"
+        className="fixed z-[80] max-h-80 animate-pop overflow-y-auto overscroll-contain rounded-[18px] bg-popover p-1.5 text-popover-foreground shadow-popover"
       >
         {options.map((option, index) => {
           const isSelected = option.value === value;
@@ -312,7 +312,7 @@ export function Select({
                 event.preventDefault();
                 commit(index);
               }}
-              className={`flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm outline-none transition-colors pointer-coarse:min-h-10 ${
+              className={`flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-[11px] px-2.5 py-1.5 text-sm outline-none transition-colors pointer-coarse:min-h-10 ${
                 isActive ? "bg-foreground/[0.06] text-foreground" : ""
               } ${
                 isSelected ? "font-semibold text-foreground" : "text-foreground"

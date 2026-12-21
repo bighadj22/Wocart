@@ -163,10 +163,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             <time dateTime={order.createdAt}>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.createdAt))}</time>
             {" · "}
             {order.orderType === "online" ? t("type.online") : t("type.offline")}
-            <span className="mt-1 block text-sm text-foreground">
-              <span className="font-semibold tabular-nums">{formatMoney(orderTotal(order), locale)}</span>
-              <span className="text-muted-foreground"> · {t("detail.units", { count: order.products.reduce((sum, line) => sum + line.quantity, 0) })}</span>
-            </span>
+            {" · "}
+            <span className="font-semibold tabular-nums text-foreground">{formatMoney(orderTotal(order), locale)}</span>
+            {" · "}
+            {t("detail.units", { count: order.products.reduce((sum, line) => sum + line.quantity, 0) })}
           </>
         }
         badges={<StageBadge stage={order.stage} needsAttention={order.needsAttention} calls={order.unansweredCalls} />}

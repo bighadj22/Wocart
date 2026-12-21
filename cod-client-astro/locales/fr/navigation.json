@@ -40,7 +40,31 @@
   "theme": {
     "label": "Apparence",
     "light": "Clair",
-    "dark": "Sombre"
+    "dark": "Sombre",
+    "palette": "Couleurs",
+    "palette_hint": "Noir et blanc par défaut. Les couleurs d’état gardent leur sens dans chaque palette.",
+    "appearance_hint": "Pour cet appareil seulement.",
+    "palettes": {
+      "mono": "Mono",
+      "pastel": "Pastel",
+      "ocean": "Océan",
+      "sage": "Sauge",
+      "lavender": "Lavande",
+      "sand": "Sable",
+      "custom": "Vos couleurs"
+    },
+    "sidebar": "Barre latérale",
+    "sidebars": {
+      "dark": "Sombre",
+      "light": "Claire",
+      "colour": "Couleur"
+    },
+    "custom_make": "Créez la vôtre",
+    "custom_hint": "Choisissez la couleur de votre marque. Le tableau de bord calcule le reste et garde chaque texte lisible, en clair comme en sombre.",
+    "custom_colour": "Couleur de marque",
+    "custom_code": "Code couleur",
+    "custom_try": "Essayez",
+    "custom_remove": "Retirer mes couleurs"
   },
   "menu": {
     "open": "Ouvrir le menu",

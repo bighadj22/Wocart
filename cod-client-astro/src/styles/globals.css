@@ -76,11 +76,11 @@
   --text-xl: 1.25rem;
   --text-xl--line-height: 1.75rem;
 
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
-  --radius-2xl: 1rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
 
   --shadow-2xs: var(--elev-0);
   --shadow-xs: var(--elev-0);
@@ -109,73 +109,73 @@
   --fs-base: 0.9375rem;
 
   /* Neutral canvas, white surfaces, one charcoal action colour. */
-  --background: #f3f3f4;
-  --foreground: #303030;
-  --card: #ffffff;
-  --card-foreground: #303030;
-  --popover: #ffffff;
-  --popover-foreground: #303030;
-  --primary: #303030;
-  --primary-foreground: #ffffff;
-  --secondary: #ebebeb;
-  --secondary-foreground: #303030;
-  --muted: #f4f4f5;
-  --muted-foreground: #616161;
-  --subtle: #fafafa;
-  --subtle-foreground: #8a8a8a;
-  --accent: #f0ebff;
-  --accent-foreground: #5b21b6;
-  --destructive: #c5280c;
+  --background: #efefed;
+  --foreground: #121212;
+  --card: #fcfcfb;
+  --card-foreground: #121212;
+  --popover: #fcfcfb;
+  --popover-foreground: #121212;
+  --primary: #121212;
+  --primary-foreground: #f6f6f4;
+  --secondary: #e4e4e1;
+  --secondary-foreground: #121212;
+  --muted: #ececea;
+  --muted-foreground: #4f4f4c;
+  --subtle: #f5f5f3;
+  --subtle-foreground: #636360;
+  --accent: #e4e4e1;
+  --accent-foreground: #121212;
+  --destructive: #b1412a;
   --destructive-foreground: #ffffff;
-  --success: #0f7b46;
+  --success: #22735c;
   --success-foreground: #ffffff;
-  --warning: #8a6100;
-  --warning-foreground: #303030;
-  --border: #e8e8ea;
-  --input: #b5b5b5;
-  --ring: #005bd3;
-  --sidebar: #f3f3f4;
-  --sidebar-foreground: #303030;
-  --sidebar-border: #e4e4e7;
-  --sidebar-active: #ffffff;
-  --topbar: #1a1a1a;
-  --link: #005bd3;
-  --brand: #6d28d9;
-  --brand-foreground: #ffffff;
-  --overlay: rgb(0 0 0 / 0.5);
+  --warning: #85580a;
+  --warning-foreground: #121212;
+  --border: rgb(17 17 17 / 0.09);
+  --input: rgb(17 17 17 / 0.17);
+  --ring: #121212;
+  --sidebar: #efefed;
+  --sidebar-foreground: #121212;
+  --sidebar-border: rgb(17 17 17 / 0.09);
+  --sidebar-active: #121212;
+  --topbar: #121212;
+  --link: #1d5578;
+  --brand: #121212;
+  --brand-foreground: #f6f6f4;
+  --overlay: rgb(18 18 18 / 0.42);
 
   /* Depth: a hairline ring plus a soft drop, never a grey border on its own. */
-  --elev-0: 0 1px 0 0 rgb(26 26 26 / 0.07);
-  --elev-1: 0 1px 2px 0 rgb(26 26 26 / 0.08), 0 0 0 1px rgb(26 26 26 / 0.06);
-  --elev-2: 0 4px 8px -2px rgb(26 26 26 / 0.1), 0 0 0 1px rgb(26 26 26 / 0.06);
-  --elev-3: 0 8px 20px -4px rgb(26 26 26 / 0.16), 0 0 0 1px rgb(26 26 26 / 0.07);
-  --elev-4: 0 24px 48px -12px rgb(26 26 26 / 0.3), 0 0 0 1px rgb(26 26 26 / 0.08);
-  --elev-card: 0 0 0 1px var(--border);
-  --elev-button: inset 0 -1px 0 0 rgb(0 0 0 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 1px 0 rgb(0 0 0 / 0.05);
-  --elev-button-primary: inset 0 1px 0 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 0 rgb(0 0 0 / 0.5), 0 0 0 1px #1f1f1f, 0 1px 2px 0 rgb(0 0 0 / 0.2);
+  --elev-0: 0 1px 0 0 rgb(17 17 17 / 0.06);
+  --elev-1: 0 1px 2px 0 rgb(17 17 17 / 0.06), 0 0 0 1px rgb(17 17 17 / 0.06);
+  --elev-2: 0 14px 30px -16px rgb(17 17 17 / 0.28), 0 0 0 1px rgb(17 17 17 / 0.06);
+  --elev-3: 0 24px 60px -18px rgb(17 17 17 / 0.3), 0 2px 6px rgb(17 17 17 / 0.06), 0 0 0 1px rgb(17 17 17 / 0.06);
+  --elev-4: 0 32px 80px -20px rgb(17 17 17 / 0.4), 0 0 0 1px rgb(17 17 17 / 0.08);
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.92), 0 0 0 1px rgb(17 17 17 / 0.05), 0 22px 44px -30px rgb(0 0 0 / 0.22);
+  --elev-button: inset 0 0 0 1px rgb(17 17 17 / 0.17);
+  --elev-button-primary: none;
 
   /* Meaning, used everywhere a thing succeeds, waits, warns or fails. */
-  --tone-neutral-bg: #ebebeb;
-  --tone-neutral-text: #4a4a4a;
-  --tone-neutral-border: #dcdcdc;
-  --tone-info-bg: #e3f1ff;
-  --tone-info-text: #0b4f8a;
-  --tone-info-border: #b8dbff;
-  --tone-success-bg: #d4f5df;
-  --tone-success-text: #0c5132;
-  --tone-success-border: #a9e6bf;
-  --tone-warning-bg: #fff1b8;
-  --tone-warning-text: #5c4a00;
-  --tone-warning-border: #f2dc7d;
-  --tone-attention-bg: #ffe4c6;
-  --tone-attention-text: #6b3a00;
-  --tone-attention-border: #f6c792;
-  --tone-critical-bg: #fee3e1;
-  --tone-critical-text: #8e1f0b;
-  --tone-critical-border: #f8bdb7;
-  --tone-magic-bg: #efe9ff;
-  --tone-magic-text: #5326a8;
-  --tone-magic-border: #d6c8fb;
+  --tone-neutral-bg: #e4e4e1;
+  --tone-neutral-text: #4f4f4c;
+  --tone-neutral-border: #d2d2cd;
+  --tone-info-bg: #dceaf4;
+  --tone-info-text: #1d5578;
+  --tone-info-border: #b9d5ea;
+  --tone-success-bg: #d5eee4;
+  --tone-success-text: #1b5e4a;
+  --tone-success-border: #ade0cb;
+  --tone-warning-bg: #f5ead2;
+  --tone-warning-text: #6e4806;
+  --tone-warning-border: #ead39f;
+  --tone-attention-bg: #f8e4d2;
+  --tone-attention-text: #7a3d0c;
+  --tone-attention-border: #efc7a3;
+  --tone-critical-bg: #f8e1da;
+  --tone-critical-text: #8f3220;
+  --tone-critical-border: #f0bfb2;
+  --tone-magic-bg: #e9e6f3;
+  --tone-magic-text: #43386e;
+  --tone-magic-border: #d1cbe6;
 
   /* The pipeline's segments, one per work queue, readable side by side. */
   --chart-to_confirm: #e0b000;
@@ -185,7 +185,7 @@
   --chart-delivered: #24965e;
   --chart-returns: #d9452f;
   --chart-cancelled: #b5b5b5;
-  --chart-trend: #6d28d9;
+  --chart-trend: #121212;
 
   /* An order's stage, from waiting on the merchant to settled. */
   --status-new-bg: var(--tone-warning-bg);
@@ -218,6 +218,20 @@
   --status-cancelled-bg: var(--tone-neutral-bg);
   --status-cancelled-text: #616161;
   --status-cancelled-border: transparent;
+
+  /* Corbel: the canvas lights, the dock, and the four tiles a row of figures takes in turn. */
+  --mesh-a: #e1e1de;
+  --mesh-b: #f9f9f7;
+  --mesh-c: #e6e6e3;
+  --dock: #121212;
+  --tile-1: #121212;
+  --tile-1-fg: #f6f6f4;
+  --tile-1-up: #8fe3c4;
+  --tile-1-down: #ffb3a1;
+  --tile-2: #ffffff;
+  --tile-3: #e2e2de;
+  --tile-4: #d2d2cd;
+  --tile-fg: #121212;
 }
 
 html[lang="en"],
@@ -241,39 +255,39 @@ html[lang="ar"] body {
 
 .dark {
   /* The same ladder inverted: each elevation one step lighter. */
-  --background: #0f0f10;
-  --foreground: #e8e8e8;
-  --card: #18181a;
-  --card-foreground: #e8e8e8;
-  --popover: #222225;
-  --popover-foreground: #e8e8e8;
-  --primary: #f0f0f0;
-  --primary-foreground: #1a1a1a;
-  --secondary: #2e2e2e;
-  --secondary-foreground: #e8e8e8;
-  --muted: #222225;
-  --muted-foreground: #a6a6a6;
-  --subtle: #1d1d20;
-  --subtle-foreground: #7c7c7c;
-  --accent: #6d28d92e;
-  --accent-foreground: #c9b8fd;
-  --destructive: #ff8a7a;
+  --background: #0b0b0b;
+  --foreground: #ededeb;
+  --card: #161616;
+  --card-foreground: #ededeb;
+  --popover: #1f1f1f;
+  --popover-foreground: #ededeb;
+  --primary: #ededeb;
+  --primary-foreground: #111111;
+  --secondary: #262626;
+  --secondary-foreground: #ededeb;
+  --muted: #1f1f1f;
+  --muted-foreground: #a9a9a5;
+  --subtle: #131313;
+  --subtle-foreground: #8e8e8a;
+  --accent: rgb(255 255 255 / 0.1);
+  --accent-foreground: #ededeb;
+  --destructive: #f2937c;
   --destructive-foreground: #2a0e0a;
-  --success: #5ed39a;
+  --success: #6fd3b0;
   --success-foreground: #062a17;
-  --warning: #e8c45c;
+  --warning: #e8bd62;
   --warning-foreground: #241c04;
-  --border: #2a2a2e;
-  --input: #4d4d4d;
-  --ring: #6ea8ff;
-  --sidebar: #0f0f10;
-  --sidebar-foreground: #e0e0e0;
-  --sidebar-border: #232326;
-  --sidebar-active: #1d1d20;
-  --topbar: #0d0d0d;
-  --link: #7db3ff;
-  --brand: #7c3aed;
-  --brand-foreground: #ffffff;
+  --border: rgb(255 255 255 / 0.085);
+  --input: rgb(255 255 255 / 0.16);
+  --ring: #ededeb;
+  --sidebar: #0b0b0b;
+  --sidebar-foreground: #ededeb;
+  --sidebar-border: rgb(255 255 255 / 0.085);
+  --sidebar-active: #ededeb;
+  --topbar: #0b0b0b;
+  --link: #9fc6e4;
+  --brand: #ededeb;
+  --brand-foreground: #111111;
   --overlay: rgb(0 0 0 / 0.65);
 
   --elev-0: 0 1px 0 0 rgb(0 0 0 / 0.4);
@@ -281,9 +295,9 @@ html[lang="ar"] body {
   --elev-2: 0 4px 10px -2px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.07);
   --elev-3: 0 10px 24px -4px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
   --elev-4: 0 28px 56px -12px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.09);
-  --elev-card: 0 0 0 1px var(--border);
-  --elev-button: inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 1px 0 rgb(0 0 0 / 0.4);
-  --elev-button-primary: inset 0 -1px 0 0 rgb(0 0 0 / 0.25), 0 0 0 1px #f0f0f0, 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.075), 0 24px 48px -30px rgb(0 0 0 / 0.8);
+  --elev-button: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  --elev-button-primary: none;
 
   --tone-neutral-bg: #ffffff14;
   --tone-neutral-text: #cfcfcf;
@@ -314,7 +328,7 @@ html[lang="ar"] body {
   --chart-delivered: #3cb577;
   --chart-returns: #e86450;
   --chart-cancelled: #5c5c5c;
-  --chart-trend: #8b5cf6;
+  --chart-trend: #ededeb;
 
   --status-confirmed-bg: #6d8cff24;
   --status-confirmed-text: #b3c3ff;
@@ -323,6 +337,241 @@ html[lang="ar"] body {
   --status-out-bg: #2fb39a2b;
   --status-out-text: #86dcc8;
   --status-cancelled-text: #a6a6a6;
+
+  --mesh-a: rgb(255 255 255 / 0.05);
+  --mesh-b: rgb(255 255 255 / 0.025);
+  --mesh-c: rgb(255 255 255 / 0.035);
+  --dock: #161616;
+  --tile-1: #f0f0ee;
+  --tile-1-fg: #111111;
+  --tile-1-up: #1b5e4a;
+  --tile-1-down: #8f3220;
+  --tile-2: #d6d6d2;
+  --tile-3: #c2c2bd;
+  --tile-4: #ababa6;
+  --tile-fg: #111111;
+}
+
+/* Palettes. Mono, black and white, is the default above; every other palette names a few seeds
+   (its canvas, ink, accent, dock, lights and four tiles) and the shared rules below derive the rest.
+   Status colours keep their meaning in every palette. */
+html[data-palette] {
+  --background: var(--p-bg);
+  --foreground: var(--p-ink);
+  --card: color-mix(in srgb, #ffffff 86%, var(--p-bg));
+  --card-foreground: var(--p-ink);
+  --popover: color-mix(in srgb, #ffffff 90%, var(--p-bg));
+  --popover-foreground: var(--p-ink);
+  --primary: var(--p-accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--p-soft);
+  --secondary-foreground: var(--p-ink);
+  --muted: color-mix(in srgb, var(--p-accent) 7%, #ffffff);
+  --muted-foreground: color-mix(in srgb, var(--p-ink) 74%, #ffffff);
+  --subtle: color-mix(in srgb, var(--p-accent) 4%, #ffffff);
+  --subtle-foreground: color-mix(in srgb, var(--p-ink) 64%, #ffffff);
+  --accent: var(--p-soft);
+  --accent-foreground: var(--p-accent-ink);
+  --border: color-mix(in srgb, var(--p-ink) 10%, transparent);
+  --input: color-mix(in srgb, var(--p-ink) 19%, transparent);
+  --ring: var(--p-accent);
+  --sidebar: var(--p-bg);
+  --sidebar-foreground: var(--p-ink);
+  --sidebar-border: color-mix(in srgb, var(--p-ink) 10%, transparent);
+  --link: var(--p-accent-ink);
+  --brand: var(--p-accent);
+  --brand-foreground: #ffffff;
+  --chart-trend: var(--p-accent);
+  --overlay: color-mix(in srgb, var(--p-ink) 45%, transparent);
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.8), 0 0 0 1px color-mix(in srgb, var(--p-ink) 6%, transparent), 0 24px 48px -30px color-mix(in srgb, var(--p-dock) 45%, transparent);
+  --elev-button: inset 0 0 0 1px color-mix(in srgb, var(--p-ink) 19%, transparent);
+  --tone-neutral-bg: color-mix(in srgb, var(--p-ink) 9%, #ffffff);
+  --tone-neutral-text: color-mix(in srgb, var(--p-ink) 80%, #ffffff);
+  --tone-magic-bg: var(--p-soft);
+  --tone-magic-text: var(--p-accent-ink);
+  --tone-magic-border: color-mix(in srgb, var(--p-accent) 30%, #ffffff);
+  --mesh-a: var(--p-mesh-a);
+  --mesh-b: color-mix(in srgb, var(--p-mesh-a) 55%, var(--p-bg));
+  --mesh-c: color-mix(in srgb, var(--p-mesh-a) 70%, var(--p-soft));
+  --dock: var(--p-dock);
+  --tile-1: var(--p-tile-1);
+  --tile-1-fg: var(--p-tile-ink);
+  --tile-1-up: #1b5e4a;
+  --tile-1-down: #8f3220;
+  --tile-2: var(--p-tile-2);
+  --tile-3: var(--p-tile-3);
+  --tile-4: var(--p-tile-4);
+  --tile-fg: var(--p-tile-ink);
+}
+
+html.dark[data-palette] {
+  --background: var(--p-bg);
+  --foreground: var(--p-ink);
+  --card: color-mix(in srgb, #ffffff 5%, var(--p-bg));
+  --card-foreground: var(--p-ink);
+  --popover: color-mix(in srgb, #ffffff 9%, var(--p-bg));
+  --popover-foreground: var(--p-ink);
+  --primary: var(--p-accent);
+  --primary-foreground: var(--p-bg);
+  --secondary: color-mix(in srgb, var(--p-accent) 18%, var(--p-bg));
+  --secondary-foreground: var(--p-ink);
+  --muted: color-mix(in srgb, #ffffff 8%, var(--p-bg));
+  --muted-foreground: color-mix(in srgb, var(--p-ink) 70%, var(--p-bg));
+  --subtle: color-mix(in srgb, #ffffff 3%, var(--p-bg));
+  --subtle-foreground: color-mix(in srgb, var(--p-ink) 58%, var(--p-bg));
+  --accent: color-mix(in srgb, var(--p-accent) 16%, transparent);
+  --accent-foreground: var(--p-accent);
+  --border: rgb(255 255 255 / 0.085);
+  --input: rgb(255 255 255 / 0.16);
+  --sidebar: var(--p-bg);
+  --sidebar-border: rgb(255 255 255 / 0.085);
+  --link: var(--p-accent);
+  --brand-foreground: var(--p-bg);
+  --overlay: rgb(0 0 0 / 0.65);
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.075), 0 24px 48px -30px rgb(0 0 0 / 0.7);
+  --elev-button: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  --tone-neutral-bg: rgb(255 255 255 / 0.08);
+  --tone-neutral-text: color-mix(in srgb, var(--p-ink) 80%, var(--p-bg));
+  --tone-magic-bg: color-mix(in srgb, var(--p-accent) 16%, transparent);
+  --tone-magic-text: var(--p-accent);
+  --tone-magic-border: color-mix(in srgb, var(--p-accent) 32%, transparent);
+  --mesh-b: color-mix(in srgb, var(--p-mesh-a) 60%, transparent);
+  --mesh-c: color-mix(in srgb, var(--p-mesh-a) 40%, transparent);
+}
+
+html[data-palette="pastel"] {
+  --p-bg: #e6ecef;
+  --p-ink: #14202a;
+  --p-tile-ink: #14202a;
+  --p-accent: #2a6f9a;
+  --p-accent-ink: #1d5578;
+  --p-soft: #d6e8f5;
+  --p-dock: #14202a;
+  --p-mesh-a: #bcd9f2;
+  --p-mesh-b: #bfe6d6;
+  --p-mesh-c: #f6cfc7;
+  --p-tile-1: #a9d2f1;
+  --p-tile-2: #a7e1ca;
+  --p-tile-3: #f1e08f;
+  --p-tile-4: #f6b4a3;
+}
+
+html.dark[data-palette="pastel"] {
+  --p-bg: #0c1216;
+  --p-ink: #e8eef1;
+  --p-accent: #79b6e3;
+  --p-dock: #16212a;
+  --p-mesh-a: rgb(70 140 200 / 0.32);
+  --p-mesh-b: rgb(46 160 128 / 0.24);
+  --p-mesh-c: rgb(230 120 95 / 0.15);
+}
+
+html[data-palette="ocean"] {
+  --p-bg: #e4ebf0;
+  --p-ink: #102a3c;
+  --p-tile-ink: #102a3c;
+  --p-accent: #1f5f8a;
+  --p-accent-ink: #173f5f;
+  --p-soft: #d3e6f3;
+  --p-dock: #173f5f;
+  --p-mesh-a: #b4d3ef;
+  --p-mesh-b: #b6e2e6;
+  --p-mesh-c: #cfe0f3;
+  --p-tile-1: #9fcbef;
+  --p-tile-2: #9fdce0;
+  --p-tile-3: #cfe3f5;
+  --p-tile-4: #8fc6d6;
+}
+
+html.dark[data-palette="ocean"] {
+  --p-bg: #0a1118;
+  --p-ink: #e6eef4;
+  --p-accent: #6fb3e6;
+  --p-dock: #122233;
+  --p-mesh-a: rgb(60 130 200 / 0.34);
+  --p-mesh-b: rgb(40 160 170 / 0.24);
+  --p-mesh-c: rgb(90 140 210 / 0.16);
+}
+
+html[data-palette="sage"] {
+  --p-bg: #e9ebe4;
+  --p-ink: #18261f;
+  --p-tile-ink: #18261f;
+  --p-accent: #2f6b4f;
+  --p-accent-ink: #245640;
+  --p-soft: #dcede3;
+  --p-dock: #234a3a;
+  --p-mesh-a: #cfe3c8;
+  --p-mesh-b: #e6e2c6;
+  --p-mesh-c: #c9e2d6;
+  --p-tile-1: #bfe0c4;
+  --p-tile-2: #a9dcc6;
+  --p-tile-3: #ece2a8;
+  --p-tile-4: #e9c9a7;
+}
+
+html.dark[data-palette="sage"] {
+  --p-bg: #0c120f;
+  --p-ink: #e7efe9;
+  --p-accent: #8fd1ad;
+  --p-dock: #15201a;
+  --p-mesh-a: rgb(80 160 110 / 0.28);
+  --p-mesh-b: rgb(200 180 90 / 0.14);
+  --p-mesh-c: rgb(60 150 130 / 0.2);
+}
+
+html[data-palette="lavender"] {
+  --p-bg: #ebe8f2;
+  --p-ink: #221c33;
+  --p-tile-ink: #221c33;
+  --p-accent: #5b4a9e;
+  --p-accent-ink: #47397f;
+  --p-soft: #e3ddf5;
+  --p-dock: #2a2142;
+  --p-mesh-a: #d6cdf2;
+  --p-mesh-b: #f2d3e4;
+  --p-mesh-c: #cfdcf5;
+  --p-tile-1: #cfc4f2;
+  --p-tile-2: #f5c9de;
+  --p-tile-3: #c3d8f5;
+  --p-tile-4: #f3e3a6;
+}
+
+html.dark[data-palette="lavender"] {
+  --p-bg: #100d18;
+  --p-ink: #ece8f5;
+  --p-accent: #b3a3f0;
+  --p-dock: #1c1729;
+  --p-mesh-a: rgb(140 110 220 / 0.3);
+  --p-mesh-b: rgb(220 110 170 / 0.18);
+  --p-mesh-c: rgb(100 140 230 / 0.16);
+}
+
+html[data-palette="sand"] {
+  --p-bg: #efe9df;
+  --p-ink: #2a2118;
+  --p-tile-ink: #2a2118;
+  --p-accent: #8a5a2b;
+  --p-accent-ink: #6e4520;
+  --p-soft: #f1e3cf;
+  --p-dock: #3a2c20;
+  --p-mesh-a: #f0dcc0;
+  --p-mesh-b: #e8d9b5;
+  --p-mesh-c: #f3cdbd;
+  --p-tile-1: #eed7b0;
+  --p-tile-2: #f4c3a0;
+  --p-tile-3: #d6d9a8;
+  --p-tile-4: #ebc4b8;
+}
+
+html.dark[data-palette="sand"] {
+  --p-bg: #13100c;
+  --p-ink: #f1ebe3;
+  --p-accent: #e0b07a;
+  --p-dock: #211a13;
+  --p-mesh-a: rgb(220 160 90 / 0.26);
+  --p-mesh-b: rgb(200 170 100 / 0.16);
+  --p-mesh-c: rgb(230 130 100 / 0.14);
 }
 
 @layer base {
@@ -383,6 +632,309 @@ html[lang="ar"] body {
   }
 }
 
+/* The canvas: three soft lights drifting behind the panes. */
+.cf-mesh {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cf-mesh i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+}
+
+.cf-mesh i:nth-child(1) {
+  width: 62vmax;
+  height: 62vmax;
+  left: -18vmax;
+  top: -24vmax;
+  background: radial-gradient(closest-side, var(--mesh-a), transparent);
+  animation: cf-drift-a 26s ease-in-out infinite alternate;
+}
+
+.cf-mesh i:nth-child(2) {
+  width: 70vmax;
+  height: 70vmax;
+  right: -24vmax;
+  bottom: -30vmax;
+  background: radial-gradient(closest-side, var(--mesh-b), transparent);
+  animation: cf-drift-b 32s ease-in-out infinite alternate;
+}
+
+.cf-mesh i:nth-child(3) {
+  width: 46vmax;
+  height: 46vmax;
+  right: 8vmax;
+  top: -16vmax;
+  background: radial-gradient(closest-side, var(--mesh-c), transparent);
+  animation: cf-drift-c 22s ease-in-out infinite alternate;
+}
+
+@keyframes cf-drift-a {
+  to {
+    transform: translate(8vmax, 6vmax);
+  }
+}
+
+@keyframes cf-drift-b {
+  to {
+    transform: translate(-7vmax, -5vmax);
+  }
+}
+
+@keyframes cf-drift-c {
+  to {
+    transform: translate(-5vmax, 7vmax);
+  }
+}
+
+@layer base {
+  body {
+    font-weight: 500;
+  }
+
+  html[lang="ar"] body {
+    font-weight: 400;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border-radius: 6px;
+    background: var(--card);
+    box-shadow: inset 0 0 0 1.5px var(--input);
+    vertical-align: -3px;
+    cursor: pointer;
+    transition: background-color 0.15s, box-shadow 0.15s;
+  }
+
+  input[type="radio"] {
+    border-radius: 50%;
+  }
+
+  input[type="checkbox"]::after {
+    content: "";
+    width: 11px;
+    height: 11px;
+    background: var(--primary-foreground);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    transform: scale(0);
+    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  input[type="checkbox"]:indeterminate::after {
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+    transform: scale(1);
+  }
+
+  input[type="radio"]::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary-foreground);
+    transform: scale(0);
+    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  input[type="checkbox"]:checked,
+  input[type="checkbox"]:indeterminate,
+  input[type="radio"]:checked {
+    background: var(--primary);
+    box-shadow: none;
+  }
+
+  input[type="checkbox"]:checked::after,
+  input[type="radio"]:checked::after {
+    transform: scale(1);
+  }
+
+  input[type="checkbox"]:disabled,
+  input[type="radio"]:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+/* The dock: a dark panel whose contents read light, in either theme. */
+.cf-dock {
+  --foreground: #f6f6f4;
+  --muted-foreground: rgb(246 246 244 / 0.62);
+  --subtle-foreground: rgb(246 246 244 / 0.5);
+  --card: rgb(255 255 255 / 0.08);
+  --subtle: rgb(255 255 255 / 0.12);
+  --muted: rgb(255 255 255 / 0.1);
+  --border: rgb(255 255 255 / 0.12);
+  --sidebar-border: rgb(255 255 255 / 0.12);
+  --sidebar-active: #f6f6f4;
+  --sidebar-active-foreground: #121212;
+  --ring: #f6f6f4;
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  --tone-magic-bg: rgb(255 255 255 / 0.12);
+  --tone-magic-text: #f6f6f4;
+  --tone-magic-border: rgb(255 255 255 / 0.16);
+  background: var(--dock);
+  color: var(--foreground);
+  box-shadow: 0 20px 40px -18px rgb(10 20 30 / 0.5);
+  color-scheme: dark;
+}
+
+.dark .cf-dock {
+  --foreground: #ededeb;
+  --sidebar-active: #ededeb;
+  --sidebar-active-foreground: #111111;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 20px 40px -18px rgb(0 0 0 / 0.6);
+}
+
+.cf-dock [aria-current="page"] {
+  --tone-magic-bg: color-mix(in srgb, var(--sidebar-active-foreground) 10%, transparent);
+  --tone-magic-text: var(--sidebar-active-foreground);
+  --tone-magic-border: color-mix(in srgb, var(--sidebar-active-foreground) 18%, transparent);
+}
+
+html[data-palette] .cf-dock {
+  --sidebar-active-foreground: var(--dock);
+}
+
+/* The sidebar's own style, chosen apart from the palette: dark by default, a near-black that
+   carries only a hint of the palette's ink; light, a pane like any card; or colour, the accent
+   itself, deepened. The sign-in page keeps its dark panel. */
+html {
+  --page-foreground: var(--foreground);
+  --page-muted-foreground: var(--muted-foreground);
+  --page-subtle-foreground: var(--subtle-foreground);
+  --page-card: var(--card);
+  --page-border: var(--border);
+  --page-ring: var(--ring);
+  --page-elev-card: var(--elev-card);
+  --page-tone-magic-bg: var(--tone-magic-bg);
+  --page-tone-magic-text: var(--tone-magic-text);
+  --page-tone-magic-border: var(--tone-magic-border);
+}
+html[data-palette]:not(.dark) .cf-dock:not(.cf-dock-fixed) {
+  --dock: color-mix(in srgb, var(--p-ink) 78%, #000000);
+}
+html[data-palette][data-sidebar="colour"] .cf-dock:not(.cf-dock-fixed) {
+  --muted-foreground: rgb(255 255 255 / 0.78);
+  --subtle-foreground: rgb(255 255 255 / 0.66);
+}
+html[data-palette][data-sidebar="colour"]:not(.dark) .cf-dock:not(.cf-dock-fixed) {
+  --dock: color-mix(in srgb, var(--p-accent) 70%, #000000);
+}
+html.dark[data-palette][data-sidebar="colour"] .cf-dock:not(.cf-dock-fixed) {
+  --dock: color-mix(in srgb, var(--p-accent) 22%, var(--p-bg));
+}
+html[data-sidebar="light"] .cf-dock:not(.cf-dock-fixed) {
+  --foreground: var(--page-foreground);
+  --muted-foreground: var(--page-muted-foreground);
+  --subtle-foreground: var(--page-subtle-foreground);
+  --card: color-mix(in srgb, var(--page-foreground) 4%, transparent);
+  --subtle: color-mix(in srgb, var(--page-foreground) 7%, transparent);
+  --muted: color-mix(in srgb, var(--page-foreground) 6%, transparent);
+  --border: var(--page-border);
+  --sidebar-border: var(--page-border);
+  --sidebar-active: var(--primary);
+  --sidebar-active-foreground: var(--primary-foreground);
+  --ring: var(--page-ring);
+  --elev-card: var(--page-elev-card);
+  --tone-magic-bg: var(--page-tone-magic-bg);
+  --tone-magic-text: var(--page-tone-magic-text);
+  --tone-magic-border: var(--page-tone-magic-border);
+  background: var(--page-card);
+  box-shadow: var(--page-elev-card);
+  color-scheme: inherit;
+}
+
+/* A chosen pill in the primary colour, whose quieter text stays readable on it. */
+.cf-on-primary {
+  --foreground: var(--primary-foreground);
+  --muted-foreground: color-mix(in srgb, var(--primary-foreground) 72%, transparent);
+  background: var(--primary);
+  color: var(--foreground);
+}
+
+/* Tiles: solid colour fields whose contents read on them. A row of figures takes the four tiles
+   in turn; .cf-ink is the first tile on its own, the chosen one of a row. */
+.cf-ink,
+.cf-tiles > * {
+  --t-bg: var(--tile-1);
+  --t-fg: var(--tile-1-fg);
+  --t-up: var(--tile-1-up);
+  --t-down: var(--tile-1-down);
+  --foreground: var(--t-fg);
+  --card-foreground: var(--t-fg);
+  --muted-foreground: color-mix(in srgb, var(--t-fg) 72%, transparent);
+  --subtle-foreground: color-mix(in srgb, var(--t-fg) 62%, transparent);
+  --subtle: color-mix(in srgb, var(--t-fg) 6%, transparent);
+  --muted: color-mix(in srgb, var(--t-fg) 9%, transparent);
+  --border: color-mix(in srgb, var(--t-fg) 14%, transparent);
+  --tone-success-text: var(--t-up);
+  --tone-critical-text: var(--t-down);
+  --tone-warning-text: var(--t-fg);
+  --tone-magic-text: var(--t-fg);
+  --tone-info-text: var(--t-fg);
+  background: var(--t-bg);
+  color: var(--t-fg);
+}
+
+.cf-tiles > :nth-child(4n + 2),
+.cf-tiles > :nth-child(4n + 3),
+.cf-tiles > :nth-child(4n) {
+  --t-fg: var(--tile-fg);
+  --t-up: #1b5e4a;
+  --t-down: #8f3220;
+}
+
+.cf-tiles > :nth-child(4n + 2) {
+  --t-bg: var(--tile-2);
+}
+
+.cf-tiles > :nth-child(4n + 3) {
+  --t-bg: var(--tile-3);
+}
+
+.cf-tiles > :nth-child(4n) {
+  --t-bg: var(--tile-4);
+}
+
+.cf-tiles > *,
+.cf-tiles > * > section {
+  border-radius: var(--radius-xl);
+  background: var(--t-bg);
+  box-shadow: none;
+}
+
+.cf-tiles > a {
+  transition: filter 160ms ease-out, transform 160ms var(--ease-out-quint);
+}
+
+.cf-tiles > a:hover {
+  filter: brightness(0.96);
+}
+
+.dark .cf-tiles > a:hover {
+  filter: brightness(1.06);
+}
+
+/* The theme switch paints the new theme as a growing circle: no fade under it. */
+html.cf-theme-switch::view-transition-old(root),
+html.cf-theme-switch::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 @layer utilities {
   .shimmer {
     background-color: var(--muted);
@@ -441,7 +993,8 @@ html[lang="ar"] body {
   }
 
   .animate-pulse,
-  .shimmer {
+  .shimmer,
+  .cf-mesh i {
     animation: none;
   }
 

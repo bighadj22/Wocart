@@ -192,7 +192,7 @@ function ConnectionRow({ connection, accounts, canManage, onSheet, onChanged }: 
 
   return (
     <li className="flex items-start gap-3 px-4 py-3.5">
-      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
         <KeyRound size={16} />
       </span>
       <div className="min-w-0 flex-1">

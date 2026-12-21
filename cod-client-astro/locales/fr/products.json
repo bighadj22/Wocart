@@ -360,6 +360,7 @@
   },
   "detail": {
     "about_title": "À propos de ce produit",
+    "catalog_title": "Dans votre catalogue",
     "was": "Avant",
     "no_cost": "Ajoutez un prix de revient pour la voir",
     "cost": "Coût {amount} · {rate} %",

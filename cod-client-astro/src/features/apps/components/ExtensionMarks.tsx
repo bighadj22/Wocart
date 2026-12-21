@@ -14,7 +14,7 @@ export function ExtensionTile({ extensionKey, size = "default" }: { extensionKey
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-xl bg-[var(--tone-neutral-bg)] text-foreground/75 shadow-[inset_0_0_0_1px_var(--border)] ${size === "large" ? "size-10" : "size-9"}`}
+      className={`grid shrink-0 place-items-center rounded-full bg-accent text-accent-foreground ${size === "large" ? "size-10" : "size-9"}`}
     >
       <Icon size={size === "large" ? 19 : 17} />
     </span>
