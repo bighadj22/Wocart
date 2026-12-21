@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { applyTheme, detectTheme, type Theme } from "./config";
+import { applyPalette, applyTheme, detectPalette, detectTheme, type Palette, type Theme } from "./config";
 
 export function useTheme(): Theme {
   const [theme, setTheme] = useState<Theme>(() => detectTheme());
@@ -15,4 +15,20 @@ export function useTheme(): Theme {
   }, [theme]);
 
   return theme;
+}
+
+export function usePalette(): Palette {
+  const [palette, setPalette] = useState<Palette>(() => detectPalette());
+
+  useEffect(() => {
+    const sync = () => setPalette(detectPalette());
+    window.addEventListener("codflow:palette", sync);
+    return () => window.removeEventListener("codflow:palette", sync);
+  }, []);
+
+  useEffect(() => {
+    applyPalette(palette);
+  }, [palette]);
+
+  return palette;
 }

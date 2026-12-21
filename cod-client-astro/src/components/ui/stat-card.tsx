@@ -39,7 +39,7 @@ export function StatCard({
         )}
         <span className="truncate">{label}</span>
       </p>
-      <p className="mt-3 text-[28px] font-semibold leading-none tabular-nums text-foreground ltr:tracking-[-0.02em]">
+      <p className="mt-3 text-[22px] font-semibold leading-none tabular-nums text-foreground ltr:tracking-[-0.02em] sm:text-[28px]">
         {value}
       </p>
       {hint && <p className="mt-2 truncate text-xs text-muted-foreground">{hint}</p>}
@@ -56,12 +56,12 @@ const GROUP_COLUMNS: Record<number, string> = {
 
 /** Stat cards joined into one strip, one column per card, like the numbers on Home. */
 const COMPACT =
-  "grid-cols-3 [&>section]:p-3 sm:[&>section]:p-4 [&_section>p:first-child]:text-xs sm:[&_section>p:first-child]:text-sm [&_section>p:nth-child(2)]:mt-1.5 [&_section>p:nth-child(2)]:text-lg sm:[&_section>p:nth-child(2)]:text-2xl";
+  "grid-cols-3 gap-2 sm:gap-3 [&>section]:p-3 sm:[&>section]:p-4 [&_section>p:first-child]:text-xs sm:[&_section>p:first-child]:text-sm [&_section>p:nth-child(2)]:mt-1.5 [&_section>p:nth-child(2)]:text-lg sm:[&_section>p:nth-child(2)]:text-2xl";
 
 export function StatGroup({ columns, compact = false, children, className = "" }: { columns: 1 | 2 | 3 | 4; compact?: boolean; children: ReactNode; className?: string }) {
   return (
     <div
-      className={`grid gap-px overflow-hidden rounded-xl bg-border shadow-card [&>*]:min-w-0 [&>a>section]:h-full [&>a>section]:rounded-none [&>a>section]:shadow-none [&>section]:rounded-none [&>section]:shadow-none ${compact ? COMPACT : GROUP_COLUMNS[columns]} ${className}`}
+      className={`cf-tiles grid [&>*]:min-w-0 [&>a>section]:h-full ${compact ? COMPACT : `gap-3 ${GROUP_COLUMNS[columns]}`} ${className}`}
     >
       {children}
     </div>

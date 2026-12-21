@@ -40,7 +40,16 @@
   "theme": {
     "label": "Apparence",
     "light": "Clair",
-    "dark": "Sombre"
+    "dark": "Sombre",
+    "palette": "Couleurs",
+    "palette_hint": "Noir et blanc par défaut. Les couleurs d’état gardent leur sens dans chaque palette.",
+    "appearance_hint": "Pour cet appareil seulement.",
+    "palettes": {
+      "mono": "Mono",
+      "pastel": "Pastel",
+      "ocean": "Océan",
+      "sage": "Sauge"
+    }
   },
   "menu": {
     "open": "Ouvrir le menu",

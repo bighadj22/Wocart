@@ -218,6 +218,20 @@
   --status-cancelled-bg: var(--tone-neutral-bg);
   --status-cancelled-text: #616161;
   --status-cancelled-border: transparent;
+
+  /* Corbel: the canvas lights, the dock, and the four tiles a row of figures takes in turn. */
+  --mesh-a: #e1e1de;
+  --mesh-b: #f9f9f7;
+  --mesh-c: #e6e6e3;
+  --dock: #121212;
+  --tile-1: #121212;
+  --tile-1-fg: #f6f6f4;
+  --tile-1-up: #8fe3c4;
+  --tile-1-down: #ffb3a1;
+  --tile-2: #ffffff;
+  --tile-3: #e2e2de;
+  --tile-4: #d2d2cd;
+  --tile-fg: #121212;
 }
 
 html[lang="en"],
@@ -323,6 +337,159 @@ html[lang="ar"] body {
   --status-out-bg: #2fb39a2b;
   --status-out-text: #86dcc8;
   --status-cancelled-text: #a6a6a6;
+
+  --mesh-a: rgb(255 255 255 / 0.05);
+  --mesh-b: rgb(255 255 255 / 0.025);
+  --mesh-c: rgb(255 255 255 / 0.035);
+  --dock: #161616;
+  --tile-1: #f0f0ee;
+  --tile-1-fg: #111111;
+  --tile-1-up: #1b5e4a;
+  --tile-1-down: #8f3220;
+  --tile-2: #d6d6d2;
+  --tile-3: #c2c2bd;
+  --tile-4: #ababa6;
+  --tile-fg: #111111;
+}
+
+/* Pastel, ocean and sage share one colourful base; mono, black and white, is the default above.
+   Status colours keep their meaning in every palette. */
+html[data-palette="pastel"],
+html[data-palette="ocean"],
+html[data-palette="sage"] {
+  --background: #e6ecef;
+  --foreground: #14202a;
+  --card: #fbfcfd;
+  --card-foreground: #14202a;
+  --popover: #fbfcfd;
+  --popover-foreground: #14202a;
+  --primary: #14202a;
+  --primary-foreground: #f3f7f8;
+  --secondary: #d6e8f5;
+  --secondary-foreground: #14202a;
+  --muted: #e9eff2;
+  --muted-foreground: #4c5a65;
+  --subtle: #f3f6f8;
+  --subtle-foreground: #5f6d78;
+  --accent: #d6e8f5;
+  --accent-foreground: #1d5578;
+  --border: rgb(20 32 42 / 0.09);
+  --input: rgb(20 32 42 / 0.16);
+  --ring: #14202a;
+  --sidebar: #e6ecef;
+  --sidebar-foreground: #14202a;
+  --sidebar-border: rgb(20 32 42 / 0.09);
+  --link: #1d5578;
+  --brand: #2a6f9a;
+  --brand-foreground: #ffffff;
+  --chart-trend: #2a6f9a;
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.82), 0 0 0 1px rgb(20 32 42 / 0.05), 0 24px 48px -30px rgb(28 60 82 / 0.3);
+  --mesh-a: #bcd9f2;
+  --mesh-b: #bfe6d6;
+  --mesh-c: #f6cfc7;
+  --dock: #14202a;
+  --tile-1: #a9d2f1;
+  --tile-1-fg: #14202a;
+  --tile-1-up: #1b5e4a;
+  --tile-1-down: #8f3220;
+  --tile-2: #a7e1ca;
+  --tile-3: #f1e08f;
+  --tile-4: #f6b4a3;
+  --tile-fg: #14202a;
+}
+
+html[data-palette="ocean"] {
+  --background: #e4ebf0;
+  --mesh-a: #b4d3ef;
+  --mesh-b: #b6e2e6;
+  --mesh-c: #cfe0f3;
+  --dock: #173f5f;
+  --tile-1: #9fcbef;
+  --tile-2: #9fdce0;
+  --tile-3: #cfe3f5;
+  --tile-4: #8fc6d6;
+}
+
+html[data-palette="sage"] {
+  --background: #e9ebe4;
+  --secondary: #dcede3;
+  --muted: #eaeee8;
+  --subtle: #f4f6f2;
+  --accent: #dcede3;
+  --accent-foreground: #245640;
+  --link: #245640;
+  --brand: #2f6b4f;
+  --chart-trend: #2f6b4f;
+  --mesh-a: #cfe3c8;
+  --mesh-b: #e6e2c6;
+  --mesh-c: #c9e2d6;
+  --dock: #234a3a;
+  --tile-1: #bfe0c4;
+  --tile-2: #a9dcc6;
+  --tile-3: #ece2a8;
+  --tile-4: #e9c9a7;
+}
+
+html.dark[data-palette="pastel"],
+html.dark[data-palette="ocean"],
+html.dark[data-palette="sage"] {
+  --background: #0c1216;
+  --foreground: #e8eef1;
+  --card: #141c22;
+  --card-foreground: #e8eef1;
+  --popover: #1a242b;
+  --popover-foreground: #e8eef1;
+  --primary: #e8eef1;
+  --primary-foreground: #0f171c;
+  --secondary: #1f2c35;
+  --secondary-foreground: #e8eef1;
+  --muted: #18222a;
+  --muted-foreground: #a7b3bb;
+  --subtle: #111a20;
+  --subtle-foreground: #8d9aa3;
+  --accent: rgb(121 182 227 / 0.15);
+  --accent-foreground: #a9d2f1;
+  --border: rgb(255 255 255 / 0.085);
+  --input: rgb(255 255 255 / 0.16);
+  --ring: #e8eef1;
+  --sidebar: #0c1216;
+  --sidebar-foreground: #e8eef1;
+  --sidebar-border: rgb(255 255 255 / 0.085);
+  --link: #a9d2f1;
+  --brand: #79b6e3;
+  --brand-foreground: #0f171c;
+  --chart-trend: #79b6e3;
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.075), 0 24px 48px -30px rgb(0 0 0 / 0.7);
+  --mesh-a: rgb(70 140 200 / 0.32);
+  --mesh-b: rgb(46 160 128 / 0.24);
+  --mesh-c: rgb(230 120 95 / 0.15);
+  --dock: #16212a;
+}
+
+html.dark[data-palette="ocean"] {
+  --background: #0a1118;
+  --mesh-a: rgb(60 130 200 / 0.34);
+  --mesh-b: rgb(40 160 170 / 0.24);
+  --mesh-c: rgb(90 140 210 / 0.16);
+  --dock: #122233;
+}
+
+html.dark[data-palette="sage"] {
+  --background: #0c120f;
+  --card: #131b17;
+  --popover: #18221d;
+  --muted: #17201b;
+  --subtle: #101714;
+  --secondary: #1d2a23;
+  --accent: rgb(143 209 173 / 0.15);
+  --accent-foreground: #b9e3c8;
+  --link: #b9e3c8;
+  --brand: #8fd1ad;
+  --chart-trend: #8fd1ad;
+  --mesh-a: rgb(80 160 110 / 0.28);
+  --mesh-b: rgb(200 180 90 / 0.14);
+  --mesh-c: rgb(60 150 130 / 0.2);
+  --dock: #15201a;
 }
 
 @layer base {
@@ -390,15 +557,6 @@ html[lang="ar"] body {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  --mesh-a: #e1e1de;
-  --mesh-b: #f9f9f7;
-  --mesh-c: #e6e6e3;
-}
-
-.dark .cf-mesh {
-  --mesh-a: rgb(255 255 255 / 0.05);
-  --mesh-b: rgb(255 255 255 / 0.025);
-  --mesh-c: rgb(255 255 255 / 0.035);
 }
 
 .cf-mesh i {
@@ -545,7 +703,7 @@ html[lang="ar"] body {
   --tone-magic-bg: rgb(255 255 255 / 0.12);
   --tone-magic-text: #f6f6f4;
   --tone-magic-border: rgb(255 255 255 / 0.16);
-  background: #121212;
+  background: var(--dock);
   color: var(--foreground);
   box-shadow: 0 20px 40px -18px rgb(10 20 30 / 0.5);
   color-scheme: dark;
@@ -555,23 +713,77 @@ html[lang="ar"] body {
   --foreground: #ededeb;
   --sidebar-active: #ededeb;
   --sidebar-active-foreground: #111111;
-  background: #161616;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 20px 40px -18px rgb(0 0 0 / 0.6);
 }
 
-/* An ink tile: the chosen one of a row, whose contents read on the ink. */
-.cf-ink {
-  --foreground: var(--primary-foreground);
-  --muted-foreground: color-mix(in srgb, var(--primary-foreground) 68%, transparent);
-  --tone-success-text: #8fe3c4;
-  --tone-critical-text: #ffb3a1;
-  background: var(--primary);
-  color: var(--foreground);
+/* Tiles: solid colour fields whose contents read on them. A row of figures takes the four tiles
+   in turn; .cf-ink is the first tile on its own, the chosen one of a row. */
+.cf-ink,
+.cf-tiles > * {
+  --t-bg: var(--tile-1);
+  --t-fg: var(--tile-1-fg);
+  --t-up: var(--tile-1-up);
+  --t-down: var(--tile-1-down);
+  --foreground: var(--t-fg);
+  --card-foreground: var(--t-fg);
+  --muted-foreground: color-mix(in srgb, var(--t-fg) 72%, transparent);
+  --subtle-foreground: color-mix(in srgb, var(--t-fg) 62%, transparent);
+  --subtle: color-mix(in srgb, var(--t-fg) 6%, transparent);
+  --muted: color-mix(in srgb, var(--t-fg) 9%, transparent);
+  --border: color-mix(in srgb, var(--t-fg) 14%, transparent);
+  --tone-success-text: var(--t-up);
+  --tone-critical-text: var(--t-down);
+  --tone-warning-text: var(--t-fg);
+  --tone-magic-text: var(--t-fg);
+  --tone-info-text: var(--t-fg);
+  background: var(--t-bg);
+  color: var(--t-fg);
 }
 
-.dark .cf-ink {
-  --tone-success-text: #1b5e4a;
-  --tone-critical-text: #8f3220;
+.cf-tiles > :nth-child(4n + 2),
+.cf-tiles > :nth-child(4n + 3),
+.cf-tiles > :nth-child(4n) {
+  --t-fg: var(--tile-fg);
+  --t-up: #1b5e4a;
+  --t-down: #8f3220;
+}
+
+.cf-tiles > :nth-child(4n + 2) {
+  --t-bg: var(--tile-2);
+}
+
+.cf-tiles > :nth-child(4n + 3) {
+  --t-bg: var(--tile-3);
+}
+
+.cf-tiles > :nth-child(4n) {
+  --t-bg: var(--tile-4);
+}
+
+.cf-tiles > *,
+.cf-tiles > * > section {
+  border-radius: var(--radius-xl);
+  background: var(--t-bg);
+  box-shadow: none;
+}
+
+.cf-tiles > a {
+  transition: filter 160ms ease-out, transform 160ms var(--ease-out-quint);
+}
+
+.cf-tiles > a:hover {
+  filter: brightness(0.96);
+}
+
+.dark .cf-tiles > a:hover {
+  filter: brightness(1.06);
+}
+
+/* The theme switch paints the new theme as a growing circle: no fade under it. */
+html.cf-theme-switch::view-transition-old(root),
+html.cf-theme-switch::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 @layer utilities {

@@ -40,7 +40,16 @@
   "theme": {
     "label": "Appearance",
     "light": "Light",
-    "dark": "Dark"
+    "dark": "Dark",
+    "palette": "Colour",
+    "palette_hint": "Black and white by default. Status colours keep their meaning in every palette.",
+    "appearance_hint": "For this device only.",
+    "palettes": {
+      "mono": "Mono",
+      "pastel": "Pastel",
+      "ocean": "Ocean",
+      "sage": "Sage"
+    }
   },
   "menu": {
     "open": "Open menu",

@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { ChevronDown, LogOut, Menu, Moon, Search, Sun, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Search, UserRound } from "lucide-react";
 import { useIdentity } from "@/features/auth/components/RequireAuth";
 import { authClient } from "@/lib/auth/client";
 import { notify } from "@/lib/notify";
 import { LOCALES, type Locale } from "@/i18n/config";
 import { switchLocale, useLocale, useT } from "@/i18n/react";
-import { persistTheme } from "@/theme/config";
-import { useTheme } from "@/theme/react";
+import { AppearancePicker } from "@/components/layout/AppearancePicker";
 import {
   DropdownItem,
   DropdownLink,
@@ -25,7 +24,6 @@ export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
   const tA = useT("auth");
   const tN = useT("navigation");
   const locale = useLocale();
-  const theme = useTheme();
   const [signingOut, setSigningOut] = useState(false);
   const name = identity?.user.name || identity?.user.email || "";
   const languages: Record<Locale, string> = {
@@ -57,7 +55,7 @@ export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
       align={align}
       triggerLabel={tN("account.label")}
       triggerClassName="flex h-9 max-w-56 items-center gap-1.5 rounded-full bg-card ps-1 pe-2 text-foreground shadow-card transition-colors hover:bg-subtle aria-expanded:bg-subtle"
-      menuClassName="w-64"
+      menuClassName="w-72 max-h-[calc(100dvh-5rem)]!"
       trigger={
         <>
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-xs font-semibold text-brand-foreground">
@@ -84,15 +82,10 @@ export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
         </DropdownItem>
       ))}
       <DropdownSeparator />
-      <p className="px-2 pb-1 pt-0.5 text-xs font-medium text-muted-foreground">{tN("theme.label")}</p>
-      <DropdownItem checked={theme === "light"} onClick={() => persistTheme("light")}>
-        <Sun aria-hidden="true" />
-        {tN("theme.light")}
-      </DropdownItem>
-      <DropdownItem checked={theme === "dark"} onClick={() => persistTheme("dark")}>
-        <Moon aria-hidden="true" />
-        {tN("theme.dark")}
-      </DropdownItem>
+      <p className="px-2 pb-1.5 pt-0.5 text-xs font-medium text-muted-foreground">{tN("theme.label")}</p>
+      <div className="px-1 pb-1.5">
+        <AppearancePicker />
+      </div>
       <DropdownSeparator />
       <DropdownItem onClick={() => void signOut()} disabled={signingOut}>
         <LogOut aria-hidden="true" />

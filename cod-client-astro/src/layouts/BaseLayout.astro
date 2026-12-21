@@ -38,6 +38,9 @@ const dir = lang === "ar" ? "rtl" : "ltr";
           if (t !== "light" && t !== "dark") t = "light";
           document.documentElement.classList.toggle("dark", t === "dark");
           document.documentElement.style.colorScheme = t;
+          var p = localStorage.getItem("palette");
+          if (["pastel", "ocean", "sage"].indexOf(p) === -1) delete document.documentElement.dataset.palette;
+          else document.documentElement.dataset.palette = p;
         } catch (e) {}
       };
       var applyStoreIdentity = function () {

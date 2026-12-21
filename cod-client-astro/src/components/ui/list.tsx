@@ -141,7 +141,7 @@ const STAT_TONE = {
 export function StatStrip({ items, className = "" }: { items: StatItem[]; className?: string }) {
   const columns = items.length >= 4 ? "lg:grid-cols-4" : items.length === 3 ? "sm:grid-cols-3 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-1" : "sm:grid-cols-2";
   return (
-    <div className={`grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border shadow-card ${columns} ${className}`}>
+    <div className={`cf-tiles grid grid-cols-2 gap-3 ${columns} ${className}`}>
       {items.map(({ label, value, hint, icon: Icon, href, tone = "neutral" }) => {
         const body = (
           <>
@@ -149,13 +149,13 @@ export function StatStrip({ items, className = "" }: { items: StatItem[]; classN
               {Icon && <Icon size={14} aria-hidden="true" className="shrink-0" />}
               <span className="truncate">{label}</span>
             </span>
-            <span className={`mt-2 truncate text-2xl font-semibold leading-none tabular-nums ${STAT_TONE[tone].value}`}>{value}</span>
+            <span className={`mt-3 truncate text-[22px] font-semibold leading-none tabular-nums ltr:tracking-[-0.02em] sm:text-[28px] ${STAT_TONE[tone].value}`}>{value}</span>
             {hint && <span className="mt-2 line-clamp-2 text-xs text-muted-foreground">{hint}</span>}
           </>
         );
-        const cell = "flex min-w-0 flex-col bg-card p-4";
+        const cell = "flex min-w-0 flex-col p-5";
         return href ? (
-          <a key={label} href={href} className={`${cell} transition-colors hover:bg-subtle focus-visible:z-10`}>
+          <a key={label} href={href} className={`${cell} focus-visible:z-10`}>
             {body}
           </a>
         ) : (
