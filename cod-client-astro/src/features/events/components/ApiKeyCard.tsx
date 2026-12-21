@@ -40,7 +40,7 @@ export function ApiKeyCard() {
   return (
     <section className="rounded-xl bg-card shadow-card">
       <div className="flex items-start gap-3 border-b border-border px-5 py-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
           <Key size={18} aria-hidden="true" />
         </span>
         <div>

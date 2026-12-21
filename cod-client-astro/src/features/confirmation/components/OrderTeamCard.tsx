@@ -54,7 +54,7 @@ export function OrderTeamCard({ order, canUpdate, canManage, onChanged }: { orde
       <div className="space-y-3 text-sm">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2.5">
-            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
               {order.assigneeId ? <UserRound size={16} aria-hidden="true" /> : <UserX size={16} aria-hidden="true" />}
             </span>
             <div className="min-w-0">

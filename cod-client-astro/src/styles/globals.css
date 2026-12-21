@@ -796,6 +796,12 @@ html.dark[data-palette="sand"] {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 20px 40px -18px rgb(0 0 0 / 0.6);
 }
 
+.cf-dock [aria-current="page"] {
+  --tone-magic-bg: color-mix(in srgb, var(--sidebar-active-foreground) 10%, transparent);
+  --tone-magic-text: var(--sidebar-active-foreground);
+  --tone-magic-border: color-mix(in srgb, var(--sidebar-active-foreground) 18%, transparent);
+}
+
 html[data-palette] .cf-dock {
   --sidebar-active-foreground: var(--p-dock);
 }

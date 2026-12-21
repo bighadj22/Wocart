@@ -87,7 +87,7 @@ const ROW_IDLE = "text-foreground/72 hover:bg-foreground/[0.08] hover:text-foreg
 function NavIcon({ icon: Icon, active }: { icon: LucideIcon; active: boolean }) {
   return (
     <Icon
-      size={16}
+      size={18}
       strokeWidth={1.75}
       aria-hidden="true"
       className={`shrink-0 transition-colors ${active ? "text-current" : "text-muted-foreground group-hover:text-foreground"}`}

@@ -9,7 +9,7 @@ export function AppTile({ appKey, size = "default" }: { appKey: AppKey; size?: "
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-xl bg-[var(--tone-info-bg)] text-[var(--tone-info-text)] shadow-[inset_0_0_0_1px_var(--tone-info-border)] ${size === "large" ? "size-10" : "size-9"}`}
+      className={`grid shrink-0 place-items-center rounded-full bg-accent text-accent-foreground ${size === "large" ? "size-10" : "size-9"}`}
     >
       <Icon size={size === "large" ? 19 : 17} />
     </span>

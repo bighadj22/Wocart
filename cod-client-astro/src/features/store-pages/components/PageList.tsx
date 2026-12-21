@@ -38,7 +38,7 @@ const KIND_ICONS: Record<StorePageKind, LucideIcon> = {
 function PageIcon({ kind }: { kind: StorePageKind }) {
   const Icon = KIND_ICONS[kind] ?? FileText;
   return (
-    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
       <Icon size={15} aria-hidden="true" />
     </span>
   );

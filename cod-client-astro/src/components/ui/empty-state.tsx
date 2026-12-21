@@ -20,8 +20,8 @@ export function EmptyState({
         compact ? "min-h-36 py-8" : "min-h-64 py-14"
       }`}
     >
-      <span className="relative grid size-14 place-items-center text-muted-foreground [&_svg]:size-6">
-        <span aria-hidden="true" className="absolute inset-0 rounded-full bg-muted" />
+      <span className="relative grid size-14 place-items-center text-accent-foreground [&_svg]:size-6">
+        <span aria-hidden="true" className="absolute inset-0 rounded-full bg-accent" />
         <span aria-hidden="true" className="absolute -inset-2.5 rounded-full border border-dashed border-border" />
         <span className="relative">{icon}</span>
       </span>

@@ -116,7 +116,7 @@ export function Dialog({
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3.5">
             {icon && (
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
                 {icon}
               </span>
             )}
