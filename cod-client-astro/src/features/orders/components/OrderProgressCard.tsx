@@ -20,14 +20,15 @@ export function OrderProgressCard({ history, calls, action }: { history: StatusH
       {steps.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("progress.none")}</p>
       ) : (
-        <ol className="space-y-3">
-          {steps.map((step) => (
-            <li key={step.id} className="flex items-start gap-3">
-              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+        <ol>
+          {steps.map((step, index) => (
+            <li key={step.id} className="relative flex items-start gap-3 pb-4 last:pb-0">
+              {index < steps.length - 1 && <span className="absolute start-2.5 top-6 bottom-0 w-px -translate-x-1/2 bg-border rtl:translate-x-1/2" aria-hidden="true" />}
+              <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${index === 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
                 <Check size={12} />
               </span>
-              <div>
-                <p className="text-sm font-medium">{label(step)}</p>
+              <div className="min-w-0">
+                <p className={`text-sm ${index === 0 ? "font-semibold" : "font-medium"}`}>{label(step)}</p>
                 <p className="text-xs text-muted-foreground">
                   {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(step.timestamp))}
                   {step.byName ? ` · ${step.byName}` : ""}

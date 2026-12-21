@@ -47,7 +47,7 @@ import { ProductMobileActionBar } from "@/features/products/components/ProductMo
 import { ProductImagesCard } from "@/features/products/components/ProductImagesCard";
 import { TranslationsCard } from "@/features/translations/components/TranslationsCard";
 import { ProductPicture } from "./ProductPicture";
-import { ProductAboutCard } from "./ProductAboutCard";
+import { ProductAboutCard, ProductDescriptionCard } from "./ProductAboutCard";
 import { listCollections } from "@/features/collections/api";
 
 function Loading() {
@@ -246,30 +246,35 @@ export function ProductDetail({ productId }: { productId: string }) {
         />
       </StatGroup>
 
-      <ProductAboutCard product={product} category={category?.name ?? null} collections={collections.filter((collection) => product.collectionIds?.includes(collection.id))} />
-
-      <ProductVariantsTableCard
-        productId={product.id}
-        variants={product.variants ?? []}
-        onOpenHistory={(variantId, label) =>
-          setHistory({
-            open: true,
-            variantId,
-            variantLabel: label,
-          })
-        }
-      />
-
-      <ProductImagesCard
-        productName={product.name}
-        images={product.images ?? []}
-      />
-
-      <TranslationsCard
-        resource="product"
-        id={product.id}
-        canEdit={canScope(identity, SCOPES.PRODUCTS_UPDATE)}
-      />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr]">
+        {(product.images?.length ?? 0) > 0 && (
+          <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+            <ProductImagesCard productName={product.name} images={product.images ?? []} />
+          </div>
+        )}
+        <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <ProductDescriptionCard product={product} />
+          <ProductVariantsTableCard
+            productId={product.id}
+            variants={product.variants ?? []}
+            onOpenHistory={(variantId, label) =>
+              setHistory({
+                open: true,
+                variantId,
+                variantLabel: label,
+              })
+            }
+          />
+          <TranslationsCard
+            resource="product"
+            id={product.id}
+            canEdit={canScope(identity, SCOPES.PRODUCTS_UPDATE)}
+          />
+        </div>
+        <div className={`min-w-0 lg:col-start-2 lg:self-start ${(product.images?.length ?? 0) > 0 ? "lg:row-start-2" : "lg:row-start-1"}`}>
+          <ProductAboutCard product={product} category={category?.name ?? null} collections={collections.filter((collection) => product.collectionIds?.includes(collection.id))} />
+        </div>
+      </div>
 
       <ProductMobileActionBar
         editHref={`/products/${encodeURIComponent(product.id)}/edit`}

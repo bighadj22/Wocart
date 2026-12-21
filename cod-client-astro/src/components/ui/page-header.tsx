@@ -43,7 +43,7 @@ export function PageHeader({
         {media && <div className="me-1 shrink-0">{media}</div>}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <h1 className="text-[26px] font-semibold leading-tight text-foreground ltr:tracking-[-0.02em]">{title}</h1>
+            <h1 className="text-[22px] font-semibold sm:text-[26px] leading-tight text-foreground ltr:tracking-[-0.02em]">{title}</h1>
             {badges}
           </div>
           {subtitle && (
