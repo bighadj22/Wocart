@@ -1,7 +1,8 @@
 import { useState, type MouseEvent } from "react";
 import { Check, Moon, Plus, Sun } from "lucide-react";
 import { useT } from "@/i18n/react";
-import { Button, Input } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { PALETTES, SIDEBARS, THEMES, forgetCustomPalette, persistCustomPalette, persistPalette, persistSidebar, persistTheme, type Theme } from "@/theme/config";
 import { generatePalette, isHexColour, type CustomPalette } from "@/theme/generate";
 import { useCustomPalette, usePalette, useSidebar, useTheme } from "@/theme/react";
@@ -130,8 +131,11 @@ function CustomPaletteMaker({ custom }: { custom: CustomPalette | null }) {
   );
 }
 
-/** Light or dark, and the palette, for this device. Each applies at once; the new theme grows from the button. */
-export function AppearancePicker({ roomy = false }: { roomy?: boolean }) {
+/**
+ * Light or dark, the palette and the sidebar, for this device. Each applies at once; the new theme grows from the button.
+ * The compact picker links to `makeHref`, the page where the roomy one lets a member make their own palette.
+ */
+export function AppearancePicker({ roomy = false, makeHref = "/profile#appearance" }: { roomy?: boolean; makeHref?: string }) {
   const tN = useT("navigation");
   const theme = useTheme();
   const palette = usePalette();
@@ -208,7 +212,7 @@ export function AppearancePicker({ roomy = false }: { roomy?: boolean }) {
         ) : (
           !roomy && (
             <a
-              href="/profile#appearance"
+              href={makeHref}
               className="col-span-2 flex min-w-0 items-center gap-2 rounded-[12px] p-1.5 pe-2.5 text-sm font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--border)] [border-style:dashed] hover:bg-foreground/[0.04]"
             >
               <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-[8px] bg-foreground/[0.06]">
