@@ -25,6 +25,21 @@ const dir = lang === "ar" ? "rtl" : "ltr";
       // defaults. Re-apply prefs before first paint AND after every ClientRouter
       // swap (astro:after-swap fires synchronously pre-paint, so dir never fights).
       // https://docs.astro.build/en/guides/view-transitions/
+      var customPaletteCss = function (saved) {
+        var seed = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
+        var block = function (seeds) {
+          if (!seeds || typeof seeds !== "object") return null;
+          var lines = [];
+          for (var key in seeds) {
+            if (!/^[a-z0-9-]+$/.test(key) || typeof seeds[key] !== "string" || !seed.test(seeds[key])) return null;
+            lines.push("--p-" + key + ":" + seeds[key]);
+          }
+          return lines.length ? lines.join(";") : null;
+        };
+        var light = saved && block(saved.light);
+        var dark = saved && block(saved.dark);
+        return light && dark ? 'html[data-palette="custom"]{' + light + '}html.dark[data-palette="custom"]{' + dark + "}" : null;
+      };
       var applyDocumentPrefs = function () {
         try {
           var l = localStorage.getItem("locale");
@@ -39,7 +54,13 @@ const dir = lang === "ar" ? "rtl" : "ltr";
           document.documentElement.classList.toggle("dark", t === "dark");
           document.documentElement.style.colorScheme = t;
           var p = localStorage.getItem("palette");
-          if (["pastel", "ocean", "sage", "lavender", "sand"].indexOf(p) === -1) delete document.documentElement.dataset.palette;
+          var own = p === "custom" ? customPaletteCss(JSON.parse(localStorage.getItem("palette-custom") || "null")) : null;
+          if (own) {
+            var tag = document.getElementById("cf-palette-custom") || document.head.appendChild(document.createElement("style"));
+            tag.id = "cf-palette-custom";
+            tag.textContent = own;
+            document.documentElement.dataset.palette = "custom";
+          } else if (["pastel", "ocean", "sage", "lavender", "sand"].indexOf(p) === -1) delete document.documentElement.dataset.palette;
           else document.documentElement.dataset.palette = p;
         } catch (e) {}
       };

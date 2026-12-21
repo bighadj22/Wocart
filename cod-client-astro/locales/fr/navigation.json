@@ -50,8 +50,15 @@
       "ocean": "Océan",
       "sage": "Sauge",
       "lavender": "Lavande",
-      "sand": "Sable"
-    }
+      "sand": "Sable",
+      "custom": "Vos couleurs"
+    },
+    "custom_make": "Créez la vôtre",
+    "custom_hint": "Choisissez la couleur de votre marque. Le tableau de bord calcule le reste et garde chaque texte lisible, en clair comme en sombre.",
+    "custom_colour": "Couleur de marque",
+    "custom_code": "Code couleur",
+    "custom_try": "Essayez",
+    "custom_remove": "Retirer mes couleurs"
   },
   "menu": {
     "open": "Ouvrir le menu",

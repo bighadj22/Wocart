@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { applyPalette, applyTheme, detectPalette, detectTheme, type Palette, type Theme } from "./config";
+import { applyPalette, applyTheme, detectCustomPalette, detectPalette, detectTheme, type Palette, type Theme } from "./config";
+import type { CustomPalette } from "./generate";
 
 export function useTheme(): Theme {
   const [theme, setTheme] = useState<Theme>(() => detectTheme());
@@ -31,4 +32,17 @@ export function usePalette(): Palette {
   }, [palette]);
 
   return palette;
+}
+
+/** The palette this device made from its own colour, kept up to date as it changes. */
+export function useCustomPalette(): CustomPalette | null {
+  const [custom, setCustom] = useState<CustomPalette | null>(() => detectCustomPalette());
+
+  useEffect(() => {
+    const sync = () => setCustom(detectCustomPalette());
+    window.addEventListener("codflow:palette", sync);
+    return () => window.removeEventListener("codflow:palette", sync);
+  }, []);
+
+  return custom;
 }

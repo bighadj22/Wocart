@@ -261,7 +261,7 @@ function ProfileContent() {
 function AppearanceCard() {
   const tN = useT("navigation");
   return (
-    <section className="rounded-xl bg-card shadow-card">
+    <section id="appearance" className="scroll-mt-6 rounded-xl bg-card shadow-card">
       <div className="flex items-start gap-3 border-b border-border px-5 py-4">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
           <Palette size={18} aria-hidden="true" />
