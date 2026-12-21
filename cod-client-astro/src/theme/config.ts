@@ -10,7 +10,13 @@ export const PALETTES = ["mono", "pastel", "ocean", "sage", "lavender", "sand"] 
 export type Palette = (typeof PALETTES)[number] | "custom";
 export const DEFAULT_PALETTE: Palette = "mono";
 
+/** How the sidebar is drawn, apart from the palette: dark (the default), light like a card, or in the palette's colour. */
+export const SIDEBARS = ["dark", "light", "colour"] as const;
+export type Sidebar = (typeof SIDEBARS)[number];
+export const DEFAULT_SIDEBAR: Sidebar = "dark";
+
 const STORAGE_KEY = "theme";
+const SIDEBAR_KEY = "sidebar";
 const PALETTE_KEY = "palette";
 const CUSTOM_KEY = "palette-custom";
 const CUSTOM_STYLE_ID = "cf-palette-custom";
@@ -52,6 +58,31 @@ export function detectPalette(): Palette {
   } catch {
     return DEFAULT_PALETTE;
   }
+}
+
+export function detectSidebar(): Sidebar {
+  if (typeof window === "undefined") return DEFAULT_SIDEBAR;
+  try {
+    const saved = window.localStorage.getItem(SIDEBAR_KEY);
+    return (SIDEBARS as readonly (string | null)[]).includes(saved) ? (saved as Sidebar) : DEFAULT_SIDEBAR;
+  } catch {
+    return DEFAULT_SIDEBAR;
+  }
+}
+
+export function applySidebar(sidebar: Sidebar): void {
+  const { dataset } = document.documentElement;
+  if (sidebar === DEFAULT_SIDEBAR) delete dataset.sidebar;
+  else dataset.sidebar = sidebar;
+}
+
+export function persistSidebar(sidebar: Sidebar): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_KEY, sidebar);
+  } catch {
+  }
+  applySidebar(sidebar);
+  window.dispatchEvent(new CustomEvent("codflow:sidebar", { detail: sidebar }));
 }
 
 export function applyTheme(theme: Theme): void {

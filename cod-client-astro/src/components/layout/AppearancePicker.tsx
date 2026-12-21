@@ -2,9 +2,9 @@ import { useState, type MouseEvent } from "react";
 import { Check, Moon, Plus, Sun } from "lucide-react";
 import { useT } from "@/i18n/react";
 import { Button, Input } from "@/components/ui";
-import { PALETTES, THEMES, forgetCustomPalette, persistCustomPalette, persistPalette, persistTheme, type Theme } from "@/theme/config";
+import { PALETTES, SIDEBARS, THEMES, forgetCustomPalette, persistCustomPalette, persistPalette, persistSidebar, persistTheme, type Theme } from "@/theme/config";
 import { generatePalette, isHexColour, type CustomPalette } from "@/theme/generate";
-import { useCustomPalette, usePalette, useTheme } from "@/theme/react";
+import { useCustomPalette, usePalette, useSidebar, useTheme } from "@/theme/react";
 
 const SUGGESTIONS = ["#e4572e", "#f4a261", "#c9a227", "#2a9d8f", "#3a7bd5", "#7b2cbf", "#d63384", "#2b2d42"];
 
@@ -18,6 +18,45 @@ const SWATCHES: Record<(typeof PALETTES)[number], string[]> = {
 };
 
 const THEME_ICON = { light: Sun, dark: Moon } as const;
+
+const SIDEBAR_DOT = {
+  dark: "bg-[#161616] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.2)]",
+  light: "bg-card shadow-[inset_0_0_0_1px_var(--input)]",
+  colour: "bg-primary",
+} as const;
+
+/** Dark, light or in the palette's colour. Mono has no colour of its own, so it offers only dark and light. */
+function SidebarChoice({ roomy, mono }: { roomy: boolean; mono: boolean }) {
+  const tN = useT("navigation");
+  const sidebar = useSidebar();
+  const shown = mono ? SIDEBARS.filter((value) => value !== "colour") : SIDEBARS;
+  const current = mono && sidebar === "colour" ? "dark" : sidebar;
+
+  return (
+    <div className="space-y-1.5">
+      <p className="px-1 text-xs font-medium text-muted-foreground">{tN("theme.sidebar")}</p>
+      <div role="group" aria-label={tN("theme.sidebar")} className={`grid gap-0.5 rounded-full bg-foreground/[0.06] p-[3px] ${shown.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+        {shown.map((value) => {
+          const on = current === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => persistSidebar(value)}
+              className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-full px-2 text-sm transition-[background-color,color,box-shadow] duration-200 ${roomy ? "h-9" : "h-8"} ${
+                on ? "bg-card font-semibold text-foreground shadow-[0_2px_8px_rgb(20_40_56/0.12)]" : "font-medium text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span aria-hidden="true" className={`size-3 shrink-0 rounded-full ${SIDEBAR_DOT[value]}`} />
+              <span className="truncate">{tN(`theme.sidebars.${value}`)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function Swatch({ colours, roomy }: { colours: string[]; roomy: boolean }) {
   return (
@@ -180,6 +219,7 @@ export function AppearancePicker({ roomy = false }: { roomy?: boolean }) {
           )
         )}
       </div>
+      <SidebarChoice roomy={roomy} mono={palette === "mono"} />
       {roomy && <CustomPaletteMaker custom={custom} />}
     </div>
   );

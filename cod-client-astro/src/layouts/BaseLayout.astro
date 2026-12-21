@@ -53,6 +53,9 @@ const dir = lang === "ar" ? "rtl" : "ltr";
           if (t !== "light" && t !== "dark") t = "light";
           document.documentElement.classList.toggle("dark", t === "dark");
           document.documentElement.style.colorScheme = t;
+          var side = localStorage.getItem("sidebar");
+          if (side === "light" || side === "colour") document.documentElement.dataset.sidebar = side;
+          else delete document.documentElement.dataset.sidebar;
           var p = localStorage.getItem("palette");
           var own = p === "custom" ? customPaletteCss(JSON.parse(localStorage.getItem("palette-custom") || "null")) : null;
           if (own) {

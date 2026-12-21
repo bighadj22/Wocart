@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyPalette, detectCustomPalette, detectPalette, forgetCustomPalette, persistCustomPalette, persistPalette } from "./config";
+import { applyPalette, detectCustomPalette, detectPalette, detectSidebar, forgetCustomPalette, persistCustomPalette, persistPalette, persistSidebar } from "./config";
 import { generatePalette, paletteCss } from "./generate";
 
 const style = () => document.getElementById("cf-palette-custom");
@@ -11,6 +11,7 @@ beforeEach(() => {
   localStorage.clear();
   document.head.innerHTML = "";
   delete document.documentElement.dataset.palette;
+  delete document.documentElement.dataset.sidebar;
 });
 
 describe("a palette made from the member's own colour", () => {
@@ -56,6 +57,30 @@ describe("a palette made from the member's own colour", () => {
   });
 });
 
+describe("the sidebar's own style", () => {
+  it("is dark until the member picks another, and names no style for dark", () => {
+    expect(detectSidebar()).toBe("dark");
+    persistSidebar("light");
+    expect(detectSidebar()).toBe("light");
+    expect(document.documentElement.dataset.sidebar).toBe("light");
+    persistSidebar("dark");
+    expect(document.documentElement.dataset.sidebar).toBeUndefined();
+  });
+
+  it("is dark when what the device kept is not a style", () => {
+    localStorage.setItem("sidebar", "purple");
+    expect(detectSidebar()).toBe("dark");
+  });
+
+  it("is kept whatever the palette", () => {
+    persistSidebar("colour");
+    persistPalette("ocean");
+    persistPalette("mono");
+    expect(detectSidebar()).toBe("colour");
+    expect(document.documentElement.dataset.sidebar).toBe("colour");
+  });
+});
+
 describe("the page's first paint", () => {
   const layout = readFileSync(join(process.cwd(), "src/layouts/BaseLayout.astro"), "utf8");
   const script = /<script is:inline>([\s\S]*?)<\/script>/.exec(layout)![1]!;
@@ -79,5 +104,14 @@ describe("the page's first paint", () => {
     firstPaint();
     expect(document.documentElement.dataset.palette).toBeUndefined();
     expect(style()).toBeNull();
+  });
+
+  it("draws the kept sidebar style before the dashboard loads, and only a known one", () => {
+    localStorage.setItem("sidebar", "colour");
+    firstPaint();
+    expect(document.documentElement.dataset.sidebar).toBe("colour");
+    localStorage.setItem("sidebar", "x\" onload=\"");
+    firstPaint();
+    expect(document.documentElement.dataset.sidebar).toBeUndefined();
   });
 });

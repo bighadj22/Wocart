@@ -53,6 +53,12 @@
       "sand": "Sand",
       "custom": "Your colours"
     },
+    "sidebar": "Sidebar",
+    "sidebars": {
+      "dark": "Dark",
+      "light": "Light",
+      "colour": "Colour"
+    },
     "custom_make": "Make your own",
     "custom_hint": "Pick your brand colour. The dashboard works out the rest and keeps every text easy to read, in light and dark.",
     "custom_colour": "Brand colour",

@@ -391,8 +391,8 @@ html[data-palette] {
   --tone-magic-text: var(--p-accent-ink);
   --tone-magic-border: color-mix(in srgb, var(--p-accent) 30%, #ffffff);
   --mesh-a: var(--p-mesh-a);
-  --mesh-b: var(--p-mesh-b);
-  --mesh-c: var(--p-mesh-c);
+  --mesh-b: color-mix(in srgb, var(--p-mesh-a) 55%, var(--p-bg));
+  --mesh-c: color-mix(in srgb, var(--p-mesh-a) 70%, var(--p-soft));
   --dock: var(--p-dock);
   --tile-1: var(--p-tile-1);
   --tile-1-fg: var(--p-tile-ink);
@@ -435,6 +435,8 @@ html.dark[data-palette] {
   --tone-magic-bg: color-mix(in srgb, var(--p-accent) 16%, transparent);
   --tone-magic-text: var(--p-accent);
   --tone-magic-border: color-mix(in srgb, var(--p-accent) 32%, transparent);
+  --mesh-b: color-mix(in srgb, var(--p-mesh-a) 60%, transparent);
+  --mesh-c: color-mix(in srgb, var(--p-mesh-a) 40%, transparent);
 }
 
 html[data-palette="pastel"] {
@@ -803,7 +805,56 @@ html.dark[data-palette="sand"] {
 }
 
 html[data-palette] .cf-dock {
-  --sidebar-active-foreground: var(--p-dock);
+  --sidebar-active-foreground: var(--dock);
+}
+
+/* The sidebar's own style, chosen apart from the palette: dark by default, a near-black that
+   carries only a hint of the palette's ink; light, a pane like any card; or colour, the accent
+   itself, deepened. The sign-in page keeps its dark panel. */
+html {
+  --page-foreground: var(--foreground);
+  --page-muted-foreground: var(--muted-foreground);
+  --page-subtle-foreground: var(--subtle-foreground);
+  --page-card: var(--card);
+  --page-border: var(--border);
+  --page-ring: var(--ring);
+  --page-elev-card: var(--elev-card);
+  --page-tone-magic-bg: var(--tone-magic-bg);
+  --page-tone-magic-text: var(--tone-magic-text);
+  --page-tone-magic-border: var(--tone-magic-border);
+}
+html[data-palette]:not(.dark) .cf-dock:not(.cf-dock-fixed) {
+  --dock: color-mix(in srgb, var(--p-ink) 78%, #000000);
+}
+html[data-palette][data-sidebar="colour"] .cf-dock:not(.cf-dock-fixed) {
+  --muted-foreground: rgb(255 255 255 / 0.78);
+  --subtle-foreground: rgb(255 255 255 / 0.66);
+}
+html[data-palette][data-sidebar="colour"]:not(.dark) .cf-dock:not(.cf-dock-fixed) {
+  --dock: color-mix(in srgb, var(--p-accent) 70%, #000000);
+}
+html.dark[data-palette][data-sidebar="colour"] .cf-dock:not(.cf-dock-fixed) {
+  --dock: color-mix(in srgb, var(--p-accent) 22%, var(--p-bg));
+}
+html[data-sidebar="light"] .cf-dock:not(.cf-dock-fixed) {
+  --foreground: var(--page-foreground);
+  --muted-foreground: var(--page-muted-foreground);
+  --subtle-foreground: var(--page-subtle-foreground);
+  --card: color-mix(in srgb, var(--page-foreground) 4%, transparent);
+  --subtle: color-mix(in srgb, var(--page-foreground) 7%, transparent);
+  --muted: color-mix(in srgb, var(--page-foreground) 6%, transparent);
+  --border: var(--page-border);
+  --sidebar-border: var(--page-border);
+  --sidebar-active: var(--primary);
+  --sidebar-active-foreground: var(--primary-foreground);
+  --ring: var(--page-ring);
+  --elev-card: var(--page-elev-card);
+  --tone-magic-bg: var(--page-tone-magic-bg);
+  --tone-magic-text: var(--page-tone-magic-text);
+  --tone-magic-border: var(--page-tone-magic-border);
+  background: var(--page-card);
+  box-shadow: var(--page-elev-card);
+  color-scheme: inherit;
 }
 
 /* A chosen pill in the primary colour, whose quieter text stays readable on it. */

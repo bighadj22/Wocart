@@ -170,7 +170,7 @@ export function generatePalette(base: string): CustomPalette {
   const darkBg = at(0.17, Math.min(c * 0.12, 0.016));
   const darkInk = at(0.94, Math.min(c * 0.08, 0.012));
   const darkAccent = reach(0.6, 0.95, (L) => at(L, Math.min(c, 0.14)), (hex) => contrast(hex, darkBg) >= 6);
-  const darkDock = reach(0.4, 0.1, (L) => at(L, Math.min(c * 0.3, 0.04)), dockReads);
+  const darkDock = reach(0.235, 0.1, (L) => at(L, Math.min(c * 0.3, 0.035)), dockReads);
   const glow = (L: number, C: number, offset: number, alpha: number) => rgbToHex(oklch(L, C, hue + offset), alpha);
 
   return {

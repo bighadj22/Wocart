@@ -45,7 +45,7 @@ describe("a palette made from one colour", () => {
     expect(contrast(dark.accent, dark.bg)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(dark.accent, darkCard)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(dark.ink, dark.bg)).toBeGreaterThanOrEqual(12);
-    expect(contrast(DOCK_TEXT, dark.dock)).toBeGreaterThanOrEqual(7);
+    expect(contrast(DOCK_TEXT, dark.dock)).toBeGreaterThanOrEqual(13);
     expect(contrast(mix(DOCK_TEXT, 0.62, dark.dock), dark.dock)).toBeGreaterThanOrEqual(4.5);
   });
 

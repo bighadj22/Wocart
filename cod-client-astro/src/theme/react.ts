@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { applyPalette, applyTheme, detectCustomPalette, detectPalette, detectTheme, type Palette, type Theme } from "./config";
+import { applyPalette, applySidebar, applyTheme, detectCustomPalette, detectPalette, detectSidebar, detectTheme, type Palette, type Sidebar, type Theme } from "./config";
 import type { CustomPalette } from "./generate";
 
 export function useTheme(): Theme {
@@ -45,4 +45,20 @@ export function useCustomPalette(): CustomPalette | null {
   }, []);
 
   return custom;
+}
+
+export function useSidebar(): Sidebar {
+  const [sidebar, setSidebar] = useState<Sidebar>(() => detectSidebar());
+
+  useEffect(() => {
+    const sync = () => setSidebar(detectSidebar());
+    window.addEventListener("codflow:sidebar", sync);
+    return () => window.removeEventListener("codflow:sidebar", sync);
+  }, []);
+
+  useEffect(() => {
+    applySidebar(sidebar);
+  }, [sidebar]);
+
+  return sidebar;
 }
