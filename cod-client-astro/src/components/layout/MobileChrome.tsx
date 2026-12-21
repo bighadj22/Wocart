@@ -68,7 +68,7 @@ export function MobileChrome({ currentPath }: { currentPath: string }) {
             role="dialog"
             aria-modal="true"
             aria-label={tN("sidebar.general")}
-            className="absolute inset-y-0 start-0 flex w-[min(300px,86vw)] animate-drawer flex-col bg-sidebar shadow-2xl rtl:[--drawer-from:1]"
+            className="cf-dock absolute inset-y-0 start-0 flex w-[min(300px,86vw)] animate-drawer flex-col shadow-2xl rtl:[--drawer-from:1]"
           >
             <div className="flex items-center gap-2 p-3">
               <GlobalSearch large />

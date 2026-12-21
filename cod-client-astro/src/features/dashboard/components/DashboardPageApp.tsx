@@ -57,14 +57,14 @@ function Performance({ activity, range }: { activity: OrderActivity; range: Acti
 
   return (
     <section className="overflow-hidden rounded-xl bg-card shadow-card">
-      <div className="grid grid-cols-2 gap-px border-b border-border bg-border sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 p-2 sm:grid-cols-3">
         {cells.map((cell) => {
           const selectable = cell.key !== "average";
           const selected = cell.key === metric;
           const body = (
             <>
               <span className={`text-sm ${selected ? "text-foreground" : "text-muted-foreground"}`}>{cell.label}</span>
-              <span className="mt-1.5 block truncate text-xl font-semibold leading-tight tracking-tight tabular-nums text-foreground sm:text-2xl">{cell.value}</span>
+              <span className="mt-2 block truncate text-xl font-semibold leading-tight tabular-nums text-foreground ltr:tracking-[-0.02em] sm:text-[28px]">{cell.value}</span>
               {cell.change !== null && (
                 <span className="mt-1 block">
                   <Change value={cell.change} />
@@ -78,13 +78,12 @@ function Performance({ activity, range }: { activity: OrderActivity; range: Acti
               type="button"
               aria-pressed={selected}
               onClick={() => setMetric(cell.key as Metric)}
-              className={`relative min-w-0 px-4 py-3.5 text-start transition-colors focus-visible:z-10 ${selected ? "bg-card" : "bg-subtle hover:bg-muted"}`}
+              className={`relative min-w-0 rounded-[16px] px-4 py-4 text-start transition-colors focus-visible:z-10 ${selected ? "cf-ink" : "bg-muted hover:bg-secondary"}`}
             >
-              {selected && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-[var(--chart-trend)]" />}
               {body}
             </button>
           ) : (
-            <div key={cell.key} className="col-span-2 flex min-w-0 items-baseline justify-between gap-3 bg-subtle px-4 py-3 sm:col-span-1 sm:block sm:py-3.5">
+            <div key={cell.key} className="col-span-2 flex min-w-0 items-baseline justify-between gap-3 rounded-[16px] bg-muted px-4 py-3 sm:col-span-1 sm:block sm:py-4">
               {body}
             </div>
           );
@@ -222,9 +221,9 @@ function DashboardOverview() {
         <div role="status" aria-busy="true" className="space-y-4">
           <div className="h-8 w-40 shimmer rounded-lg" />
           <div className="overflow-hidden rounded-xl bg-card shadow-card">
-            <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 p-2 sm:grid-cols-3">
               {Array.from({ length: 3 }).map((_, index) => (
-                <div key={index} className="space-y-2.5 bg-card px-4 py-3.5">
+                <div key={index} className="space-y-2.5 rounded-[16px] bg-muted px-4 py-4">
                   <div className="h-3 w-16 shimmer" />
                   <div className="h-6 w-28 shimmer" />
                   <div className="h-3 w-10 shimmer" />

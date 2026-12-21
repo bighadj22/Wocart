@@ -109,14 +109,14 @@ export function Dialog({
         tabIndex={-1}
         className={`relative w-full overflow-y-auto bg-card shadow-2xl ${
           placement === "end"
-            ? "flex max-h-[85dvh] animate-sheet flex-col rounded-t-2xl p-4 sm:h-full sm:max-h-full sm:w-[480px] sm:animate-drawer sm:rounded-none sm:p-5 sm:[--drawer-from:1] rtl:sm:[--drawer-from:-1]"
-            : `max-h-[calc(100dvh-1.5rem)] animate-sheet rounded-xl p-4 sm:max-h-[calc(100dvh-2rem)] sm:p-5 ${/(^|\s)max-w-/.test(className) ? "" : "max-w-lg"}`
+            ? "flex max-h-[85dvh] animate-sheet flex-col rounded-t-[28px] p-5 sm:m-3 sm:h-[calc(100%-1.5rem)] sm:max-h-full sm:w-[480px] sm:animate-drawer sm:rounded-[28px] sm:p-6 sm:[--drawer-from:1] rtl:sm:[--drawer-from:-1]"
+            : `max-h-[calc(100dvh-1.5rem)] animate-sheet rounded-[24px] p-5 sm:max-h-[calc(100dvh-2rem)] sm:p-6 ${/(^|\s)max-w-/.test(className) ? "" : "max-w-lg"}`
         } ${className}`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3.5">
             {icon && (
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
                 {icon}
               </span>
             )}
@@ -142,7 +142,7 @@ export function Dialog({
               type="button"
               onClick={onClose}
               disabled={preventClose}
-              className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+              className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
               aria-label={common("close")}
             >
               <X size={16} aria-hidden="true" />

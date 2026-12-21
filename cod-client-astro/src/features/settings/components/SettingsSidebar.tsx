@@ -44,7 +44,7 @@ export function SettingsSidebar({
     <aside className="w-[220px] shrink-0">
       <nav
         aria-label={t("nav_label")}
-        className="sticky top-6 space-y-1 rounded-xl bg-card p-3 shadow-card"
+        className="sticky top-6 space-y-1 rounded-xl bg-card p-2 shadow-card"
       >
         {SETTINGS_CATEGORIES.map((category) => {
           const Icon = category.icon;
@@ -56,15 +56,15 @@ export function SettingsSidebar({
               onClick={() => onCategoryChange(category.id)}
               aria-current={isActive ? "page" : undefined}
               data-category={category.id}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+              className={`flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors ${
                 isActive
-                  ? "bg-primary/10 text-foreground shadow-xs"
+                  ? "bg-primary font-semibold text-primary-foreground"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
               <Icon
                 size={16}
-                className={`shrink-0 ${isActive ? "text-primary" : "text-muted-foreground"}`}
+                className={`shrink-0 ${isActive ? "text-current" : "text-muted-foreground"}`}
                 aria-hidden="true"
               />
               <span>{t(`store.${category.labelKey}`)}</span>

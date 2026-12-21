@@ -38,7 +38,7 @@ function StoreBlock() {
 
   if (!store) {
     return (
-      <div className="flex shrink-0 flex-col items-center gap-2 px-4 pb-4 pt-6" aria-hidden="true">
+      <div className="flex shrink-0 flex-col items-center gap-2 px-4 pb-5 pt-6" aria-hidden="true">
         <span className={`size-12 rounded-2xl ${failed ? "" : "shimmer"}`} />
         <span className={`h-5 w-24 rounded-md ${failed ? "" : "shimmer"}`} />
       </div>
@@ -55,7 +55,7 @@ function StoreBlock() {
   );
 
   return (
-    <div className="flex shrink-0 flex-col items-center gap-2 px-4 pb-4 pt-6 text-center">
+    <div className="mx-3 mb-3 mt-3 flex shrink-0 flex-col items-center gap-2 rounded-[22px] bg-foreground/[0.06] px-4 pb-4 pt-5 text-center">
       {identity?.role === "admin" ? (
         <a href="/settings" className="rounded-2xl" aria-label={store.name}>
           {mark}
@@ -69,7 +69,7 @@ function StoreBlock() {
           href={`https://${store.domain}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-6 max-w-full items-center gap-1.5 rounded-full bg-card px-2.5 text-xs font-medium text-foreground shadow-card transition-colors hover:bg-subtle"
+          className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-foreground/[0.08] px-3 text-xs font-medium text-foreground transition-colors hover:bg-foreground/[0.14]"
         >
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[var(--chart-delivered)]" />
           <span dir="ltr" className="truncate">{store.domain}</span>
@@ -80,9 +80,9 @@ function StoreBlock() {
 }
 
 const ROW =
-  "group flex h-8 min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-[background-color,color,box-shadow] duration-150 pointer-coarse:h-10";
-const ROW_ACTIVE = "bg-sidebar-active font-medium text-foreground shadow-[0_0_0_1px_var(--sidebar-border),0_1px_2px_0_rgb(0_0_0/0.05)]";
-const ROW_IDLE = "text-foreground/75 hover:bg-foreground/[0.045] hover:text-foreground";
+  "group flex h-9 min-w-0 items-center gap-2.5 rounded-full px-3 text-sm transition-[background-color,color,box-shadow] duration-150 pointer-coarse:h-10";
+const ROW_ACTIVE = "bg-sidebar-active font-semibold text-[var(--sidebar-active-foreground)]";
+const ROW_IDLE = "text-foreground/72 hover:bg-foreground/[0.08] hover:text-foreground";
 
 function NavIcon({ icon: Icon, active }: { icon: LucideIcon; active: boolean }) {
   return (
@@ -90,7 +90,7 @@ function NavIcon({ icon: Icon, active }: { icon: LucideIcon; active: boolean }) 
       size={16}
       strokeWidth={1.75}
       aria-hidden="true"
-      className={`shrink-0 transition-colors ${active ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"}`}
+      className={`shrink-0 transition-colors ${active ? "text-current" : "text-muted-foreground group-hover:text-foreground"}`}
     />
   );
 }
@@ -128,7 +128,7 @@ function NavGroupItem({ item, currentPath, onNavigate }: { item: NavGroup; curre
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
             aria-label={`${open ? tN("menu.collapse_group") : tN("menu.expand_group")}: ${item.label}`}
-            className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+            className={`grid size-7 shrink-0 place-items-center rounded-full transition-colors ${current ? "text-current hover:bg-black/10" : "text-muted-foreground hover:bg-foreground/[0.1] hover:text-foreground"}`}
           >
             <ChevronDown size={14} aria-hidden="true" className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
           </button>
@@ -185,8 +185,8 @@ export function SidebarNav({ currentPath, onNavigate }: { currentPath: string; o
   return (
     <nav aria-label={tN("sidebar.general")} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
       {sections.map((section, index) => (
-        <section key={section.id} className={index > 0 ? "mt-3 border-t border-sidebar-border pt-3" : ""}>
-          {section.label && <h2 className="mb-1 px-2.5 text-xs font-medium text-muted-foreground select-none">{section.label}</h2>}
+        <section key={section.id} className={index > 0 ? "mt-4" : ""}>
+          {section.label && <h2 className="mb-1.5 px-3 text-xs font-medium text-muted-foreground select-none">{section.label}</h2>}
           <ul className="space-y-px">
             {section.items.map((item) => (
               <NavItem key={item.kind === "leaf" ? item.href : item.id} item={item} currentPath={currentPath} onNavigate={onNavigate} />
@@ -209,7 +209,7 @@ export function SidebarContent({ currentPath, onNavigate }: { currentPath: strin
 
 export function DashboardSidebar({ currentPath }: { currentPath: string }) {
   return (
-    <aside className="hidden min-h-0 w-60 flex-1 flex-col bg-sidebar md:flex">
+    <aside className="cf-dock m-3 me-0 hidden min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] md:flex">
       <SidebarContent currentPath={currentPath} />
     </aside>
   );

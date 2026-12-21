@@ -60,7 +60,7 @@ export function StickyFormActions({
   return (
     <div
       ref={barRef}
-      className={`sticky bottom-3 z-30 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-xl bg-card px-3 py-2.5 transition-shadow duration-200 ${
+      className={`sticky bottom-3 z-30 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-[22px] bg-card py-2 ps-4 pe-2 transition-shadow duration-200 ${
         pinned ? "shadow-popover" : "shadow-card"
       } ${className}`}
       style={{ marginBottom: "env(safe-area-inset-bottom, 0px)" }}

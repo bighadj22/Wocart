@@ -29,8 +29,8 @@ export function Switch({
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none inline-block size-4 rounded-full bg-white shadow-sm transition-transform duration-150 pointer-coarse:size-5 ${
-          checked ? "translate-x-[18px] pointer-coarse:translate-x-[22px] rtl:-translate-x-[18px] rtl:pointer-coarse:-translate-x-[22px]" : "translate-x-0.5 rtl:-translate-x-0.5"
+        className={`pointer-events-none inline-block size-4 rounded-full shadow-sm transition-transform duration-150 pointer-coarse:size-5 ${
+          checked ? "bg-primary-foreground translate-x-[18px] pointer-coarse:translate-x-[22px] rtl:-translate-x-[18px] rtl:pointer-coarse:-translate-x-[22px]" : "bg-white translate-x-0.5 rtl:-translate-x-0.5"
         }`}
       />
     </button>

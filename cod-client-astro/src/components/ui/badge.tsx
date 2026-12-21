@@ -22,8 +22,8 @@ const tones: Record<BadgeTone, string> = {
 };
 
 const sizes: Record<BadgeSize, string> = {
-  default: "h-5 px-2 text-xs",
-  sm: "h-[18px] px-1.5 text-[11px]",
+  default: "h-[22px] px-2.5 text-xs",
+  sm: "h-[18px] px-2 text-[11px]",
 };
 
 export function Badge({
@@ -41,7 +41,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md font-medium leading-none select-none ${tones[tone]} ${sizes[size]} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-semibold leading-none select-none ${tones[tone]} ${sizes[size]} ${className}`}
     >
       {dot && (
         <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />

@@ -30,7 +30,7 @@ export function StatCard({
   tone?: StatCardTone;
 }) {
   return (
-    <section className="min-w-0 rounded-xl bg-card p-4 shadow-card">
+    <section className="min-w-0 rounded-xl bg-card p-5 shadow-card">
       <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
         {icon && (
           <span className={`shrink-0 [&_svg]:size-4 ${tones[tone]}`} aria-hidden="true">
@@ -39,7 +39,7 @@ export function StatCard({
         )}
         <span className="truncate">{label}</span>
       </p>
-      <p className="mt-2 text-2xl font-semibold leading-none tabular-nums text-foreground">
+      <p className="mt-3 text-[28px] font-semibold leading-none tabular-nums text-foreground ltr:tracking-[-0.02em]">
         {value}
       </p>
       {hint && <p className="mt-2 truncate text-xs text-muted-foreground">{hint}</p>}

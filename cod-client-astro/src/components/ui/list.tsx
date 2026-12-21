@@ -97,7 +97,7 @@ export function Tabs<K extends string>({
   className?: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className={`no-scrollbar flex items-center gap-0.5 overflow-x-auto ${className}`}>
+    <div role="tablist" aria-label={label} className={`no-scrollbar flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-foreground/[0.06] p-[3px] ${className}`}>
       {items.map(({ key, label: text, count, icon: Icon }) => {
         const selected = key === value;
         return (
@@ -107,8 +107,8 @@ export function Tabs<K extends string>({
             role="tab"
             aria-selected={selected}
             onClick={() => onChange(key)}
-            className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors pointer-coarse:h-9 ${
-              selected ? "bg-foreground/[0.08] font-semibold text-foreground" : "font-medium text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
+            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm transition-[background-color,color,box-shadow] duration-200 pointer-coarse:h-9 ${
+              selected ? "bg-card font-semibold text-foreground shadow-[0_2px_8px_rgb(20_40_56/0.1)]" : "font-medium text-muted-foreground hover:text-foreground"
             }`}
           >
             {Icon && <Icon size={14} aria-hidden="true" />}

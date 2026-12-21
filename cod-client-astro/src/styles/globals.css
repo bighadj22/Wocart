@@ -76,11 +76,11 @@
   --text-xl: 1.25rem;
   --text-xl--line-height: 1.75rem;
 
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
-  --radius-2xl: 1rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
 
   --shadow-2xs: var(--elev-0);
   --shadow-xs: var(--elev-0);
@@ -109,73 +109,73 @@
   --fs-base: 0.9375rem;
 
   /* Neutral canvas, white surfaces, one charcoal action colour. */
-  --background: #f3f3f4;
-  --foreground: #303030;
-  --card: #ffffff;
-  --card-foreground: #303030;
-  --popover: #ffffff;
-  --popover-foreground: #303030;
-  --primary: #303030;
-  --primary-foreground: #ffffff;
-  --secondary: #ebebeb;
-  --secondary-foreground: #303030;
-  --muted: #f4f4f5;
-  --muted-foreground: #616161;
-  --subtle: #fafafa;
-  --subtle-foreground: #8a8a8a;
-  --accent: #f0ebff;
-  --accent-foreground: #5b21b6;
-  --destructive: #c5280c;
+  --background: #efefed;
+  --foreground: #121212;
+  --card: #fcfcfb;
+  --card-foreground: #121212;
+  --popover: #fcfcfb;
+  --popover-foreground: #121212;
+  --primary: #121212;
+  --primary-foreground: #f6f6f4;
+  --secondary: #e4e4e1;
+  --secondary-foreground: #121212;
+  --muted: #ececea;
+  --muted-foreground: #4f4f4c;
+  --subtle: #f5f5f3;
+  --subtle-foreground: #636360;
+  --accent: #e4e4e1;
+  --accent-foreground: #121212;
+  --destructive: #b1412a;
   --destructive-foreground: #ffffff;
-  --success: #0f7b46;
+  --success: #22735c;
   --success-foreground: #ffffff;
-  --warning: #8a6100;
-  --warning-foreground: #303030;
-  --border: #e8e8ea;
-  --input: #b5b5b5;
-  --ring: #005bd3;
-  --sidebar: #f3f3f4;
-  --sidebar-foreground: #303030;
-  --sidebar-border: #e4e4e7;
-  --sidebar-active: #ffffff;
-  --topbar: #1a1a1a;
-  --link: #005bd3;
-  --brand: #6d28d9;
-  --brand-foreground: #ffffff;
-  --overlay: rgb(0 0 0 / 0.5);
+  --warning: #85580a;
+  --warning-foreground: #121212;
+  --border: rgb(17 17 17 / 0.09);
+  --input: rgb(17 17 17 / 0.17);
+  --ring: #121212;
+  --sidebar: #efefed;
+  --sidebar-foreground: #121212;
+  --sidebar-border: rgb(17 17 17 / 0.09);
+  --sidebar-active: #121212;
+  --topbar: #121212;
+  --link: #1d5578;
+  --brand: #121212;
+  --brand-foreground: #f6f6f4;
+  --overlay: rgb(18 18 18 / 0.42);
 
   /* Depth: a hairline ring plus a soft drop, never a grey border on its own. */
-  --elev-0: 0 1px 0 0 rgb(26 26 26 / 0.07);
-  --elev-1: 0 1px 2px 0 rgb(26 26 26 / 0.08), 0 0 0 1px rgb(26 26 26 / 0.06);
-  --elev-2: 0 4px 8px -2px rgb(26 26 26 / 0.1), 0 0 0 1px rgb(26 26 26 / 0.06);
-  --elev-3: 0 8px 20px -4px rgb(26 26 26 / 0.16), 0 0 0 1px rgb(26 26 26 / 0.07);
-  --elev-4: 0 24px 48px -12px rgb(26 26 26 / 0.3), 0 0 0 1px rgb(26 26 26 / 0.08);
-  --elev-card: 0 0 0 1px var(--border);
-  --elev-button: inset 0 -1px 0 0 rgb(0 0 0 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 1px 0 rgb(0 0 0 / 0.05);
-  --elev-button-primary: inset 0 1px 0 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 0 rgb(0 0 0 / 0.5), 0 0 0 1px #1f1f1f, 0 1px 2px 0 rgb(0 0 0 / 0.2);
+  --elev-0: 0 1px 0 0 rgb(17 17 17 / 0.06);
+  --elev-1: 0 1px 2px 0 rgb(17 17 17 / 0.06), 0 0 0 1px rgb(17 17 17 / 0.06);
+  --elev-2: 0 14px 30px -16px rgb(17 17 17 / 0.28), 0 0 0 1px rgb(17 17 17 / 0.06);
+  --elev-3: 0 24px 60px -18px rgb(17 17 17 / 0.3), 0 2px 6px rgb(17 17 17 / 0.06), 0 0 0 1px rgb(17 17 17 / 0.06);
+  --elev-4: 0 32px 80px -20px rgb(17 17 17 / 0.4), 0 0 0 1px rgb(17 17 17 / 0.08);
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.92), 0 0 0 1px rgb(17 17 17 / 0.05), 0 22px 44px -30px rgb(0 0 0 / 0.22);
+  --elev-button: inset 0 0 0 1px rgb(17 17 17 / 0.17);
+  --elev-button-primary: none;
 
   /* Meaning, used everywhere a thing succeeds, waits, warns or fails. */
-  --tone-neutral-bg: #ebebeb;
-  --tone-neutral-text: #4a4a4a;
-  --tone-neutral-border: #dcdcdc;
-  --tone-info-bg: #e3f1ff;
-  --tone-info-text: #0b4f8a;
-  --tone-info-border: #b8dbff;
-  --tone-success-bg: #d4f5df;
-  --tone-success-text: #0c5132;
-  --tone-success-border: #a9e6bf;
-  --tone-warning-bg: #fff1b8;
-  --tone-warning-text: #5c4a00;
-  --tone-warning-border: #f2dc7d;
-  --tone-attention-bg: #ffe4c6;
-  --tone-attention-text: #6b3a00;
-  --tone-attention-border: #f6c792;
-  --tone-critical-bg: #fee3e1;
-  --tone-critical-text: #8e1f0b;
-  --tone-critical-border: #f8bdb7;
-  --tone-magic-bg: #efe9ff;
-  --tone-magic-text: #5326a8;
-  --tone-magic-border: #d6c8fb;
+  --tone-neutral-bg: #e4e4e1;
+  --tone-neutral-text: #4f4f4c;
+  --tone-neutral-border: #d2d2cd;
+  --tone-info-bg: #dceaf4;
+  --tone-info-text: #1d5578;
+  --tone-info-border: #b9d5ea;
+  --tone-success-bg: #d5eee4;
+  --tone-success-text: #1b5e4a;
+  --tone-success-border: #ade0cb;
+  --tone-warning-bg: #f5ead2;
+  --tone-warning-text: #6e4806;
+  --tone-warning-border: #ead39f;
+  --tone-attention-bg: #f8e4d2;
+  --tone-attention-text: #7a3d0c;
+  --tone-attention-border: #efc7a3;
+  --tone-critical-bg: #f8e1da;
+  --tone-critical-text: #8f3220;
+  --tone-critical-border: #f0bfb2;
+  --tone-magic-bg: #e9e6f3;
+  --tone-magic-text: #43386e;
+  --tone-magic-border: #d1cbe6;
 
   /* The pipeline's segments, one per work queue, readable side by side. */
   --chart-to_confirm: #e0b000;
@@ -185,7 +185,7 @@
   --chart-delivered: #24965e;
   --chart-returns: #d9452f;
   --chart-cancelled: #b5b5b5;
-  --chart-trend: #6d28d9;
+  --chart-trend: #121212;
 
   /* An order's stage, from waiting on the merchant to settled. */
   --status-new-bg: var(--tone-warning-bg);
@@ -241,39 +241,39 @@ html[lang="ar"] body {
 
 .dark {
   /* The same ladder inverted: each elevation one step lighter. */
-  --background: #0f0f10;
-  --foreground: #e8e8e8;
-  --card: #18181a;
-  --card-foreground: #e8e8e8;
-  --popover: #222225;
-  --popover-foreground: #e8e8e8;
-  --primary: #f0f0f0;
-  --primary-foreground: #1a1a1a;
-  --secondary: #2e2e2e;
-  --secondary-foreground: #e8e8e8;
-  --muted: #222225;
-  --muted-foreground: #a6a6a6;
-  --subtle: #1d1d20;
-  --subtle-foreground: #7c7c7c;
-  --accent: #6d28d92e;
-  --accent-foreground: #c9b8fd;
-  --destructive: #ff8a7a;
+  --background: #0b0b0b;
+  --foreground: #ededeb;
+  --card: #161616;
+  --card-foreground: #ededeb;
+  --popover: #1f1f1f;
+  --popover-foreground: #ededeb;
+  --primary: #ededeb;
+  --primary-foreground: #111111;
+  --secondary: #262626;
+  --secondary-foreground: #ededeb;
+  --muted: #1f1f1f;
+  --muted-foreground: #a9a9a5;
+  --subtle: #131313;
+  --subtle-foreground: #8e8e8a;
+  --accent: rgb(255 255 255 / 0.1);
+  --accent-foreground: #ededeb;
+  --destructive: #f2937c;
   --destructive-foreground: #2a0e0a;
-  --success: #5ed39a;
+  --success: #6fd3b0;
   --success-foreground: #062a17;
-  --warning: #e8c45c;
+  --warning: #e8bd62;
   --warning-foreground: #241c04;
-  --border: #2a2a2e;
-  --input: #4d4d4d;
-  --ring: #6ea8ff;
-  --sidebar: #0f0f10;
-  --sidebar-foreground: #e0e0e0;
-  --sidebar-border: #232326;
-  --sidebar-active: #1d1d20;
-  --topbar: #0d0d0d;
-  --link: #7db3ff;
-  --brand: #7c3aed;
-  --brand-foreground: #ffffff;
+  --border: rgb(255 255 255 / 0.085);
+  --input: rgb(255 255 255 / 0.16);
+  --ring: #ededeb;
+  --sidebar: #0b0b0b;
+  --sidebar-foreground: #ededeb;
+  --sidebar-border: rgb(255 255 255 / 0.085);
+  --sidebar-active: #ededeb;
+  --topbar: #0b0b0b;
+  --link: #9fc6e4;
+  --brand: #ededeb;
+  --brand-foreground: #111111;
   --overlay: rgb(0 0 0 / 0.65);
 
   --elev-0: 0 1px 0 0 rgb(0 0 0 / 0.4);
@@ -281,9 +281,9 @@ html[lang="ar"] body {
   --elev-2: 0 4px 10px -2px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.07);
   --elev-3: 0 10px 24px -4px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
   --elev-4: 0 28px 56px -12px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.09);
-  --elev-card: 0 0 0 1px var(--border);
-  --elev-button: inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 1px 0 rgb(0 0 0 / 0.4);
-  --elev-button-primary: inset 0 -1px 0 0 rgb(0 0 0 / 0.25), 0 0 0 1px #f0f0f0, 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.075), 0 24px 48px -30px rgb(0 0 0 / 0.8);
+  --elev-button: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  --elev-button-primary: none;
 
   --tone-neutral-bg: #ffffff14;
   --tone-neutral-text: #cfcfcf;
@@ -314,7 +314,7 @@ html[lang="ar"] body {
   --chart-delivered: #3cb577;
   --chart-returns: #e86450;
   --chart-cancelled: #5c5c5c;
-  --chart-trend: #8b5cf6;
+  --chart-trend: #ededeb;
 
   --status-confirmed-bg: #6d8cff24;
   --status-confirmed-text: #b3c3ff;
@@ -383,6 +383,197 @@ html[lang="ar"] body {
   }
 }
 
+/* The canvas: three soft lights drifting behind the panes. */
+.cf-mesh {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --mesh-a: #e1e1de;
+  --mesh-b: #f9f9f7;
+  --mesh-c: #e6e6e3;
+}
+
+.dark .cf-mesh {
+  --mesh-a: rgb(255 255 255 / 0.05);
+  --mesh-b: rgb(255 255 255 / 0.025);
+  --mesh-c: rgb(255 255 255 / 0.035);
+}
+
+.cf-mesh i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+}
+
+.cf-mesh i:nth-child(1) {
+  width: 62vmax;
+  height: 62vmax;
+  left: -18vmax;
+  top: -24vmax;
+  background: radial-gradient(closest-side, var(--mesh-a), transparent);
+  animation: cf-drift-a 26s ease-in-out infinite alternate;
+}
+
+.cf-mesh i:nth-child(2) {
+  width: 70vmax;
+  height: 70vmax;
+  right: -24vmax;
+  bottom: -30vmax;
+  background: radial-gradient(closest-side, var(--mesh-b), transparent);
+  animation: cf-drift-b 32s ease-in-out infinite alternate;
+}
+
+.cf-mesh i:nth-child(3) {
+  width: 46vmax;
+  height: 46vmax;
+  right: 8vmax;
+  top: -16vmax;
+  background: radial-gradient(closest-side, var(--mesh-c), transparent);
+  animation: cf-drift-c 22s ease-in-out infinite alternate;
+}
+
+@keyframes cf-drift-a {
+  to {
+    transform: translate(8vmax, 6vmax);
+  }
+}
+
+@keyframes cf-drift-b {
+  to {
+    transform: translate(-7vmax, -5vmax);
+  }
+}
+
+@keyframes cf-drift-c {
+  to {
+    transform: translate(-5vmax, 7vmax);
+  }
+}
+
+@layer base {
+  body {
+    font-weight: 500;
+  }
+
+  html[lang="ar"] body {
+    font-weight: 400;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border-radius: 6px;
+    background: var(--card);
+    box-shadow: inset 0 0 0 1.5px var(--input);
+    vertical-align: -3px;
+    cursor: pointer;
+    transition: background-color 0.15s, box-shadow 0.15s;
+  }
+
+  input[type="radio"] {
+    border-radius: 50%;
+  }
+
+  input[type="checkbox"]::after {
+    content: "";
+    width: 11px;
+    height: 11px;
+    background: var(--primary-foreground);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    transform: scale(0);
+    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  input[type="checkbox"]:indeterminate::after {
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+    transform: scale(1);
+  }
+
+  input[type="radio"]::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary-foreground);
+    transform: scale(0);
+    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  input[type="checkbox"]:checked,
+  input[type="checkbox"]:indeterminate,
+  input[type="radio"]:checked {
+    background: var(--primary);
+    box-shadow: none;
+  }
+
+  input[type="checkbox"]:checked::after,
+  input[type="radio"]:checked::after {
+    transform: scale(1);
+  }
+
+  input[type="checkbox"]:disabled,
+  input[type="radio"]:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+/* The dock: a dark panel whose contents read light, in either theme. */
+.cf-dock {
+  --foreground: #f6f6f4;
+  --muted-foreground: rgb(246 246 244 / 0.62);
+  --subtle-foreground: rgb(246 246 244 / 0.5);
+  --card: rgb(255 255 255 / 0.08);
+  --subtle: rgb(255 255 255 / 0.12);
+  --muted: rgb(255 255 255 / 0.1);
+  --border: rgb(255 255 255 / 0.12);
+  --sidebar-border: rgb(255 255 255 / 0.12);
+  --sidebar-active: #f6f6f4;
+  --sidebar-active-foreground: #121212;
+  --ring: #f6f6f4;
+  --elev-card: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  --tone-magic-bg: rgb(255 255 255 / 0.12);
+  --tone-magic-text: #f6f6f4;
+  --tone-magic-border: rgb(255 255 255 / 0.16);
+  background: #121212;
+  color: var(--foreground);
+  box-shadow: 0 20px 40px -18px rgb(10 20 30 / 0.5);
+  color-scheme: dark;
+}
+
+.dark .cf-dock {
+  --foreground: #ededeb;
+  --sidebar-active: #ededeb;
+  --sidebar-active-foreground: #111111;
+  background: #161616;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 20px 40px -18px rgb(0 0 0 / 0.6);
+}
+
+/* An ink tile: the chosen one of a row, whose contents read on the ink. */
+.cf-ink {
+  --foreground: var(--primary-foreground);
+  --muted-foreground: color-mix(in srgb, var(--primary-foreground) 68%, transparent);
+  --tone-success-text: #8fe3c4;
+  --tone-critical-text: #ffb3a1;
+  background: var(--primary);
+  color: var(--foreground);
+}
+
+.dark .cf-ink {
+  --tone-success-text: #1b5e4a;
+  --tone-critical-text: #8f3220;
+}
+
 @layer utilities {
   .shimmer {
     background-color: var(--muted);
@@ -441,7 +632,8 @@ html[lang="ar"] body {
   }
 
   .animate-pulse,
-  .shimmer {
+  .shimmer,
+  .cf-mesh i {
     animation: none;
   }
 

@@ -24,11 +24,11 @@ export function Card({
     <section className={`rounded-xl bg-card shadow-card ${className}`}>
       {hasHeader && (
         <header
-          className={`flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-4 pt-4 ${flush ? "pb-3" : ""}`}
+          className={`flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-5 pt-5 ${flush ? "pb-3" : ""}`}
         >
           <div className="min-w-0">
             {title && (
-              <h2 className="flex items-center gap-1.5 text-sm font-semibold text-card-foreground">
+              <h2 className="flex items-center gap-1.5 text-[15px] font-semibold text-card-foreground">
                 <span>{title}</span>
                 {help && <InfoTip>{help}</InfoTip>}
               </h2>
@@ -40,7 +40,7 @@ export function Card({
           {action && <div className="-my-1 shrink-0">{action}</div>}
         </header>
       )}
-      <div className={flush ? "" : hasHeader ? "px-4 pb-4 pt-3" : "p-4"}>{children}</div>
+      <div className={flush ? "" : hasHeader ? "px-5 pb-5 pt-3" : "p-5"}>{children}</div>
     </section>
   );
 }

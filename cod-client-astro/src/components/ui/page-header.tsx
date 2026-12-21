@@ -24,14 +24,14 @@ export function PageHeader({
 }) {
   return (
     <header
-      className={`mb-6 flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-border pb-4 ${className}`}
+      className={`mb-7 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-3 ${className}`}
     >
       <div className="flex min-w-0 items-center gap-2">
         {backHref && (
           <a
             href={backHref}
             aria-label={backLabel}
-            className="-ms-1.5 grid size-8 shrink-0 place-items-center rounded-lg text-foreground/80 transition-colors hover:bg-foreground/[0.06] hover:text-foreground pointer-coarse:size-10"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-foreground shadow-card transition-colors hover:bg-subtle"
           >
             <ArrowLeft
               size={16}
@@ -43,7 +43,7 @@ export function PageHeader({
         {media && <div className="me-1 shrink-0">{media}</div>}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <h1 className="text-xl font-semibold text-foreground">{title}</h1>
+            <h1 className="text-[26px] font-semibold leading-tight text-foreground ltr:tracking-[-0.02em]">{title}</h1>
             {badges}
           </div>
           {subtitle && (
