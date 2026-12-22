@@ -14,6 +14,9 @@ import { EVENT_TYPES } from "./catalogue";
 import type { AttemptOutcomeKind, ConsumerDisabledReason, DeliveryState } from "./deliveries-model";
 import { toBusinessEvent, type BusinessEvent } from "./log";
 import { readSubscription, subscribesTo } from "./subscription";
+import { isTold } from "../push/audience";
+import { pushEventsOf, pushMembers } from "../push/devices";
+import { PUSH_KIND, isPushEvent } from "../push/model";
 
 type BatchStatement = Parameters<AppDb["batch"]>[0][number];
 
@@ -57,11 +60,18 @@ export type ConsumerStop = Extract<ConsumerDisabledReason, "gone" | "bot_blocked
 /**
  * Create the Deliveries of up to `limit` events waiting to be fanned out:
  * one for each enabled Consumer subscribed to the event's type that existed
- * when the event was recorded. Returns how many events were fanned out.
+ * when the event was recorded. A member's device gets one only for what
+ * concerns them (`push/audience.ts`). Returns how many events were fanned out.
  */
 export async function fanOut(db: AppDb, now: Date, limit: number): Promise<number> {
   const pending = await db
-    .select({ seq: businessEvents.seq, type: businessEvents.type, recordedAt: businessEvents.recordedAt })
+    .select({
+      seq: businessEvents.seq,
+      type: businessEvents.type,
+      recordedAt: businessEvents.recordedAt,
+      actorId: businessEvents.actorId,
+      assigneeId: sql<string | null>`coalesce(json_extract(${businessEvents.data}, '$.assignee.id'), json_extract(${businessEvents.data}, '$.order.assignee.id'))`.as("assignee_id"),
+    })
     .from(businessEvents)
     .where(isNull(businessEvents.fannedOutAt))
     .orderBy(asc(businessEvents.seq))
@@ -74,10 +84,16 @@ export async function fanOut(db: AppDb, now: Date, limit: number): Promise<numbe
     ...consumer,
     patterns: readSubscription(consumer.subscription),
   }));
+  const members = consumers.some((consumer) => consumer.kind === PUSH_KIND) && pending.some((event) => isPushEvent(event.type)) ? await pushMembers(db) : null;
+  const concerns = (consumer: (typeof consumers)[number], event: (typeof pending)[number]) => {
+    if (consumer.kind !== PUSH_KIND) return true;
+    const member = members?.get(consumer.id);
+    return member !== undefined && isTold(member, pushEventsOf(consumer.subscription), event);
+  };
   const statements: BatchStatement[] = [];
   for (const event of pending) {
     for (const consumer of consumers) {
-      if (consumer.createdAt > event.recordedAt || !subscribesTo(consumer.patterns, event.type)) continue;
+      if (consumer.createdAt > event.recordedAt || !subscribesTo(consumer.patterns, event.type) || !concerns(consumer, event)) continue;
       statements.push(
         db
           .insert(eventDeliveries)

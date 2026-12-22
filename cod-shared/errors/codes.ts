@@ -65,6 +65,12 @@ export const ERROR_CODES = {
   EVENT_CONSUMER_LIMIT_REACHED: "EVENT_CONSUMER_LIMIT_REACHED",
 
   // ============================================================================
+  // NOTIFICATIONS
+  // ============================================================================
+  /** The member has notifications on for as many devices as they may. */
+  PUSH_DEVICE_LIMIT_REACHED: "PUSH_DEVICE_LIMIT_REACHED",
+
+  // ============================================================================
   // TELEGRAM APP
   // ============================================================================
   /** Telegram does not know the token as a bot's, or it is not shaped like one. */

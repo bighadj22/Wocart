@@ -2398,6 +2398,29 @@ export const storeTelegramConfig = sqliteTable("store_telegram_config", {
   updatedAt: text("updated_at").notNull(),
 });
 
+/** The store's own sending key for Web Push (VAPID), one row, made on first use (migration 0101). The private half never leaves the server. */
+export const pushKeys = sqliteTable("push_keys", {
+  id: integer("id").primaryKey(),
+  publicKey: text("public_key").notNull(),
+  privateKey: text("private_key").notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
+/** A member's browser or phone that takes notifications, beside the Consumer it is (ADR 0028; migration 0101). A trigger deletes the Consumer with it. */
+export const pushDevices = sqliteTable("push_devices", {
+  consumerId: text("consumer_id").primaryKey().references(() => eventConsumers.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** Where its push service takes messages for it: a credential, never returned. */
+  endpoint: text("endpoint").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => ({
+  endpoint: uniqueIndex("push_devices_endpoint").on(t.endpoint),
+  byUser: index("push_devices_user").on(t.userId),
+}));
+
 // ─── Order Protection (cod-shared/order-screening; migration 0080) ────────────
 
 /** A member of the confirmation team: takes orders, and receives new ones automatically while `receiving` (migration 0086). */

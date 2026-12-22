@@ -73,9 +73,25 @@
     "collapse_group": "Hide",
     "expand_group": "Show"
   },
+  "bell": {
+    "label": "Notifications",
+    "label_new": "Notifications, new: {count}",
+    "order_created": "New order",
+    "order_assigned": "An order is yours",
+    "order_callback": "Time to call back",
+    "close": "Close",
+    "test": "Test notification",
+    "test_detail": "This is how a notification looks.",
+    "empty": "Nothing yet. New orders and customers to call back will show here.",
+    "sound_on": "Sound on",
+    "sound_off": "Sound off",
+    "settings": "Notification settings",
+    "turn_on": "Get them when the dashboard is closed"
+  },
   "account": {
     "label": "Your account",
     "profile": "Your profile",
+    "notifications": "Notifications",
     "sign_out": "Sign out"
   },
   "skip_to_content": "Skip to content",

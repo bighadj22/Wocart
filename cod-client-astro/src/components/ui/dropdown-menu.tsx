@@ -42,21 +42,22 @@ export function DropdownMenu({
   useLayoutEffect(() => {
     if (!open || !triggerRef.current || !menuRef.current) return;
     const triggerRect = triggerRef.current.getBoundingClientRect();
-    const menuRect = menuRef.current.getBoundingClientRect();
+    /* Its layout size: the opening animation scales the rendered one. */
+    const { offsetWidth: width, offsetHeight: height } = menuRef.current;
     const isRtl = document.documentElement.dir === "rtl";
     const alignRight = align === "end" ? !isRtl : isRtl;
     const preferredLeft = alignRight
-      ? triggerRect.right - menuRect.width
+      ? triggerRect.right - width
       : triggerRect.left;
     const left = Math.max(
       8,
-      Math.min(preferredLeft, window.innerWidth - menuRect.width - 8),
+      Math.min(preferredLeft, window.innerWidth - width - 8),
     );
     const preferredTop = triggerRect.bottom + 4;
     const top =
-      preferredTop + menuRect.height <= window.innerHeight - 8
+      preferredTop + height <= window.innerHeight - 8
         ? preferredTop
-        : Math.max(8, triggerRect.top - menuRect.height - 4);
+        : Math.max(8, triggerRect.top - height - 4);
     setPosition({ top, left });
   }, [align, open]);
 

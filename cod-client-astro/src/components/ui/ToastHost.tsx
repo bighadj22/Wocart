@@ -15,7 +15,7 @@ export function ToastHost() {
     <Toaster
       position="bottom-center"
       gutter={8}
-      containerStyle={{ bottom: 24, left: 16, right: 16 }}
+      containerStyle={{ top: 64, bottom: 24, left: 16, right: 16 }}
       toastOptions={{
         duration: 4000,
         ariaProps: { role: "status", "aria-live": "polite" },

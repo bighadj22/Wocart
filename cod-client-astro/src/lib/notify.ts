@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { toast } from "react-hot-toast";
 
 const FLASH_KEY = "codflow:toast";
@@ -70,6 +70,18 @@ export const notify = {
     flash(message, "error");
   },
 };
+
+export interface Card {
+  leaving: boolean;
+  close: () => void;
+}
+
+/** Shows a card of its own look at the top corner of any page, for as long as nothing hovers it. Returns how to take it down. */
+export function showCard(id: string, render: (card: Card) => ReactElement, durationMs: number): () => void {
+  const close = () => toast.dismiss(id);
+  toast.custom(({ visible }) => render({ leaving: !visible, close }), { id, duration: durationMs, position: "top-right", removeDelay: 200 });
+  return close;
+}
 
 export function consumeFlashToast(): void {
   if (typeof window === "undefined") return;
