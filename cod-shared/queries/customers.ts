@@ -185,6 +185,9 @@ export async function getCustomerById(db: AppDb, customerId: string) {
   };
 }
 
+/** Only what a customer is called; nothing when there is no such customer. */
+export const customerNamed = (db: AppDb, customerId: string) => db.select({ name: customers.name }).from(customers).where(eq(customers.id, customerId)).get();
+
 export async function getCustomerByPhone(db: AppDb, phone: string) {
   return await db
     .select()

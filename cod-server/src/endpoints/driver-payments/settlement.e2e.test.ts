@@ -145,6 +145,12 @@ describe("a delivery and its settlement, end to end", () => {
     expect(await driver()).toMatchObject({ pendingCash: 0, totalPaid: 1900 });
     expect((await json(await call("GET", "/api/driver-payments/dr1/pending"))).data).toEqual([]);
 
+    const logged = await d1.db.select().from(schema.activityLogs).where(eq(schema.activityLogs.action, "driver.paid")).all();
+    expect(logged.map((row) => [row.entityType, row.entityId, JSON.parse(row.metadata!)])).toEqual([
+      ["driver", "dr1", { kind: "cod_remittance", amount: 1900, orders: 1 }],
+      ["driver", "dr1", { kind: "fee_payment", amount: 300, orders: 1 }],
+    ]);
+
     expect((await lines()).map((l) => [l.shipmentId, l.component, l.amount]).sort()).toEqual([
       [id, "cod", 1900],
       [id, "fee", 300],

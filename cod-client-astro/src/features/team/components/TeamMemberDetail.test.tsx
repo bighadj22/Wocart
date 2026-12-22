@@ -9,9 +9,10 @@ const api = vi.hoisted(() => ({
   setTeamMemberStatus: vi.fn(),
   setTeamMemberScopes: vi.fn(),
   rotateTeamMemberApiKey: vi.fn(),
-  listUserActivityLogs: vi.fn(),
 }));
 vi.mock("@/features/team/api", () => api);
+const activity = vi.hoisted(() => ({ listActivity: vi.fn() }));
+vi.mock("@/features/activity/api", () => activity);
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), ApiError: class ApiError extends Error { constructor(message: string, public status: number, public code?: string) { super(message); } } }));
 const photos = vi.hoisted(() => ({ sendPhoto: vi.fn(), choosePhoto: vi.fn(), removePhoto: vi.fn() }));
 vi.mock("@/features/team/photos", () => photos);
@@ -37,7 +38,7 @@ beforeEach(() => {
   window.localStorage.setItem("locale", "en");
   me.id = "u-owner";
   for (const fn of [...Object.values(api), ...Object.values(toast)]) fn.mockReset();
-  api.listUserActivityLogs.mockResolvedValue([]);
+  activity.listActivity.mockResolvedValue({ rows: [], next: null });
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);

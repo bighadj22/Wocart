@@ -29,10 +29,12 @@ afterEach(() => {
 });
 
 it("reads the first page at once, then adds the next until there is none", async () => {
+  let arrive = (_: FoundPage<string, number>) => {};
+  read.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
   await show();
-  expect(list.rows).toBeNull();
-  await wait();
-  expect(list.rows).toEqual(["all-0"]);
+  expect([list.rows, list.more, list.loading]).toEqual([null, null, true]);
+  await act(async () => arrive({ rows: ["all-0"], next: 1 }));
+  expect([list.rows, list.loading]).toEqual([["all-0"], false]);
   await act(async () => list.more!());
   expect(list.rows).toEqual(["all-0", "all-1"]);
   expect(list.more).toBeNull();
@@ -66,6 +68,18 @@ it("drops an answer that comes after a newer question", async () => {
   await act(async () => late({ rows: ["slow"], next: null }));
   expect(list.rows).toEqual(["fast-0"]);
   expect(list.loading).toBe(false);
+});
+
+it("says what the rows shown answer until the next answer is here", async () => {
+  await show();
+  await wait();
+  await type("slow");
+  let arrive = (_: FoundPage<string, number>) => {};
+  read.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
+  await wait(250);
+  expect([list.rows, list.answered]).toEqual([["all-0"], ""]);
+  await act(async () => arrive({ rows: ["slow-0"], next: null }));
+  expect([list.rows, list.answered]).toEqual([["slow-0"], "slow"]);
 });
 
 it("keeps what it had when a page fails, and can try again", async () => {

@@ -5,6 +5,7 @@ import {
   ListTree,
   FolderOpen,
   Gift,
+  History,
   Home,
   Images,
   Inbox,
@@ -308,6 +309,13 @@ export function useNavSections(): NavSection[] {
           href: "/team",
           label: tN("sidebar.team"),
           icon: Shield,
+          scope: "admin",
+        },
+        {
+          kind: "leaf",
+          href: "/activity",
+          label: tN("sidebar.activity"),
+          icon: History,
           scope: "admin",
         },
         {

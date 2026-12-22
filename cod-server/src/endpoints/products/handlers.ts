@@ -144,6 +144,7 @@ export async function updateProduct(c: Context<AppContext>) {
     }
   }
 
+  const priceBefore = await queries.priceOf(db, productId);
   const product = await queries.updateProduct(db, productId, validated, mediaDeliveryOf(c.env));
   if (!product) {
     throw new NotFoundError("Product", productId);
@@ -152,7 +153,7 @@ export async function updateProduct(c: Context<AppContext>) {
   const actor = c.get("user");
   await logActivity(db, actor, ACTIONS.PRODUCT_UPDATED, {
     type: "product", id: product.id, label: product.name,
-  });
+  }, product.price === priceBefore ? undefined : { price: { from: priceBefore, to: product.price } });
   return c.json({ success: true, data: await withCollections(db, product) }, 200);
 }
 

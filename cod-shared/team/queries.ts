@@ -33,6 +33,8 @@ export interface TeamMemberRow {
   reach: OrderReach;
 }
 
+export const memberName = async (db: AppDb, userId: string): Promise<string | null> => (await db.select({ name: users.name }).from(users).where(eq(users.id, userId)).get())?.name ?? null;
+
 export async function listTeamMembers(db: AppDb): Promise<TeamMemberRow[]> {
   const rows = await db
     .select({

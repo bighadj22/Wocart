@@ -5,6 +5,7 @@
  */
 
 import { z } from "@hono/zod-openapi";
+import { ACTIONS, ACTIVITY_ENTITIES } from "../../../../cod-shared/activity/actions";
 
 export const ActivityLogSchema = z
   .object({
@@ -14,20 +15,21 @@ export const ActivityLogSchema = z
     actorRole: z.enum(["admin", "staff"]),
     action: z.string().openapi({
       description:
-        'Dot-notation action identifier. Valid values: `order.created`, `order.status_changed`, `order.driver_assigned`, `order.dispatched`, `order.deleted`, `shipment.voided`, `shipment.released`, `customer.created`, `customer.updated`, `customer.deleted`, `customer_group.created`, `customer_group.updated`, `customer_group.deleted`, `customer_group.member_added`, `customer_group.member_removed`, `customer_tag.created`, `customer_tag.updated`, `customer_tag.deleted`, `customer_tag.assigned`, `customer_tag.unassigned`, `driver.created`, `driver.updated`, `driver.status_changed`, `driver.deleted`, `product.created`, `product.updated`, `product.status_changed`, `product.deleted`, `review.approved`, `review.rejected`, `review.deleted`, `user.created`, `user.updated`, `user.role_changed`, `user.scope_granted`, `user.scope_revoked`, `user.api_key_generated`, `user.api_key_revoked`',
+        `What was done. One of: ${Object.values(ACTIONS).map((action) => `\`${action}\``).join(", ")}`,
       example: "order.created",
     }),
     entityType: z.string().openapi({
       description:
-        'Entity category the action applies to. Valid values: `order`, `customer`, `customer_group`, `customer_tag`, `driver`, `product`, `review`, `user`',
+        `What it was done to. One of: ${Object.keys(ACTIVITY_ENTITIES).map((type) => `\`${type}\``).join(", ")}`,
       example: "order",
     }),
     entityId: z.string(),
     entityLabel: z.string().nullable().openapi({
       example: "ORD-0042",
       description:
-        "Human-readable label at the time of action (order number, customer name, etc.)",
+        "What it was called at the time of the action (order number, customer name, etc.), or today when that was not kept",
     }),
+    entityExists: z.boolean().openapi({ description: "False once it was deleted, and for what has no record of its own, like the store's settings" }),
     metadata: z.string().nullable().openapi({
       description:
         "JSON-encoded extra context. Shape varies by action: `{ from, to }` for `order.status_changed`, `{ amount }` for payments, `{ scope }` for permission changes, `{ role }` for role changes, `{ rating, orderNumber }` for review actions",

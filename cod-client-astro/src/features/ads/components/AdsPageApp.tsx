@@ -9,7 +9,7 @@ import { formatStoreDay, storeDay } from "@/lib/store-time";
 import { wilayaLabel } from "@/lib/places";
 import { META_URL_TEMPLATE } from "../../../../../cod-shared/marketing/meta/url-template";
 import { getAdsReport } from "../api";
-import { formatIn } from "./RealCostSheet";
+import { formatIn } from "@/lib/money";
 import { formatAdDinars, formatForeign, formatRoas, formatSpend, Head, MiniStats, numberLocale, percent } from "./table-parts";
 import { CreativeTable, PlacementTable } from "./BreakdownTables";
 import { GROUP_EDGE, Metric, MetricTable } from "./MetricTable";

@@ -33,7 +33,8 @@
     "orders_spam": "السبام",
     "orders_team": "فريق التأكيد",
     "costs": "المصاريف",
-    "ads": "الإعلانات"
+    "ads": "الإعلانات",
+    "activity": "النشاط"
   },
   "navbar": {
     "search_placeholder": "ابحث عن طلب أو عميل أو منتج…"

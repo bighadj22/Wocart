@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import {
   createDriverPayment,
   getDriverPayments,
@@ -16,6 +17,7 @@ export async function createPayment(c: Context<AppContext>) {
   const user = c.get("user");
   const outcome = await createDriverPayment(db, body, { id: user.id, name: user.name ?? user.id });
   if (!outcome.ok) throw paymentRefusal(outcome, body.driverId);
+  await logActivity(db, user, ACTIONS.DRIVER_PAID, { type: "driver", id: body.driverId }, { kind: body.type, amount: outcome.payment.amount, orders: outcome.payment.orderCount });
   console.info(`[driver-payments] type=${body.type} driver=${body.driverId} amount=${outcome.payment.amount} shipments=${outcome.payment.orderCount} by="${user.name ?? user.id}"`);
   return c.json({ success: true, data: outcome.payment, message: "Payment recorded successfully" }, 201);
 }

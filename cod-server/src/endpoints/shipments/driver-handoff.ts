@@ -95,7 +95,7 @@ export async function handOffToDriverOrders(
       acting.staff,
       ACTIONS.ORDER_DRIVER_ASSIGNED,
       results.flatMap((r) =>
-        r.outcome === "accepted" ? [{ entity: { type: "order", id: r.orderId, label: r.orderNumber }, metadata: { driverId: driver.id, shipmentId: r.shipmentId } }] : [],
+        r.outcome === "accepted" ? [{ entity: { type: "order", id: r.orderId, label: r.orderNumber }, metadata: { driverId: driver.id, driver: `${driver.firstName} ${driver.lastName}`, shipmentId: r.shipmentId } }] : [],
       ),
     );
   }

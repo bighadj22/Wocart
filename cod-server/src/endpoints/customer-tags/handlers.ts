@@ -1,13 +1,12 @@
 import { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
-import { customers } from "@/db/schema";
-import { eq } from "drizzle-orm";
 import * as queries from "./queries";
 import * as validation from "./validation";
 import { logActivity, ACTIONS } from "@/lib/activity";
 import { NotFoundError, BusinessLogicError, ConflictError, SystemError } from "@/lib/errors/classes";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
+import { customerNamed } from "../../../../cod-shared/queries/customers";
 
 export async function listTags(c: Context<AppContext>) {
   const db = getDb(c.env.DB);
@@ -106,7 +105,7 @@ export async function assignTag(c: Context<AppContext>) {
     throw new NotFoundError("customer_tag", tagId);
   }
 
-  const customer = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).get();
+  const customer = await customerNamed(db, customerId);
   if (!customer) {
     throw new NotFoundError("customer", customerId);
   }
@@ -115,7 +114,7 @@ export async function assignTag(c: Context<AppContext>) {
   const actor = c.get("user");
   await logActivity(db, actor, ACTIONS.CUSTOMER_TAG_ASSIGNED, {
     type: "customer_tag", id: tagId, label: tag.name,
-  }, { customerId });
+  }, { customerId, customer: customer.name });
   return c.json({ success: true, message: "Tag assigned" }, 200);
 }
 
@@ -133,7 +132,7 @@ export async function unassignTag(c: Context<AppContext>) {
   const actor = c.get("user");
   await logActivity(db, actor, ACTIONS.CUSTOMER_TAG_UNASSIGNED, {
     type: "customer_tag", id: tagId, label: tag.name,
-  }, { customerId });
+  }, { customerId, customer: (await customerNamed(db, customerId))?.name });
   return c.json({ success: true, message: "Tag unassigned" }, 200);
 }
 

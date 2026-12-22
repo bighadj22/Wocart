@@ -58,6 +58,7 @@ const seedOrder = (seed: OrderSeed) => seedOrderIn(d1.db, commune16, seed);
 const req = (method: string, path: string, body?: unknown) => jsonRequest(app, method, `/api/shipments${path}`, body);
 const codeOf = async (res: Response) => ((await res.json()) as any).code;
 const row = (id: string) => d1.db.select().from(schema.shipments).where(eq(schema.shipments.id, id)).get();
+const logged = async () => (await d1.db.select().from(schema.activityLogs).all()).filter((log) => log.action.startsWith("shipment.")).map((log) => [log.action, log.entityType, log.entityId, JSON.parse(log.metadata!)]);
 const steps = async (id: string) => (await getShipmentWithEvents(d1.db, id))!.events.map((e) => [e.source, e.providerStatus]);
 
 /** A ready order handed to an EcoTrack company through the real route. */
@@ -105,6 +106,7 @@ describe("validating", () => {
     expect(data.shipment.actions).not.toContain("validate");
     expect(server.parcel(tracking)!.validated).toBe(true);
     expect(await steps(id)).toEqual([["handoff", "created"], ["handoff", "validated"]]);
+    expect(await logged()).toEqual([["shipment.validated", "order", "o1", { shipmentId: id }]]);
 
     const again = await req("POST", `/${id}/validate`, {});
     expect(again.status).toBe(409);
@@ -145,6 +147,7 @@ describe("editing the parcel", () => {
     expect(await row(id)).toMatchObject({ codAmount: 2500, isFragile: true });
     const events = (await getShipmentWithEvents(d1.db, id))!.events;
     expect(events.at(-1)).toMatchObject({ source: "merchant", providerStatus: "parcel_updated", reason: "phone, address, amount, fragile", actorId: "staff_1" });
+    expect(await logged()).toEqual([["shipment.updated", "order", "o1", { shipmentId: id, fields: ["phone", "address", "amount", "fragile"] }]]);
   });
 
   it("a parcel moved to another commune costs what the company charges there; an edit that does not move it keeps its cost", async () => {
@@ -319,6 +322,7 @@ describe("remarks, label, and requests to the carrier", () => {
     expect(server.parcel(tracking)!.returnAsked).toBe(true);
     expect((await row(id))!.returnStartedAt).toBeNull();
     expect((await steps(id)).at(-1)).toEqual(["merchant", "return_requested"]);
+    expect(await logged()).toEqual([["shipment.return_asked", "order", "o2", { shipmentId: id }]]);
   });
 
   it("another attempt is asked after a failed one (NOEST)", async () => {
@@ -333,6 +337,7 @@ describe("remarks, label, and requests to the carrier", () => {
     expect((await req("POST", `/${id}/request-new-attempt`)).status).toBe(200);
     expect(sent).toEqual([{ url: expect.stringMatching(/\/ask\/new-tentative$/), body: { tracking: "P-o1" } }]);
     expect((await steps(id)).at(-1)).toEqual(["merchant", "new_attempt_requested"]);
+    expect(await logged()).toEqual([["shipment.attempt_asked", "order", "o1", { shipmentId: id }]]);
   });
 });
 
@@ -351,6 +356,7 @@ describe("confirming a return at the carrier", () => {
     expect(data.shipment.returnedAt).not.toBeNull();
     expect((await d1.db.select().from(schema.products).where(eq(schema.products.id, "p2")).get())!.inventory).toBe(12);
     expect((await steps(id)).at(-1)).toEqual(["merchant", "return_received"]);
+    expect(await logged()).toEqual([["shipment.return_confirmed", "order", "o1", { shipmentId: id }]]);
   });
 
   it("nothing eligible at the carrier records nothing", async () => {
@@ -463,6 +469,7 @@ describe("what the merchant reports", () => {
       const shipment = await row(id);
       expect(shipment).toMatchObject({ deliveryAttempts: 1, providerStatus: "delivered" });
       expect((await getShipmentWithEvents(d1.db, id))!.events.map((e) => e.vocabulary)).toEqual(["codflow", "driver", "driver", "driver"]);
+      expect((await logged()).map(([action, , , { status }]) => [action, status])).toEqual(["out_for_delivery", "failed_attempt", "delivered"].map((status) => ["shipment.reported", status]));
     });
 
     it("needs the assignment permission, not the dispatch one — and the reverse for a carrier", async () => {

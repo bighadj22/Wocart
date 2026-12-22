@@ -28,6 +28,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   settings. The arrows and Enter open a result, and "See all that match" opens
   the list, searched the same way. A member finds only what they may read. On
   a phone it is one press away in the top bar. New: `GET /api/search`.
+- **An activity log of the whole store** (migration 0104: one index). Admins
+  have a new page, Activity: who did what, to which order, product or member,
+  what it changed (the old and new price, the status, the member an order was
+  given to) and when, by day, newest first. It is searched by an order number
+  or a name and narrowed to a member, a part of the store or a period, and it
+  opens what was touched. What was done at once, such as the permissions of one
+  save, is one line, and what an AI agent did is marked. A member's own page
+  shows the same log for them alone. Now recorded too: carriers and delivery
+  prices, coupons, offers, categories, variants, translations, store settings,
+  Apps, who an order was given to, driver settlements, new API keys and what a
+  member does on a parcel, never a key or what was typed into an App.
+  `GET /api/activity-logs` takes `area`, `search`, `from`, `to` and `before`,
+  and answers `next` and each row's `entityExists`.
 - **WhatsApp on orders and customers.** Beside the phone number, one press opens
   the chat with a message ready, which the member can change before sending. On
   an order it follows where the order stands: asking to confirm it, saying it

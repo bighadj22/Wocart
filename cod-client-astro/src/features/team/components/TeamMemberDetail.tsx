@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { KeyRound, Power, PowerOff, Shield } from "lucide-react";
+import { ActivityFeed } from "@/features/activity/components/ActivityFeed";
 import { useIdentity } from "@/features/auth/components/RequireAuth";
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
@@ -9,7 +10,6 @@ import { formatTeamDate, permissionGroups, teamErrorMessage } from "@/features/t
 import type { TeamMember } from "@/features/team/types";
 import { RoleBadge, StatusBadge } from "@/features/team/components/TeamMemberBadges";
 import { MemberPhoto } from "@/features/team/components/MemberPhoto";
-import { TeamActivitySection } from "@/features/team/components/TeamActivitySection";
 import { ScopeAssignmentDialog } from "@/features/team/components/ScopeAssignmentDialog";
 import { RotateKeyDialog } from "@/features/team/components/RotateKeyDialog";
 
@@ -133,7 +133,7 @@ export function TeamMemberDetail({ memberId }: { memberId: string }) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-5">
           <MemberPermissions member={shown} onManage={() => setManaging(true)} />
-          <TeamActivitySection memberId={memberId} />
+          <ActivityFeed memberId={memberId} />
         </div>
         <div className="order-first space-y-5 lg:order-none">
           <Card title={t("photo.title")}>

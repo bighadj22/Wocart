@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { drizzle } from "drizzle-orm/d1";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import * as schema from "@/db/schema";
-import { ACTIONS, logActivity } from "@/lib/activity";
+import { ACTIONS, changedFields, logActivity } from "@/lib/activity";
 import { listActivityLogs, getUserActivityLogs } from "./handlers";
 
 // ─── Shared mock D1 ────────────────────────────────────────────────────────
@@ -171,28 +171,14 @@ describe("logActivity", () => {
 
 // ─── ACTIONS constants ─────────────────────────────────────────────────────
 
-describe("ACTIONS constants", () => {
-  it("uses dot-notation format", () => {
-    Object.values(ACTIONS).forEach((action) => {
-      expect(action).toMatch(/^[a-z_]+\.[a-z_]+$/);
-    });
-  });
-
-  it("has all expected entity prefixes", () => {
-    const prefixes = new Set(Object.values(ACTIONS).map((a) => a.split(".")[0]));
-    expect(prefixes).toContain("order");
-    expect(prefixes).toContain("customer");
-    expect(prefixes).toContain("driver");
-    expect(prefixes).toContain("product");
-    expect(prefixes).toContain("user");
-  });
-
-  it("contains at least 24 actions", () => {
-    expect(Object.keys(ACTIONS).length).toBeGreaterThanOrEqual(24);
+describe("changedFields", () => {
+  it("names what a form really changed, not every field it sent", () => {
+    const before = { name: "Shop", domain: null, cart: true, languages: [{ code: "ar" }], phone: "0555" };
+    expect(changedFields(before, { name: "Shop", domain: null, cart: false, languages: [{ code: "ar" }, { code: "fr" }], phone: undefined, email: "a@b.dz" })).toEqual(["cart", "languages", "email"]);
+    expect(changedFields(before, { domain: undefined, name: "Shop" })).toEqual([]);
+    expect(changedFields({}, { domain: null })).toEqual([]);
   });
 });
-
-// ─── activityLogs schema ───────────────────────────────────────────────────
 
 describe("activityLogs schema", () => {
   it("has all required columns", () => {

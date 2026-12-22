@@ -1,55 +1,17 @@
-/**
- * Activity Logs Handlers
- *
- * Admin-only endpoints for querying the audit trail.
- * 
- * Note: These handlers receive pre-validated data from OpenAPIHono routes.
- * When called from routes.ts, query/param validation is already complete.
- */
-
-import { Context } from "hono";
+import type { Context } from "hono";
+import type { z } from "@hono/zod-openapi";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
-import {
-  listActivityLogs as queryActivityLogs,
-  getUserActivityLogs as queryUserActivityLogs,
-} from "../../../../cod-shared/queries/activity-logs";
+import { listActivityLogs as queryActivityLogs, type ActivityLogFilters } from "../../../../cod-shared/queries/activity-logs";
+import { cursorText, type activityLogsQuerySchema, type userLogsQuerySchema } from "./validation";
 
-/**
- * GET /api/activity-logs
- * Returns paginated activity log, optionally filtered by actorId or entityType.
- */
-export async function listActivityLogs(c: Context<AppContext>) {
-  const db = getDb(c.env.DB);
-  
-  // When called via OpenAPIHono, c.req.valid() provides validated data
-  const query: any = (c.req as any).valid?.("query");
-  const actorId = query?.actorId;
-  const entityType = query?.entityType;
-  const limit = query?.limit ?? 50;
-  const offset = query?.offset ?? 0;
+const queryOf = <T extends z.ZodType>(c: Context<AppContext>) => (c.req as unknown as { valid(target: "query"): z.output<T> }).valid("query");
 
-  const rows = await queryActivityLogs(db, { actorId, entityType, limit, offset });
-
-  return c.json({ success: true, data: rows, count: rows.length }, 200);
+async function answer(c: Context<AppContext>, filters: ActivityLogFilters) {
+  const { rows, next } = await queryActivityLogs(getDb(c.env.DB), filters);
+  return c.json({ success: true, data: rows, count: rows.length, next: next && cursorText(next) }, 200);
 }
 
-/**
- * GET /api/activity-logs/users/:userId
- * Returns paginated activity log for a specific user.
- * Used by the team member profile sheet.
- */
-export async function getUserActivityLogs(c: Context<AppContext>) {
-  const db = getDb(c.env.DB);
-  
-  // When called via OpenAPIHono, c.req.valid() provides validated data
-  const params: any = (c.req as any).valid?.("param");
-  const query: any = (c.req as any).valid?.("query");
-  const userId = params?.userId ?? c.req.param("userId")!;
-  const limit = query?.limit ?? 30;
-  const offset = query?.offset ?? 0;
+export const listActivityLogs = (c: Context<AppContext>) => answer(c, queryOf<typeof activityLogsQuerySchema>(c));
 
-  const rows = await queryUserActivityLogs(db, userId, { limit, offset });
-
-  return c.json({ success: true, data: rows, count: rows.length }, 200);
-}
+export const getUserActivityLogs = (c: Context<AppContext>) => answer(c, { ...queryOf<typeof userLogsQuerySchema>(c), actorId: c.req.param("userId")! });

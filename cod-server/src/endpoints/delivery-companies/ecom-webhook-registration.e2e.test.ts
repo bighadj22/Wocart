@@ -44,6 +44,7 @@ afterAll(async () => d1?.dispose());
 
 beforeEach(async () => {
   dbModule.getDb.mockReturnValue(d1.db);
+  await d1.db.delete(schema.activityLogs);
   await d1.db.delete(schema.deliveryCompanies);
   await d1.db.insert(schema.deliveryCompanies).values({
     id: "ecom", name: "E-com Delivery", nameAr: "-", code: "ecom_delivery", provider: "ecom_delivery", apiToken: "token", apiUserGuid: "key",
@@ -164,6 +165,8 @@ describe("turning E-com's webhook on", () => {
   });
 });
 
+const logged = async () => (await d1.db.select().from(schema.activityLogs).all()).map((row) => [row.action, row.entityType, row.entityLabel, JSON.parse(row.metadata!)]);
+
 describe("turning it off", () => {
   it("removes the account's subscription and goes back to being pulled only", async () => {
     await call("POST");
@@ -174,6 +177,7 @@ describe("turning it off", () => {
     const row = await company();
     expect(row).toMatchObject({ webhookSecret: null, webhookEndpointId: null });
     expect(JSON.parse(row.providerConfig!)).toEqual({});
+    expect(await logged()).toEqual([true, false].map((webhook) => ["delivery_company.updated", "delivery_company", "E-com Delivery", { webhook }]));
   });
 
   it("leaves a subscription the merchant has since pointed elsewhere", async () => {

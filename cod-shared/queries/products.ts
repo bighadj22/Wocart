@@ -163,6 +163,9 @@ function chunkIds(ids: string[]): string[][] {
   return chunks;
 }
 
+/** What a product is sold at, before it is changed. */
+export const priceOf = async (db: AppDb, id: string): Promise<number | null> => (await db.select({ price: products.price }).from(products).where(eq(products.id, id)).get())?.price ?? null;
+
 /** The products a search finds: by their name, handle or SKU, or a variant's SKU. */
 export function productMatches(search: string): SQL | undefined {
   const typed = search.trim();

@@ -1410,7 +1410,9 @@ export const activityLogs = sqliteTable("activity_logs", {
   /** Extra context as JSON (e.g. status transitions, amounts). */
   metadata: text("metadata"),
   createdAt: text("created_at").notNull(),
-});
+}, (t) => ({
+  createdIdx: index("activity_logs_created").on(desc(t.createdAt), desc(t.id)),
+}));
 
 // ─── Stock Movements ──────────────────────────────────────────────────────────
 

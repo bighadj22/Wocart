@@ -1,6 +1,7 @@
 import { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import * as q from "./queries";
 import * as v from "./validation";
 import { NotFoundError, ValidationError, BusinessLogicError, SystemError } from "@/lib/errors/classes";
@@ -37,6 +38,7 @@ export async function createGroup(c: Context<AppContext>) {
   if (!group) {
     throw new SystemError("Failed to create product group");
   }
+  await logActivity(db, c.get("user"), ACTIONS.PRODUCT_GROUP_CREATED, { type: "product_group", id: group.id, label: group.name });
   return c.json({ success: true, data: group }, 201);
 }
 
@@ -49,6 +51,7 @@ export async function updateGroup(c: Context<AppContext>) {
   if (!group) {
     throw new NotFoundError("Product Group", id);
   }
+  await logActivity(db, c.get("user"), ACTIONS.PRODUCT_GROUP_UPDATED, { type: "product_group", id, label: group.name });
   return c.json({ success: true, data: group }, 200);
 }
 
@@ -76,5 +79,6 @@ export async function deleteGroup(c: Context<AppContext>) {
   }
   
   await deleteProductGroup(c.env, db, id);
+  await logActivity(db, c.get("user"), ACTIONS.PRODUCT_GROUP_DELETED, { type: "product_group", id, label: group.name });
   return c.json({ success: true }, 200);
 }

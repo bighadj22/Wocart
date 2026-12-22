@@ -8,7 +8,7 @@ import type { Context } from "hono";
 import type { z } from "@hono/zod-openapi";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
-import { logActivity, ACTIONS } from "@/lib/activity";
+import { logActivities, logActivity, ACTIONS } from "@/lib/activity";
 import { hiddenOrderIds } from "@/lib/order-visibility";
 import { BusinessLogicError, ConflictError, NotFoundError } from "@/lib/errors/classes";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
@@ -130,6 +130,9 @@ export async function assign(c: Context<AppContext>) {
     if (outcome.reason === "no_order_access") throw new BusinessLogicError("This member cannot see orders yet, so they cannot be given one", ERROR_CODES.NO_ORDER_ACCESS, { userId: body.to });
     throw new BusinessLogicError("This member's account is inactive: they cannot take orders", ERROR_CODES.USER_INACTIVE, { userId: body.to });
   }
+  const moved = outcome.results.filter((result) => result.ok && result.changed);
+  const member = moved.length > 0 && body.to ? await team.memberName(db, body.to) : null;
+  await logActivities(db, c.get("user"), ACTIONS.ORDER_ASSIGNED, moved.map(({ orderId }) => ({ entity: { type: "order", id: orderId }, metadata: { to: body.to, member } })));
   return c.json({ success: true, data: outcome.results }, 200);
 }
 

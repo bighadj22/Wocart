@@ -5,6 +5,7 @@
 import { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import * as queries from "./queries";
 import * as validation from "./validation";
 import { NotFoundError, BusinessLogicError, ValidationError } from "@/lib/errors/classes";
@@ -53,6 +54,7 @@ export async function createProfile(c: Context<AppContext>) {
   const jsonBody: any = (c.req as any).valid?.("json");
   const body = jsonBody ?? validation.createProfileSchema.parse(await c.req.json());
   const profile = await queries.createProfile(db, body);
+  await logActivity(db, c.get("user"), ACTIONS.SHIPPING_PROFILE_CREATED, { type: "shipping_profile", id: profile.id, label: profile.name });
   return c.json({ success: true, data: profile }, 201);
 }
 
@@ -69,6 +71,7 @@ export async function updateProfile(c: Context<AppContext>) {
   if (!profile) {
     throw new NotFoundError("shipping_profile", id);
   }
+  await logActivity(db, c.get("user"), ACTIONS.SHIPPING_PROFILE_UPDATED, { type: "shipping_profile", id, label: profile.name });
   return c.json({ success: true, data: profile }, 200);
 }
 
@@ -109,6 +112,7 @@ export async function deleteProfile(c: Context<AppContext>) {
   }
   
   await queries.deleteProfile(db, id);
+  await logActivity(db, c.get("user"), ACTIONS.SHIPPING_PROFILE_DELETED, { type: "shipping_profile", id, label: profile.name });
   return c.json({ success: true }, 200);
 }
 
@@ -125,6 +129,7 @@ export async function setProfileRules(c: Context<AppContext>) {
   if (!profile) {
     throw new NotFoundError("shipping_profile", id);
   }
+  await logActivity(db, c.get("user"), ACTIONS.SHIPPING_PRICES_SAVED, { type: "shipping_profile", id, label: profile.name });
   return c.json({ success: true, data: profile }, 200);
 }
 
@@ -175,6 +180,7 @@ export async function setCommuneOverride(c: Context<AppContext>) {
   );
   await queries.setCommuneOverride(db, rule.id, communeId, body);
 
+  await logActivity(db, c.get("user"), ACTIONS.SHIPPING_PRICES_SAVED, { type: "shipping_profile", id: profileId }, { wilayaId, communeId });
   return c.json({ success: true }, 200);
 }
 
@@ -198,6 +204,7 @@ export async function deleteCommuneOverride(c: Context<AppContext>) {
     throw new NotFoundError("commune_override", communeId);
   }
 
+  await logActivity(db, c.get("user"), ACTIONS.SHIPPING_PRICES_SAVED, { type: "shipping_profile", id: profileId }, { wilayaId, communeId });
   return c.json({ success: true }, 200);
 }
 
@@ -234,5 +241,6 @@ export async function copyCarrierRatesIntoProfile(c: Context<AppContext>) {
   const body = (c.req as any).valid("json") as validation.CarrierCopyInput;
   const planned = await copyCarrierRates(db, id, body.companyId, { add: body.add, roundTo: body.roundTo });
   assertCarrierCopy(planned, id, body.companyId);
+  await logActivity(db, c.get("user"), ACTIONS.SHIPPING_PRICES_SAVED, { type: "shipping_profile", id }, { companyId: body.companyId });
   return c.json({ success: true, data: await queries.getProfileById(db, id) }, 200);
 }

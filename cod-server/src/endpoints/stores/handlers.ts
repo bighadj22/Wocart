@@ -1,6 +1,7 @@
 import { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
+import { ACTIONS, changedFields, logActivity } from "@/lib/activity";
 import * as queries from "./queries";
 import { updateStoreSchema } from "./validation";
 import { planStoreLanguages, storeLanguages, toStoreSettings } from "../../../../cod-shared/stores/settings";
@@ -62,6 +63,8 @@ export async function updateMyStore(c: Context<AppContext>) {
 
   const jsonBody: any = (c.req as any).valid?.("json");
   const input = (jsonBody ?? updateStoreSchema.parse(await c.req.json())) as z.infer<typeof updateStoreSchema>;
+  const languagesOf = (rows: readonly { locale: string; published: boolean }[]) => storeLanguages(store.lang, rows);
+  const before = { ...store, languages: languagesOf(await queries.listStoreLocales(db, store.id)) };
   const data = await saveStoreSettings(c.env, db, store, input);
   if (!data) {
     throw new ValidationError(
@@ -69,5 +72,7 @@ export async function updateMyStore(c: Context<AppContext>) {
       ERROR_CODES.VALIDATION_FAILED,
     );
   }
+  const fields = changedFields(before, { ...input, languages: input.languages && languagesOf(input.languages) });
+  if (fields.length > 0) await logActivity(db, c.get("user"), ACTIONS.SETTINGS_UPDATED, { type: "store", id: store.id }, { fields });
   return c.json({ success: true, data }, 200);
 }

@@ -26,6 +26,7 @@ import {
   recoveryStats,
   updateCheckout,
   type CheckoutChanges,
+  type RecoverableCheckout,
 } from "../../../../cod-shared/queries/checkout-recovery";
 import { AbandonedOrderSchema, AbandonedOrderStatsSchema, AbandonedOrderStatusEnum } from "@/openapi/schemas";
 
@@ -79,15 +80,15 @@ async function membersHandler(c: Context<AppContext>) {
 }
 
 /** The checkout as it now stands, once what was done to it is in the activity. */
-async function answer(c: Context<AppContext>, id: string, logged: Array<[ActivityAction, Record<string, unknown>?]>) {
+async function answer(c: Context<AppContext>, id: string, done: (checkout: RecoverableCheckout) => Array<[ActivityAction, Record<string, unknown>]> = () => []) {
   const db = getDb(c.env.DB);
   const checkout = await getCheckout(db, id);
   if (!checkout) throw notFound(id);
-  for (const [action, metadata] of logged) await logActivity(db, c.get("user"), action, { type: "abandoned_order", id, label: checkout.customerName }, metadata);
+  for (const [action, metadata] of done(checkout)) await logActivity(db, c.get("user"), action, { type: "abandoned_order", id, label: checkout.customerName }, metadata);
   return c.json({ success: true, data: checkout }, 200);
 }
 
-const getHandler = (c: Context<AppContext>) => answer(c, c.req.param("id")!, []);
+const getHandler = (c: Context<AppContext>) => answer(c, c.req.param("id")!);
 
 async function change(c: Context<AppContext>, changes: CheckoutChanges) {
   const db = getDb(c.env.DB);
@@ -96,9 +97,9 @@ async function change(c: Context<AppContext>, changes: CheckoutChanges) {
     throw new ValidationError("This member cannot follow up abandoned orders", ERROR_CODES.CANNOT_FOLLOW_UP, { userId: changes.assigneeId });
   }
   if (!(await updateCheckout(db, id, changes))) throw notFound(id);
-  return answer(c, id, [
-    ...(changes.status ? [[ACTIONS.CHECKOUT_STATUS_CHANGED, { status: changes.status }] as [ActivityAction, Record<string, unknown>]] : []),
-    ...(changes.assigneeId !== undefined ? [[ACTIONS.CHECKOUT_ASSIGNED] as [ActivityAction]] : []),
+  return answer(c, id, (checkout) => [
+    ...(changes.status ? [[ACTIONS.CHECKOUT_STATUS_CHANGED, { status: changes.status }] satisfies [ActivityAction, object]] : []),
+    ...(changes.assigneeId !== undefined ? [[ACTIONS.CHECKOUT_ASSIGNED, { to: checkout.assigneeId, member: checkout.assigneeName }] satisfies [ActivityAction, object]] : []),
   ]);
 }
 
@@ -109,7 +110,7 @@ async function contactHandler(c: Context<AppContext>) {
   const id = c.req.param("id")!;
   const { channel } = (c.req as any).valid("json");
   if (!(await recordContact(getDb(c.env.DB), id, { channel, userId: c.get("user").id }))) throw notFound(id);
-  return answer(c, id, [[ACTIONS.CHECKOUT_CONTACTED, { channel }]]);
+  return answer(c, id, () => [[ACTIONS.CHECKOUT_CONTACTED, { channel }]]);
 }
 
 async function deleteHandler(c: Context<AppContext>) {

@@ -16,32 +16,6 @@ export interface TeamMember {
   scopes: string[];
 }
 
-/** A single immutable audit trail row. metadata is a JSON string. */
-export interface ActivityLog {
-  id: string;
-  actorId: string;
-  actorName: string;
-  actorRole: "admin" | "staff";
-  action: string;
-  entityType: string;
-  entityId: string;
-  entityLabel: string | null;
-  metadata: string | null;
-  createdAt: string;
-}
-
-/** Parsed JSON payload of an activity log row. */
-export interface ActivityLogMeta {
-  status?: string;
-  delta?: number;
-  stockType?: string | null;
-  reason?: string | null;
-  scope?: string;
-  role?: string;
-  rating?: number;
-  [key: string]: unknown;
-}
-
 /** Form values for the invite dialog. */
 export interface TeamMemberFormValues {
   name: string;

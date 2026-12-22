@@ -172,7 +172,7 @@ async function changeUser(c: Context<AppContext>, id: string, change: UserChange
   const user = await queries.updateUser(db, id, change);
   if (!user) throw new BusinessLogicError("The store must keep at least one active admin", ERROR_CODES.LAST_ADMIN, { userId: id });
 
-  const entity = { type: "user", id, label: user.name ?? undefined };
+  const entity = { type: "user", id, label: user.name } as const;
   if (change.status && change.status !== before.status) {
     await logActivity(db, actor, change.status === "inactive" ? ACTIONS.USER_DEACTIVATED : ACTIONS.USER_REACTIVATED, entity);
     if (change.status === "inactive") {
@@ -223,7 +223,7 @@ export async function setScopes(c: Context<AppContext>) {
   if (!before) throw new NotFoundError("User", id);
 
   const { granted, revoked } = await queries.setScopes(db, id, scopes, actor.id);
-  const entity = { type: "user", id, label: before.name };
+  const entity = { type: "user", id, label: before.name } as const;
   await logActivities(db, actor, ACTIONS.USER_SCOPE_GRANTED, granted.map((scope) => ({ entity, metadata: { scope } })));
   await logActivities(db, actor, ACTIONS.USER_SCOPE_REVOKED, revoked.map((scope) => ({ entity, metadata: { scope } })));
   return c.json({ success: true, data: shown(c, (await queries.getUserById(db, id))!), message: "Permissions saved" }, 200);
@@ -311,6 +311,7 @@ export async function rotateApiKey(c: Context<AppContext>) {
   }
 
   const result = await queries.rotateApiKey(db, id);
+  await logActivity(db, c.get("user"), ACTIONS.USER_KEY_ROTATED, { type: "user", id, label: existing.name });
   return c.json({ success: true, data: result, message: "API key rotated successfully" }, 200);
 }
 

@@ -10,6 +10,7 @@
 import type { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import { eq } from "drizzle-orm";
 import { deliveryCompanies } from "@/db/schema";
 import { getDeliveryCompanyRaw } from "./queries";
@@ -235,6 +236,7 @@ export async function saveYalidineSecret(c: Context<AppContext>) {
     .set({ webhookSecret: body.secret.trim(), updatedAt: new Date().toISOString() })
     .where(eq(deliveryCompanies.id, id));
 
+  await logWebhook(c, company, true);
   return c.json({ success: true }, 200);
 }
 
@@ -243,16 +245,21 @@ export async function saveYalidineSecret(c: Context<AppContext>) {
 /** POST /api/delivery-companies/:id/webhook/register — ZR Express or E-com Delivery. */
 export async function registerWebhook(c: Context<AppContext>) {
   const company = await webhookCompany(c);
-  if (company.provider === "ecom_delivery") return registerEcomWebhook(c, company);
-  return registerZrWebhook(c);
+  const answer = await (company.provider === "ecom_delivery" ? registerEcomWebhook(c, company) : registerZrWebhook(c));
+  await logWebhook(c, company, true);
+  return answer;
 }
 
 /** DELETE /api/delivery-companies/:id/webhook/register — ZR Express or E-com Delivery. */
 export async function unregisterWebhook(c: Context<AppContext>) {
   const company = await webhookCompany(c);
-  if (company.provider === "ecom_delivery") return unregisterEcomWebhook(c, company);
-  return unregisterZrWebhook(c);
+  const answer = await (company.provider === "ecom_delivery" ? unregisterEcomWebhook(c, company) : unregisterZrWebhook(c));
+  await logWebhook(c, company, false);
+  return answer;
 }
+
+const logWebhook = (c: Context<AppContext>, company: { id: string; name: string }, webhook: boolean) =>
+  logActivity(getDb(c.env.DB), c.get("user"), ACTIONS.COMPANY_UPDATED, { type: "delivery_company", id: company.id, label: company.name }, { webhook });
 
 async function webhookCompany(c: Context<AppContext>) {
   const { id } = (c.req as any).valid?.("param") ?? { id: c.req.param("id")! };

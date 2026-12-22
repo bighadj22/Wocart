@@ -286,6 +286,19 @@ describe("following a checkout up", () => {
     expect(log.map((row) => row.action)).toEqual(["abandoned_order.contacted", "abandoned_order.contacted"]);
   });
 
+  it("who follows it and where it stands are in the activity, by name", async () => {
+    await checkout("c");
+    await d1.raw.prepare("DELETE FROM activity_logs").run();
+    await admin().patch("/api/abandoned-orders/c", { status: "contacted", assigneeId: "staff_1" });
+    await admin().patch("/api/abandoned-orders/c", { assigneeId: null });
+    const log = await d1.db.select().from(schema.activityLogs).all();
+    expect(log.map((row) => [row.action, JSON.parse(row.metadata!)])).toEqual([
+      ["abandoned_order.status_changed", { status: "contacted" }],
+      ["abandoned_order.assigned", { to: "staff_1", member: "Staff" }],
+      ["abandoned_order.assigned", { to: null, member: null }],
+    ]);
+  });
+
   it("a call never reopens what is closed", async () => {
     for (const status of ["lost", "converted"] as const) {
       await checkout(status, { status });

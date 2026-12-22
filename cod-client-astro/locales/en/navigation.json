@@ -33,7 +33,8 @@
     "orders_spam": "Spam",
     "orders_team": "Confirmation team",
     "costs": "Costs",
-    "ads": "Ads"
+    "ads": "Ads",
+    "activity": "Activity"
   },
   "navbar": {
     "search_placeholder": "Search orders, customers, products…"

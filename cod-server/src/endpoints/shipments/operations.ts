@@ -11,7 +11,7 @@ import { orders } from "@/db/schema";
 import type { StaffActor } from "@/types";
 import { carrierAuthor, type Acting } from "@/lib/acting";
 import { ConflictError, NotFoundError, BusinessLogicError, ValidationError } from "@/lib/errors/classes";
-import { ACTIONS, logActivity } from "@/lib/activity";
+import { ACTIONS, logActivity, type ActivityAction } from "@/lib/activity";
 import { assertOrderAddress } from "@/lib/order-address";
 import { callCarrier } from "@/carriers/app-errors";
 import { loggedCarrierCall } from "@/carriers/call-log";
@@ -74,6 +74,11 @@ function ask<T>(db: AppDb, t: CarrierTarget, operation: string, call: () => Prom
 /** The staff member a shipment's own history credits a step to, if any. */
 const staffIdOf = (acting: Acting) => acting.staff?.id ?? null;
 
+/** Tells the Activity Log which step a member took on an order's parcel. */
+const logStep = async (db: AppDb, acting: Acting, action: ActivityAction, t: Target, metadata?: Record<string, unknown>) => {
+  if (acting.staff) await logActivity(db, acting.staff, action, { type: "order", id: t.row.orderId }, { shipmentId: t.context.shipmentId, ...metadata });
+};
+
 // ─── Operations ──────────────────────────────────────────────────────────────
 
 /** Validate a parcel the carrier holds until it is validated. */
@@ -81,6 +86,7 @@ export async function validateShipment(db: AppDb, shipmentId: string, options: {
   const t = await carrierTarget(db, shipmentId, "validate");
   await ask(db, t, "validate", () => t.carrier.validate!(t.ref, options));
   await markValidated(db, shipmentId, staffIdOf(acting));
+  await logStep(db, acting, ACTIONS.SHIPMENT_VALIDATED, t);
 }
 
 export interface ParcelChanges {
@@ -168,6 +174,7 @@ export async function updateParcel(db: AppDb, shipmentId: string, changes: Parce
     },
     { fields, actorId: staffIdOf(acting) },
   );
+  await logStep(db, acting, ACTIONS.SHIPMENT_UPDATED, t, { fields });
 }
 
 /**
@@ -213,6 +220,7 @@ export async function askReturn(db: AppDb, shipmentId: string, acting: Acting): 
   const t = await carrierTarget(db, shipmentId, "askReturn");
   await ask(db, t, "askReturn", () => t.carrier.askReturn!(t.ref));
   await noteShipmentStep(db, shipmentId, "return_requested", { source: "merchant", actorId: staffIdOf(acting) });
+  await logStep(db, acting, ACTIONS.SHIPMENT_RETURN_ASKED, t);
 }
 
 /** A request for another delivery attempt: noted, never a milestone. */
@@ -220,6 +228,7 @@ export async function requestNewAttempt(db: AppDb, shipmentId: string, acting: A
   const t = await carrierTarget(db, shipmentId, "requestNewAttempt");
   await ask(db, t, "requestNewAttempt", () => t.carrier.requestNewAttempt!(t.ref));
   await noteShipmentStep(db, shipmentId, "new_attempt_requested", { source: "merchant", actorId: staffIdOf(acting) });
+  await logStep(db, acting, ACTIONS.SHIPMENT_ATTEMPT_ASKED, t);
 }
 
 /**
@@ -236,7 +245,7 @@ export async function confirmReturn(db: AppDb, shipmentId: string, acting: Actin
       t.context,
     );
   }
-  return recordShipmentEvents(db, shipmentId, [
+  const recorded = await recordShipmentEvents(db, shipmentId, [
     {
       source: "merchant",
       status: { vocabulary: "merchant", value: "return_received" },
@@ -245,6 +254,8 @@ export async function confirmReturn(db: AppDb, shipmentId: string, acting: Actin
       actorId: staffIdOf(acting),
     },
   ], acting.author);
+  await logStep(db, acting, ACTIONS.SHIPMENT_RETURN_CONFIRMED, t);
+  return recorded;
 }
 
 /** Read the carrier's history now and record what is new. */
@@ -306,7 +317,7 @@ export async function reportShipmentEvent(db: AppDb, shipmentId: string, report:
   if (Number.isNaN(occurredAt.getTime()) || occurredAt.getTime() > Date.now() + CLOCK_SKEW_MS || occurredAt.toISOString() < t.row.createdAt) {
     throw new ValidationError("occurredAt must be a time between the handoff and now", ERROR_CODES.VALIDATION_FAILED, t.context);
   }
-  return recordShipmentEvents(db, shipmentId, [
+  const recorded = await recordShipmentEvents(db, shipmentId, [
     {
       source: "merchant",
       status: { vocabulary: t.row.kind === "driver" ? "driver" : "merchant", value: report.status },
@@ -316,4 +327,6 @@ export async function reportShipmentEvent(db: AppDb, shipmentId: string, report:
       actorId: acting.staff.id,
     },
   ], acting.author);
+  await logStep(db, acting, ACTIONS.SHIPMENT_REPORTED, t, { status: report.status });
+  return recorded;
 }

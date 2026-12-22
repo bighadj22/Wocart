@@ -5,12 +5,14 @@
  */
 
 import { OpenAPIHono, z } from "@hono/zod-openapi";
-import type { Context } from "hono";
+import type { Context, Next } from "hono";
 import type { AppContext } from "@/types";
+import { getDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import { defineRoute } from "@/lib/route-builder";
 import { MessageResponseSchema } from "@/openapi/schemas";
 import { hasPermission } from "../../../../cod-shared/rbac/utils";
-import { APP_CATALOG, APP_CATEGORIES, type AppKey } from "../../../../cod-shared/apps/catalog";
+import { APP_CATALOG, APP_CATEGORIES, isAppKey, type AppKey } from "../../../../cod-shared/apps/catalog";
 import { APP_STATUSES, appStatuses, removeApp } from "../../../../cod-shared/queries/apps";
 import { jsonContent, storeOf } from "./shared";
 import meta from "./meta";
@@ -79,7 +81,27 @@ const removeRoutes = APP_CATALOG.filter((app): app is RemovableApp => app.remova
   }),
 );
 
+/** A test or a pairing link changes nothing; translations are recorded by their own route. */
+const NOT_RECORDED_HERE = ["test", "pairing", "translations"];
+
+/**
+ * Every change to an App is recorded here, for all of them: which App, the
+ * part of it that changed, and whether it was turned on or off. Never what
+ * was sent, which can hold a key.
+ */
+async function recordAppChange(c: Context<AppContext>, next: Next) {
+  await next();
+  if (c.req.method === "GET" || !c.res.ok) return;
+  const [key, part] = c.req.path.split("/apps/")[1]?.split("/") ?? [];
+  if (!isAppKey(key ?? "") || NOT_RECORDED_HERE.includes(part ?? "")) return;
+  const removed = c.req.method === "DELETE" && !part;
+  const sent = c.req.method === "DELETE" ? null : await c.req.json().catch(() => null);
+  const enabled = typeof sent?.enabled === "boolean" ? sent.enabled : undefined;
+  await logActivity(getDb(c.env.DB), c.get("user"), removed ? ACTIONS.APP_REMOVED : ACTIONS.APP_CHANGED, { type: "app", id: key!, label: key }, { ...(part && { part }), ...(enabled !== undefined && { enabled }) });
+}
+
 const router = new OpenAPIHono<AppContext>();
+router.use("*", recordAppChange);
 router.openapi(listRoute.route, listRoute.handler);
 for (const remove of removeRoutes) router.openapi(remove.route, remove.handler);
 for (const app of [meta, dzverify, turnstile, sendili, whatsappButton, telegram, reviews, orderProtection, clarity, posthog]) router.route("/", app);

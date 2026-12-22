@@ -94,7 +94,7 @@ describe("giving an order to the driver", () => {
     expect((await getShipmentWithEvents(d1.db, shipment!.id))!.events.map((e) => [e.source, e.providerStatus, e.actorId])).toEqual([["handoff", "assigned_to_driver", "staff_1"]]);
     const [logged] = await activity("order.driver_assigned");
     expect(logged).toMatchObject({ entityType: "order", entityId: "o1", entityLabel: "ORD-o1" });
-    expect(JSON.parse(logged.metadata!)).toEqual({ driverId: "dr1", shipmentId: shipment!.id });
+    expect(JSON.parse(logged.metadata!)).toEqual({ driverId: "dr1", driver: "Amine B", shipmentId: shipment!.id });
 
     const order = await d1.db.select().from(schema.orders).where(eq(schema.orders.id, "o1")).get();
     expect(order).toMatchObject({ status: "ready" });
