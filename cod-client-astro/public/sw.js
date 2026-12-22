@@ -4,6 +4,7 @@
  */
 
 const FALLBACK = { title: "Wocart", body: "", navigate: "/orders" };
+const RING_WAIT_MS = 1500;
 
 function readNotification(data) {
   try {
@@ -14,18 +15,44 @@ function readNotification(data) {
   }
 }
 
+/** Whether one open page rang for it, or will not have it ring: then it is shown without a second sound. A page that sleeps does not answer. */
+function anOpenPageRang(id) {
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((pages) => {
+    if (pages.length === 0) return false;
+    return new Promise((resolve) => {
+      let waiting = pages.length;
+      setTimeout(resolve, RING_WAIT_MS, false);
+      for (const page of pages) {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = ({ data }) => {
+          waiting -= 1;
+          if (data === true || waiting === 0) resolve(data === true);
+        };
+        page.postMessage({ type: "store-notification", id }, [port2]);
+      }
+    });
+  });
+}
+
+self.addEventListener("install", () => self.skipWaiting());
+
 self.addEventListener("push", (event) => {
   const { title, body, lang, dir, tag, navigate } = event.data ? readNotification(event.data) : FALLBACK;
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      lang,
-      dir,
-      tag,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/badge-96.png",
-      data: { navigate },
-    }),
+    anOpenPageRang(tag)
+      .catch(() => false)
+      .then((silent) =>
+        self.registration.showNotification(title, {
+          body,
+          lang,
+          dir,
+          tag,
+          silent,
+          icon: "/icons/icon-192.png",
+          badge: "/icons/badge-96.png",
+          data: { navigate },
+        }),
+      ),
   );
 });
 

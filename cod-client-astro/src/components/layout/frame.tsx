@@ -5,6 +5,7 @@ import { DashboardSidebar } from "@/components/layout/Sidebar";
 import { DashboardTopbar } from "@/components/layout/Topbar";
 import { MobileChrome } from "@/components/layout/MobileChrome";
 import { isFramelessPath } from "@/components/layout/frame-path";
+import { BellKeeper } from "@/features/push/NotificationBell";
 import { PushKeeper } from "@/features/push/PushKeeper";
 
 /** The current path. The frame survives navigation and keeps its first props, so it follows the router instead. */
@@ -41,6 +42,7 @@ export function FrameTopbar() {
   return (
     <SignedIn>
       <PushKeeper />
+      <BellKeeper />
       <div className="hidden md:block">
         <DashboardTopbar />
       </div>

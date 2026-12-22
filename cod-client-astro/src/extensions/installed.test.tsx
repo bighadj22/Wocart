@@ -39,6 +39,7 @@ const session = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/session", () => session);
 const settings = vi.hoisted(() => ({ getStoreSummary: vi.fn() }));
+vi.mock("@/lib/api", () => ({ apiFetch: async () => ({ data: { notices: [], cursor: 0 } }) }));
 vi.mock("@/features/settings/api", () => settings);
 const apps = vi.hoisted(() => ({ listApps: vi.fn(), listBuiltInExtensions: vi.fn(), appRequest: vi.fn(), removeApp: vi.fn() }));
 vi.mock("@/features/apps/api", () => apps);

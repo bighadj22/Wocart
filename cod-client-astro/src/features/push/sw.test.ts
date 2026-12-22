@@ -9,7 +9,8 @@ const source = readFileSync(resolve(__dirname, "../../../public/sw.js"), "utf8")
 type Handler = (event: Record<string, unknown>) => void;
 let on: Record<string, Handler>;
 let shown: Array<[string, Record<string, any>]>;
-let windows: Array<{ url: string; focus: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn> }>;
+type Page = { url: string; focus: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn>; postMessage: (message: unknown, ports: MessagePort[]) => void };
+let windows: Page[];
 let openWindow: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
@@ -19,7 +20,10 @@ beforeEach(() => {
   openWindow = vi.fn();
   runInNewContext(source, {
     URL,
+    MessageChannel,
+    setTimeout,
     self: {
+      skipWaiting: vi.fn(),
       location: { origin: ORIGIN },
       addEventListener: (type: string, handler: Handler) => (on[type] = handler),
       registration: { showNotification: async (title: string, options: Record<string, any>) => shown.push([title, options]) },
@@ -41,11 +45,12 @@ const click = async (navigate: unknown) => {
   await Promise.all(waits);
   expect(close).toHaveBeenCalled();
 };
-const tab = (path: string) => ({ url: `${ORIGIN}${path}`, focus: vi.fn(), navigate: vi.fn() });
+const tab = (path: string, rang: boolean | null = null): Page => ({ url: `${ORIGIN}${path}`, focus: vi.fn(), navigate: vi.fn(), postMessage: (_message, [port]) => rang !== null && port!.postMessage(rang) });
+const hello = { json: () => ({ notification: { title: "Hello", tag: "e1" } }) };
 
 describe("the service worker", () => {
   it("never stands between the dashboard and its server", () => {
-    expect(Object.keys(on).sort()).toEqual(["notificationclick", "push"]);
+    expect(Object.keys(on).sort()).toEqual(["install", "notificationclick", "push"]);
   });
 
   it("shows what the store wrote", async () => {
@@ -60,6 +65,18 @@ describe("the service worker", () => {
     await push({ json: () => JSON.parse("not json") });
     await push({ json: () => ({ web_push: 8030 }) });
     expect(shown.map(([title]) => title)).toEqual(["Wocart", "Wocart", "Wocart"]);
+  });
+
+  it.each([
+    ["no page is open", [], false],
+    ["an open page rang", [false, true], true],
+    ["one rang and another sleeps", [true, null], true],
+    ["the open pages could not", [false, false], false],
+    ["the open page sleeps", [null], false],
+  ] as const)("makes one sound in all: when %s", async (_when, answers, silent) => {
+    windows = answers.map((rang) => tab("/orders", rang));
+    await push(hello);
+    expect(shown).toEqual([["Hello", expect.objectContaining({ tag: "e1", silent })]]);
   });
 
   it("goes to the page when it is open, and opens it beside any other, whose work is never lost", async () => {

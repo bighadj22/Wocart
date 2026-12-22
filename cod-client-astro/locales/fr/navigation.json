@@ -73,6 +73,18 @@
     "collapse_group": "Masquer",
     "expand_group": "Afficher"
   },
+  "bell": {
+    "label": "Notifications",
+    "label_new": "Notifications, nouvelles : {count}",
+    "order_created": "Nouvelle commande",
+    "order_assigned": "Une commande est à vous",
+    "order_callback": "À rappeler maintenant",
+    "empty": "Rien pour le moment. Les nouvelles commandes et les clients à rappeler s'afficheront ici.",
+    "sound_on": "Son activé",
+    "sound_off": "Son coupé",
+    "settings": "Réglages des notifications",
+    "turn_on": "Les recevoir quand le tableau de bord est fermé"
+  },
   "account": {
     "label": "Votre compte",
     "profile": "Votre profil",

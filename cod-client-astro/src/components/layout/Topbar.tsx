@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { BellRing, ChevronDown, LogOut, Menu, Search, UserRound } from "lucide-react";
 import { useIdentity } from "@/features/auth/components/RequireAuth";
+import { NotificationBell } from "@/features/push/NotificationBell";
 import { leaveThisBrowser } from "@/features/push/PushKeeper";
 import { authClient } from "@/lib/auth/client";
 import { notify } from "@/lib/notify";
@@ -171,7 +172,8 @@ export function DashboardTopbar({ onMenu }: { onMenu?: () => void }) {
           <GlobalSearch />
         </div>
       </div>
-      <div className="ms-auto flex shrink-0 items-center md:ms-0">
+      <div className="ms-auto flex shrink-0 items-center gap-2 md:ms-0">
+        <NotificationBell />
         <AccountMenu />
       </div>
     </header>

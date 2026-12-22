@@ -20,6 +20,7 @@ vi.mock("@/lib/session", () => session);
 
 const settings = vi.hoisted(() => ({ getStoreSummary: vi.fn() }));
 vi.mock("@/features/settings/api", () => settings);
+vi.mock("@/lib/api", () => ({ apiFetch: async () => ({ data: { notices: [], cursor: 0 } }) }));
 
 let FrameSidebar: typeof import("./frame").FrameSidebar;
 let FrameTopbar: typeof import("./frame").FrameTopbar;
