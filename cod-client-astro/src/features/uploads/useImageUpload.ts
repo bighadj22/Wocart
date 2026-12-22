@@ -6,19 +6,19 @@ import type { ImageUploadFolder, MediaImage } from "./api";
  *  progress, so the value returns to null when the upload settles. */
 type UploadProgress = number | null;
 
-export function useImageUpload(folder: ImageUploadFolder) {
+export function useImageUpload(folder: ImageUploadFolder, folderId: string | null = null) {
   const [progress, setProgress] = useState<UploadProgress>(null);
 
   const upload = useCallback(
     async (file: File): Promise<MediaImage> => {
       setProgress(0);
       try {
-        return await uploadImageFile(file, folder);
+        return await uploadImageFile(file, folder, folderId);
       } finally {
         setProgress(null);
       }
     },
-    [folder],
+    [folder, folderId],
   );
 
   return { upload, progress };

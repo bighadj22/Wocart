@@ -35,12 +35,12 @@ function json(init: RequestInit = {}): RequestInit {
   return { ...init, headers: { ...init.headers, "Content-Type": "application/json" } };
 }
 
-/** An Upload Ticket for this file: where and how to send it. */
-export async function requestUpload(file: File, folder: ImageUploadFolder): Promise<UploadTicket> {
+/** An Upload Ticket for this file: where and how to send it. `folderId` is the merchant's folder its image goes in. */
+export async function requestUpload(file: File, folder: ImageUploadFolder, folderId: string | null = null): Promise<UploadTicket> {
   return (
     await apiFetch<DataEnvelope<UploadTicket>>(
       "/api/media/uploads",
-      json({ method: "POST", body: JSON.stringify({ folder, contentType: file.type, bytes: file.size }) }),
+      json({ method: "POST", body: JSON.stringify({ folder, contentType: file.type, bytes: file.size, name: file.name.slice(0, 255), folderId }) }),
     )
   ).data;
 }
@@ -157,9 +157,9 @@ export function uploadFailure(cause: unknown): UploadFailure {
 }
 
 /** Ticket → send → measure → complete. One implementation for all dashboard uploads. */
-export async function uploadImageFile(file: File, folder: ImageUploadFolder): Promise<MediaImage> {
+export async function uploadImageFile(file: File, folder: ImageUploadFolder, folderId: string | null = null): Promise<MediaImage> {
   validateUploadFile(file);
-  const ticket = await requestUpload(file, folder);
+  const ticket = await requestUpload(file, folder, folderId);
   const { hostRef } = await sendUpload(ticket.send, file);
   const size = await measureImageDimensions(file);
   return completeUpload(ticket.mediaId, { hostRef, width: size?.width ?? null, height: size?.height ?? null });

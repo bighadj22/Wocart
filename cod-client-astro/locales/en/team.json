@@ -78,6 +78,7 @@
     "empty": "No activity recorded yet",
     "load_more": "Load more",
     "filters": {
+      "media": "Images",
       "all": "All",
       "orders": "Orders",
       "customers": "Customers",
@@ -124,6 +125,8 @@
       "order.unarchived": "Restored an archived order",
       "review.created": "Added a review",
       "review.media_removed": "Removed a photo or voice note from a review",
+      "media.deleted": "Deleted images from the media library",
+      "media.folder_deleted": "Deleted a folder of the media library",
       "event_consumer.enabled": "Started an integration",
       "event_consumer.disabled": "Stopped an integration",
       "event_consumer.replayed": "Delivered events again to an integration",

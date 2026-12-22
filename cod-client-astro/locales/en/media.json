@@ -1,0 +1,103 @@
+{
+  "title": "Media library",
+  "subtitle": "Every image of your store. Use one again anywhere, or delete the ones you no longer need.",
+  "folders_label": "Folders",
+  "folders": {
+    "all": "All",
+    "products": "Products and store",
+    "landing": "Landing pages"
+  },
+  "upload": "Upload images",
+  "load_more": "Load more",
+  "load_failed": "Your images could not be loaded.",
+  "empty_title": "No images yet",
+  "empty_description": "Images you upload to products, categories and pages appear here. JPG, PNG, WebP or GIF, up to {mb} MB.",
+  "open_image": "Open the image: {image}",
+  "choose_image": "Choose the image: {image}",
+  "in_use": "In use",
+  "selected_one": "{count} image selected",
+  "selected_other": "{count} images selected",
+  "delete": {
+    "title_one": "Delete this image?",
+    "title_other": "Delete {count} images?",
+    "description": "This cannot be undone. Images your store still shows are kept.",
+    "done_one": "Image deleted",
+    "done_other": "{count} images deleted",
+    "in_use_one": "{count} image is still used in your store. Remove it from there first.",
+    "in_use_other": "{count} images are still used in your store. Remove them from there first."
+  },
+  "details": {
+    "title": "Image",
+    "added": "Added",
+    "size": "Size in pixels",
+    "copy_link": "Copy link",
+    "open": "Open full size",
+    "in_use": "Your store shows this image. Remove it from the places above to delete it.",
+    "name": "Name",
+    "name_example": "Give this image a name",
+    "renamed": "Name saved",
+    "folder": "Folder"
+  },
+  "picker": {
+    "open": "Choose from library",
+    "title": "Choose an image",
+    "title_several": "Choose images",
+    "taken": "Added",
+    "use": "Use this image",
+    "add_none": "Add images",
+    "add_one": "Add {count} image",
+    "add_other": "Add {count} images"
+  },
+  "search": {
+    "placeholder": "Search by name",
+    "none_title": "No image found",
+    "none_description": "Try another word: the image’s name, or the name of the product that shows it."
+  },
+  "folder": {
+    "new": "New folder",
+    "create": "Create folder",
+    "name": "Folder name",
+    "name_example": "Summer collection",
+    "rename": "Rename folder",
+    "delete": "Delete folder",
+    "actions": "Options for the folder {folder}",
+    "delete_title": "Delete the folder “{folder}”?",
+    "delete_description": "Its images are kept. You will find them in all your images.",
+    "deleted": "Folder deleted",
+    "empty_title": "This folder is empty",
+    "empty_description": "Upload images here, or move some from your other folders.",
+    "name_taken": "You already have a folder with this name.",
+    "limit": "You have reached 100 folders. Delete one to add another.",
+    "gone": "This folder no longer exists."
+  },
+  "move": {
+    "to": "Move to",
+    "out": "Take out of this folder",
+    "create": "Create and move",
+    "done_one": "Image moved to “{folder}”",
+    "done_other": "{count} images moved to “{folder}”",
+    "out_done_one": "Image taken out of its folder",
+    "out_done_other": "{count} images taken out of their folder"
+  },
+  "used": {
+    "title": "Used in",
+    "nowhere": "Your store does not show this image anywhere.",
+    "failed": "We could not check where this image is used.",
+    "more": "And other places."
+  },
+  "places": {
+    "product": "Product",
+    "category": "Category",
+    "landingPage": "Landing page",
+    "page": "Page",
+    "logo": "Store logo",
+    "shareImage": "Image shown when your store is shared",
+    "whatsapp": "WhatsApp button",
+    "review": "Customer review",
+    "theme": "Store design",
+    "themeDraft": "Design draft",
+    "themeVersion": "Earlier version of your store design",
+    "extension": "Extension",
+    "other": "Another text of your store"
+  }
+}

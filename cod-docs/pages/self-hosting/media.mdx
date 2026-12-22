@@ -21,8 +21,18 @@ bucket at all**, and its Cloudflare account never needs R2 turned on. A store
 on R2 keeps every file in its bucket; its uploads go through the API server,
 so the bucket needs no CORS policy.
 
-Nothing is deleted on a schedule. A file sent but never used — a photo whose
-review was never submitted — stays on the host; delete it there if you wish.
+Nothing is deleted on a schedule. The dashboard's **Media library** lists the
+images uploaded for products, categories, the store and landing pages: choose
+one again for a product, a category, the logo or the share image, or delete the
+ones you no longer need. Put them in folders of your own, name them, and search by an image's name or by the
+product that shows it. Opening an image lists where the store shows it, and an
+image the store still shows is never deleted. A photo whose review was never
+submitted is not listed; it stays on the host, where you can delete it.
+
+Removing an image from a product or a landing page also deletes its file once nothing
+else shows it, unless you put the image in one of your folders: then it stays in
+the library until you delete it there. A folder is only in the database, so
+moving an image changes neither its key nor its URL.
 
 ## The settings
 

@@ -308,10 +308,35 @@ describe.each(SETUPS)("the Media Library, %s", (_name, makeRig, reach) => {
       const result = await library.release([shown, inTheme, unused, "not a key", "products/never-stored.png"]);
       expect(result.released).toEqual([unused]);
       expect(result.kept).toEqual([shown, inTheme, "not a key", "products/never-stored.png"]);
+      expect([...result.shown].sort()).toEqual([shown, inTheme].sort());
       expect(await row(unused)).toBeNull();
       expect(await rig.holds(unused)).toBe(false);
       expect(await rig.holds(shown)).toBe(true);
       expect(await row(inTheme)).toMatchObject({ status: "ready" });
+    });
+
+    it("keeps a key wherever stored data holds it, among many it does not", async () => {
+      const keys: string[] = [];
+      for (let i = 0; i < 7; i++) keys.push((await library.store({ folder: "products", contentType: "image/webp", body: webp() })).key);
+      const [logo, avatar, richText, translated, extension, ...unused] = keys as [string, string, string, string, string, ...string[]];
+      await run("UPDATE stores SET logo_key = ?1, whatsapp_widget_json = ?2 WHERE id = 's1'", logo, JSON.stringify({ avatar: { key: avatar } }));
+      await run("UPDATE products SET description = ?1 WHERE id = 'p1'", `<p>Une robe</p><img src="media:${richText}">`);
+      await run("INSERT INTO translations (resource_type, resource_id, locale, key, value, source_digest, updated_at) VALUES ('product', 'p1', 'fr', 'description', ?1, 'd', '2026-01-01')", `<img src="media:${translated}">`);
+      await run("INSERT INTO extension_data (extension_key, collection, id, data, revision, created_at, updated_at) VALUES ('notes', 'notes', 'n1', ?1, 'r1', '2026-01-01', '2026-01-01')", JSON.stringify({ cover: extension }));
+
+      const result = await library.release(keys);
+      expect(result.released.sort()).toEqual([...unused].sort());
+      expect([...result.shown].sort()).toEqual([logo, avatar, richText, translated, extension].sort());
+    });
+
+    it("works on a store whose database is older than extensions", async () => {
+      const key = (await uploaded(png())).image.key;
+      await run("ALTER TABLE extension_data RENAME TO extension_data_later");
+      try {
+        expect(await library.release([key])).toEqual({ released: [key], kept: [], shown: [] });
+      } finally {
+        await run("ALTER TABLE extension_data_later RENAME TO extension_data");
+      }
     });
 
     it("keeps every row when the host cannot delete, and the retry finishes", async () => {
@@ -319,13 +344,13 @@ describe.each(SETUPS)("the Media Library, %s", (_name, makeRig, reach) => {
       rig.failNext(1);
       await expect(library.release([key])).rejects.toMatchObject({ reason: "host_unavailable" });
       expect(await row(key)).not.toBeNull();
-      expect(await library.release([key])).toEqual({ released: [key], kept: [] });
+      expect(await library.release([key])).toEqual({ released: [key], kept: [], shown: [] });
       expect(await rig.holds(key)).toBe(false);
     });
 
     it("leaves another host's files alone", async () => {
       await run(`INSERT INTO media (id, "key", host, kind, content_type, status, created_at) VALUES (?1, 'products/elsewhere.png', ?2, 'image', 'image/png', 'ready', '2026-01-01')`, crypto.randomUUID(), rig.host.kind === "r2" ? "imagekit" : "r2");
-      expect(await library.release(["products/elsewhere.png"])).toEqual({ released: [], kept: ["products/elsewhere.png"] });
+      expect(await library.release(["products/elsewhere.png"])).toEqual({ released: [], kept: ["products/elsewhere.png"], shown: [] });
       expect(await row("products/elsewhere.png")).not.toBeNull();
     });
   });

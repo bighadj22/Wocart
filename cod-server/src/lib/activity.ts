@@ -124,6 +124,10 @@ export const ACTIONS = {
   REVIEW_CREATED:          "review.created",
   REVIEW_MEDIA_REMOVED:    "review.media_removed",
 
+  // Media Library
+  MEDIA_DELETED:           "media.deleted",
+  MEDIA_FOLDER_DELETED:    "media.folder_deleted",
+
   // Business Events: the merchant's word on who receives them
   EVENT_CONSUMER_ENABLED:  "event_consumer.enabled",
   EVENT_CONSUMER_DISABLED: "event_consumer.disabled",

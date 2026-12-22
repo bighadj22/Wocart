@@ -1,19 +1,23 @@
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, UploadCloud, X } from "lucide-react";
-import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_MB, partitionUploadFiles, uploadFailure } from "@/features/uploads/api";
-import { useImageUpload } from "@/features/uploads/useImageUpload";
+import { PickFromLibrary } from "@/features/media/components/PickFromLibrary";
+import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_MB, type MediaImage } from "@/features/uploads/api";
+import { useImageUploads } from "@/features/uploads/useImageUploads";
 import type { ProductImage } from "@/features/products/types";
 import { useT } from "@/i18n/react";
-import { notify } from "@/lib/notify";
 import { ProductPicture } from "./ProductPicture";
 
-/** One tile of the editor, in the order the merchant sees: saved already, or uploaded and saved with the product. */
+/** One tile of the editor, in the order the merchant sees: saved already, or uploaded or chosen from the library and saved with the product. */
 export type FormImage =
   | { kind: "saved"; image: ProductImage }
   | { kind: "new"; clientId: string; key: string; url: string };
 
 export function formImageId(img: FormImage) {
   return img.kind === "saved" ? img.image.id : img.clientId;
+}
+
+function formImageKey(img: FormImage) {
+  return img.kind === "saved" ? img.image.key : img.key;
 }
 
 function formImageSrc(img: FormImage) {
@@ -36,32 +40,8 @@ export function ProductImageUploader({ images, disabled, onAdd, onRemove, onReor
   const common = useT("common");
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const { upload, progress } = useImageUpload("products");
-  const uploading = progress !== null;
-
-  async function handleFiles(files: FileList | File[]) {
-    const selected = Array.from(files);
-    const { accepted, unsupportedCount, tooLargeCount } = partitionUploadFiles(selected);
-    if (unsupportedCount > 0) notify.error(common("feedback.unsupported_file"));
-    if (tooLargeCount > 0) notify.error(common("feedback.file_too_large"));
-    if (!accepted.length) return;
-    try {
-      for (const file of accepted) {
-        const { key, url } = await upload(file);
-        onAdd({ kind: "new", clientId: crypto.randomUUID(), key, url });
-      }
-      notify.success(common("feedback.uploaded"));
-    } catch (cause) {
-      notify.error(common(`feedback.${uploadFailure(cause)}`));
-    }
-  }
-
-  const onDrop = useCallback((event: React.DragEvent) => {
-    event.preventDefault();
-    setDragging(false);
-    if (disabled) return;
-    void handleFiles(event.dataTransfer.files);
-  }, [disabled]);
+  const add = ({ key, url }: MediaImage) => onAdd({ kind: "new", clientId: crypto.randomUUID(), key, url });
+  const { uploadAll, uploading } = useImageUploads("products", add);
 
   function moveImage(index: number, direction: -1 | 1) {
     const target = index + direction;
@@ -85,7 +65,11 @@ export function ProductImageUploader({ images, disabled, onAdd, onRemove, onReor
     <div
       onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
-      onDrop={onDrop}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        if (!disabled && !uploading) void uploadAll(event.dataTransfer.files);
+      }}
       onClick={() => !disabled && !uploading && inputRef.current?.click()}
       className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-10 transition-all ${dragging ? "scale-[1.01] border-primary bg-primary/5" : "border-border/50 hover:border-primary/50 hover:bg-muted/30"} ${disabled || uploading ? "pointer-events-none cursor-not-allowed opacity-50" : ""}`}
     >
@@ -94,7 +78,8 @@ export function ProductImageUploader({ images, disabled, onAdd, onRemove, onReor
         <p className="text-sm font-semibold text-foreground">{uploading ? common("image.uploading") : dragging ? common("image.drop_images") : common("image.pick_images")}</p>
         <p className="mt-1 text-xs text-muted-foreground">{common("image.formats", { mb: MAX_UPLOAD_MB })}</p>
       </div>
-      <input ref={inputRef} type="file" accept={ACCEPTED_IMAGE_TYPES.join(",")} multiple className="hidden" onChange={(event) => event.currentTarget.files && void handleFiles(event.currentTarget.files)} disabled={disabled || uploading} />
+      <input ref={inputRef} type="file" accept={ACCEPTED_IMAGE_TYPES.join(",")} multiple className="hidden" onChange={(event) => event.currentTarget.files && void uploadAll([...event.currentTarget.files])} disabled={disabled || uploading} />
     </div>
+    <PickFromLibrary multiple taken={images.map(formImageKey)} disabled={disabled || uploading} onPick={(picked) => picked.forEach(add)} />
   </div>;
 }

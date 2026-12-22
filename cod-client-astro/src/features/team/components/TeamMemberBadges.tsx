@@ -2,6 +2,7 @@ import React from "react";
 import {
   Boxes,
   Crown,
+  Images,
   Package,
   ShoppingBag,
   Star,
@@ -23,6 +24,7 @@ export const ENTITY_CONFIG: Record<
   product: { icon: <ShoppingBag size={14} />, color: "text-tone-attention-text", bgColor: "bg-tone-attention-bg border-tone-attention-border" },
   stock: { icon: <Boxes size={14} />, color: "text-tone-info-text", bgColor: "bg-tone-info-bg border-tone-info-border" },
   user: { icon: <UserCog size={14} />, color: "text-tone-critical-text", bgColor: "bg-tone-critical-bg border-tone-critical-border" },
+  media: { icon: <Images size={14} />, color: "text-tone-attention-text", bgColor: "bg-tone-attention-bg border-tone-attention-border" },
   review: { icon: <Star size={14} />, color: "text-tone-warning-text", bgColor: "bg-tone-warning-bg border-tone-warning-border" },
 };
 

@@ -1,6 +1,7 @@
 /**
  * Media Delivery: how a browser fetches a store's keys. A key's URL is the
- * origin, a slash and the key; resizing is the storefront SDK's, by kind.
+ * origin, a slash and the key. A storefront's resizing is the SDK's; the
+ * dashboard's small previews are `mediaThumbUrl`.
  */
 import { MediaError } from "./errors";
 import { isMediaKey } from "./keys";
@@ -41,6 +42,18 @@ export function mediaDelivery(kind: string | undefined, origin: string | undefin
 export function mediaUrl(key: string, delivery: MediaDelivery): string {
   if (!isMediaKey(key)) throw new MediaError("key_invalid", "Not a Media Key", { key });
   return `${delivery.origin}/${key}`;
+}
+
+/**
+ * A stored image no wider than `width`, for a list of many: from the
+ * delivery's own resizer, or as it is kept on a `direct` delivery, which has none.
+ */
+export function mediaThumbUrl(key: string, delivery: MediaDelivery, width: number): string {
+  const url = mediaUrl(key, delivery);
+  if (delivery.kind === "direct") return url;
+  if (delivery.kind === "imagekit") return `${url}?tr=w-${width},c-at_max,f-auto`;
+  const { origin, pathname } = new URL(url);
+  return `${origin}/cdn-cgi/image/onerror=redirect,width=${width},format=auto,fit=scale-down${pathname}`;
 }
 
 /** The key a URL of this delivery shows, or null when the URL is not one of its keys. */

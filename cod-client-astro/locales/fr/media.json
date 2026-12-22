@@ -1,0 +1,110 @@
+{
+  "title": "Médiathèque",
+  "subtitle": "Toutes les images de votre boutique. Réutilisez-les partout, ou supprimez celles dont vous n’avez plus besoin.",
+  "folders_label": "Dossiers",
+  "folders": {
+    "all": "Toutes",
+    "products": "Produits et boutique",
+    "landing": "Pages de vente"
+  },
+  "upload": "Importer des images",
+  "load_more": "Afficher plus",
+  "load_failed": "Vos images n’ont pas pu être chargées.",
+  "empty_title": "Aucune image pour le moment",
+  "empty_description": "Les images importées pour vos produits, catégories et pages apparaissent ici. JPG, PNG, WebP ou GIF, {mb} Mo maximum.",
+  "open_image": "Ouvrir l’image : {image}",
+  "choose_image": "Choisir l’image : {image}",
+  "in_use": "Utilisée",
+  "selected_one": "{count} image sélectionnée",
+  "selected_many": "{count} images sélectionnées",
+  "selected_other": "{count} images sélectionnées",
+  "delete": {
+    "title_one": "Supprimer cette image ?",
+    "title_many": "Supprimer {count} images ?",
+    "title_other": "Supprimer {count} images ?",
+    "description": "La suppression est définitive. Les images encore affichées dans votre boutique sont conservées.",
+    "done_one": "Image supprimée",
+    "done_many": "{count} images supprimées",
+    "done_other": "{count} images supprimées",
+    "in_use_one": "{count} image est encore utilisée dans votre boutique. Retirez-la d’abord de là.",
+    "in_use_many": "{count} images sont encore utilisées dans votre boutique. Retirez-les d’abord de là.",
+    "in_use_other": "{count} images sont encore utilisées dans votre boutique. Retirez-les d’abord de là."
+  },
+  "details": {
+    "title": "Image",
+    "added": "Ajoutée le",
+    "size": "Taille en pixels",
+    "copy_link": "Copier le lien",
+    "open": "Ouvrir en grand",
+    "in_use": "Votre boutique affiche cette image. Retirez-la des endroits ci-dessus pour la supprimer.",
+    "name": "Nom",
+    "name_example": "Donnez un nom à cette image",
+    "renamed": "Nom enregistré",
+    "folder": "Dossier"
+  },
+  "picker": {
+    "open": "Choisir dans la médiathèque",
+    "title": "Choisir une image",
+    "title_several": "Choisir des images",
+    "taken": "Ajoutée",
+    "use": "Utiliser cette image",
+    "add_none": "Ajouter des images",
+    "add_one": "Ajouter {count} image",
+    "add_many": "Ajouter {count} images",
+    "add_other": "Ajouter {count} images"
+  },
+  "search": {
+    "placeholder": "Rechercher par nom",
+    "none_title": "Aucune image trouvée",
+    "none_description": "Essayez un autre mot : le nom de l’image, ou celui du produit qui l’affiche."
+  },
+  "folder": {
+    "new": "Nouveau dossier",
+    "create": "Créer le dossier",
+    "name": "Nom du dossier",
+    "name_example": "Collection été",
+    "rename": "Renommer le dossier",
+    "delete": "Supprimer le dossier",
+    "actions": "Options du dossier {folder}",
+    "delete_title": "Supprimer le dossier « {folder} » ?",
+    "delete_description": "Ses images sont conservées. Vous les retrouverez dans toutes vos images.",
+    "deleted": "Dossier supprimé",
+    "empty_title": "Ce dossier est vide",
+    "empty_description": "Importez des images ici, ou déplacez-en depuis vos autres dossiers.",
+    "name_taken": "Vous avez déjà un dossier avec ce nom.",
+    "limit": "Vous avez atteint 100 dossiers. Supprimez-en un pour en ajouter un autre.",
+    "gone": "Ce dossier n’existe plus."
+  },
+  "move": {
+    "to": "Déplacer vers",
+    "out": "Retirer de ce dossier",
+    "create": "Créer et déplacer",
+    "done_one": "Image déplacée vers « {folder} »",
+    "done_many": "{count} images déplacées vers « {folder} »",
+    "done_other": "{count} images déplacées vers « {folder} »",
+    "out_done_one": "Image retirée de son dossier",
+    "out_done_many": "{count} images retirées de leur dossier",
+    "out_done_other": "{count} images retirées de leur dossier"
+  },
+  "used": {
+    "title": "Utilisée dans",
+    "nowhere": "Votre boutique n’affiche cette image nulle part.",
+    "failed": "Impossible de vérifier où cette image est utilisée.",
+    "more": "Et à d’autres endroits."
+  },
+  "places": {
+    "product": "Produit",
+    "category": "Catégorie",
+    "landingPage": "Page de vente",
+    "page": "Page",
+    "logo": "Logo de la boutique",
+    "shareImage": "Image affichée quand votre boutique est partagée",
+    "whatsapp": "Bouton WhatsApp",
+    "review": "Avis client",
+    "theme": "Design de la boutique",
+    "themeDraft": "Brouillon de design",
+    "themeVersion": "Ancienne version du design de la boutique",
+    "extension": "Extension",
+    "other": "Un autre texte de votre boutique"
+  }
+}

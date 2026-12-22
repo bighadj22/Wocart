@@ -39,7 +39,7 @@ import appsRoutes from "@/endpoints/apps/routes";
 import shippingLabelRoutes from "@/endpoints/shipping-labels/routes";
 import shippingProfilesRoutes from "@/endpoints/shipping-profiles/routes";
 import driverPaymentsRoutes from "@/endpoints/driver-payments/routes";
-import { uploadsRouter as mediaUploadsRouter, serveRouter as mediaServeRouter } from "@/endpoints/media/routes";
+import { mediaRouter, serveRouter as mediaServeRouter } from "@/endpoints/media/routes";
 import activityLogsRoutes from "@/endpoints/activity-logs/routes";
 import eventsRoutes from "@/endpoints/events/routes";
 import eventConsumersRoutes from "@/endpoints/event-consumers/routes";
@@ -130,7 +130,7 @@ app.get("/health", (c) => {
 app.use("/api/*", authMiddleware);
 
 // Mount endpoint routes
-app.route("/api/media", mediaUploadsRouter);
+app.route("/api/media", mediaRouter);
 app.route("/api/activity-logs", activityLogsRoutes);
 app.route("/api/events", eventsRoutes);
 app.route("/api/event-consumers", eventConsumersRoutes);

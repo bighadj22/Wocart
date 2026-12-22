@@ -30,7 +30,7 @@ import productsRouter from "@/endpoints/products/routes";
 import { stockRouter, productStockRouter } from "@/endpoints/stock/routes";
 import offersRouter from "@/endpoints/offers/routes";
 import driverPaymentsRouter from "@/endpoints/driver-payments/routes";
-import { uploadsRouter as mediaUploadsRouter } from "@/endpoints/media/routes";
+import { mediaRouter } from "@/endpoints/media/routes";
 import ordersRouter from "@/endpoints/orders/routes";
 import shipmentsRouter from "@/endpoints/shipments/routes";
 import webhooksRouter from "@/endpoints/webhooks/routes";
@@ -61,7 +61,7 @@ function buildApp() {
   app.route("/api/products", productStockRouter);
   app.route("/api/offers", offersRouter);
   app.route("/api/driver-payments", driverPaymentsRouter);
-  app.route("/api/media", mediaUploadsRouter);
+  app.route("/api/media", mediaRouter);
   app.route("/api/orders", ordersRouter);
   app.route("/api/shipments", shipmentsRouter);
   app.route("/webhooks", webhooksRouter);
@@ -734,6 +734,14 @@ describe("GET /api/openapi.json (merged spec)", () => {
     expect(request.requestBody.content["application/json"].schema.properties).toHaveProperty("folder");
     expect(spec.paths["/api/media/uploads/{id}/content"]?.put?.operationId).toBe("receiveMediaUpload");
     expect(spec.paths["/api/media/uploads/{id}/complete"]?.post?.operationId).toBe("completeMediaUpload");
+
+    expect(spec.paths["/api/media"]?.get?.operationId).toBe("listMediaImages");
+    expect(spec.paths["/api/media/release"]?.post?.operationId).toBe("releaseMediaImages");
+    expect(spec.paths["/api/media/uses"]?.get?.operationId).toBe("listMediaImageUses");
+    expect(spec.paths["/api/media/rename"]?.post?.operationId).toBe("renameMediaImage");
+    expect(spec.paths["/api/media/move"]?.post?.operationId).toBe("moveMediaImages");
+    expect(Object.keys(spec.paths["/api/media/folders"])).toEqual(["get", "post"]);
+    expect(Object.keys(spec.paths["/api/media/folders/{id}"])).toEqual(["patch", "delete"]);
 
     expect(spec.components.schemas.MediaImage.properties).toHaveProperty("key");
     expect(spec.components.schemas.MediaDelivery).toBeDefined();

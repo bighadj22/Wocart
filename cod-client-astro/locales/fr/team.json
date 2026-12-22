@@ -78,6 +78,7 @@
     "empty": "Aucune activité enregistrée pour le moment",
     "load_more": "Charger plus",
     "filters": {
+      "media": "Images",
       "all": "Tout",
       "orders": "Commandes",
       "customers": "Clients",
@@ -124,6 +125,8 @@
       "order.unarchived": "A restauré une commande archivée",
       "review.created": "A ajouté un avis",
       "review.media_removed": "A retiré une photo ou une note vocale d’un avis",
+      "media.deleted": "A supprimé des images de la médiathèque",
+      "media.folder_deleted": "A supprimé un dossier de la médiathèque",
       "event_consumer.enabled": "A démarré une intégration",
       "event_consumer.disabled": "A arrêté une intégration",
       "event_consumer.replayed": "A renvoyé des événements à une intégration",
