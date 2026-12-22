@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what concerns the member (new orders, orders given to them, customers to call
   back), read from the event log, with or without notifications turned on. A new
   one makes a short sound, once however many tabs are open, and never together
-  with the system's own. Menus near the edge of a phone's screen no longer open
+  with the system's own. Each kind has its sound, which the member changes in
+  their profile, in each browser: one of four, a file of their own, or none. Menus near the edge of a phone's screen no longer open
   a few pixels past it.
 - **Notifications on each member's own phone or computer** (migration 0101,
   additive: two tables, their indexes and a trigger). A member turns them on
