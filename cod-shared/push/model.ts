@@ -20,6 +20,11 @@ export function isPushEvent(type: string): type is PushEvent {
   return (PUSH_EVENTS as readonly string[]).includes(type);
 }
 
+const TEST_TAG = "test-";
+/** A test's own tag: one that replaced another still on the screen would make no sound and show no banner. */
+export const testTag = () => `${TEST_TAG}${crypto.randomUUID()}`;
+export const isTestTag = (tag: string) => tag.startsWith(TEST_TAG);
+
 /** The most devices one member may have: each multiplies the rows an order writes. */
 export const PUSH_DEVICES_MAX = 5;
 export const DEVICE_NAME_MAX = 60;

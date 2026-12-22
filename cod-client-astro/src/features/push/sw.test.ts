@@ -9,11 +9,13 @@ const source = readFileSync(resolve(__dirname, "../../../public/sw.js"), "utf8")
 type Handler = (event: Record<string, unknown>) => void;
 let on: Record<string, Handler>;
 let shown: Array<[string, Record<string, any>]>;
-type Page = { url: string; focus: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn>; postMessage: (message: unknown, ports: MessagePort[]) => void };
+type Answer = { quiet: boolean; shown: boolean };
+type Page = { url: string; focused: boolean; focus: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn>; postMessage: (message: unknown, ports: MessagePort[]) => void };
 let windows: Page[];
 let openWindow: ReturnType<typeof vi.fn>;
 
-beforeEach(() => {
+const CHROME = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36";
+const load = (userAgent: string) => {
   on = {};
   shown = [];
   windows = [];
@@ -23,6 +25,7 @@ beforeEach(() => {
     MessageChannel,
     setTimeout,
     self: {
+      navigator: { userAgent },
       skipWaiting: vi.fn(),
       location: { origin: ORIGIN },
       addEventListener: (type: string, handler: Handler) => (on[type] = handler),
@@ -30,7 +33,8 @@ beforeEach(() => {
       clients: { matchAll: async () => windows, openWindow },
     },
   });
-});
+};
+beforeEach(() => load(CHROME));
 
 const push = async (data: unknown) => {
   const waits: Promise<unknown>[] = [];
@@ -45,7 +49,7 @@ const click = async (navigate: unknown) => {
   await Promise.all(waits);
   expect(close).toHaveBeenCalled();
 };
-const tab = (path: string, rang: boolean | null = null): Page => ({ url: `${ORIGIN}${path}`, focus: vi.fn(), navigate: vi.fn(), postMessage: (_message, [port]) => rang !== null && port!.postMessage(rang) });
+const tab = (path: string, answer: Answer | null = null, focused = false): Page => ({ url: `${ORIGIN}${path}`, focused, focus: vi.fn(), navigate: vi.fn(), postMessage: (_message, [port]) => answer && port!.postMessage(answer) });
 const hello = { json: () => ({ notification: { title: "Hello", tag: "e1" } }) };
 
 describe("the service worker", () => {
@@ -69,7 +73,7 @@ describe("the service worker", () => {
 
   it("tells an open page which sound it is for", async () => {
     const told = vi.fn();
-    windows = [{ ...tab("/orders"), postMessage: (message, [port]) => (told(message), port!.postMessage(true)) }];
+    windows = [{ ...tab("/orders"), postMessage: (message, [port]) => (told(message), port!.postMessage({ quiet: true, shown: false })) }];
     const event = { id: "evt-1", type: "order.callback_due", data: { order: { id: "o1", number: "1024", total: { amount: "4500.00", currency: "DZD" } } } } as unknown as Parameters<typeof pushMessage>[0];
     await push({ json: () => JSON.parse(pushMessage(event, "en", ORIGIN)) });
     expect(told).toHaveBeenCalledWith({ type: "store-notification", id: "evt-1", event: "order.callback_due" });
@@ -82,9 +86,30 @@ describe("the service worker", () => {
     ["the open pages could not", [false, false], false],
     ["the open page sleeps", [null], false],
   ] as const)("makes one sound in all: when %s", async (_when, answers, silent) => {
-    windows = answers.map((rang) => tab("/orders", rang));
+    windows = answers.map((quiet) => tab("/orders", quiet === null ? null : { quiet, shown: false }));
     await push(hello);
     expect(shown).toEqual([["Hello", expect.objectContaining({ tag: "e1", silent })]]);
+  });
+
+  it.each([
+    ["the page in use shows it and rang", CHROME, { quiet: true, shown: true }, 0],
+    ["the page in use shows it in Firefox", "Mozilla/5.0 (Windows NT 10.0) Gecko/20100101 Firefox/150.0", { quiet: true, shown: true }, 0],
+    ["Safari, which wants its own each time", "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15", { quiet: true, shown: true }, 1],
+    ["the page shows it and could not ring", CHROME, { quiet: false, shown: true }, 1],
+    ["the page in use does not show it", CHROME, { quiet: true, shown: false }, 1],
+  ] as const)("is not shown twice to a person using the dashboard: %s", async (_when, userAgent, answer, times) => {
+    load(userAgent);
+    windows = [tab("/orders", answer, true)];
+    await push(hello);
+    expect(shown).toHaveLength(times);
+  });
+
+  it("waits for the page in use, though a hidden one rang first", async () => {
+    const slow = tab("/orders", null, true);
+    slow.postMessage = (_message, [port]) => void setTimeout(() => port!.postMessage({ quiet: true, shown: true }), 60);
+    windows = [tab("/products", { quiet: true, shown: false }), slow];
+    await push(hello);
+    expect(shown).toEqual([]);
   });
 
   it("goes to the page when it is open, and opens it beside any other, whose work is never lost", async () => {

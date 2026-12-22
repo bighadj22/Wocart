@@ -126,7 +126,7 @@ describe("a browser that takes them", () => {
     await press(/test/i);
     expect(toast[tone]).toHaveBeenCalledTimes(1);
     expect(toast[tone === "success" ? "error" : "success"]).not.toHaveBeenCalled();
-    expect(/Nothing on your screen/.test(host.textContent!)).toBe(answer.sent);
+    expect(/Nothing outside the dashboard/.test(host.textContent!)).toBe(answer.sent);
   });
 
   it("one the push service ended is turned on again as the same device", async () => {

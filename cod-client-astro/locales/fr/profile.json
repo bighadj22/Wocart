@@ -46,7 +46,7 @@
   "notifications_event_callback_help": "Quand l'heure prévue pour rappeler un client est arrivée. Une commande confiée à personne est signalée à ceux qui voient toutes les commandes.",
   "notifications_test": "Envoyer un test",
   "notifications_test_sent": "Test envoyé. Il devrait apparaître dans quelques secondes.",
-  "notifications_test_unseen": "Rien à l'écran ? Votre ordinateur ou votre téléphone masque peut-être les notifications de ce navigateur. Dans ses réglages, ouvrez Notifications, choisissez ce navigateur et autorisez-les. Vérifiez que le mode Ne pas déranger est désactivé, puis renvoyez un test.",
+  "notifications_test_unseen": "Le test s'affiche dans la cloche et en haut de cette page. Rien en dehors du tableau de bord ? Votre ordinateur ou votre téléphone masque peut-être les notifications de ce navigateur. Dans ses réglages, ouvrez Notifications, choisissez ce navigateur et autorisez-les. Vérifiez que le mode Ne pas déranger est désactivé, puis renvoyez un test.",
   "notifications_test_ended": "Ce navigateur a arrêté ses notifications. Désactivez-les, puis réactivez-les.",
   "notifications_test_failed": "Le test n'a pas pu être envoyé. Réessayez dans un instant.",
   "notifications_install_first": "Sur iPhone et iPad, ajoutez d'abord le tableau de bord à l'écran d'accueil : touchez Partager, puis Sur l'écran d'accueil. Ouvrez Wocart depuis là et revenez sur cette page.",

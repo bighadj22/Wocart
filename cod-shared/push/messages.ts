@@ -6,7 +6,7 @@
 import type { BusinessEvent } from "../events/log";
 import { MESSAGE_LANGUAGES, money } from "../events/messages";
 import type { StoreLocale } from "../i18n/locales";
-import type { PushEvent } from "./model";
+import { testTag, type PushEvent } from "./model";
 
 const HOUR = 60 * 60;
 
@@ -70,7 +70,6 @@ export function pushMessage(event: Extract<BusinessEvent, { type: PushEvent }>, 
   );
 }
 
-/** Each test has its own tag: one that replaces another still on the screen makes no sound and shows no banner. */
 export function testPushMessage(locale: StoreLocale, dashboard: string): string {
-  return declarative({ ...TEST[locale], path: "/profile", tag: `test-${crypto.randomUUID()}` }, locale, dashboard);
+  return declarative({ ...TEST[locale], path: "/profile", tag: testTag() }, locale, dashboard);
 }

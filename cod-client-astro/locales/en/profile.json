@@ -46,7 +46,7 @@
   "notifications_event_callback_help": "When the time you set to call a customer has come. An order that is with nobody is told to those who see every order.",
   "notifications_test": "Send a test",
   "notifications_test_sent": "Test sent. It should appear in a few seconds.",
-  "notifications_test_unseen": "Nothing on your screen? Your computer or phone may be hiding this browser's notifications. In its settings, open Notifications, choose this browser and allow them. Check that Do Not Disturb is off, then send another test.",
+  "notifications_test_unseen": "The test shows in the bell and at the top of this page. Nothing outside the dashboard? Your computer or phone may be hiding this browser's notifications. In its settings, open Notifications, choose this browser and allow them. Check that Do Not Disturb is off, then send another test.",
   "notifications_test_ended": "This browser stopped its notifications. Turn them off, then on again.",
   "notifications_test_failed": "The test could not be sent. Try again in a moment.",
   "notifications_install_first": "On iPhone and iPad, add the dashboard to your Home Screen first: tap Share, then Add to Home Screen. Open Wocart from there and come back to this page.",
