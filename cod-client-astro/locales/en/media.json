@@ -32,7 +32,11 @@
     "size": "Size in pixels",
     "copy_link": "Copy link",
     "open": "Open full size",
-    "in_use": "Your store still shows this image. Remove it from there first, then delete it here."
+    "in_use": "Your store shows this image. Remove it from the places above to delete it.",
+    "name": "Name",
+    "name_example": "Give this image a name",
+    "renamed": "Name saved",
+    "folder": "Folder"
   },
   "picker": {
     "open": "Choose from library",
@@ -43,5 +47,57 @@
     "add_none": "Add images",
     "add_one": "Add {count} image",
     "add_other": "Add {count} images"
+  },
+  "search": {
+    "placeholder": "Search by name",
+    "none_title": "No image found",
+    "none_description": "Try another word: the image’s name, or the name of the product that shows it."
+  },
+  "folder": {
+    "new": "New folder",
+    "create": "Create folder",
+    "name": "Folder name",
+    "name_example": "Summer collection",
+    "rename": "Rename folder",
+    "delete": "Delete folder",
+    "actions": "Options for the folder {folder}",
+    "delete_title": "Delete the folder “{folder}”?",
+    "delete_description": "Its images are kept. You will find them in all your images.",
+    "deleted": "Folder deleted",
+    "empty_title": "This folder is empty",
+    "empty_description": "Upload images here, or move some from your other folders.",
+    "name_taken": "You already have a folder with this name.",
+    "limit": "You have reached 100 folders. Delete one to add another.",
+    "gone": "This folder no longer exists."
+  },
+  "move": {
+    "to": "Move to",
+    "out": "Take out of this folder",
+    "create": "Create and move",
+    "done_one": "Image moved to “{folder}”",
+    "done_other": "{count} images moved to “{folder}”",
+    "out_done_one": "Image taken out of its folder",
+    "out_done_other": "{count} images taken out of their folder"
+  },
+  "used": {
+    "title": "Used in",
+    "nowhere": "Your store does not show this image anywhere.",
+    "failed": "We could not check where this image is used.",
+    "more": "And other places."
+  },
+  "places": {
+    "product": "Product",
+    "category": "Category",
+    "landingPage": "Landing page",
+    "page": "Page",
+    "logo": "Store logo",
+    "shareImage": "Image shown when your store is shared",
+    "whatsapp": "WhatsApp button",
+    "review": "Customer review",
+    "theme": "Store design",
+    "themeDraft": "Design draft",
+    "themeVersion": "Earlier version of your store design",
+    "extension": "Extension",
+    "other": "Another text of your store"
   }
 }

@@ -1,12 +1,16 @@
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Check, Copy, ExternalLink, Trash2 } from "lucide-react";
-import { Alert, Button, Dialog } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 import { buttonVariants } from "@/components/ui/button";
 import { ProductPicture } from "@/features/products/components/ProductPicture";
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
-import { imageDate, imageSize } from "../model";
-import type { LibraryImage } from "../api";
+import { isUploadFolder } from "../../../../../cod-shared/media/keys";
+import { IMAGE_NAME_MAX, imageName } from "../../../../../cod-shared/media/names";
+import type { LibraryImage, MediaFolderInfo } from "../api";
+import { failureText, imageDate, imageSize } from "../model";
+import { useImageUses } from "../useImageUses";
+import { UsedIn } from "./UsedIn";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -17,13 +21,16 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One image, whole: what it is, its link, and its deletion. */
-export function MediaDetailsPanel({ image, inUse, canDelete, busy, onDelete, onClose }: {
+/** One image, whole: its name and folder, where the store shows it, its link, and its deletion. */
+export function MediaDetailsPanel({ image, folders, refused, canManage, busy, onRename, onMove, onDelete, onClose }: {
   image: LibraryImage;
+  folders: MediaFolderInfo[];
   /** The store refused to delete it: something still shows it. */
-  inUse: boolean;
-  canDelete: boolean;
+  refused: boolean;
+  canManage: boolean;
   busy: boolean;
+  onRename: (name: string) => Promise<void>;
+  onMove: (folder: MediaFolderInfo | null) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
@@ -32,6 +39,28 @@ export function MediaDetailsPanel({ image, inUse, canDelete, busy, onDelete, onC
   const locale = useLocale();
   const [copied, setCopied] = useState(false);
   const size = imageSize(image);
+  const found = useImageUses(image.key, refused);
+  const used = found.status === "ready" && found.uses.length > 0;
+  const [name, setName] = useState(image.name ?? "");
+  const [naming, setNaming] = useState(false);
+  const typed = imageName(name);
+  const renamed = typed !== null && typed !== image.name;
+  const uploadedInto = image.key.slice(0, image.key.indexOf("/"));
+
+  async function rename(event: FormEvent) {
+    event.preventDefault();
+    if (!renamed || naming) return;
+    setNaming(true);
+    try {
+      await onRename(name);
+      setName(typed);
+      notify.success(t("details.renamed"));
+    } catch (cause) {
+      notify.error(failureText(cause, t, common));
+    } finally {
+      setNaming(false);
+    }
+  }
 
   async function copy() {
     try {
@@ -48,24 +77,47 @@ export function MediaDetailsPanel({ image, inUse, canDelete, busy, onDelete, onC
       placement="end"
       onClose={onClose}
       preventClose={busy}
-      title={t("details.title")}
+      title={(!canManage && image.name) || t("details.title")}
       footer={
-        canDelete && (
-          <Button type="button" variant="dangerOutline" disabled={busy} onClick={onDelete}>
-            <Trash2 size={16} aria-hidden="true" />
-            {common("delete")}
-          </Button>
+        canManage && (
+          <>
+            {used && <p className="me-auto min-w-0 flex-1 text-xs text-muted-foreground">{t("details.in_use")}</p>}
+            <Button type="button" variant="dangerOutline" disabled={busy || used} onClick={onDelete}>
+              <Trash2 size={16} aria-hidden="true" />
+              {common("delete")}
+            </Button>
+          </>
         )
       }
     >
-      <div className="grid max-h-[50dvh] min-h-40 place-items-center overflow-hidden rounded-xl bg-muted">
-        <ProductPicture src={image.url} className="max-h-[50dvh] w-full object-contain" />
+      <div className="grid max-h-[36dvh] min-h-40 place-items-center overflow-hidden rounded-xl bg-muted">
+        <ProductPicture src={image.url} className="max-h-[36dvh] w-full object-contain" />
       </div>
-      {inUse && (
-        <Alert tone="warning" className="mt-4">
-          {t("details.in_use")}
-        </Alert>
+      {canManage && (
+        <div className="mt-4 space-y-3">
+          <form onSubmit={(event) => void rename(event)}>
+            <Field label={t("details.name")}>
+              <span className="flex gap-2">
+                <Input dir="auto" value={name} maxLength={IMAGE_NAME_MAX} disabled={naming} placeholder={t("details.name_example")} onChange={(event) => setName(event.currentTarget.value)} />
+                {renamed && (
+                  <Button type="submit" disabled={naming}>
+                    {common("save")}
+                  </Button>
+                )}
+              </span>
+            </Field>
+          </form>
+          {folders.length > 0 && (
+            <Field label={t("details.folder")} as="div">
+              <Select aria-label={t("details.folder")} value={image.folderId ?? ""} disabled={busy} onChange={(event) => onMove(folders.find((folder) => folder.id === event.currentTarget.value) ?? null)}>
+                <option value="">{isUploadFolder(uploadedInto) ? t(`folders.${uploadedInto}`) : t("folders.all")}</option>
+                {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+              </Select>
+            </Field>
+          )}
+        </div>
       )}
+      <UsedIn found={found} />
       <dl className="mt-3 divide-y divide-border">
         <Fact label={t("details.added")}>{imageDate(image, locale)}</Fact>
         {size && (

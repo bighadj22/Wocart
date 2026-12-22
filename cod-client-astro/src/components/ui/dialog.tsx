@@ -9,6 +9,9 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useT } from "@/i18n/react";
 
+/** The dialogs on screen, the last one on top: only that one answers the keyboard. */
+const layers: symbol[] = [];
+
 export function Dialog({
   open = true,
   onClose,
@@ -45,6 +48,14 @@ export function Dialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const layer = useRef(Symbol("dialog"));
+
+  useEffect(() => {
+    if (!open) return;
+    const mine = layer.current;
+    layers.push(mine);
+    return () => void layers.splice(layers.indexOf(mine), 1);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -63,7 +74,11 @@ export function Dialog({
     (initialFocusRef?.current ?? focusable()[0] ?? dialogRef.current)?.focus();
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !preventClose) onCloseRef.current();
+      if (layers.at(-1) !== layer.current || event.defaultPrevented) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (!preventClose) onCloseRef.current();
+      }
       if (event.key !== "Tab") return;
       const items = focusable();
       if (items.length === 0) {
@@ -154,7 +169,7 @@ export function Dialog({
           <div
             className={`mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end ${
               placement === "end"
-                ? "sticky -bottom-4 -mx-4 -mb-4 border-t border-border bg-card px-4 py-3 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:mt-auto sm:px-5"
+                ? "sticky -bottom-5 -mx-5 -mb-5 border-t border-border bg-card px-5 py-3 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:mt-auto sm:px-6"
                 : ""
             }`}
           >

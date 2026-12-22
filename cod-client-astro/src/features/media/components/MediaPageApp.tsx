@@ -6,11 +6,12 @@ import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/R
 import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
-import type { LibraryImage } from "../api";
-import { libraryFailure } from "../model";
+import type { LibraryImage, MediaFolderInfo } from "../api";
+import { failureText } from "../model";
 import { useMediaLibrary } from "../useMediaLibrary";
 import { MediaBrowser } from "./MediaBrowser";
 import { MediaDetailsPanel } from "./MediaDetailsPanel";
+import { MoveToFolder } from "./MoveToFolder";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -26,9 +27,7 @@ function MediaLibraryPage() {
   /** The images the store refused to delete: marked, so the merchant sees which. */
   const [inUse, setInUse] = useState<ReadonlySet<string>>(NONE);
   const [opened, setOpened] = useState<LibraryImage | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  /** The question is on screen: Escape answers it, and leaves the panel behind it open. */
-  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   function toggle(key: string) {
     setSelected((current) => {
@@ -39,16 +38,14 @@ function MediaLibraryPage() {
   }
 
   async function remove(keys: string[]) {
-    setAsking(true);
     const accepted = await confirm({
       title: t("delete.title", { count: keys.length }),
       description: t("delete.description"),
       confirmLabel: common("delete"),
       tone: "danger",
     });
-    setAsking(false);
     if (!accepted) return;
-    setDeleting(true);
+    setBusy(true);
     try {
       const { deleted, shown } = await library.remove(keys);
       setInUse((current) => new Set([...current, ...shown]));
@@ -59,9 +56,23 @@ function MediaLibraryPage() {
       }
       if (shown.length > 0) notify.error(t("delete.in_use", { count: shown.length }));
     } catch (cause) {
-      notify.error(common(libraryFailure(cause)));
+      notify.error(failureText(cause, t, common));
     } finally {
-      setDeleting(false);
+      setBusy(false);
+    }
+  }
+
+  async function move(keys: string[], folder: MediaFolderInfo | null) {
+    setBusy(true);
+    try {
+      await library.move(keys, folder?.id ?? null);
+      setSelected(NONE);
+      setOpened((image) => image && { ...image, folderId: folder?.id ?? null });
+      notify.success(folder ? t("move.done", { count: keys.length, folder: folder.name }) : t("move.out_done", { count: keys.length }));
+    } catch (cause) {
+      notify.error(failureText(cause, t, common));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -76,23 +87,28 @@ function MediaLibraryPage() {
               setSelected(NONE);
               library.setFolder(folder);
             },
+            setSearch: (search) => {
+              setSelected(NONE);
+              library.setSearch(search);
+            },
           }}
           selected={selected}
           markOf={(key) => (inUse.has(key) ? { label: t("in_use") } : undefined)}
           onToggle={canManage ? toggle : undefined}
           onOpen={setOpened}
           canUpload={canManage}
-          disabled={deleting}
+          disabled={busy}
           toolbar={
             selected.size > 0 && (
               <>
                 <p className="text-sm font-semibold text-foreground" aria-live="polite">{t("selected", { count: selected.size })}</p>
                 <div className="flex gap-2">
-                  <Button type="button" variant="ghost" disabled={deleting} onClick={() => setSelected(NONE)}>
+                  <Button type="button" variant="ghost" disabled={busy} onClick={() => setSelected(NONE)}>
                     {common("clear")}
                   </Button>
-                  <Button type="button" variant="dangerOutline" disabled={deleting} onClick={() => void remove([...selected])}>
-                    {deleting ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}
+                  <MoveToFolder library={library} disabled={busy} onMove={(folder) => move([...selected], folder)} />
+                  <Button type="button" variant="dangerOutline" disabled={busy} onClick={() => void remove([...selected])}>
+                    {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}
                     {common("delete")}
                   </Button>
                 </div>
@@ -102,7 +118,18 @@ function MediaLibraryPage() {
         />
       </div>
       {opened && (
-        <MediaDetailsPanel image={opened} inUse={inUse.has(opened.key)} canDelete={canManage} busy={deleting || asking} onDelete={() => void remove([opened.key])} onClose={() => setOpened(null)} />
+        <MediaDetailsPanel
+          key={opened.key}
+          image={opened}
+          folders={library.folders}
+          refused={inUse.has(opened.key)}
+          canManage={canManage}
+          busy={busy}
+          onRename={async (name) => setOpened(await library.rename(opened.key, name))}
+          onMove={(folder) => void move([opened.key], folder)}
+          onDelete={() => void remove([opened.key])}
+          onClose={() => setOpened(null)}
+        />
       )}
     </>
   );

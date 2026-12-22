@@ -53,14 +53,17 @@ afterEach(() => {
 });
 
 describe("requestUpload", () => {
-  it("asks for a ticket with the folder, the file's type and its size", async () => {
+  it("asks for a ticket with the folder, the file's type, size and name, and the merchant's folder", async () => {
     seam.apiFetch.mockResolvedValue({ success: true, data: ticket(FORM) });
 
     await expect(requestUpload(makeFile({ type: "image/png", size: 321 }), "landing")).resolves.toEqual(ticket(FORM));
     const [path, init] = seam.apiFetch.mock.calls[0] as [string, RequestInit];
     expect(path).toBe("/api/media/uploads");
     expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body as string)).toEqual({ folder: "landing", contentType: "image/png", bytes: 321 });
+    expect(JSON.parse(init.body as string)).toEqual({ folder: "landing", contentType: "image/png", bytes: 321, name: "img.jpg", folderId: null });
+
+    await requestUpload(makeFile(), "products", "f1");
+    expect(JSON.parse((seam.apiFetch.mock.calls[1] as [string, RequestInit])[1].body as string)).toMatchObject({ folderId: "f1" });
   });
 });
 

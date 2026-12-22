@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { ProductPicture } from "@/features/products/components/ProductPicture";
 import { Badge } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
-import { imageTitle } from "../model";
+import { imageDate, imageTitle } from "../model";
 import type { LibraryImage } from "../api";
 
 export interface TileMark {
@@ -26,7 +26,7 @@ export function MediaGrid({ images, selected, markOf, onToggle, onOpen }: {
   const locale = useLocale();
 
   return (
-    <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">
+    <ul className="grid grid-cols-3 gap-x-2 gap-y-3 @xl:grid-cols-4 @xl:gap-x-3 @3xl:grid-cols-5 @5xl:grid-cols-6">
       {images.map((image) => {
         const chosen = selected.has(image.key);
         const mark = markOf?.(image.key);
@@ -49,8 +49,11 @@ export function MediaGrid({ images, selected, markOf, onToggle, onOpen }: {
             >
               <ProductPicture src={image.thumbUrl} fallback={image.url} className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
             </button>
+            <p aria-hidden="true" className={`mt-1.5 flex text-xs ${image.name ? "text-foreground" : "text-muted-foreground"}`}>
+              <span dir="auto" className="truncate">{image.name ?? imageDate(image, locale)}</span>
+            </p>
             {mark && (
-              <span className="pointer-events-none absolute bottom-1.5 start-1.5">
+              <span className="pointer-events-none absolute start-1.5 top-1.5">
                 <Badge tone={mark.locked ? "neutral" : "warning"}>{mark.label}</Badge>
               </span>
             )}
@@ -77,7 +80,7 @@ export function MediaGrid({ images, selected, markOf, onToggle, onOpen }: {
 
 export function MediaGridSkeleton() {
   return (
-    <div role="status" aria-busy="true" className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">
+    <div role="status" aria-busy="true" className="grid grid-cols-3 gap-x-2 gap-y-3 @xl:grid-cols-4 @xl:gap-x-3 @3xl:grid-cols-5 @5xl:grid-cols-6">
       {Array.from({ length: 12 }, (_, i) => (
         <div key={i} className="aspect-square shimmer rounded-xl" />
       ))}

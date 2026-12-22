@@ -36,7 +36,11 @@
     "size": "Taille en pixels",
     "copy_link": "Copier le lien",
     "open": "Ouvrir en grand",
-    "in_use": "Votre boutique affiche encore cette image. Retirez-la d’abord de là, puis supprimez-la ici."
+    "in_use": "Votre boutique affiche cette image. Retirez-la des endroits ci-dessus pour la supprimer.",
+    "name": "Nom",
+    "name_example": "Donnez un nom à cette image",
+    "renamed": "Nom enregistré",
+    "folder": "Dossier"
   },
   "picker": {
     "open": "Choisir dans la médiathèque",
@@ -48,5 +52,59 @@
     "add_one": "Ajouter {count} image",
     "add_many": "Ajouter {count} images",
     "add_other": "Ajouter {count} images"
+  },
+  "search": {
+    "placeholder": "Rechercher par nom",
+    "none_title": "Aucune image trouvée",
+    "none_description": "Essayez un autre mot : le nom de l’image, ou celui du produit qui l’affiche."
+  },
+  "folder": {
+    "new": "Nouveau dossier",
+    "create": "Créer le dossier",
+    "name": "Nom du dossier",
+    "name_example": "Collection été",
+    "rename": "Renommer le dossier",
+    "delete": "Supprimer le dossier",
+    "actions": "Options du dossier {folder}",
+    "delete_title": "Supprimer le dossier « {folder} » ?",
+    "delete_description": "Ses images sont conservées. Vous les retrouverez dans toutes vos images.",
+    "deleted": "Dossier supprimé",
+    "empty_title": "Ce dossier est vide",
+    "empty_description": "Importez des images ici, ou déplacez-en depuis vos autres dossiers.",
+    "name_taken": "Vous avez déjà un dossier avec ce nom.",
+    "limit": "Vous avez atteint 100 dossiers. Supprimez-en un pour en ajouter un autre.",
+    "gone": "Ce dossier n’existe plus."
+  },
+  "move": {
+    "to": "Déplacer vers",
+    "out": "Retirer de ce dossier",
+    "create": "Créer et déplacer",
+    "done_one": "Image déplacée vers « {folder} »",
+    "done_many": "{count} images déplacées vers « {folder} »",
+    "done_other": "{count} images déplacées vers « {folder} »",
+    "out_done_one": "Image retirée de son dossier",
+    "out_done_many": "{count} images retirées de leur dossier",
+    "out_done_other": "{count} images retirées de leur dossier"
+  },
+  "used": {
+    "title": "Utilisée dans",
+    "nowhere": "Votre boutique n’affiche cette image nulle part.",
+    "failed": "Impossible de vérifier où cette image est utilisée.",
+    "more": "Et à d’autres endroits."
+  },
+  "places": {
+    "product": "Produit",
+    "category": "Catégorie",
+    "landingPage": "Page de vente",
+    "page": "Page",
+    "logo": "Logo de la boutique",
+    "shareImage": "Image affichée quand votre boutique est partagée",
+    "whatsapp": "Bouton WhatsApp",
+    "review": "Avis client",
+    "theme": "Design de la boutique",
+    "themeDraft": "Brouillon de design",
+    "themeVersion": "Ancienne version du design de la boutique",
+    "extension": "Extension",
+    "other": "Un autre texte de votre boutique"
   }
 }

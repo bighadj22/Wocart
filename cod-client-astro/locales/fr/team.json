@@ -126,6 +126,7 @@
       "review.created": "A ajouté un avis",
       "review.media_removed": "A retiré une photo ou une note vocale d’un avis",
       "media.deleted": "A supprimé des images de la médiathèque",
+      "media.folder_deleted": "A supprimé un dossier de la médiathèque",
       "event_consumer.enabled": "A démarré une intégration",
       "event_consumer.disabled": "A arrêté une intégration",
       "event_consumer.replayed": "A renvoyé des événements à une intégration",

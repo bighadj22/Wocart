@@ -1,18 +1,17 @@
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
-import { Images, Loader2, UploadCloud } from "lucide-react";
-import { Alert, Button, EmptyState, Tabs } from "@/components/ui";
+import { FolderOpen, Images, Loader2, Search, UploadCloud } from "lucide-react";
+import { Alert, Button, EmptyState, SearchInput } from "@/components/ui";
 import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_MB, type MediaImage } from "@/features/uploads/api";
 import { useImageUploads } from "@/features/uploads/useImageUploads";
 import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
-import { libraryFailure } from "../model";
-import type { LibraryFolder, MediaLibraryView } from "../useMediaLibrary";
+import { failureText } from "../model";
+import { EVERY_IMAGE, ownFolder, type MediaLibraryView } from "../useMediaLibrary";
 import type { LibraryImage } from "../api";
+import { FolderNav } from "./FolderNav";
 import { MediaGrid, MediaGridSkeleton, type TileMark } from "./MediaGrid";
 
-const FOLDERS: readonly LibraryFolder[] = ["all", "products", "landing"];
-
-/** The store's images: their folders, an upload into the open one, and the tiles, a page at a time. */
+/** The store's images: their folders, a search, an upload into the open folder, and the tiles, a page at a time. */
 export function MediaBrowser({ library, selected, markOf, onToggle, onOpen, onUploaded, canUpload, disabled = false, scroll = false, toolbar }: {
   library: MediaLibraryView;
   selected: ReadonlySet<string>;
@@ -24,17 +23,22 @@ export function MediaBrowser({ library, selected, markOf, onToggle, onOpen, onUp
   disabled?: boolean;
   /** Inside a dialog: the tiles scroll, and what is around them stays. */
   scroll?: boolean;
-  /** Takes the place of the folders and the upload button, while images are chosen. */
+  /** Takes the place of the search and the upload button, while images are chosen. */
   toolbar?: ReactNode;
 }) {
   const t = useT("media");
   const common = useT("common");
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const { uploadAll, uploading } = useImageUploads(library.folder === "landing" ? "landing" : "products", (image) => {
-    library.add(image);
-    onUploaded?.(image);
-  });
+  const intoFolder = ownFolder(library.folder);
+  const { uploadAll, uploading } = useImageUploads(
+    library.folder === "landing" ? "landing" : "products",
+    (image, file) => {
+      library.add(image, file, intoFolder);
+      onUploaded?.(image);
+    },
+    intoFolder,
+  );
   const empty = library.status === "ready" && library.images.length === 0 && library.next === null;
   const locked = disabled || uploading || !canUpload || library.status === "loading";
 
@@ -65,7 +69,7 @@ export function MediaBrowser({ library, selected, markOf, onToggle, onOpen, onUp
     try {
       await library.loadMore();
     } catch (cause) {
-      notify.error(common(libraryFailure(cause)));
+      notify.error(failureText(cause, t, common));
     }
   }
 
@@ -82,6 +86,12 @@ export function MediaBrowser({ library, selected, markOf, onToggle, onOpen, onUp
           </div>
         </Alert>
       );
+    }
+    if (empty && library.searching) {
+      return <EmptyState icon={<Search size={22} />} title={t("search.none_title")} description={t("search.none_description")} />;
+    }
+    if (empty && library.folder !== EVERY_IMAGE) {
+      return <EmptyState icon={<FolderOpen size={22} />} title={t("folder.empty_title")} description={canUpload ? t("folder.empty_description") : undefined} action={canUpload ? uploadButton("primary") : undefined} />;
     }
     if (empty) {
       return <EmptyState icon={<Images size={22} />} title={t("empty_title")} description={t("empty_description", { mb: MAX_UPLOAD_MB })} action={canUpload ? uploadButton("primary") : undefined} />;
@@ -106,12 +116,15 @@ export function MediaBrowser({ library, selected, markOf, onToggle, onOpen, onUp
       <div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-2">
         {toolbar || (
           <>
-            <Tabs label={t("folders_label")} value={library.folder} onChange={library.setFolder} items={FOLDERS.map((key) => ({ key, label: t(`folders.${key}`) }))} />
-            {canUpload && !empty && uploadButton("secondary")}
+            <SearchInput value={library.search} onChange={library.setSearch} placeholder={t("search.placeholder")} className="sm:max-w-sm" />
+            {canUpload && (!empty || library.searching) && uploadButton("secondary")}
           </>
         )}
       </div>
-      <div className={scroll ? "-mx-2 max-h-[min(56dvh,560px)] min-h-52 overflow-y-auto overscroll-contain scroll-py-2 px-2 py-2" : ""}>{content()}</div>
+      <div className="grid gap-4 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-5">
+        <FolderNav library={library} canManage={canUpload} disabled={disabled} scroll={scroll} />
+        <div className={`@container min-w-0 ${scroll ? "-mx-2 max-h-[min(56dvh,560px)] min-h-52 overflow-y-auto overscroll-contain scroll-py-2 px-2 py-2" : ""}`}>{content()}</div>
+      </div>
       {dragging && (
         <div className="pointer-events-none absolute -inset-2 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-primary bg-card/90">
           <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
