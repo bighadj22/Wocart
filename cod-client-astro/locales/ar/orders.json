@@ -126,7 +126,8 @@
     "units_few": "{count} قطع",
     "units_many": "{count} قطعة",
     "units_other": "{count} قطعة",
-    "call": "اتصل بـ {phone}"
+    "call": "اتصل بـ {phone}",
+    "whatsapp": "واتساب"
   },
   "form": {
     "title_add": "طلب جديد",

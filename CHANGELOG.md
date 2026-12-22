@@ -22,6 +22,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `POST /api/abandoned-orders/{id}/contacts`,
   `GET /api/abandoned-orders/members`, and `abandonedOrderId` on
   `POST /api/orders`.
+- **WhatsApp on orders and customers.** Beside the phone number, one press opens
+  the chat with a message ready, which the member can change before sending. On
+  an order it follows where the order stands: asking to confirm it, saying it
+  is being prepared or on its way and what to pay, asking when to deliver a
+  parcel that is stuck, or thanking the customer. It is written in the language
+  the customer ordered in, else the store's. A number that is no mobile offers
+  the call only.
 - **Photos for the team** (no migration). Every member adds, changes or removes
   their own photo from their profile, whatever their permissions; an admin does
   it for anyone, and can also choose an image of the Media library. The store

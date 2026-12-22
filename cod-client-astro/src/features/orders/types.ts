@@ -2,6 +2,7 @@ import type { OrderAttributionView, OrderSourceSummary } from "../../../../cod-s
 import type { RuleMatch } from "../../../../cod-shared/order-screening/rules";
 import type { OrderStatus } from "../../../../cod-shared/orders/lifecycle";
 import type { OrderStage } from "../../../../cod-shared/orders/stage";
+import type { StoreLocale } from "../../../../cod-shared/i18n/locales";
 import type { HandoffState, ShipmentEventSource, ShipmentKind } from "../../../../cod-shared/shipments/model";
 import type { ShipmentAction } from "../../../../cod-shared/shipments/actions";
 import type { InterpretationKind, Milestone } from "../../../../cod-shared/shipments/interpretation";
@@ -181,6 +182,8 @@ export interface Shipment {
 }
 
 export interface OrderDetail extends OrderBase {
+  /** The language it was placed in; null for one placed before that was recorded. */
+  locale: StoreLocale | null;
   /** Where the order came from (ADR 0026); null when nothing is known. */
   attribution?: OrderAttributionView | null;
   /** The code the order was placed with; null without one. */

@@ -91,6 +91,21 @@ describe("where an order goes", () => {
   });
 });
 
+describe("reaching the customer", () => {
+  const link = (name: string) => [...host.querySelectorAll("a")].find((a) => a.textContent?.includes(name));
+
+  it("calls, and opens WhatsApp in its own tab", () => {
+    act(() => root.render(<OrderCustomerCard order={base as never} chat="https://wa.me/213551112233?text=Hi" />));
+    expect(link("0551112233")!.getAttribute("href")).toBe("tel:0551112233");
+    expect(["href", "target", "rel"].map((name) => link("WhatsApp")!.getAttribute(name))).toEqual(["https://wa.me/213551112233?text=Hi", "_blank", "noopener noreferrer"]);
+  });
+
+  it("offers no WhatsApp for a number that has none", () => {
+    act(() => root.render(<OrderCustomerCard order={base as never} chat={null} />));
+    expect(link("WhatsApp")).toBeUndefined();
+  });
+});
+
 describe("who the customer is to the store", () => {
   const record = (over: Partial<{ orders: number; delivered: number; returned: number; tags: Array<{ id: string; name: string; color: string }> }> = {}) => ({ orders: 1, delivered: 0, returned: 0, tags: [], ...over });
   function show(order: Record<string, unknown>, canOpenCustomer = false) {

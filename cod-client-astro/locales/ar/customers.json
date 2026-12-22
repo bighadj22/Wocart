@@ -39,6 +39,8 @@
     "actions": "الإجراءات"
   },
   "profile": {
+    "call": "الاتصال بـ {phone}",
+    "whatsapp": "مراسلة {phone} على واتساب",
     "customer_since": "عميل منذ",
     "orders": "طلبات",
     "total_spent": "إجمالي الإنفاق",

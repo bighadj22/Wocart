@@ -118,7 +118,8 @@
     "not_given": "Not given",
     "units_one": "{count} item",
     "units_other": "{count} items",
-    "call": "Call {phone}"
+    "call": "Call {phone}",
+    "whatsapp": "WhatsApp"
   },
   "form": {
     "title_add": "New order",

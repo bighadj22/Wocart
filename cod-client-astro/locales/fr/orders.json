@@ -120,7 +120,8 @@
     "units_one": "{count} article",
     "units_many": "{count} articles",
     "units_other": "{count} articles",
-    "call": "Appeler le {phone}"
+    "call": "Appeler le {phone}",
+    "whatsapp": "WhatsApp"
   },
   "form": {
     "title_add": "Nouvelle commande",

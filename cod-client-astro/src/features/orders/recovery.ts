@@ -2,7 +2,7 @@
  * What the dashboard says about an abandoned checkout: its products in one
  * line, and what may still be done with it.
  */
-import { abandonedMessage, whatsAppUrl } from "@/lib/whatsapp";
+import { abandonedMessage, productWords, whatsAppUrl } from "@/lib/whatsapp";
 import type { StoreSummary } from "@/features/settings/store-summary";
 import { abandonedBasketView } from "./model";
 import type { AbandonedOrder, RecoveryView } from "./types";
@@ -18,8 +18,7 @@ export function recoveryViewFrom(search: string): RecoveryView {
 export function basketWords(checkout: Pick<AbandonedOrder, "items" | "productName" | "variantLabel">): string[] {
   const basket = abandonedBasketView(checkout);
   if (basket.kind === "unknown") return [];
-  const lines = basket.kind === "product" ? [{ ...basket, quantity: 1 }] : basket.lines;
-  return lines.map((line) => `${line.quantity > 1 ? `${line.quantity} × ` : ""}${line.productName}${line.variantLabel ? ` (${line.variantLabel})` : ""}`);
+  return productWords(basket.kind === "product" ? [{ ...basket, quantity: 1 }] : basket.lines);
 }
 
 /** The chat with the shopper, a first message ready in the store's language once the store is known. */

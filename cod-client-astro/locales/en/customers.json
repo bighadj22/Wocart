@@ -39,6 +39,8 @@
     "actions": "Actions"
   },
   "profile": {
+    "call": "Call {phone}",
+    "whatsapp": "Write to {phone} on WhatsApp",
     "customer_since": "Customer since",
     "orders": "Orders",
     "total_spent": "Total spent",

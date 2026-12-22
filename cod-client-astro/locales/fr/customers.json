@@ -39,6 +39,8 @@
     "actions": "Actions"
   },
   "profile": {
+    "call": "Appeler le {phone}",
+    "whatsapp": "Écrire au {phone} sur WhatsApp",
     "customer_since": "Client depuis",
     "orders": "Commandes",
     "total_spent": "Total dépensé",
