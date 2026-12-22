@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a bug in CodFlow
+description: Report a bug in Wocart
 title: "[Bug]: "
 labels: [bug]
 body:
@@ -8,6 +8,7 @@ body:
       value: |
         Thanks for taking the time to report a bug. Fill in the details below
         so the maintainers can reproduce and fix it.
+        Remove customer names, phone numbers and keys from logs and screenshots.
   - type: input
     id: version
     attributes:
@@ -25,6 +26,7 @@ body:
         - cod-server (API / Workers)
         - cod-client-astro (dashboard)
         - cod-astro/theme-00 (storefront theme)
+        - wocart-extension (extensions)
         - SDKs (@wocart/storefront / @wocart/theme)
         - cod-shared (schema / queries)
         - Documentation
@@ -60,6 +62,6 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Node version, browser, OS, wrangler/Next versions, etc.
+      description: Node version, browser, OS, wrangler version, etc.
     validations:
       required: false

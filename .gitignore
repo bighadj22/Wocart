@@ -33,3 +33,6 @@ Thumbs.db
 /.agents/skills/*
 !/.agents/skills/wocart-setup/
 !/.agents/skills/wocart-update/
+!/.agents/skills/wocart-contribute/
+!/.agents/skills/wocart-propose/
+!/.agents/skills/wocart-review/

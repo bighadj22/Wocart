@@ -1,28 +1,14 @@
-# Getting help with CodFlow
+# Getting help with Wocart
 
-CodFlow is an open-source project. Here is where to go depending on what you
-need:
+- **How do I…?** Read the [documentation](https://docs.wocart.store), then ask
+  in [Discussions](https://github.com/bighadj22/Wocart/discussions). Arabic,
+  French and English are welcome.
+- **Something is broken.** Search the
+  [issues](https://github.com/bighadj22/Wocart/issues), then
+  [report the bug](https://github.com/bighadj22/Wocart/issues/new/choose).
+- **I have an idea.** [CONTRIBUTING.md](./CONTRIBUTING.md) says whether it
+  starts as an issue or a discussion.
+- **I found a security problem.** Report it privately, as
+  [SECURITY.md](./SECURITY.md) explains. Never open a public issue for it.
 
-## Bugs and feature requests
-
-Open an issue in this repository. Please use the provided templates:
-
-- **Bug reports** — `.github/ISSUE_TEMPLATE/bug_report.md`
-- **Feature requests** — `.github/ISSUE_TEMPLATE/feature_request.md`
-
-Before opening an issue, search existing issues to avoid duplicates.
-
-## Security vulnerabilities
-
-Do **not** open a public issue. Follow the instructions in
-[`SECURITY.md`](./SECURITY.md).
-
-## Documentation
-
-The primary documentation is the repository [`README.md`](./README.md) and the
-[`CONTRIBUTING.md`](./CONTRIBUTING.md) guide. A dedicated docs site is planned.
-
-## Commercial / priority support
-
-There is currently no commercial support tier. This project is maintained on a
-best-effort basis.
+The open-source project is maintained on a best-effort basis.

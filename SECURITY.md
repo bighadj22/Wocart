@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-CodFlow is released software. Only the latest code on the `main` branch and
+Wocart is released software. Only the latest code on the `main` branch and
 the most recent tagged release receive security fixes. Fixes are backported to
 earlier releases only when explicitly stated in the release notes.
 
@@ -45,7 +45,7 @@ maintainers at `124762008+bighadj22@users.noreply.github.com`.
 
 ## Scope
 
-Everything under `cod-server/`, `cod-client-astro/`, `cod-shared/`, and the
-`cod-astro/theme-00/` storefront is in scope. Live production deployments
+Everything under `cod-server/`, `cod-client-astro/`, `cod-shared/`,
+`wocart-extension/`, and the `cod-astro/theme-00/` storefront is in scope. Live production deployments
 (Cloudflare Workers, D1, R2, KV) are in scope only for issues reproducible
 against publicly accessible endpoints.

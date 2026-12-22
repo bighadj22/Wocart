@@ -5,6 +5,17 @@ Algeria: TypeScript, deployed on Cloudflare (Workers, D1, R2, KV). Package,
 folder, environment-variable and domain names still say CodFlow where
 renaming would break existing stores; keep them.
 
+## Before you change anything
+
+Every contribution has a lane, defined in `CONTRIBUTING.md` ("The three
+lanes"): **green** goes straight to a pull request, **yellow** (anything new)
+needs an issue labelled `approved`, **red** (database, order and shipment
+lifecycle, money, sign-in and permissions, public contracts, new dependencies,
+the checks themselves) needs a discussion first. Unless you work for the
+maintainer, follow `.agents/skills/wocart-contribute/SKILL.md`: in a yellow or
+red lane without approval, you write the proposal, not the code. The
+maintainer's own instructions are the approval for their work.
+
 ## Layout
 
 - `cod-server/` — the API (Hono on Workers, D1 through Drizzle): merchant
@@ -47,6 +58,9 @@ cd cod-client-astro && npm run dev  # astro dev on :4321
 cd cod-astro/theme-00 && npm ci && npm test && npx astro check
 cd cod-docs && npm ci && npm run typecheck && npm run check:i18n
 
+npm run contribution:check          # repo root: the change's lane, and its migrations
+npm run contribution:test           # after changing scripts/contribution
+
 cd wocart-extension && npm ci && npm run typecheck && npm test
 node wocart-extension/scripts/prove-notes.mjs   # notes built into the real server and dashboard
 npm run extensions -- add <package> | remove <key> | check | list
@@ -72,6 +86,10 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
 
 - After changing TypeScript, run `npm run typecheck` in the affected package.
 - After changing behavior, run `npm test` in the affected package.
+- `.github/workflows/contribution.yml` checks each pull request's lane, its
+  approved issue and its migrations with `scripts/contribution/`. It holds a
+  token, so it runs only the main branch's copy and reads the pull request
+  through GitHub's API; never make it check out the pull request.
 - CI (`.github/workflows/ci.yml`) runs typecheck and tests for cod-server and
   the dashboard, and Theme-00's tests, `astro check` and build against the
   published SDKs.
@@ -97,8 +115,9 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
 - `cod-shared` is the single source of truth for the schema, queries, scopes
   and error codes. Never duplicate them in an app.
 - **A migration never loses a store's data.** Add a new migration; never
-  rewrite a released one. Migrations run on live stores before the new server
-  is deployed, so each keeps every row and keeps the running server working:
+  rewrite one that is on the main branch: self-hosted stores update from it.
+  Migrations run on live stores before the new server is deployed, so each
+  keeps every row and keeps the running server working:
   add first, stop reading in the next release, drop in a later one. A
   statement that deletes or rewrites rows declares it with
   `-- data-safety: <table>[.<column>] — <reason>` (or
@@ -281,9 +300,17 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
 
 ## Skills
 
-Two agent skills ship in `.agents/skills/`: `wocart-setup` (set up a
-self-hosted store on Cloudflare, with an optional Vercel storefront) and
-`wocart-update` (update one to the latest code). Nothing else belongs there.
+Five agent skills ship in `.agents/skills/`; read the `SKILL.md` that fits:
+
+- `wocart-contribute`: change this repository and prepare the pull request.
+- `wocart-propose`: write a feature request or a discussion for approval.
+- `wocart-review`: review a change against this file, before or after it is
+  sent.
+- `wocart-setup`: set up a self-hosted store on Cloudflare, with an optional
+  Vercel storefront.
+- `wocart-update`: update a store to the latest code.
+
+Nothing else belongs there.
 
 ## Endpoints
 
