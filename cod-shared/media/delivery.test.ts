@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mediaDelivery, mediaImage, mediaKeyOf, mediaUrl } from "./delivery";
+import { mediaDelivery, mediaImage, mediaKeyOf, mediaThumbUrl, mediaUrl } from "./delivery";
 import { MediaError } from "./errors";
 
 const imagekit = mediaDelivery("imagekit", "https://ik.imagekit.io/wocart/stores/maysa/");
@@ -25,6 +25,16 @@ describe("a store's Media Delivery", () => {
     ] as const) {
       expect(() => mediaDelivery(kind, origin), `${kind} ${origin}`).toThrow(MediaError);
     }
+  });
+});
+
+describe("a small preview of a key", () => {
+  it("is asked of the delivery's own resizer, and is the image itself where there is none", () => {
+    const key = "products/a.webp";
+    expect(mediaThumbUrl(key, imagekit, 400)).toBe(`${imagekit.origin}/${key}?tr=w-400,c-at_max,f-auto`);
+    expect(mediaThumbUrl(key, mediaDelivery("cloudflare", "https://media.boutique.dz"), 400)).toBe(`https://media.boutique.dz/cdn-cgi/image/onerror=redirect,width=400,format=auto,fit=scale-down/${key}`);
+    expect(mediaThumbUrl(key, mediaDelivery("direct", "http://localhost:8787/media"), 400)).toBe(`http://localhost:8787/media/${key}`);
+    expect(mediaKeyOf(mediaThumbUrl(key, imagekit, 400), imagekit)).toBe(key);
   });
 });
 

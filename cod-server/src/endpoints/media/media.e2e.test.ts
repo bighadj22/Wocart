@@ -9,7 +9,9 @@
  * relayed file is held to its ticket's type and size; an unknown upload is
  * 404, one never sent is 409; the media configuration missing is
  * MEDIA_NOT_CONFIGURED; uploads need products:manage; /media/:key serves only
- * ready files of a store whose server serves its own, cached as immutable.
+ * ready files of a store whose server serves its own, cached as immutable; the
+ * library is listed page by page with small previews, and deletes only what
+ * the store no longer shows.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OpenAPIHono } from "@hono/zod-openapi";
@@ -22,7 +24,7 @@ import { TEST_DELIVERY, TEST_MEDIA_VARS } from "@/test-utils/media";
 import * as schema from "@/db/schema";
 import { fakeImageKit } from "../../../../cod-shared/media/hosts/testing/fake-imagekit";
 import { jpeg, pdf, png, webp } from "../../../../cod-shared/media/hosts/testing/files";
-import { serveRouter, uploadsRouter } from "./routes";
+import { mediaRouter, serveRouter } from "./routes";
 
 const dbModule = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("@/db", () => dbModule);
@@ -48,7 +50,7 @@ app.use("*", async (c, next) => {
   await next();
 });
 app.onError(errorHandler);
-app.route("/api/media", uploadsRouter);
+app.route("/api/media", mediaRouter);
 app.route("/media", serveRouter);
 
 const json = (method: string, body: unknown) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -128,6 +130,86 @@ describe("an upload kept in the store's bucket", () => {
   it("needs products:manage", async () => {
     scopes = ["products:read"];
     expect((await ticket("image/webp", 4096)).status).toBe(403);
+  });
+});
+
+describe("the store's images", () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
+  async function kept(count: number, folder = "products") {
+    const keys = Array.from({ length: count }, (_, i) => `${folder}/${folder}-${i}.webp`);
+    for (const [i, key] of keys.entries()) {
+      await d1.db.insert(schema.media).values({ id: `${folder}-${i}`, key, host: "r2", kind: "image", contentType: "image/webp", bytes: 10, width: 800, height: 600, status: "ready", createdAt: at(i), readyAt: at(i) });
+      await d1.bucket.put(key, webp());
+    }
+    return keys;
+  }
+  const list = async (query = "") => answer(await app.request(`/api/media${query}`));
+  const release = async (keys: unknown) => answer(await app.request("/api/media/release", json("POST", { keys })));
+
+  it("are paged newest first, each with its URL, size, preview and date", async () => {
+    const keys = await kept(5);
+    const first = await list("?limit=2");
+    expect(first).toMatchObject({ status: 200, body: { success: true, count: 2 } });
+    expect(first.body.data[0]).toEqual({ key: keys[4], url: `${TEST_DELIVERY.origin}/${keys[4]}`, thumbUrl: `${TEST_DELIVERY.origin}/${keys[4]}`, width: 800, height: 600, createdAt: at(4) });
+
+    const seen = first.body.data.map((image: { key: string }) => image.key);
+    let after: string | null = first.body.nextCursor;
+    while (after) {
+      const page = await list(`?limit=2&after=${encodeURIComponent(after)}`);
+      seen.push(...page.body.data.map((image: { key: string }) => image.key));
+      after = page.body.nextCursor;
+    }
+    expect(seen).toEqual([...keys].reverse());
+  });
+
+  it("are narrowed to one folder, and never include a review's photos", async () => {
+    const products = await kept(1);
+    const landing = await kept(1, "landing");
+    await kept(1, "reviews");
+    expect((await list()).body.data.map((image: { key: string }) => image.key).sort()).toEqual([...landing, ...products].sort());
+    expect((await list("?folder=landing")).body.data.map((image: { key: string }) => image.key)).toEqual(landing);
+    expect((await list("?folder=reviews")).status).toBe(400);
+    expect((await list("?limit=101")).status).toBe(400);
+  });
+
+  it("are previewed small by a delivery that resizes", async () => {
+    vars = IMAGEKIT_VARS;
+    await d1.db.insert(schema.media).values({ id: "ik", key: "products/ik.webp", host: "imagekit", kind: "image", contentType: "image/webp", bytes: 10, width: 800, height: 600, status: "ready", createdAt: at(1), readyAt: at(1) });
+    expect((await list()).body.data[0].thumbUrl).toBe(`${IMAGEKIT_VARS.MEDIA_ORIGIN}/products/ik.webp?tr=w-400,c-at_max,f-auto`);
+  });
+
+  it("are deleted with their files, except the ones the store shows, and the deletion is logged", async () => {
+    const [logo, unused] = (await kept(2)) as [string, string];
+    await d1.db.insert(schema.stores).values({ id: "s1", name: "Boutique", logoKey: logo, createdAt: at(0), updatedAt: at(0) });
+    try {
+      expect(await release([logo, unused, "products/never-kept.webp"])).toEqual({ status: 200, body: { success: true, data: { released: [unused], shown: [logo] } } });
+      expect(await d1.bucket.head(unused)).toBeNull();
+      expect(await d1.bucket.head(logo)).not.toBeNull();
+      expect((await list()).body.data.map((image: { key: string }) => image.key)).toEqual([logo]);
+      const logged = await d1.db.select().from(schema.activityLogs);
+      expect(logged).toMatchObject([{ action: "media.deleted", actorId: "u1", metadata: JSON.stringify({ count: 1 }) }]);
+    } finally {
+      await d1.db.delete(schema.stores);
+      await d1.db.delete(schema.activityLogs);
+    }
+  });
+
+  it("are released 1 to 100 at a time, by key", async () => {
+    expect((await release([])).status).toBe(400);
+    expect((await release(["https://elsewhere.dz/a.webp"])).status).toBe(400);
+    const keys = await kept(101);
+    expect((await release(keys)).status).toBe(400);
+    expect((await release(keys.slice(1))).body.data.released).toHaveLength(100);
+    expect((await list()).body.data).toHaveLength(1);
+  });
+
+  it("are read with products:read, and deleted with products:manage", async () => {
+    const [key] = await kept(1);
+    scopes = ["products:read"];
+    expect((await list()).status).toBe(200);
+    expect((await release([key])).status).toBe(403);
+    scopes = ["orders:read"];
+    expect((await list()).status).toBe(403);
   });
 });
 

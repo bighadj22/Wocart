@@ -20,6 +20,31 @@ export const MediaImageSchema = z
   })
   .openapi("MediaImage");
 
+export const LibraryImageSchema = MediaImageSchema.extend({
+  thumbUrl: z.string().url().openapi({ description: "A small preview of it; the image itself when the store's Media Delivery does not resize" }),
+  createdAt: z.string().datetime().openapi({ description: "When it was added" }),
+}).openapi("LibraryImage");
+
+export const LibraryQuerySchema = z.object({
+  folder: z.enum(UPLOAD_FOLDERS).optional().openapi({ description: "Only the images of this folder; every folder when absent" }),
+  after: z.string().max(200).optional().openapi({ description: "The previous page's `nextCursor`" }),
+  limit: z.coerce.number().int().min(1).max(100).default(40),
+});
+
+/** The most images one release takes. */
+export const RELEASE_LIMIT = 100;
+
+export const ReleaseRequestSchema = z.object({
+  keys: z.array(MediaKeySchema).min(1).max(RELEASE_LIMIT),
+});
+
+export const ReleaseResultSchema = z
+  .object({
+    released: z.array(MediaKeySchema).openapi({ description: "Deleted for good" }),
+    shown: z.array(MediaKeySchema).openapi({ description: "Kept: something in the store still shows them" }),
+  })
+  .openapi("MediaRelease");
+
 export const MediaDeliverySchema = z
   .object({
     kind: z.enum(MEDIA_DELIVERY_KINDS).openapi({ description: "How images are resized: `imagekit` (`?tr=`), `cloudflare` (`/cdn-cgi/image/`), or `direct` (not resized)" }),

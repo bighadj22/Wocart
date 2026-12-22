@@ -1,6 +1,9 @@
 /**
  * Media (ADR 0021, cod-shared/media/CONTEXT.md). Two routers:
- *   - uploadsRouter → /api/media/*  (auth): a browser's upload, in three steps
+ *   - mediaRouter   → /api/media/*  (auth): the store's images, and a
+ *     browser's upload in three steps
+ *       GET  /                      the images, newest first, a page at a time
+ *       POST /release               images deleted, unless the store shows them
  *       POST /uploads               an Upload Ticket
  *       PUT  /uploads/{id}/content  the bytes, when the ticket says `relay`
  *       POST /uploads/{id}/complete the upload confirmed with the host
@@ -13,11 +16,56 @@ import { Hono } from "hono";
 import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
-import { MediaImageSchema, SuccessResponseSchema, UploadReportSchema, UploadRequestSchema, UploadTicketSchema } from "@/openapi/schemas";
+import {
+  LibraryImageSchema,
+  LibraryQuerySchema,
+  ListResponseSchema,
+  MediaImageSchema,
+  ReleaseRequestSchema,
+  ReleaseResultSchema,
+  SuccessResponseSchema,
+  UploadReportSchema,
+  UploadRequestSchema,
+  UploadTicketSchema,
+} from "@/openapi/schemas";
 import * as h from "./handlers";
 
 const jsonContent = <T extends z.ZodType>(schema: T) => ({ "application/json": { schema } });
 const uploadParams = z.object({ id: z.string().openapi({ description: "The ticket's `mediaId`" }) });
+
+const listImagesRoute = defineRoute({
+  method: "get",
+  path: "/",
+  auth: { scope: SCOPES.PRODUCTS_READ },
+  tags: ["Media"],
+  summary: "List the store's images",
+  description: "The images uploaded to the store's Media Library, newest first. `nextCursor` fetches the next page (null on the last one). Attach one anywhere an image is taken by its `key`.",
+  operationId: "listMediaImages",
+  query: LibraryQuerySchema,
+  responses: {
+    200: {
+      description: "A page of images",
+      content: jsonContent(ListResponseSchema(LibraryImageSchema).extend({ nextCursor: z.string().nullable().openapi({ description: "Pass as `after` for the next page; null on the last page" }) })),
+    },
+  },
+  handler: h.listImages,
+});
+
+const releaseImagesRoute = defineRoute({
+  method: "post",
+  path: "/release",
+  auth: { scope: SCOPES.PRODUCTS_MANAGE },
+  tags: ["Media"],
+  summary: "Delete images nothing shows",
+  description: "Deletes up to 100 images from the store's media host. An image the store still shows — on a product, a category, a page, the theme, the logo — is kept and named in `shown`.",
+  operationId: "releaseMediaImages",
+  body: ReleaseRequestSchema,
+  responses: {
+    200: { description: "What was deleted, and what is still shown", content: jsonContent(SuccessResponseSchema(ReleaseResultSchema)) },
+    503: { description: "The media host cannot delete now; nothing was forgotten, try again (MEDIA_HOST_UNAVAILABLE)" },
+  },
+  handler: h.releaseImages,
+});
 
 const requestUploadRoute = defineRoute({
   method: "post",
@@ -74,10 +122,12 @@ const completeUploadRoute = defineRoute({
   handler: h.completeUpload,
 });
 
-export const uploadsRouter = new OpenAPIHono<AppContext>();
-uploadsRouter.openapi(requestUploadRoute.route, requestUploadRoute.handler);
-uploadsRouter.openapi(receiveUploadRoute.route, receiveUploadRoute.handler);
-uploadsRouter.openapi(completeUploadRoute.route, completeUploadRoute.handler);
+export const mediaRouter = new OpenAPIHono<AppContext>();
+mediaRouter.openapi(listImagesRoute.route, listImagesRoute.handler);
+mediaRouter.openapi(releaseImagesRoute.route, releaseImagesRoute.handler);
+mediaRouter.openapi(requestUploadRoute.route, requestUploadRoute.handler);
+mediaRouter.openapi(receiveUploadRoute.route, receiveUploadRoute.handler);
+mediaRouter.openapi(completeUploadRoute.route, completeUploadRoute.handler);
 
 export const serveRouter = new Hono<AppContext>();
 serveRouter.get("/:key{.+}", h.serveMedia);

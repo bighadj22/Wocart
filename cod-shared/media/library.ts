@@ -12,6 +12,7 @@ import { MediaError } from "./errors";
 import type { HostFile, HostObject, MediaHost } from "./hosts/host";
 import {
   MEDIA_MAX_BYTES,
+  UPLOAD_FOLDERS,
   UPLOAD_TICKET_SECONDS,
   isImageType,
   isMediaKey,
@@ -243,20 +244,21 @@ export function mediaLibrary(config: MediaLibraryConfig) {
     /**
      * The caller no longer shows these keys: the files nothing else shows
      * are deleted from the host, then their rows. Keys the library does not
-     * hold, or another host holds, are kept.
+     * hold, or another host holds, are kept; `shown` are the ones kept
+     * because stored data still shows them.
      */
-    async release(keys: readonly string[]): Promise<{ released: string[]; kept: string[] }> {
+    async release(keys: readonly string[]): Promise<{ released: string[]; kept: string[]; shown: string[] }> {
       const wanted = [...new Set(keys.filter(isMediaKey))];
       const rows = (await rowsOf(wanted)).filter((row) => row.host === host.kind);
       const shown = await shownKeys(db, rows.map((row) => row.key));
       const gone = rows.filter((row) => !shown.has(row.key));
       await forget(gone);
       const released = new Set(gone.map((row) => row.key));
-      return { released: [...released], kept: keys.filter((key) => !released.has(key)) };
+      return { released: [...released], kept: keys.filter((key) => !released.has(key)), shown: [...shown] };
     },
 
-    /** The store's ready images in `folder`, newest first; `after` continues from the last page's `next`. */
-    async list(options: { folder: UploadFolder; after?: string | null; limit?: number }): Promise<{ items: Array<MediaImage & { createdAt: string }>; next: string | null }> {
+    /** The store's ready images in `folder`, or in every folder a browser uploads into, newest first; `after` continues from the last page's `next`. */
+    async list(options: { folder?: UploadFolder; after?: string | null; limit?: number }): Promise<{ items: Array<MediaImage & { createdAt: string }>; next: string | null }> {
       const limit = Math.min(Math.max(options.limit ?? 50, 1), 100);
       const [afterAt, afterId] = options.after?.split("|") ?? [];
       const rows = await db
@@ -267,7 +269,7 @@ export function mediaLibrary(config: MediaLibraryConfig) {
             eq(media.host, host.kind),
             eq(media.status, "ready"),
             eq(media.kind, "image"),
-            like(media.key, `${options.folder}/%`),
+            or(...(options.folder ? [options.folder] : UPLOAD_FOLDERS).map((folder) => like(media.key, `${folder}/%`))),
             afterAt !== undefined && afterId !== undefined ? or(lt(media.createdAt, afterAt), and(eq(media.createdAt, afterAt), lt(media.id, afterId))) : undefined,
           ),
         )

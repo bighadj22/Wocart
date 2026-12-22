@@ -8,6 +8,13 @@ whichever host the store uses (ADR 0021).
 
 ### What is kept
 
+**Media Library**:
+All the Media a store keeps, and the only way the platform keeps, shows and
+forgets it. The dashboard's page of that name lists the images browsers
+uploaded, newest first, to choose from or release; a review's files are the
+review's own.
+_Avoid_: Gallery (a product's images), file manager, asset library
+
 **Media**:
 One file the store keeps to show, recorded as one row in `media`.
 _Avoid_: Asset, image object, upload
@@ -66,6 +73,7 @@ A caller saying it no longer shows some keys. The files nothing else shows
 are deleted from the host, then their rows.
 _Avoid_: Delete image, cleanup
 
-Nothing is released on a schedule. A file sent but never attached — a review
-photo whose review was never sent — stays on the host until the merchant
-deletes it there.
+Nothing is released on a schedule. An image uploaded but never attached stays
+in the Media Library until the merchant deletes it. A review photo whose
+review was never sent is not listed there, and stays on the host until the
+merchant deletes it there.
