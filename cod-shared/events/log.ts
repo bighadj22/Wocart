@@ -8,7 +8,8 @@ import { and, asc, desc, eq, gt, inArray, lt, type SQL } from "drizzle-orm";
 import type { AppDb } from "../db/client";
 import { businessEvents } from "../db/schema";
 import type { Actor, Origin } from "./actor";
-import { EVENT_TYPES, type EventDataMap, type EventSubject, type EventType } from "./catalogue";
+import { EVENT_TYPES, type EventDataMap, type EventOrderId, type EventSubject, type EventType } from "./catalogue";
+import { NO_ORDER } from "./record";
 import { subscribesTo, type SubscriptionPattern } from "./subscription";
 
 /** A Business Event as it is published: its envelope, and the data its type and version promise. */
@@ -19,7 +20,7 @@ export type BusinessEvent = {
     type: T;
     version: number;
     subject: { type: EventSubject; id: string };
-    orderId: string;
+    orderId: EventOrderId<T>;
     occurredAt: string;
     recordedAt: string;
     actor: Actor;
@@ -35,7 +36,7 @@ export function toBusinessEvent(row: typeof businessEvents.$inferSelect): Busine
     type: row.type,
     version: row.version,
     subject: { type: row.subjectType, id: row.subjectId },
-    orderId: row.orderId,
+    orderId: row.orderId === NO_ORDER ? null : row.orderId,
     occurredAt: row.occurredAt,
     recordedAt: row.recordedAt,
     actor: { kind: row.actorKind, id: row.actorId, name: row.actorName } as Actor,

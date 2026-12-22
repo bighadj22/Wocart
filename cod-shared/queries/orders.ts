@@ -60,6 +60,7 @@ import { inTeamQueue, type TeamQueue } from "../team/queue";
 import { inCallList, type CallList } from "../orders/calls";
 import { ORDER_STATUS_EVENT, ORDER_STATUS_OF_EVENT, type OrderField, type OrderProcessingEvent } from "../events/catalogue";
 import { recordEvent } from "../events/record";
+import { recordLowStock } from "../inventory/low-stock";
 import { orderSnapshot } from "../events/snapshots";
 import { enteredAttributionRow } from "../attribution/resolve";
 import { orderAttributionView, orderSourceSummary } from "../attribution/view";
@@ -512,6 +513,7 @@ export async function createOrder(
   statements.push(
     recordEvent(db, { type: "order.created", subjectId: orderData.id!, orderId: orderData.id!, occurredAt: now, ...author, data: { order: orderSnapshot(orderData.id!) } }),
     assignedOnCreate(db, orderData.id!, now, author),
+    recordLowStock(db, orderData.id!, now, author),
   );
   if (recovery) statements.push(recovery.close);
 

@@ -1,4 +1,5 @@
 import type { MessageLanguage } from "./language";
+import { itemName } from "./text";
 import { storeTime } from "./time";
 
 const plural = new Intl.PluralRules("ar");
@@ -59,6 +60,8 @@ export const ar: MessageLanguage = {
     "shipment.cancelled": (e) => `❌ تم إلغاء شحنة الطلب رقم ${e.data.order.number}`,
     "shipment.voided": (e) => `⏪ تم التراجع عن تسليم الطلب رقم ${e.data.order.number} للتوصيل`,
     "review.submitted": (e) => `⭐ تقييم جديد ${e.data.review.rating}/5 — الطلب رقم ${e.data.order.number}`,
+    "stock.low": (e) => (e.data.stock.inventory > 0 ? `📉 مخزون منخفض: ${itemName(e.data.stock)} — المتبقي ${e.data.stock.inventory}` : `🚫 نفد المخزون: ${itemName(e.data.stock)}`),
+    "checkout.abandoned": () => "🕗 غادر زبون صفحة الطلب دون أن يكمله",
   },
   words: {
     total: "المجموع",
@@ -77,6 +80,7 @@ export const ar: MessageLanguage = {
     voiceNote: "رسالة صوتية",
     reviewPublished: "منشور في متجرك",
     reviewPending: "في انتظار موافقتك",
+    takenBy: "أخذه الطلب رقم ",
   },
   fields: {
     customerName: "اسم الزبون",

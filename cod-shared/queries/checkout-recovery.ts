@@ -17,7 +17,7 @@ import { parseCapturedTouches } from "../attribution/touch";
 import type { AppDb } from "../db/client";
 import { abandonedOrders, orders, userScopes, users } from "../db/schema";
 import { SCOPES } from "../rbac/scopes";
-import { parseAbandonedItems } from "./abandoned-orders";
+import { orderedSinceFrom, parseAbandonedItems } from "./abandoned-orders";
 import { safeLikeTerm } from "./search";
 
 export const RECOVERY_VIEWS = ["to_contact", "contacted", "recovered", "lost", "all"] as const;
@@ -32,10 +32,6 @@ export type CheckoutStatus = (typeof abandonedOrders.$inferSelect)["status"];
 export const RECOVERED_DAYS = 30;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** The first order the checkout's phone placed after it, other than the one it became. */
-const orderedSinceFrom = sql`from orders o join customers c on c.id = o.customer_id
-  where c.phone = ${abandonedOrders.phone} and o.created_at > ${abandonedOrders.createdAt} and o.id is not ${abandonedOrders.convertedOrderId}`;
 
 const wasAbandoned = isNotNull(abandonedOrders.abandonedAt);
 

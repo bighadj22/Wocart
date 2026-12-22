@@ -29,6 +29,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parcel that is stuck, or thanking the customer. It is written in the language
   the customer ordered in, else the store's. A number that is no mobile offers
   the call only.
+- **More to be told of, in the bell and on members' devices** (no migration):
+  failed deliveries, returned parcels, new reviews, low stock and abandoned
+  orders, each with its own switch and sound. Each is told only to those whose
+  permissions let them read it, so a member who manages the products now has the
+  bell too. A device turned on before keeps telling what was chosen on it; a new
+  one starts with all but abandoned orders. The bell lists the latest 30.
+  `GET /api/push/recent` takes `types`, and lists the three older kinds without
+  it.
+- **Two Business Events**: `stock.low`, when an order takes a product or a
+  variant to its low stock level or to none, and `checkout.abandoned`, when a
+  shopper left the checkout and has not ordered since. Webhooks and the Telegram
+  App can receive them. A webhook that receives every event gets them too:
+  `checkout.abandoned` is the first about no order, so its `orderId` is `null`
+  and its `data` holds the checkout alone.
 - **Photos for the team** (no migration). Every member adds, changes or removes
   their own photo from their profile, whatever their permissions; an admin does
   it for anyone, and can also choose an image of the Media library. The store

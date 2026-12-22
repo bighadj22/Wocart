@@ -3,14 +3,15 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { toast } from "react-hot-toast";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RecentNotice } from "../../../../cod-shared/push/recent";
+import { PUSH_EVENTS, type OrderPushEvent } from "../../../../cod-shared/push/model";
+import type { NoticeSubject, RecentNotice } from "../../../../cod-shared/push/recent";
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn(), ApiError: class extends Error {} }));
 vi.mock("@/lib/api", () => api);
 const sound = vi.hoisted(() => ({ on: true, byDevice: false, ring: vi.fn(async () => true), playSound: vi.fn(async () => true) }));
 vi.mock("./sound", () => ({ deviceRings: () => sound.byDevice, ring: sound.ring, playSound: sound.playSound, readyOnFirstPress: () => () => undefined, soundIsOn: () => sound.on, setSound: (on: boolean) => (sound.on = on) }));
 const who = vi.hoisted(() => ({ identity: null as unknown }));
-vi.mock("@/features/auth/components/RequireAuth", () => ({ useIdentity: () => who.identity, canScope: (identity: { scopes: string[] } | null, scope: string) => identity?.scopes.includes(scope) ?? false }));
+vi.mock("@/features/auth/components/RequireAuth", () => ({ useIdentity: () => who.identity }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,10 +24,8 @@ let hidden: boolean;
 let toPage: ((event: unknown) => void) | undefined;
 let focused: boolean;
 
-const happens = (type: RecentNotice["type"] = "order.created") => {
-  const sequence = log.length + 1;
-  log.push({ id: `e${sequence}`, sequence, type, occurredAt: new Date().toISOString(), order: { id: `o${sequence}`, number: `10${sequence}`, total: { amount: "4500.00", currency: "DZD" } } });
-};
+const also = (subject: NoticeSubject) => log.push({ id: `e${log.length + 1}`, sequence: log.length + 1, occurredAt: new Date().toISOString(), ...subject });
+const happens = (type: OrderPushEvent = "order.created") => also({ type, order: { id: `o${log.length + 1}`, number: `10${log.length + 1}`, total: { amount: "4500.00", currency: "DZD" } } });
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
@@ -42,7 +41,7 @@ beforeEach(async () => {
   document.hasFocus = () => focused;
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
   vi.stubGlobal("navigator", { userAgent: "Windows", serviceWorker: { addEventListener: (_: string, listener: typeof toPage) => (toPage = listener), removeEventListener: () => (toPage = undefined) } });
-  who.identity = { user: { id: "u1" }, scopes: ["orders:read"] };
+  who.identity = { user: { id: "u1" }, role: "staff", scopes: ["orders:read"] };
   api.apiFetch.mockImplementation(async (path: string) => {
     const after = Number(new URL(path, "https://x").searchParams.get("after"));
     return { data: { notices: log.filter((notice) => notice.sequence > after).reverse(), cursor: log.length } };
@@ -84,8 +83,8 @@ const aMinute = async () => {
 };
 
 describe("the bell", () => {
-  it("is not there for a member who sees no order, and asks the store nothing", async () => {
-    who.identity = { user: { id: "u1" }, scopes: ["products:read"] };
+  it("is not there for a member who can be told of nothing, and asks the store nothing", async () => {
+    who.identity = { user: { id: "u1" }, role: "staff", scopes: ["customers:read"] };
     await open();
     expect(trigger()).toBeNull();
     expect(api.apiFetch).not.toHaveBeenCalled();
@@ -105,7 +104,7 @@ describe("the bell", () => {
     await open();
     happens("order.callback_due");
     await aMinute();
-    expect(api.apiFetch).toHaveBeenLastCalledWith("/api/push/recent?after=1");
+    expect(api.apiFetch).toHaveBeenLastCalledWith(`/api/push/recent?after=1&types=${PUSH_EVENTS.join(",")}`);
     expect(label()).toBe("Notifications, new: 1");
     expect(sound.ring).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: "e2", type: "order.callback_due" })]);
     expect([...host.querySelectorAll("button > span")].map((count) => count.textContent)).toEqual(["1", "1"]);
@@ -122,6 +121,37 @@ describe("the bell", () => {
     expect(link.querySelector(".font-semibold")).not.toBeNull();
     expect(label()).toBe("Notifications");
     expect(localStorage.getItem("bell-seen:u1")).toBe("1");
+  });
+
+  it.each([
+    ["shipment.delivery_failed", { type: "shipment.delivery_failed", order: { id: "o9", number: "109", total: { amount: "4500.00", currency: "DZD" } } }, "/orders/o9", /Delivery failed.*109 · 4,500 DA/],
+    ["shipment.returned", { type: "shipment.returned", order: { id: "o9", number: "109", total: { amount: "4500.00", currency: "DZD" } } }, "/orders/o9", /Parcel back at the store.*109/],
+    ["a review", { type: "review.submitted", review: { id: "r1", product: "Robe", rating: 4 } }, "/reviews", /New review.*4\/5 · Robe/],
+    ["low stock", { type: "stock.low", stock: { productId: "p/1", name: "Robe", variantLabel: "Rouge", inventory: 3 } }, "/products/p%2F1", /Low stock.*Robe \(Rouge\) · 3 left/],
+    ["a product sold out", { type: "stock.low", stock: { productId: "p1", name: "Robe", variantLabel: null, inventory: 0 } }, "/products/p1", /Out of stock.*Robe$/],
+    ["a checkout left", { type: "checkout.abandoned", checkout: { id: "a1", product: "Robe", products: 3, subtotal: { amount: "9000.00", currency: "DZD" } } }, "/orders/abandoned", /Abandoned order.*Robe \+2 · 9,000 DA/],
+    ["a checkout left empty", { type: "checkout.abandoned", checkout: { id: "a1", product: null, products: 0, subtotal: null } }, "/orders/abandoned", /Abandoned order[^·+]*$/],
+  ] satisfies [string, NoticeSubject, string, RegExp][])("%s says what it is about and opens it", async (_, subject, href, words) => {
+    also(subject);
+    await open();
+    await press();
+    const link = panel()!.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe(href);
+    expect(link.textContent!.replace(/\u00a0|\u202f/g, " ")).toMatch(words);
+  });
+
+  it("is there for a member who sees no order but manages the products", async () => {
+    who.identity = { user: { id: "u1" }, role: "staff", scopes: ["products:read"] };
+    await open();
+    expect(label()).toBe("Notifications");
+  });
+
+  it("keeps the latest thirty", async () => {
+    await open();
+    for (let i = 0; i < 40; i++) happens();
+    await aMinute();
+    await press();
+    expect(panel()!.querySelectorAll('a[href^="/orders/"]')).toHaveLength(30);
   });
 
   it("tells of what came while the dashboard was closed, without a sound", async () => {
@@ -160,7 +190,7 @@ describe("the bell", () => {
     api.apiFetch.mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve(theirs))));
     await open();
     log = [];
-    who.identity = { user: { id: "u2" }, scopes: ["orders:read"] };
+    who.identity = { user: { id: "u2" }, role: "staff", scopes: ["orders:read"] };
     act(() => root.render(<><bell.BellKeeper /><bell.NotificationBell /></>));
     await act(async () => finish());
     await settle();
@@ -344,7 +374,7 @@ describe("a test", () => {
     localStorage.setItem("bell-tests:u1", JSON.stringify(seen));
     await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: "bell-tests:u1" })));
     expect(label()).toBe("Notifications");
-    who.identity = { user: { id: "u2" }, scopes: ["orders:read"] };
+    who.identity = { user: { id: "u2" }, role: "staff", scopes: ["orders:read"] };
     act(() => root.render(<><bell.BellKeeper /><bell.NotificationBell /></>));
     await settle();
     await press();

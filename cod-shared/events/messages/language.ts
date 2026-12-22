@@ -30,6 +30,8 @@ export interface MessageLanguage {
     voiceNote: string;
     reviewPublished: string;
     reviewPending: string;
+    /** Before the number of the order that took a product down to little or none. */
+    takenBy: string;
   };
   fields: Record<OrderField, string>;
   /** What the bot says once a chat is connected. */

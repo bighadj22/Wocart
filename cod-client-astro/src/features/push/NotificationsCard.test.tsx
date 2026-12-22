@@ -30,7 +30,8 @@ vi.mock("./sounds", () => ({
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("@/lib/notify", () => ({ notify: toast }));
-vi.mock("@/features/auth/components/RequireAuth", () => ({ useIdentity: () => ({ user: { id: "u1" } }) }));
+const who = vi.hoisted(() => ({ role: "staff", scopes: ["orders:read"] }));
+vi.mock("@/features/auth/components/RequireAuth", () => ({ useIdentity: () => ({ user: { id: "u1" }, ...who }) }));
 
 import { ApiError } from "@/lib/api";
 import { NotificationsCard } from "./NotificationsCard";
@@ -45,6 +46,7 @@ const laptop = { ...phone, id: "d2", name: "Edge · Windows", fingerprint: "othe
 
 beforeEach(() => {
   vi.resetAllMocks();
+  who.scopes = ["orders:read"];
   sound.on = true;
   sound.byDevice = false;
   vi.stubGlobal("Notification", { permission: "default" });
@@ -82,7 +84,7 @@ describe("a browser that takes no notifications yet", () => {
     device.turnOn.mockImplementation(async () => (on(), phone));
     await press(/^Turn on/);
     expect(device.turnOn).toHaveBeenCalledWith("u1", "en", "KEY", undefined);
-    expect(switches()).toHaveLength(3);
+    expect(switches()).toHaveLength(5);
     expect(toast.success).toHaveBeenCalledTimes(1);
   });
 
@@ -117,7 +119,7 @@ describe("a browser that takes them", () => {
     await mount();
     await act(async () => switches()[1]!.click());
     expect(api.chooseEvents).toHaveBeenCalledWith("d1", ["order.created", "order.callback_due"]);
-    expect(switches().map((each) => each.getAttribute("aria-checked"))).toEqual(["true", "false", "true"]);
+    expect(switches().map((each) => each.getAttribute("aria-checked"))).toEqual(["true", "false", "true", "false", "false"]);
   });
 
   it.each([
@@ -160,6 +162,30 @@ it("offers to try again when the store does not answer", async () => {
   expect(button(/^Turn on/)).toBeDefined();
 });
 
+describe("what is offered", () => {
+  const names = () => switches().map((each) => each.textContent ?? each.getAttribute("aria-label"));
+
+  it("is only what the member's permissions let them be told of, among the alerts and the sounds alike", async () => {
+    who.scopes = ["products:read"];
+    on([{ ...phone, events: ["stock.low"] }]);
+    await mount();
+    expect(switches()).toHaveLength(1);
+    expect(host.textContent).toContain("Low stock");
+    expect(host.textContent).not.toContain("New orders");
+    expect(host.querySelectorAll("select")).toHaveLength(1);
+  });
+
+  it("choosing one keeps those a lost permission no longer shows", async () => {
+    who.scopes = ["products:read", "reviews:read"];
+    on();
+    api.chooseEvents.mockImplementation(async (_: string, events: string[]) => ({ ...phone, events }));
+    await mount();
+    expect(names()).toHaveLength(2);
+    await act(async () => switches()[1]!.click());
+    expect(api.chooseEvents).toHaveBeenCalledWith("d1", ["order.created", "order.assigned", "order.callback_due", "stock.low"]);
+  });
+});
+
 describe("the dashboard's sounds", () => {
   const listen = () => Array.from(host.querySelectorAll<HTMLButtonElement>("button")).filter((each) => /^Listen/.test(each.getAttribute("aria-label") ?? ""));
   const pick = async (row: number, option: RegExp) => {
@@ -175,7 +201,7 @@ describe("the dashboard's sounds", () => {
   it("are chosen whether or not this browser takes notifications, each heard as it is chosen", async () => {
     browser.pushSupport.mockReturnValue("unsupported");
     await mount();
-    expect(listen()).toHaveLength(3);
+    expect(listen()).toHaveLength(5);
     await pick(1, /^Phone/);
     expect(library.choices).toEqual({ "order.assigned": { sound: "phone" } });
     expect(sound.playSound).toHaveBeenCalledExactlyOnceWith("order.assigned");
@@ -221,7 +247,7 @@ describe("a phone, or Safari, that shows and rings by itself", () => {
   it("offers no sound that would change nothing", async () => {
     await mount();
     expect(host.textContent).toContain("This device makes its own sound");
-    expect(everySwitch()).toHaveLength(3);
+    expect(everySwitch()).toHaveLength(5);
     expect(button(/^Listen/)).toBeUndefined();
   });
 

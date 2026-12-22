@@ -14,7 +14,7 @@ describe("the team's messages", () => {
       for (const type of EVENT_TYPES) {
         const text = renderTeamMessage(exampleEvent(type), locale);
         expect(text.length, `${type} in ${locale}`).toBeGreaterThan(0);
-        expect(text, `${type} in ${locale}`).toContain(exampleEvent(type).data.order.number);
+        expect(text, `${type} in ${locale}`).toContain(type === "checkout.abandoned" ? "0661234567" : exampleEvent("order.created").data.order.number);
       }
     }
   });
@@ -124,6 +124,24 @@ describe("the team's messages", () => {
     expect(renderTeamMessage(spoken, "fr")).toContain("\n🎙️ note vocale\nPublié sur votre boutique");
     expect(renderTeamMessage(spoken, "ar")).toContain("\n🎙️ رسالة صوتية\nمنشور في متجرك");
     expect(renderTeamMessage(submitted, "ar").split("\n")[0]).toBe("⭐ تقييم جديد 4/5 — الطلب رقم ORD-20261025-0042");
+  });
+
+  it("tell of low stock: which one, how many are left, and the order that took them; sold out says so", () => {
+    const low = exampleEvent("stock.low");
+    expect(renderTeamMessage(low, "en")).toBe("📉 Low stock: Robe kabyle (Rouge / M) — 3 left\n🛒 Taken by order #ORD-20261025-0042\nSKU: RK-R-M");
+    expect(renderTeamMessage(low, "fr")).toMatch(/^📉 Stock faible : Robe kabyle \(Rouge \/ M\) — il en reste 3\n🛒 Pris par la commande n° ORD-20261025-0042\n/);
+    expect(renderTeamMessage(low, "ar")).toMatch(/^📉 مخزون منخفض: Robe kabyle \(Rouge \/ M\) — المتبقي 3\n🛒 أخذه الطلب رقم ORD-20261025-0042\n/);
+    const out = { ...low, data: { ...low.data, stock: { ...low.data.stock, variantLabel: null, sku: null, inventory: 0 } } };
+    expect(renderTeamMessage(out, "en")).toBe("🚫 Out of stock: Robe kabyle\n🛒 Taken by order #ORD-20261025-0042");
+    expect(renderTeamMessage(out, "fr")).toMatch(/^🚫 Rupture de stock : Robe kabyle\n/);
+    expect(renderTeamMessage(out, "ar")).toMatch(/^🚫 نفد المخزون: Robe kabyle\n/);
+  });
+
+  it("tell of a checkout left: who to call, where they are, what they wanted", () => {
+    const left = exampleEvent("checkout.abandoned");
+    expect(renderTeamMessage(left, "en")).toBe("🕗 A shopper left the checkout without ordering\n👤 Yasmine Haddad · 0661234567\n📍 Oran — Bir El Djir\n• 1 × Robe kabyle (Rouge / M)\n💰 Total: 4,500 DZD");
+    const bare = { ...left, data: { checkout: { ...left.data.checkout, customer: { name: " ", phone: "0661234567" }, destination: { wilaya: null, commune: null }, lines: [], subtotal: null } } };
+    expect(renderTeamMessage(bare, "en")).toBe("🕗 A shopper left the checkout without ordering\n👤 0661234567");
   });
 
   it("name the staff member or the AI agent's staff member behind a change", () => {

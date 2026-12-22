@@ -12,6 +12,12 @@ import { chunkIds } from "./d1-limits";
 import { variantSelection } from "./catalog-snapshot";
 import { variantLabel } from "../i18n/translations";
 import { toLocalAlgerianMobile } from "../lib/phone";
+import { recordEventForEach } from "../events/record";
+import { checkoutSnapshot } from "../events/snapshots";
+
+/** The first order the checkout's phone placed after it, other than the one it became. */
+export const orderedSinceFrom = sql`from orders o join customers c on c.id = o.customer_id
+  where c.phone = ${abandonedOrders.phone} and o.created_at > ${abandonedOrders.createdAt} and o.id is not ${abandonedOrders.convertedOrderId}`;
 
 /** One line of an abandoned basket, as the storefront captured it. */
 export interface AbandonedItem {
@@ -319,12 +325,27 @@ export const ABANDONED_AFTER_MINUTES = 30;
  */
 export async function sweepPendingToAbandoned(db: AppDb, now = new Date()): Promise<number> {
   const cutoff = new Date(now.getTime() - ABANDONED_AFTER_MINUTES * 60_000).toISOString();
+  const at = now.toISOString();
   const [swept] = await db.batch([
     db
       .update(abandonedOrders)
-      .set({ status: "abandoned", abandonedAt: sql`${abandonedOrders.updatedAt}`, updatedAt: now.toISOString() })
+      .set({ status: "abandoned", abandonedAt: sql`${abandonedOrders.updatedAt}`, updatedAt: at })
       .where(and(eq(abandonedOrders.status, "pending"), lt(abandonedOrders.updatedAt, cutoff)))
       .returning({ id: abandonedOrders.id }),
+    recordEventForEach(
+      db,
+      {
+        type: "checkout.abandoned",
+        subjectId: sql`${abandonedOrders.id}`,
+        orderId: null,
+        occurredAt: sql`${abandonedOrders.abandonedAt}`,
+        actor: { kind: "system", id: null, name: null },
+        origin: "schedule",
+        data: { checkout: checkoutSnapshot(sql`${abandonedOrders.id}`) },
+      },
+      sql`${abandonedOrders}`,
+      sql`${abandonedOrders.status} = 'abandoned' and ${abandonedOrders.updatedAt} = ${at} and not exists (select 1 ${orderedSinceFrom})`,
+    ),
     db
       .update(abandonedOrders)
       .set({ abandonedAt: sql`${abandonedOrders.createdAt}` })

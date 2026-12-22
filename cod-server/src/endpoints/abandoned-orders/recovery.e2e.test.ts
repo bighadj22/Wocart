@@ -9,6 +9,11 @@ import { drizzle } from "drizzle-orm/d1";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
 import { ADMIN, apiAs, staff } from "@/test-utils/api";
 import * as schema from "@/db/schema";
+import { sweepAbandonedOrders } from "@/cron/sweep-abandoned-orders";
+import { exampleEvent } from "@/events/examples";
+import { EVENT_DATA_SCHEMAS } from "@/events/catalogue";
+import type { Env } from "@/types";
+import { readEventLog } from "../../../../cod-shared/events/log";
 import { sweepPendingToAbandoned } from "../../../../cod-shared/queries/abandoned-orders";
 import { listCheckouts, recoveryStats } from "../../../../cod-shared/queries/checkout-recovery";
 import abandonedOrders from "./routes";
@@ -91,6 +96,77 @@ describe("calling a checkout abandoned", () => {
     expect((await stored("old"))!.abandonedAt).toBe(ago(300));
     expect((await stored("dated"))!.abandonedAt).toBe(ago(350));
     expect((await stored("ordinary"))!.abandonedAt).toBeNull();
+  });
+});
+
+describe("telling that a checkout was left", () => {
+  const told = async () => (await d1.db.select().from(schema.businessEvents)).map((row) => ({ ...row, data: JSON.parse(row.data) }));
+  const left = (id: string, values: Partial<Checkout> = {}) => checkout(id, { status: "pending", createdAt: ago(60), updatedAt: ago(40), ...values });
+
+  it("says it once, with what the shopper had filled in, about no order", async () => {
+    await left("c", { wilayaName: "Alger", communeName: "Hydra", variantId: "v", variantLabel: "Rouge" });
+    await sweepPendingToAbandoned(d1.db, NOW);
+    await sweepPendingToAbandoned(d1.db, new Date(NOW.getTime() + 60_000));
+    const [event, ...more] = await told();
+    expect(more).toEqual([]);
+    expect(event).toMatchObject({ type: "checkout.abandoned", version: 1, subjectType: "checkout", subjectId: "c", orderId: "", actorKind: "system", actorId: null, origin: "schedule", occurredAt: ago(40) });
+    expect(event!.data).toEqual({
+      checkout: {
+        id: "c", customer: { name: "Amel Kaci", phone: "0551234567" }, destination: { wilaya: "Alger", commune: "Hydra" },
+        lines: [{ productId: "robe", variantId: "v", name: "Robe", variantLabel: "Rouge", quantity: 1 }],
+        subtotal: { amount: "3000.00", currency: "DZD" }, startedAt: ago(60), abandonedAt: ago(40),
+      },
+    });
+    expect((await readEventLog(d1.db, { limit: 10 })).events[0]!.orderId).toBeNull();
+  });
+
+  it("says one thing for each checkout, whatever each one holds", async () => {
+    const basket = JSON.stringify([{ productId: "robe", productName: "Robe", variantId: null, variantLabel: null, quantity: 2, unitPrice: 3000 }, { productId: "sac", productName: "Sac", quantity: 1, unitPrice: 500 }]);
+    await left("basket", { phone: "0660000001", itemsJson: basket, price: 6500 });
+    await left("nothing", { phone: "0660000002", productId: null, productName: null, price: null });
+    await left("damaged", { phone: "0660000003", itemsJson: "{oops" });
+    await left("strange", { phone: "0660000004", itemsJson: JSON.stringify(["x", 3, null, { quantity: 2 }, { productId: "robe" }]) });
+    expect(await sweepPendingToAbandoned(d1.db, NOW)).toBe(4);
+    const events = await told();
+    expect(new Set(events.map((event) => event.id)).size).toBe(4);
+    for (const event of events) expect(EVENT_DATA_SCHEMAS["checkout.abandoned"].safeParse(event.data).error, event.subjectId).toBeUndefined();
+    const lines = Object.fromEntries(events.map((event) => [event.subjectId, event.data.checkout.lines.map((line: { name: string; quantity: number }) => `${line.quantity} ${line.name}`)]));
+    expect(lines).toEqual({ basket: ["2 Robe", "1 Sac"], nothing: [], damaged: ["1 Robe"], strange: ["1 "] });
+    expect(events.find((event) => event.subjectId === "nothing")!.data.checkout.subtotal).toBeNull();
+  });
+
+  it("says nothing of a shopper who ordered since, one still typing, or one left long ago", async () => {
+    await left("ordered");
+    await order("since", { createdAt: ago(35) });
+    await left("before", { phone: "0660000001" });
+    await checkout("typing", { status: "pending", phone: "0660000002", updatedAt: ago(5) });
+    await checkout("long-ago", { phone: "0660000003", createdAt: ago(500) });
+    expect(await sweepPendingToAbandoned(d1.db, NOW)).toBe(2);
+    expect((await told()).map((event) => event.subjectId)).toEqual(["before"]);
+  });
+
+  it("an order placed before the checkout does not silence it", async () => {
+    await order("earlier", { createdAt: ago(90) });
+    await left("c");
+    await sweepPendingToAbandoned(d1.db, NOW);
+    expect(await told()).toHaveLength(1);
+  });
+
+  it("the schedule wakes the drain when there is something to tell, and only then", async () => {
+    const sent: unknown[] = [];
+    const env = { DB: d1.raw, EVENTS_QUEUE: { send: async (message: unknown) => void sent.push(message) } } as unknown as Env;
+    await sweepAbandonedOrders(env);
+    expect(sent).toEqual([]);
+    await left("c");
+    await sweepAbandonedOrders(env);
+    expect(sent).toEqual([{ kind: "drain" }]);
+  });
+
+  it("its example is what the store records", async () => {
+    await left("c", { wilayaName: "Alger" });
+    await sweepPendingToAbandoned(d1.db, NOW);
+    const shape = (value: unknown): unknown => (Array.isArray(value) ? value.map(shape) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, shape(inner)])) : null);
+    expect(shape((await told())[0]!.data)).toEqual(shape(exampleEvent("checkout.abandoned").data));
   });
 });
 

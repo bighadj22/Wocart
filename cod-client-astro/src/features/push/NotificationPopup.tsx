@@ -27,7 +27,7 @@ function NotificationPopup({ notice, card: { leaving, close } }: { notice: Notic
             <span className="min-w-0 truncate text-sm font-semibold text-foreground">{title}</span>
             <span className="shrink-0 text-xs text-muted-foreground">{relativeTime(notice.occurredAt, locale)}</span>
           </span>
-          <span className="block text-sm text-muted-foreground">{detail}</span>
+          <span className="line-clamp-2 text-sm text-muted-foreground">{detail}</span>
         </span>
       </a>
       <button

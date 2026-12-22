@@ -10,10 +10,10 @@ import type { SQL } from "drizzle-orm";
 import type { OrderStatus } from "../orders/lifecycle";
 import type { Milestone } from "../shipments/interpretation";
 import type { Actor, Origin } from "./actor";
-import type { OrderSnapshot, ReviewSnapshot, ShipmentSnapshot, SqlJson } from "./snapshots";
+import type { CheckoutSnapshot, OrderSnapshot, ReviewSnapshot, ShipmentSnapshot, SqlJson, StockSnapshot } from "./snapshots";
 import type { AssignmentWay } from "../team/model";
 
-export type EventSubject = "order" | "shipment" | "review";
+export type EventSubject = "order" | "shipment" | "review" | "stock" | "checkout";
 
 /** Each Event Type: its subject, its current version, and what it means, as the published reference says it. */
 export const EVENT_CATALOGUE = {
@@ -40,9 +40,16 @@ export const EVENT_CATALOGUE = {
   "shipment.cancelled": { subject: "shipment", version: 1, summary: "The shipment was cancelled before it was delivered." },
   "shipment.voided": { subject: "shipment", version: 1, summary: "The handoff was undone: the order is no longer with delivery." },
   "review.submitted": { subject: "review", version: 1, summary: "A customer reviewed a product of their delivered order: published at once, or waiting for approval, as the store's review settings say." },
+  "stock.low": { subject: "stock", version: 1, summary: "An order took a product, or one of its variants, down to its low stock level or to none; the event carries the order that did." },
+  "checkout.abandoned": { subject: "checkout", version: 1, summary: "A shopper left the checkout with their phone number filled in, and has not ordered since. It is about no order: orderId is null." },
 } as const satisfies Record<string, { subject: EventSubject; version: number; summary: string }>;
 
 export type EventType = keyof typeof EVENT_CATALOGUE;
+/** The types about no order. */
+export const ORDERLESS_EVENTS = ["checkout.abandoned"] as const satisfies readonly EventType[];
+export type OrderlessEventType = (typeof ORDERLESS_EVENTS)[number];
+/** The order an event of this type concerns. */
+export type EventOrderId<T extends EventType> = T extends OrderlessEventType ? null : string;
 export const EVENT_TYPES = Object.keys(EVENT_CATALOGUE) as EventType[];
 
 /** The Event Type an order's move to each status records; `new` is `order.created`. */
@@ -131,6 +138,8 @@ export interface EventDataMap {
   "shipment.cancelled": ShipmentReport;
   "shipment.voided": ShipmentChange;
   "review.submitted": { review: ReviewSnapshot; order: OrderSnapshot };
+  "stock.low": { stock: StockSnapshot; order: OrderSnapshot };
+  "checkout.abandoned": { checkout: CheckoutSnapshot };
 }
 
 export type EventData<T extends EventType> = EventDataMap[T];
@@ -142,10 +151,10 @@ export type DraftData<T extends EventType> = { [K in keyof EventData<T>]: EventD
 export type BusinessEventDraft = {
   [T in EventType]: {
     type: T;
-    /** The order's or the shipment's id, as the type's subject says. */
-    subjectId: string;
-    /** The order it concerns, for the order's timeline — or the statement that finds it, for a writer that knows only the shipment. */
-    orderId: string | SQL;
+    /** The order's or the shipment's id, as the type's subject says — or the statement that reads it. */
+    subjectId: string | SQL;
+    /** The order it concerns, for the order's timeline — or the statement that finds it, for a writer that knows only the shipment; null for a type about none. */
+    orderId: T extends OrderlessEventType ? null : string | SQL;
     /** When it happened — or the statement that reads it, for a writer that records it after the fact. */
     occurredAt: string | SQL;
     actor: Actor;

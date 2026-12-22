@@ -4,15 +4,10 @@ import { Button, Select } from "@/components/ui";
 import { SwitchField } from "@/components/ui/switch";
 import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
-import { PUSH_EVENTS, type PushEvent } from "../../../../cod-shared/push/model";
+import type { PushEvent } from "../../../../cod-shared/push/model";
+import { EVENT_KEYS, useMyEvents } from "./my-events";
 import { OWN_MAX_SECONDS, SOUNDS, choiceOf, chooseSound, keepOwnSound, type Sound } from "./sounds";
 import { deviceRings, playSound, setSound, soundIsOn } from "./sound";
-
-const EVENT_KEYS = {
-  "order.created": "notifications_event_created",
-  "order.assigned": "notifications_event_assigned",
-  "order.callback_due": "notifications_event_callback",
-} as const satisfies Record<PushEvent, string>;
 
 const SOUND_KEYS = { money: "sounds_money", pop: "sounds_pop", phone: "sounds_phone", bell: "sounds_bell" } as const satisfies Record<(typeof SOUNDS)[number], string>;
 
@@ -21,6 +16,7 @@ const FROM_FILE = "file";
 /** The sound of each notification while the dashboard is open, in this browser. */
 export function SoundChoices() {
   const t = useT("profile");
+  const events = useMyEvents();
   const [on, setOn] = useState(soundIsOn);
   if (deviceRings()) return <p className="border-t border-border pt-5 text-sm text-muted-foreground">{t("sounds_device")}</p>;
   return (
@@ -34,7 +30,7 @@ export function SoundChoices() {
           setOn(next);
         }}
       />
-      {on && PUSH_EVENTS.map((event) => <SoundChoice key={event} event={event} />)}
+      {on && events.map((event) => <SoundChoice key={event} event={event} />)}
     </div>
   );
 }

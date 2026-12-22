@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
-import { eventsOf, staff } from "@/test-utils/events";
+import { eventsOf, staff, type LoggedEvent } from "@/test-utils/events";
 import { getDb } from "@/db";
 import * as schema from "@/db/schema";
 import type { Env } from "@/types/env";
@@ -61,7 +61,7 @@ describe("orders an extension reads", () => {
   it("come in the shape the order's Business Events carry", async () => {
     const order = await orders().get("o1");
     const [created] = await eventsOf(d1.db, "o1");
-    expect(order).toEqual(created!.data.order);
+    expect(order).toEqual((created as Extract<LoggedEvent, { type: "order.created" }>).data.order);
     expect(order).toMatchObject({ id: "o1", number: "ORD-o1", customer: { name: "Karim", phone: "0551234567" }, total: { amount: "5400.00", currency: "DZD" } });
     expect(Object.keys(order!)).not.toContain("unitCost");
     expect(await orders().get("missing")).toBeNull();

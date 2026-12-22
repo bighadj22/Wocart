@@ -6,13 +6,15 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { asc, eq } from "drizzle-orm";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
-import { sampleOrder } from "@/test-utils/events";
+import { sampleOrder, sampleShipment } from "@/test-utils/events";
 import { openMessage, testBrowser, type TestBrowser } from "@/test-utils/push";
 import * as schema from "@/db/schema";
 import type { Env } from "@/types";
 import { newPushKeys } from "@/lib/web-push";
 import { drain } from "@/events/drain";
 import { recordEvent } from "../../../../cod-shared/events/record";
+import { PUSH_EVENTS } from "../../../../cod-shared/push/model";
+import { exampleEvent } from "../examples";
 import { GONE_DEVICE_KEPT_MS, pruneGoneDevices, registerDevice, setDeviceEvents, storePushKeys } from "../../../../cod-shared/push/devices";
 import { push, pushContact } from "./push";
 
@@ -38,7 +40,7 @@ beforeEach(async () => {
   await d1.db.insert(schema.stores).values({ id: "s1", name: "Store", lang: "ar", createdAt: OLD.toISOString(), updatedAt: OLD.toISOString() });
   await d1.db.insert(schema.users).values([user("owner", "admin"), user("manager"), user("agent"), user("other"), user("stock"), user("left", "admin", "inactive")]);
   const scope = (userId: string, name: string) => ({ id: `${userId}-${name}`, userId, scope: name, grantedAt: OLD.toISOString() });
-  await d1.db.insert(schema.userScopes).values([scope("manager", "orders:read"), scope("agent", "orders:read_assigned"), scope("other", "orders:read_assigned"), scope("stock", "products:read")]);
+  await d1.db.insert(schema.userScopes).values([scope("manager", "orders:read"), scope("agent", "orders:read_assigned"), scope("other", "orders:read_assigned"), scope("stock", "products:read"), scope("manager", "reviews:read"), scope("other", "abandoned_orders:read")]);
   await storePushKeys(d1.db, newPushKeys, OLD);
   browsers.clear();
   sent = [];
@@ -68,6 +70,12 @@ const assigned = (to: string, author: typeof shopper | ReturnType<typeof by> = s
   d1.db.batch([recordEvent(d1.db, { type: "order.assigned", ...base, ...author, data: { order: order(to), assignee: { id: to, name: to }, previousAssignee: null, way: "automatic" } })]);
 const callBack = (assignee: string | null) =>
   d1.db.batch([recordEvent(d1.db, { type: "order.callback_due", ...base, ...shopper, data: { order: order(assignee), at: T0.toISOString() } })]);
+
+const failed = (assignee: string | null) =>
+  d1.db.batch([recordEvent(d1.db, { type: "shipment.delivery_failed", subjectId: "s1", orderId: "o1", occurredAt: T0.toISOString(), actor: { kind: "carrier", id: "dc", name: "Yalidine" }, origin: "carrier_webhook", data: { shipment: sampleShipment, order: order(assignee), reason: null, attempt: 1 } })]);
+const reviewed = () => d1.db.batch([recordEvent(d1.db, { type: "review.submitted", subjectId: "r1", orderId: "o1", occurredAt: T0.toISOString(), ...shopper, data: exampleEvent("review.submitted").data })]);
+const lowStock = (author: typeof shopper | ReturnType<typeof by> = shopper) => d1.db.batch([recordEvent(d1.db, { type: "stock.low", subjectId: "p1", orderId: "o1", occurredAt: T0.toISOString(), ...author, data: exampleEvent("stock.low").data })]);
+const checkoutLeft = () => d1.db.batch([recordEvent(d1.db, { type: "checkout.abandoned", subjectId: "a1", orderId: null, occurredAt: T0.toISOString(), actor: { kind: "system", id: null, name: null }, origin: "schedule", data: exampleEvent("checkout.abandoned").data })]);
 
 const run = (now: Date) => drain({ DB: d1.raw, BETTER_AUTH_URL: DASHBOARD, EVENTS_QUEUE: { send: async () => {} } } as unknown as Env, { now: () => now });
 const deliveries = () => d1.db.select().from(schema.eventDeliveries).orderBy(asc(schema.eventDeliveries.createdAt)).all();
@@ -100,6 +108,46 @@ describe("who is told", () => {
     await callBack(null);
     await run(T0);
     expect(toldTo()).toEqual(["manager", "owner"]);
+  });
+
+  it("a failed delivery: whoever has the order, and those who see every order", async () => {
+    await everyone();
+    await failed("agent");
+    await run(T0);
+    expect(toldTo()).toEqual(["agent", "manager", "owner"]);
+  });
+
+  it("a review, low stock and a checkout left: those with the permission to read it, even with no order to see", async () => {
+    await everyone();
+    for (const id of (await d1.db.select().from(schema.eventConsumers)).map((row) => row.id)) await d1.db.update(schema.eventConsumers).set({ subscription: JSON.stringify(PUSH_EVENTS) }).where(eq(schema.eventConsumers.id, id));
+    await reviewed();
+    await run(T0);
+    expect(toldTo()).toEqual(["manager", "owner"]);
+    sent = [];
+    await lowStock(by("owner"));
+    await run(T0);
+    expect(toldTo()).toEqual(["owner", "stock"]);
+    sent = [];
+    await checkoutLeft();
+    await run(T0);
+    expect(toldTo()).toEqual(["other", "owner"]);
+  });
+
+  it("a member holding every permission without being an admin is told as one", async () => {
+    await d1.db.insert(schema.userScopes).values({ id: "left-all", userId: "left", scope: "*", grantedAt: OLD.toISOString() });
+    await d1.db.update(schema.users).set({ role: "staff", status: "active" }).where(eq(schema.users.id, "left"));
+    await device("left");
+    await created();
+    await lowStock();
+    await run(T0);
+    expect(toldTo()).toEqual(["left", "left"]);
+  });
+
+  it("no checkout left, until the device is set to tell it", async () => {
+    await device("owner");
+    await checkoutLeft();
+    await run(T0);
+    expect(sent).toEqual([]);
   });
 
   it("never the member who did it", async () => {

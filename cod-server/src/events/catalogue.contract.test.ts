@@ -11,7 +11,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { z } from "zod";
-import { EVENT_CATALOGUE, EVENT_TYPES, type EventDataMap, type EventType } from "../../../cod-shared/events/catalogue";
+import { EVENT_CATALOGUE, EVENT_TYPES, ORDERLESS_EVENTS, type EventDataMap, type EventType } from "../../../cod-shared/events/catalogue";
 import { sampleOrder, sampleShipment } from "@/test-utils/events";
 import { breakingChanges } from "./compatibility";
 import type { BusinessEvent } from "../../../cod-shared/events/log";
@@ -67,14 +67,16 @@ describe("the Event Catalogue", () => {
 
   it.each(EVENT_TYPES)("accepts %s published with its envelope, and refuses it without what its data promises", (type) => {
     const subject = EVENT_CATALOGUE[type].subject;
+    const orderless = (ORDERLESS_EVENTS as readonly EventType[]).includes(type);
     const published = {
-      id: "evt_1", sequence: 7, type, version: EVENT_CATALOGUE[type].version, subject: { type: subject, id: "s1" }, orderId: "o1",
+      id: "evt_1", sequence: 7, type, version: EVENT_CATALOGUE[type].version, subject: { type: subject, id: "s1" }, orderId: orderless ? null : "o1",
       occurredAt: "2026-10-25T09:14:03.120Z", recordedAt: "2026-10-25T09:14:03.180Z",
       actor: { kind: "staff", id: "u1", name: "Nadia" }, origin: "dashboard", data: SAMPLE[type],
     };
     expect(BUSINESS_EVENT_SCHEMA.safeParse(published).error).toBeUndefined();
     expect(BUSINESS_EVENT_SCHEMA.safeParse({ ...published, actor: { kind: "system", id: "u1", name: "Nadia" } }).success).toBe(false);
     expect(BUSINESS_EVENT_SCHEMA.safeParse({ ...published, data: { order: {} } }).success).toBe(false);
+    expect(BUSINESS_EVENT_SCHEMA.safeParse({ ...published, orderId: orderless ? "o1" : null }).success).toBe(false);
     expect(BUSINESS_EVENT_SCHEMA.safeParse({ ...published, subject: { type: subject === "order" ? "shipment" : "order", id: "s1" } }).success).toBe(false);
   });
 });
@@ -109,5 +111,9 @@ const SAMPLE: EventDataMap = {
   "review.submitted": {
     review: { id: "r-1", product: { id: "p-1", name: "Robe" }, rating: 5, title: null, body: "", status: "approved", verified: true, customerName: "Amina B.", photos: 0, voiceNote: true, submittedAt: "2026-10-27T18:42:10.000Z" },
     order,
+  },
+  "stock.low": { stock: { productId: "p-1", variantId: null, name: "Robe", variantLabel: null, sku: null, inventory: 0, lowStockThreshold: 5 }, order: { ...order, status: "new" } },
+  "checkout.abandoned": {
+    checkout: { id: "a-1", customer: { name: "", phone: "0551234567" }, destination: { wilaya: null, commune: null }, lines: [{ productId: "p-1", variantId: null, name: "Robe", variantLabel: null, quantity: 1 }], subtotal: null, startedAt: "2026-10-25T10:02:11.000Z", abandonedAt: "2026-10-25T10:06:48.000Z" },
   },
 };

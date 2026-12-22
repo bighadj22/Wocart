@@ -1,21 +1,23 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Bell as BellIcon, BellRing, Volume2, VolumeX } from "lucide-react";
-import { canScope, useIdentity } from "@/features/auth/components/RequireAuth";
+import { useIdentity } from "@/features/auth/components/RequireAuth";
 import { DropdownLink, DropdownMenu, DropdownSeparator } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
 import { relativeTime } from "@/lib/relative-time";
+import { useMyEvents } from "./my-events";
 import { noticeLook } from "./notice-look";
 import { allOf, currentBell, isNew, keepBell, markSeen, unreadOf, watchBell } from "./notices";
 import { deviceRings, playSound, readyOnFirstPress, setSound, soundIsOn } from "./sound";
 
-function useMemberWithOrders(): string | undefined {
-  const identity = useIdentity();
-  return canScope(identity, "orders:read") || canScope(identity, "orders:read_assigned") ? identity?.user.id : undefined;
+/** The member, when there is anything their permissions let them be told of. */
+function useToldMember(): string | undefined {
+  const userId = useIdentity()?.user.id;
+  return useMyEvents().length > 0 ? userId : undefined;
 }
 
 /** Keeps the bell and its sound going for the whole page. Shows nothing. */
 export function BellKeeper() {
-  const userId = useMemberWithOrders();
+  const userId = useToldMember();
   useEffect(() => {
     if (!userId) return;
     const stopReady = readyOnFirstPress();
@@ -30,7 +32,7 @@ export function BellKeeper() {
 
 export function NotificationBell() {
   const t = useT("navigation");
-  const userId = useMemberWithOrders();
+  const userId = useToldMember();
   const unread = unreadOf(useSyncExternalStore(watchBell, currentBell));
   if (!userId) return null;
   return (
@@ -110,7 +112,7 @@ function BellPanel() {
                   <span className={`min-w-0 ${fresh ? "font-semibold" : ""}`}>{title}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{relativeTime(notice.occurredAt, locale)}</span>
                 </span>
-                <span className="block text-xs text-muted-foreground">{detail}</span>
+                <span className="line-clamp-2 text-xs text-muted-foreground">{detail}</span>
               </span>
               {fresh && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-destructive" />}
             </DropdownLink>

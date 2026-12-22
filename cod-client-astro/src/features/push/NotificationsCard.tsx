@@ -10,16 +10,11 @@ import { notify } from "@/lib/notify";
 import { PUSH_DEVICES_MAX, PUSH_EVENTS } from "../../../../cod-shared/push/model";
 import { chooseEvents, myDevices, removeDevice, sendTest, type MyDevices, type PushDeviceView, type PushEvent } from "./api";
 import { currentSubscription, pushSupport, type PushSupport } from "./browser";
+import { EVENT_KEYS, useMyEvents } from "./my-events";
 import { receiveTest } from "./notices";
 import { deviceRings } from "./sound";
 import { SoundChoices } from "./SoundChoices";
 import { turnOff, turnOn } from "./this-device";
-
-const EVENT_KEYS = {
-  "order.created": "notifications_event_created",
-  "order.assigned": "notifications_event_assigned",
-  "order.callback_due": "notifications_event_callback",
-} as const satisfies Record<PushEvent, string>;
 
 const SUPPORT_KEYS = {
   install_first: "notifications_install_first",
@@ -37,6 +32,7 @@ export function NotificationsCard() {
   const t = useT("profile");
   const locale = useLocale();
   const userId = useIdentity()?.user.id;
+  const events = useMyEvents();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -125,7 +121,7 @@ export function NotificationsCard() {
         ) : thisDevice ? (
           <>
             <div className="space-y-4">
-              {PUSH_EVENTS.map((event) => (
+              {events.map((event) => (
                 <SwitchField key={event} label={t(EVENT_KEYS[event])} help={t(`${EVENT_KEYS[event]}_help`)} checked={thisDevice.events.includes(event)} disabled={busy} onChange={(on) => void choose(thisDevice, event, on)} />
               ))}
             </div>

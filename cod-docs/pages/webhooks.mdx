@@ -160,11 +160,11 @@ The body is the Business Event, exactly as the [Event Log API](/api) returns it:
 | `sequence` | Its position in the store's Event Log: a later event has a higher number. |
 | `type`, `version` | The Event Type and the version of its `data`. |
 | `subject` | What the event is about: an order, a shipment or a review. |
-| `orderId` | The order it concerns. |
+| `orderId` | The order it concerns; `null` for `checkout.abandoned`. |
 | `occurredAt` | When it happened: a carrier may report a delivery hours later. |
 | `recordedAt` | When the store recorded it. |
 | `actor`, `origin` | Who caused it (staff, AI agent, shopper, carrier, system) and through what (dashboard, API, storefront, carrier webhook…). |
-| `data` | The order, with the shipment for a delivery event and the review for a review event, as they were when it happened. |
+| `data` | The order, with the shipment for a delivery event, the review for a review event and the product for a stock event, as they were when it happened; for `checkout.abandoned`, the checkout alone. |
 
 Money is a decimal string with its currency: `{ "amount": "9000.00", "currency": "DZD" }`. An event never exceeds 64 KB.
 
@@ -346,6 +346,8 @@ An event delivered again keeps its id, so your endpoint recognises it.
 | `shipment.cancelled` | The shipment was cancelled before it was delivered. |
 | `shipment.voided` | The handoff was undone: the order is no longer with delivery. |
 | `review.submitted` | A customer reviewed a product of their delivered order: published at once, or waiting for approval, as the store's review settings say. |
+| `stock.low` | An order took a product, or one of its variants, down to its low stock level or to none; the event carries the order that did. |
+| `checkout.abandoned` | A shopper left the checkout with their phone number filled in, and has not ordered since. It is about no order: orderId is null. |
 
 Each type's full schema is in the [API reference](/api) under Webhooks.
 

@@ -5,7 +5,7 @@ import { ADMIN, apiAs, staff, type Api } from "@/test-utils/api";
 import { openMessage, testBrowser, type TestBrowser } from "@/test-utils/push";
 import * as schema from "@/db/schema";
 import { fromBase64Url } from "../../../../cod-shared/push/base64url";
-import { PUSH_DEVICES_MAX, PUSH_EVENTS, fingerprintOf } from "../../../../cod-shared/push/model";
+import { PUSH_DEVICES_MAX, PUSH_EVENTS, PUSH_EVENTS_AT_FIRST, fingerprintOf } from "../../../../cod-shared/push/model";
 import router from "./routes";
 
 const T = "2026-12-01T08:00:00.000Z";
@@ -55,11 +55,11 @@ describe("the store's key", () => {
 });
 
 describe("a device", () => {
-  it("is turned on telling everything, found by its fingerprint, and its address and keys never come back", async () => {
+  it("is turned on telling all but the checkouts left, found by its fingerprint, and its address and keys never come back", async () => {
     const browser = await browserAt(1);
     const { status, body } = await admin.post("/api/push/devices", draft(browser));
     expect(status).toBe(200);
-    expect(body.data).toEqual({ id: expect.any(String), name: "Chrome · Android", enabled: true, events: [...PUSH_EVENTS], fingerprint: await fingerprintOf(browser.subscription.endpoint), createdAt: expect.any(String) });
+    expect(body.data).toEqual({ id: expect.any(String), name: "Chrome · Android", enabled: true, events: [...PUSH_EVENTS_AT_FIRST], fingerprint: await fingerprintOf(browser.subscription.endpoint), createdAt: expect.any(String) });
     const listed = await list(admin);
     expect(listed.devices).toEqual([body.data]);
     for (const secret of Object.values(browser.subscription)) expect(JSON.stringify(listed)).not.toContain(secret);
@@ -142,7 +142,7 @@ describe("a device", () => {
     expect((await admin.post(`/api/push/devices/${id}/test`)).status).toBe(404);
     expect((await admin.delete(`/api/push/devices/${id}`)).status).toBe(404);
     expect(sent).toEqual([]);
-    expect((await list(member)).devices).toMatchObject([{ id, events: [...PUSH_EVENTS] }]);
+    expect((await list(member)).devices).toMatchObject([{ id, events: [...PUSH_EVENTS_AT_FIRST] }]);
   });
 
   it("turned off is forgotten whole", async () => {

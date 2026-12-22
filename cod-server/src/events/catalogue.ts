@@ -10,7 +10,7 @@ import { z } from "@hono/zod-openapi";
 import { ORDER_STATUSES } from "../../../cod-shared/orders/lifecycle";
 import { SHIPMENT_KINDS } from "../../../cod-shared/shipments/model";
 import { STORE_LOCALES } from "../../../cod-shared/i18n/locales";
-import { ORDER_FIELDS, EVENT_CATALOGUE, EVENT_TYPES, type EventData, type EventType } from "../../../cod-shared/events/catalogue";
+import { EVENT_CATALOGUE, EVENT_TYPES, ORDERLESS_EVENTS, ORDER_FIELDS, type EventData, type EventOrderId, type EventType } from "../../../cod-shared/events/catalogue";
 import { ORIGINS } from "../../../cod-shared/events/actor";
 import { ASSIGNMENT_WAYS } from "../../../cod-shared/team/model";
 
@@ -90,6 +90,26 @@ const review = z.object({
   submittedAt: instant,
 });
 
+const stock = z.object({
+  productId: z.string(),
+  variantId: z.string().nullable(),
+  name: z.string(),
+  variantLabel: z.string().nullable(),
+  sku: z.string().nullable(),
+  inventory: z.number().int(),
+  lowStockThreshold: z.number().int(),
+});
+
+const checkout = z.object({
+  id: z.string(),
+  customer: z.object({ name: z.string(), phone: z.string() }),
+  destination: z.object({ wilaya: z.string().nullable(), commune: z.string().nullable() }),
+  lines: z.array(z.object({ productId: z.string(), variantId: z.string().nullable(), name: z.string(), variantLabel: z.string().nullable(), quantity: z.number().int() })),
+  subtotal: money.nullable(),
+  startedAt: instant,
+  abandonedAt: instant,
+});
+
 const shipment = z.object({
   id: z.string(),
   kind: z.enum(SHIPMENT_KINDS),
@@ -137,12 +157,16 @@ export const EVENT_DATA_SCHEMAS = {
   "shipment.cancelled": shipmentReport,
   "shipment.voided": shipmentChange,
   "review.submitted": z.object({ review, order }),
+  "stock.low": z.object({ stock, order }),
+  "checkout.abandoned": z.object({ checkout }),
 } satisfies { [T in EventType]: z.ZodType<EventData<T>> };
 
 const actor = z.union([
   z.object({ kind: z.enum(["staff", "agent", "carrier"]), id: z.string(), name: z.string() }),
   z.object({ kind: z.enum(["shopper", "system"]), id: z.null(), name: z.null() }),
 ]);
+
+const orderIdOf = <T extends EventType>(type: T) => ((ORDERLESS_EVENTS as readonly EventType[]).includes(type) ? z.null() : z.string()) as unknown as z.ZodType<EventOrderId<T>>;
 
 const publishedAs = <T extends EventType>(type: T) =>
   z.object({
@@ -151,7 +175,7 @@ const publishedAs = <T extends EventType>(type: T) =>
     type: z.literal(type),
     version: z.number().int(),
     subject: z.object({ type: z.literal(EVENT_CATALOGUE[type].subject), id: z.string() }),
-    orderId: z.string(),
+    orderId: orderIdOf(type),
     occurredAt: instant,
     recordedAt: instant,
     actor,

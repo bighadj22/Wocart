@@ -160,11 +160,11 @@ Le corps est le Business Event, exactement tel que le renvoie l'[API du journal 
 | `sequence` | Sa position dans le journal d'événements de la boutique : un événement plus récent a un numéro plus grand. |
 | `type`, `version` | Le type d'événement et la version de ses `data`. |
 | `subject` | Ce dont parle l'événement : une commande, une expédition ou un avis. |
-| `orderId` | La commande concernée. |
+| `orderId` | La commande concernée ; `null` pour `checkout.abandoned`. |
 | `occurredAt` | Quand il s'est produit : un transporteur peut signaler une livraison des heures plus tard. |
 | `recordedAt` | Quand la boutique l'a enregistré. |
 | `actor`, `origin` | Qui l'a causé (équipe, agent IA, client, transporteur, système) et par où (tableau de bord, API, vitrine, webhook transporteur…). |
-| `data` | La commande, avec l'expédition pour un événement de livraison et l'avis pour un événement d'avis, tels qu'ils étaient à ce moment-là. |
+| `data` | La commande, avec l'expédition pour un événement de livraison, l'avis pour un événement d'avis et le produit pour un événement de stock, tels qu'ils étaient à ce moment ; pour `checkout.abandoned`, le formulaire seul. |
 
 Les montants sont des chaînes décimales avec leur devise : `{ "amount": "9000.00", "currency": "DZD" }`. Un événement ne dépasse jamais 64 Ko.
 
@@ -346,6 +346,8 @@ Un événement livré à nouveau garde son id, donc votre endpoint le reconnaît
 | `shipment.cancelled` | L'expédition a été annulée avant la livraison. |
 | `shipment.voided` | La remise a été annulée : la commande n'est plus en livraison. |
 | `review.submitted` | Un client a donné son avis sur un produit de sa commande livrée : publié tout de suite, ou en attente de validation, selon les réglages d'avis de la boutique. |
+| `stock.low` | Une commande a fait descendre un produit, ou une de ses variantes, à son niveau de stock faible ou à zéro ; l'événement porte cette commande. |
+| `checkout.abandoned` | Un client a quitté le formulaire de commande après avoir saisi son numéro de téléphone, et n'a pas commandé depuis. Il ne concerne aucune commande : orderId est null. |
 
 Le schéma complet de chaque type est dans la [référence de l'API](/api), sous Webhooks.
 

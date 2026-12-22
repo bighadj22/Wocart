@@ -16,36 +16,23 @@ import { storeTime } from "./time";
 import { ar } from "./ar";
 import { en } from "./en";
 import { fr } from "./fr";
+import { clip, fact, itemName } from "./text";
 
 export type { MessageLanguage } from "./language";
+export { clip } from "./text";
 
 export const MESSAGE_LANGUAGES: Readonly<Record<StoreLocale, MessageLanguage>> = { ar, fr, en };
 
 /** The longest message Telegram delivers. */
 export const MESSAGE_TEXT_MAX = 4096;
-/** The most of one fact a message repeats: a name, an address, a reason. */
-const FACT_MAX = 200;
 /** The order lines a new order's message lists; the rest are counted. */
 const LINES_SHOWN = 10;
-
-/** At most `max` UTF-16 units, never cutting a character in two; what is cut ends with an ellipsis. */
-export function clip(text: string, max: number): string {
-  if (text.length <= max) return text;
-  let out = "";
-  for (const character of text) {
-    if (out.length + character.length > max - 1) break;
-    out += character;
-  }
-  return `${out}…`;
-}
-
-const fact = (text: string) => clip(text.replace(/\s+/g, " ").trim(), FACT_MAX);
 
 export function money(language: MessageLanguage, value: Money): string {
   return `${new Intl.NumberFormat(language.numbers, { maximumFractionDigits: 2 }).format(Number(value.amount))} ${language.currency}`;
 }
 
-function customer(order: OrderSnapshot): string {
+function customer(order: Pick<OrderSnapshot, "customer">): string {
   return `👤 ${fact(order.customer.name)} · ${fact(order.customer.phone)}`;
 }
 
@@ -56,8 +43,8 @@ function destination(language: MessageLanguage, order: OrderSnapshot): string | 
   return `📍 ${places.join(" — ")} (${deliveryType === "stop_desk" ? language.words.stopDesk : language.words.home})`;
 }
 
-function lines(order: OrderSnapshot): string[] {
-  const shown = order.lines.slice(0, LINES_SHOWN).map((line) => `• ${line.quantity} × ${fact(line.name)}${line.variantLabel ? ` (${fact(line.variantLabel)})` : ""}`);
+function lines(order: { lines: readonly { name: string; variantLabel: string | null; quantity: number }[] }): string[] {
+  const shown = order.lines.slice(0, LINES_SHOWN).map((line) => `• ${line.quantity} × ${itemName(line)}`);
   const rest = order.lines.length - shown.length;
   return rest > 0 ? [...shown, `• … (+${rest})`] : shown;
 }
@@ -88,7 +75,20 @@ function review(language: MessageLanguage, event: Extract<BusinessEvent, { type:
   ];
 }
 
+type CheckoutEvent = Extract<BusinessEvent, { type: "checkout.abandoned" }>;
+
+function checkout(language: MessageLanguage, { checkout: left }: CheckoutEvent["data"]): string[] {
+  const places = [left.destination.wilaya, left.destination.commune].flatMap((place) => (place ? [fact(place)] : []));
+  return [
+    `👤 ${[left.customer.name, left.customer.phone].map(fact).filter(Boolean).join(" · ")}`,
+    ...(places.length ? [`📍 ${places.join(" — ")}`] : []),
+    ...lines(left),
+    ...(left.subtotal ? [`💰 ${language.words.total}: ${money(language, left.subtotal)}`] : []),
+  ];
+}
+
 function facts(language: MessageLanguage, event: BusinessEvent): string[] {
+  if (event.type === "checkout.abandoned") return checkout(language, event.data);
   const { words } = language;
   const order = event.data.order;
   const total = `💰 ${words.total}: ${money(language, order.total)}`;
@@ -115,6 +115,8 @@ function facts(language: MessageLanguage, event: BusinessEvent): string[] {
       return [customer(order), ...assignee(language, order), `${words.callbackWas} ${storeTime(language.numbers, event.data.previousAt)}`];
     case "review.submitted":
       return [customer(order), ...review(language, event)];
+    case "stock.low":
+      return [`🛒 ${words.takenBy}${order.number}`, ...(event.data.stock.sku ? [`SKU: ${fact(event.data.stock.sku)}`] : [])];
     case "order.confirmed":
     case "order.preparing":
     case "order.ready":

@@ -5,12 +5,11 @@
 
 import type { RecentNotice, RecentNotices } from "../../../../cod-shared/push/recent";
 import { apiFetch } from "@/lib/api";
-import { isPushEvent, isTestTag } from "../../../../cod-shared/push/model";
+import { PUSH_EVENTS, RECENT_SHOWN, isPushEvent, isTestTag } from "../../../../cod-shared/push/model";
 import type { Notice, TestNotice } from "./notice-look";
 import { popUp } from "./NotificationPopup";
 import { deviceRings, ring } from "./sound";
 
-const SHOWN = 20;
 const POLL_MS = 60_000;
 const SEEN = "bell-seen";
 const POLLED = "bell-polled";
@@ -119,12 +118,12 @@ async function ask(): Promise<void> {
   const first = cursor === null;
   const missed = comingBack;
   comingBack = false;
-  const { data } = await apiFetch<{ data: RecentNotices }>(`/api/push/recent?after=${cursor ?? 0}`);
+  const { data } = await apiFetch<{ data: RecentNotices }>(`/api/push/recent?after=${cursor ?? 0}&types=${PUSH_EVENTS.join(",")}`);
   if (whose !== member) return;
   cursor = data.cursor;
   const known = new Set(bell.notices.map((notice) => notice.id));
   const fresh = data.notices.filter((notice) => !known.has(notice.id));
-  if (fresh.length > 0) change({ notices: [...fresh, ...bell.notices].slice(0, SHOWN) });
+  if (fresh.length > 0) change({ notices: [...fresh, ...bell.notices].slice(0, RECENT_SHOWN) });
   const seen = savedSeen();
   if (seen === null || seen > data.cursor) saveSeen(data.cursor);
   else if (seen !== bell.seen) change({ seen });
