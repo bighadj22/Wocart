@@ -5,6 +5,9 @@
 
 const FALLBACK = { title: "Wocart", body: "", navigate: "/orders" };
 const ANSWER_WAIT_MS = 1500;
+/** Many orders given at once ring once, not once each; a test always rings. */
+const BURST_MS = 4000;
+let rangAt = 0;
 /** Safari takes the permission back from a site that shows nothing for a message; Chrome and Firefox let a page in use show it instead. */
 const PAGE_MAY_SHOW_IT = /Chrom|Firefox/.test(self.navigator.userAgent);
 
@@ -53,12 +56,14 @@ self.addEventListener("push", (event) => {
       .catch(() => ({ quiet: false, shown: false }))
       .then(({ quiet, shown }) => {
         if (PAGE_MAY_SHOW_IT && quiet && shown) return;
+        const silent = quiet || (Boolean(data && data.event) && Date.now() - rangAt < BURST_MS);
+        if (!silent) rangAt = Date.now();
         return self.registration.showNotification(title, {
           body,
           lang,
           dir,
           tag,
-          silent: quiet,
+          silent,
           icon: "/icons/icon-192.png",
           badge: "/icons/badge-96.png",
           data: { navigate },

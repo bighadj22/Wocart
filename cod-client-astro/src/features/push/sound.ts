@@ -10,6 +10,9 @@ import { choiceOf, soundFor } from "./sounds";
 const CHOICE = "bell-sound";
 const RUNG = "bell-rung";
 const RUNG_KEPT = 30;
+const RANG_AT = "bell-rang-at";
+/** Many orders given at once ring once, not once each; a test always rings. */
+const BURST_MS = 4000;
 /** Another tab may read what this one saved only a moment later; until then, a lock held for the event says that it rang. */
 const RUNG_HELD_MS = 5000;
 /** Chrome takes a third of a second to start a computer's audio; `sw.js` waits longer than this for the answer. */
@@ -123,6 +126,11 @@ function rung(): string[] {
   }
 }
 
+function justRang(): boolean {
+  const since = Date.now() - Number(saved(RANG_AT) ?? 0);
+  return since >= 0 && since < BURST_MS;
+}
+
 async function rungInAnyTab(): Promise<string[]> {
   const { held = [] } = (await navigator.locks?.query()) ?? {};
   return [...rung(), ...held.flatMap(({ name }) => (name?.startsWith("bell:") ? [name.slice(5)] : []))];
@@ -149,7 +157,7 @@ export interface Rung {
   type?: PushEvent | undefined;
 }
 
-/** Ring once for these events, in one tab, with the sound of the newest that has one. True when the system need not ring for them: they rang, or the person wants no sound. */
+/** Ring once for these events and any that come right after, in one tab, with the sound of the newest that has one. True when the system need not ring for them: they rang, or the person wants no sound. */
 export function ring(events: readonly Rung[]): Promise<boolean> {
   if (deviceRings()) return Promise.resolve(false);
   if (!soundIsOn()) return Promise.resolve(true);
@@ -158,7 +166,10 @@ export function ring(events: readonly Rung[]): Promise<boolean> {
     const fresh = events.filter(({ id }) => !before.includes(id));
     if (fresh.length === 0) return true;
     const heard = fresh.find(({ type }) => !type || choiceOf(type).sound !== "none");
-    if (heard && !(await playSound(heard.type))) return false;
+    if (heard && !(heard.type && justRang())) {
+      if (!(await playSound(heard.type))) return false;
+      save(RANG_AT, String(Date.now()));
+    }
     await rememberRung(fresh.map(({ id }) => id));
     return true;
   });

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let played: number;
 let heard: string[];
@@ -47,7 +47,10 @@ const newTab = async () => {
   return import("./sound");
 };
 
+const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
   vi.unstubAllGlobals();
   localStorage.clear();
   played = 0;
@@ -72,6 +75,8 @@ beforeEach(async () => {
   device("Mozilla/5.0 (Windows NT 10.0) Chrome/140");
   sound = await newTab();
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe("ringing", () => {
   it("rings once for an event, whichever tab hears of it, and however often", async () => {
@@ -133,6 +138,32 @@ describe("ringing", () => {
     expect(played).toBe(1);
   });
 
+  it("rings once for a burst, in whichever tab, and again for what comes later", async () => {
+    const other = await newTab();
+    for (let count = 0; count < 20; count++) {
+      expect(await (count % 2 ? other : sound).ring([{ id: `burst-${count}`, type: "order.assigned" }])).toBe(true);
+      later(150);
+    }
+    expect(heard).toEqual(["pop"]);
+    later(4000);
+    await other.ring([{ id: "next", type: "order.created" }]);
+    expect(heard).toEqual(["pop", "money"]);
+  });
+
+  it("rings for each test, however fast they are sent", async () => {
+    await sound.ring([{ id: "test-1" }]);
+    await sound.ring([{ id: "test-2" }]);
+    expect(played).toBe(2);
+  });
+
+  it("is not kept quiet by one that made no sound", async () => {
+    allowed = false;
+    await sound.ring([{ id: "a", type: "order.created" }]);
+    allowed = true;
+    await sound.ring([{ id: "b", type: "order.created" }]);
+    expect(played).toBe(1);
+  });
+
   it("rings once for several that come together", async () => {
     await sound.ring([{ id: "a" }, { id: "b" }, { id: "c" }]);
     expect(played).toBe(1);
@@ -186,7 +217,9 @@ describe("which sound", () => {
 
   it("is each notification's own, and a test's is a new order's", async () => {
     await sound.ring([{ id: "a", type: "order.created" }]);
+    later(5000);
     await sound.ring([{ id: "b", type: "order.assigned" }]);
+    later(5000);
     await sound.ring([{ id: "c", type: "order.callback_due" }]);
     await sound.ring([{ id: "d" }]);
     expect(heard).toEqual(["money", "pop", "phone", "money"]);
@@ -227,7 +260,7 @@ describe("which sound", () => {
     expect(choiceOf("order.created")).toMatchObject({ sound: "own", own: { name: "mine 2s.mp3" } });
     await sound.playSound("order.created");
     await sound.playSound("order.assigned");
-    await new Promise((resolve) => setTimeout(resolve, 2));
+    later(2);
     await keepOwnSound("order.created", file("newer 3s.mp3"));
     await sound.playSound("order.created");
     expect(heard).toEqual(["mine 2s.mp3", "pop", "newer 3s.mp3"]);

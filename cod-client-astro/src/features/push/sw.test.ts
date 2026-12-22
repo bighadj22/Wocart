@@ -104,6 +104,13 @@ describe("the service worker", () => {
     expect(shown).toHaveLength(times);
   });
 
+  it("makes one sound for a burst with the dashboard closed, and one for each test", async () => {
+    const order = (id: string) => ({ json: () => ({ notification: { title: id, tag: id, data: { event: "order.assigned" } } }) });
+    await Promise.all(["e1", "e2", "e3"].map((id) => push(order(id))));
+    await push({ json: () => ({ notification: { title: "Test", tag: "test-1" } }) });
+    expect(shown.map(([, { silent }]) => silent)).toEqual([false, true, true, false]);
+  });
+
   it("waits for the page in use, though a hidden one rang first", async () => {
     const slow = tab("/orders", null, true);
     slow.postMessage = (_message, [port]) => void setTimeout(() => port!.postMessage({ quiet: true, shown: true }), 60);
