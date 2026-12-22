@@ -16,3 +16,7 @@ export const registerDeviceSchema = z
   .openapi("RegisterPushDevice");
 
 export const deviceEventsSchema = z.object({ events: z.array(z.enum(PUSH_EVENTS)).max(PUSH_EVENTS.length) }).openapi("PushDeviceEvents");
+
+export const recentQuerySchema = z.object({
+  after: z.coerce.number().int().min(0).default(0).openapi({ description: "A `cursor` from an earlier answer; 0 reads the latest" }),
+});

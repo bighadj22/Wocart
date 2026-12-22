@@ -8,12 +8,18 @@ import { ERROR_CATEGORIES, ERROR_CODES } from "../../../../cod-shared/errors/cod
 import { deviceToSend, listDevices, registerDevice, removeDevice, setDeviceEvents, storePushKeys } from "../../../../cod-shared/push/devices";
 import { testPushMessage } from "../../../../cod-shared/push/messages";
 import { PUSH_DEVICES_MAX, isUsableSubscription, type PushEvent } from "../../../../cod-shared/push/model";
+import { pushMemberOf, recentNotices } from "../../../../cod-shared/push/recent";
 import type { StoreLocale } from "../../../../cod-shared/i18n/locales";
 
 const TEST_TTL_SECONDS = 60;
 
 const memberId = (c: Context<AppContext>) => c.get("user").id;
 const deviceId = (c: Context<AppContext>) => c.req.param("id")!;
+
+export async function getRecent(c: Context<AppContext>) {
+  const { after } = c.req.valid("query" as never) as { after: number };
+  return c.json({ success: true, data: await recentNotices(getDb(c.env.DB), pushMemberOf(c.get("user")), after) }, 200);
+}
 
 export async function getDevices(c: Context<AppContext>) {
   const db = getDb(c.env.DB);

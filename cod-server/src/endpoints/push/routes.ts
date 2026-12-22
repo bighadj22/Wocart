@@ -9,6 +9,7 @@ import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { MessageResponseSchema, SuccessResponseSchema } from "@/openapi/schemas";
 import { PUSH_EVENTS } from "../../../../cod-shared/push/model";
+import { RECENT_SHOWN } from "../../../../cod-shared/push/recent";
 import * as h from "./handlers";
 import * as v from "./validation";
 
@@ -28,7 +29,29 @@ const PushDeviceSchema = z
 
 const notFound = { 404: { description: "Not one of the caller's devices" } };
 
+const RecentNoticeSchema = z
+  .object({
+    id: z.string(),
+    sequence: z.number().int(),
+    type: z.enum(PUSH_EVENTS),
+    occurredAt: z.string(),
+    order: z.object({ id: z.string(), number: z.string(), total: z.object({ amount: z.string(), currency: z.string() }) }),
+  })
+  .openapi("RecentNotice");
+
 const routes = [
+  defineRoute({
+    method: "get",
+    path: "/recent",
+    auth: "api-key",
+    tags: TAGS,
+    summary: "List what I was told of lately",
+    description: `The caller's latest order notifications, newest first, at most ${RECENT_SHOWN}: the ones a device of theirs would tell, whether or not they have one. Ask again with \`after\` set to the last \`cursor\` for what is new since.`,
+    operationId: "listRecentNotices",
+    query: v.recentQuerySchema,
+    responses: { 200: { description: "The latest notifications", content: json(SuccessResponseSchema(z.object({ notices: z.array(RecentNoticeSchema), cursor: z.number().int() }))) } },
+    handler: h.getRecent,
+  }),
   defineRoute({
     method: "get",
     path: "/devices",
