@@ -23,7 +23,12 @@ export function parseTeamRoute(pathname: string): TeamRoute {
   }
 }
 
-export type TeamSortKey = "name" | "email" | "role" | "status" | "createdAt";
+export const TEAM_SORTS = ["name", "createdAt", "role", "status", "permissions", "email"] as const;
+export type TeamSortKey = (typeof TEAM_SORTS)[number];
+export type SortDirection = "asc" | "desc";
+
+/** The direction meant by choosing a sort: the newest member and the most permissions first, everything else from A. */
+export const firstDirection = (key: TeamSortKey): SortDirection => (key === "createdAt" || key === "permissions" ? "desc" : "asc");
 
 export interface TeamFilters {
   query: string;
@@ -41,13 +46,16 @@ export function filterTeamMembers(users: TeamMember[], filters: TeamFilters) {
   });
 }
 
-export function sortTeamMembers(users: TeamMember[], key: TeamSortKey, direction: "asc" | "desc") {
-  return [...users].sort((left, right) => {
-    const leftValue = left[key] ?? "";
-    const rightValue = right[key] ?? "";
-    const comparison = String(leftValue).localeCompare(String(rightValue), undefined, { numeric: true, sensitivity: "base" });
-    return direction === "asc" ? comparison : -comparison;
-  });
+/** Members in the order of a column, words as the reader's language orders them; equal ones by name, from A. */
+export function sortTeamMembers(users: TeamMember[], key: TeamSortKey, direction: SortDirection, locale?: Locale) {
+  const sign = direction === "asc" ? 1 : -1;
+  const words = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+  const compare = (left: TeamMember, right: TeamMember) => {
+    if (key === "permissions") return teamScopeCount(left) - teamScopeCount(right);
+    if (key === "createdAt") return Date.parse(left.createdAt) - Date.parse(right.createdAt);
+    return words.compare(left[key], right[key]);
+  };
+  return [...users].sort((left, right) => sign * compare(left, right) || words.compare(left.name, right.name));
 }
 
 export function paginateTeamMembers(users: TeamMember[], page: number, pageSize: number) {

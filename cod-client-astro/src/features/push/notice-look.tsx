@@ -25,7 +25,7 @@ const LOOKS = {
 /** What a notification says and opens, in the bell and over the page alike. */
 export function noticeLook(notice: Notice, t: ReturnType<typeof useT>, locale: Locale): { icon: LucideIcon; title: string; detail: ReactNode; href: string } {
   const { icon, title } = LOOKS[notice.type];
-  if (notice.type === "test") return { icon, title: t(title), detail: t("bell.test_detail"), href: "/profile#notifications" };
+  if (notice.type === "test") return { icon, title: t(title), detail: t("bell.test_detail"), href: "/profile?section=notifications" };
   const { id, number, total } = notice.order;
   return {
     icon,

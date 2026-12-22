@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Inbox, PackageCheck, Percent } from "lucide-react";
 import { useLocale, useT } from "@/i18n/react";
-import { Card, CellEmpty, Initial, Pagination, RowTitle, Select, SortHeader, StatStrip, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton } from "@/components/ui";
+import { MemberAvatar } from "@/features/team/components/MemberAvatar";
+import { Card, CellEmpty, Pagination, RowTitle, Select, SortHeader, StatStrip, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton } from "@/components/ui";
 import { getTeamResults } from "@/features/confirmation/api";
 import { periodRange, RESULTS_PERIODS, splitMinutes, type ResultsPeriod } from "@/features/confirmation/model";
 import { callsBeforeCancel, pageOf, PAGE_SIZE, RESULT_SORTS, sortResults, teamTotals, type ResultSort } from "@/features/confirmation/views";
@@ -125,7 +126,7 @@ export function ResultsTab({ version }: { version: number }) {
                   {shown.rows.map((row) => (
                     <li key={row.userId} className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <Initial name={row.name} className="size-9" />
+                        <MemberAvatar userId={row.userId} name={row.name} className="size-9" />
                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{row.name}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {t("results.orders_count", { count: row.assigned })}
@@ -162,7 +163,7 @@ export function ResultsTab({ version }: { version: number }) {
                       {shown.rows.map((row) => (
                         <TableRow key={row.userId}>
                           <TableCell className="w-full max-w-72">
-                            <RowTitle media={<Initial name={row.name} />}>{row.name}</RowTitle>
+                            <RowTitle media={<MemberAvatar userId={row.userId} name={row.name} />}>{row.name}</RowTitle>
                           </TableCell>
                           <TableCell numeric>{number(row.assigned)}</TableCell>
                           <TableCell numeric className="text-muted-foreground">

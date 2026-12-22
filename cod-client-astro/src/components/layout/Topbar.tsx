@@ -14,11 +14,8 @@ import {
   DropdownLink,
   DropdownMenu,
   DropdownSeparator,
+  Initial,
 } from "@/components/ui";
-
-function initialOf(text: string): string {
-  return text.trim().charAt(0).toUpperCase() || "?";
-}
 
 /** Who is signed in, and everything about their session: profile, language, appearance, sign-out. */
 export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
@@ -61,9 +58,7 @@ export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
       menuClassName="w-72 max-h-[calc(100dvh-5rem)]!"
       trigger={
         <>
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-xs font-semibold text-brand-foreground">
-            {initialOf(name)}
-          </span>
+          <Initial name={name} photo={identity?.user.image} className="bg-brand text-brand-foreground" />
           <ChevronDown size={14} aria-hidden="true" className="text-muted-foreground" />
         </>
       }
@@ -77,7 +72,7 @@ export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
         <UserRound aria-hidden="true" />
         {tN("account.profile")}
       </DropdownLink>
-      <DropdownLink href="/profile#notifications">
+      <DropdownLink href="/profile?section=notifications">
         <BellRing aria-hidden="true" />
         {tN("account.notifications")}
       </DropdownLink>

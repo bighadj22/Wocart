@@ -2,14 +2,15 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
+import { SectionedPage } from "@/components/layout/SectionedPage";
 import { Alert, PageHeader } from "@/components/ui";
 import { useT } from "@/i18n/react";
+import { useSection } from "@/lib/section";
 import { getMyStore } from "@/features/settings/api";
 import { settingsErrorMessage } from "@/features/settings/model";
 import { saveMyStore } from "@/features/settings/store-summary";
-import { categoryFromSearch, STORE_TRANSLATED_FIELDS, type CategoryId } from "@/features/settings/model";
+import { CATEGORY_IDS, SETTINGS_CATEGORIES, STORE_TRANSLATED_FIELDS } from "@/features/settings/model";
 import type { StoreConfig, UpdateStoreData } from "@/features/settings/types";
-import { SettingsSidebar } from "@/features/settings/components/SettingsSidebar";
 import { GeneralSettings } from "@/features/settings/components/GeneralSettings";
 import { LanguagesSettings } from "@/features/settings/components/LanguagesSettings";
 import { TranslationsCard } from "@/features/translations/components/TranslationsCard";
@@ -24,7 +25,7 @@ function SettingsContent() {
   const identity = useIdentity();
   const [storeConfig, setStoreConfig] = useState<StoreConfig | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [activeCategory, setActiveCategory] = useState<CategoryId>(() => categoryFromSearch(window.location.search));
+  const [activeCategory, setActiveCategory] = useSection(CATEGORY_IDS);
 
   const isAdmin = identity?.role === "admin";
 
@@ -131,25 +132,14 @@ function SettingsContent() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="md:hidden">
-        <SettingsSidebar
-          activeCategory={activeCategory}
-          onCategoryChange={setActiveCategory}
-          variant="mobile"
-        />
-      </div>
-      <div className="flex items-start gap-6">
-        <div className="hidden md:block">
-          <SettingsSidebar
-            activeCategory={activeCategory}
-            onCategoryChange={setActiveCategory}
-            variant="desktop"
-          />
-        </div>
-        <div className="min-w-0 w-full flex-1">{renderCategoryView()}</div>
-      </div>
-    </div>
+    <SectionedPage
+      label={t("nav_label")}
+      active={activeCategory}
+      onOpen={setActiveCategory}
+      sections={SETTINGS_CATEGORIES.map(({ id, icon, labelKey }) => ({ id, icon, label: t(`store.${labelKey}`) }))}
+    >
+      {renderCategoryView()}
+    </SectionedPage>
   );
 }
 

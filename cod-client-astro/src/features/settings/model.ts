@@ -3,7 +3,9 @@ import { STORE_LOCALES, type StoreLocale } from "../../../../cod-shared/i18n/loc
 import type { TranslatableKey } from "../../../../cod-shared/i18n/translations";
 import type { StoreLanguage } from "./types";
 
-export type CategoryId = "general" | "languages" | "seo" | "cart" | "delivery";
+/** The settings categories, General first: `/settings?section=cart` opens the cart. */
+export const CATEGORY_IDS = ["general", "languages", "seo", "cart", "delivery"] as const;
+export type CategoryId = (typeof CATEGORY_IDS)[number];
 
 export interface SettingsCategory {
   id: CategoryId;
@@ -26,12 +28,6 @@ export const STORE_TRANSLATED_FIELDS = {
   general: ["currencySymbol"],
   seo: ["metaTitle", "metaDescription"],
 } as const satisfies Record<string, readonly TranslatableKey<"store">[]>;
-
-/** The category a link opens Settings on (`/settings?section=cart`); General otherwise. */
-export function categoryFromSearch(search: string): CategoryId {
-  const section = new URLSearchParams(search).get("section");
-  return SETTINGS_CATEGORIES.find((category) => category.id === section)?.id ?? "general";
-}
 
 export function settingsErrorMessage(_cause: unknown, t: (key: string) => string) {
   return t("store.save_error");

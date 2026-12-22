@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
 }));
 const team = vi.hoisted(() => ({ getTeam: vi.fn(), getTeamSettings: vi.fn(), assignOrders: vi.fn() }));
 const identity = vi.hoisted(() => ({ scopes: [] as string[] }));
-vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), ApiError: class ApiError extends Error {} }));
+vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(async () => ({ data: [{ userId: "u-samira", image: "https://m.test/samira.webp" }] })), ApiError: class ApiError extends Error {} }));
 vi.mock("@/features/orders/api", () => api);
 vi.mock("@/features/confirmation/api", () => team);
 vi.mock("@/features/geography/api", () => ({ listWilayas: vi.fn().mockResolvedValue([]), listCommunes: vi.fn() }));
@@ -120,6 +120,9 @@ async function render() {
 
 const rowBoxes = () => Array.from(host.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]'));
 const button = (name: RegExp) => Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find((b) => name.test(b.textContent ?? ""));
+const SAMIRA = "https://m.test/samira.webp";
+/** Each choice's words beside the photo it shows. */
+const faces = (choice: string) => Array.from(document.querySelectorAll(choice)).map((row) => [(row.querySelector("span.truncate") ?? row).textContent!.trim(), row.querySelector("img")?.getAttribute("src") ?? null]);
 const lastQuery = () => api.listOrders.mock.calls.at(-1)![0];
 const bar = () => document.querySelector<HTMLElement>('[role="region"][aria-label="Selected orders"]');
 const barButton = (name: string) => Array.from(bar()?.querySelectorAll<HTMLButtonElement>("button") ?? []).find((b) => b.textContent === name || b.getAttribute("aria-label") === name);
@@ -136,6 +139,8 @@ describe("the orders list with a confirmation team", () => {
   it("shows who has each order under its own column, and a waiting order assigned to no one as such", async () => {
     await render();
     expect(assigned()).toEqual(["Samira", "Not assigned", "Karim"]);
+    expect(Array.from(host.querySelectorAll("tbody tr")).map((row) => row.querySelector("img.rounded-full")?.getAttribute("src") ?? null)).toEqual([SAMIRA, null, null]);
+    expect(Array.from(host.querySelectorAll("article")).map((card) => card.querySelector("img.rounded-full")?.getAttribute("src") ?? null)).toEqual([SAMIRA, null, null]);
   });
 
   it("says nothing in that column of a decided order that is with no one", async () => {
@@ -148,7 +153,8 @@ describe("the orders list with a confirmation team", () => {
     await render();
     expect(rowBoxes().map((box) => box.getAttribute("aria-label"))).toEqual(["ORD-a", "ORD-b"]);
     await act(async () => { host.querySelector<HTMLInputElement>('thead input[type="checkbox"]')!.click(); });
-    expect(button(/Assign 2 orders to…/)).toBeTruthy();
+    await act(async () => button(/Assign 2 orders to…/)!.click());
+    expect(faces('[role="radio"]')).toEqual([["Samira", SAMIRA], ["Karim", null], ["Automatically", null], ["No one", null]]);
     expect(button(/Ship/)).toBeUndefined();
   });
 
@@ -271,6 +277,9 @@ describe("the orders list with a confirmation team", () => {
     expect(lastQuery()).toMatchObject({ assignee: "u-karim" });
     const options = Array.from(host.querySelectorAll("option")).map((option) => option.textContent);
     expect(options).toEqual(expect.arrayContaining(["Anyone", "Not assigned", "Me (Samira)", "Karim"]));
+    const pill = Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="listbox"]')).find((b) => b.textContent!.endsWith("Karim"))!;
+    await act(async () => pill.click());
+    expect(faces('[role="option"]')).toEqual([["Anyone", null], ["Not assigned", null], ["Me (Samira)", SAMIRA], ["Karim", null]]);
   });
 });
 

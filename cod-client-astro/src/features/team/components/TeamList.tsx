@@ -19,13 +19,16 @@ import {
   SortHeader,
   useConfirmDialog,
 } from "@/components/ui";
-import { useT } from "@/i18n/react";
+import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import {
+  TEAM_SORTS,
   filterTeamMembers,
+  firstDirection,
   paginateTeamMembers,
   sortTeamMembers,
   teamErrorMessage,
+  type SortDirection,
   type TeamFilters,
   type TeamSortKey,
 } from "@/features/team/model";
@@ -45,6 +48,7 @@ export function TeamList() {
   const t = useT("team");
   const common = useT("common");
   const auth = useT("auth");
+  const locale = useLocale();
   const identity = useIdentity();
   const confirm = useConfirmDialog();
   const [members, setMembers] = useState<TeamMember[] | null>(null);
@@ -52,7 +56,7 @@ export function TeamList() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [filters, setFilters] = useState<TeamFilters>(EMPTY_FILTERS);
   const [sortKey, setSortKey] = useState<TeamSortKey>("name");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [page, setPage] = useState(1);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [scopeUser, setScopeUser] = useState<TeamMember | null>(null);
@@ -118,12 +122,12 @@ export function TeamList() {
   if (members === null)
     return withHeader(
       <div className="overflow-hidden rounded-xl shadow-card">
-        <TableSkeleton columns={5} />
+        <TableSkeleton columns={6} />
       </div>
     );
 
   const filtered = filterTeamMembers(members, deferredFilters);
-  const sorted = sortTeamMembers(filtered, sortKey, sortDirection);
+  const sorted = sortTeamMembers(filtered, sortKey, sortDirection, locale);
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const visible = paginateTeamMembers(sorted, safePage, PAGE_SIZE);
@@ -136,10 +140,12 @@ export function TeamList() {
     const cast = key as TeamSortKey;
     if (sortKey === cast)
       setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
-    else {
-      setSortKey(cast);
-      setSortDirection("asc");
-    }
+    else sortBy(cast);
+  }
+
+  function sortBy(key: TeamSortKey) {
+    setSortKey(key);
+    setSortDirection(firstDirection(key));
   }
 
   async function onRotateApiKey(member: TeamMember) {
@@ -260,6 +266,20 @@ export function TeamList() {
                 </option>
               ))}
             </Select>
+            <Select
+              aria-label={t("sort.label")}
+              value={sortKey}
+              onChange={(event) => sortBy(event.currentTarget.value as TeamSortKey)}
+              variant="pill"
+              wrapperClassName="w-auto shrink-0 md:hidden"
+              triggerClassName="w-auto max-w-56"
+            >
+              {TEAM_SORTS.map((key) => (
+                <option key={key} value={key}>
+                  {t(`sort.${key}`)}
+                </option>
+              ))}
+            </Select>
             {hasFilters && (
               <Button
                 type="button"
@@ -286,7 +306,7 @@ export function TeamList() {
               ))}
             </div>
             <div className="hidden overflow-x-auto md:block">
-              <Table className="min-w-[760px]">
+              <Table className="min-w-[860px]">
                 <TableHeader>
                   <TableRow>
                     <SortHeader
@@ -317,7 +337,21 @@ export function TeamList() {
                       direction={sortDirection}
                       onSort={onSort}
                     />
-                    <TableHead numeric>{t("table.permissions")}</TableHead>
+                    <SortHeader
+                      label={t("table.permissions")}
+                      sortKey="permissions"
+                      activeKey={sortKey}
+                      direction={sortDirection}
+                      onSort={onSort}
+                      align="end"
+                    />
+                    <SortHeader
+                      label={t("table.joined")}
+                      sortKey="createdAt"
+                      activeKey={sortKey}
+                      direction={sortDirection}
+                      onSort={onSort}
+                    />
                     <TableHead className="w-px">
                       <span className="sr-only">{common("table.actions")}</span>
                     </TableHead>

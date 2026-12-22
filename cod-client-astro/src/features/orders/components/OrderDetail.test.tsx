@@ -18,7 +18,7 @@ const failure = vi.hoisted(() => ({
     }
   },
 }));
-vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), ApiError: failure.ApiError }));
+vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(async () => ({ data: [{ userId: "u-owner", image: "https://m.test/owner.webp" }] })), ApiError: failure.ApiError }));
 vi.mock("@/features/orders/api", () => api);
 const protection = vi.hoisted(() => ({ attemptOfOrder: vi.fn(), addToBlockList: vi.fn() }));
 vi.mock("@/features/apps/order-protection/api", () => protection);
@@ -245,6 +245,7 @@ describe("an order on no answer", () => {
     await open();
     const team = card("Confirmation");
     expect(team.textContent).toContain("2 calls without an answer");
+    expect(team.querySelector("img")!.getAttribute("src")).toBe("https://m.test/owner.webp");
     expect(team.querySelector("details")).toBeNull();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     await act(async () => Array.from(team.querySelectorAll("button")).find((b) => b.textContent?.trim() === "History")!.click());
@@ -253,6 +254,7 @@ describe("an order on no answer", () => {
     expect(Array.from(sheet.querySelectorAll("li")).map((entry) => entry.querySelector("p")!.textContent)).toEqual(["No answer · Call 2", "No answer · Call 1", "Assigned to Admin", "Order placed"]);
     expect(sheet.querySelectorAll("li")[0]!.textContent).toContain("Admin");
     expect(sheet.querySelectorAll("li")[2]!.textContent).toContain("Assigned automatically");
+    expect(Array.from(sheet.querySelectorAll("li")).map((entry) => entry.querySelector("img")?.getAttribute("src") ?? null)).toEqual([null, null, "https://m.test/owner.webp", null]);
   });
 
   it("says in one line how the order came to its member, and in its history how long after the step before each call came", async () => {

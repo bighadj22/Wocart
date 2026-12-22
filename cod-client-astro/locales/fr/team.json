@@ -259,5 +259,24 @@
     "reactivated": "{name} est de nouveau actif"
   },
   "error_own_account": "Vous ne pouvez pas désactiver votre propre compte ni retirer votre propre accès administrateur.",
-  "error_last_admin": "Votre boutique a besoin d'au moins un administrateur actif."
+  "error_last_admin": "Votre boutique a besoin d'au moins un administrateur actif.",
+  "photo": {
+    "title": "Photo",
+    "upload": "Importer une photo",
+    "remove": "Retirer la photo",
+    "add": "Ajouter une photo",
+    "change": "Changer la photo",
+    "saved": "Photo enregistrée",
+    "removed": "Photo retirée",
+    "failed": "Impossible d'enregistrer la photo. Veuillez réessayer."
+  },
+  "sort": {
+    "label": "Trier par",
+    "name": "Trier par nom",
+    "createdAt": "Les plus récents d'abord",
+    "role": "Trier par rôle",
+    "status": "Les actifs d'abord",
+    "permissions": "Le plus de permissions d'abord",
+    "email": "Trier par e-mail"
+  }
 }

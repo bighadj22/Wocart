@@ -135,7 +135,7 @@ function CustomPaletteMaker({ custom }: { custom: CustomPalette | null }) {
  * Light or dark, the palette and the sidebar, for this device. Each applies at once; the new theme grows from the button.
  * The compact picker links to `makeHref`, the page where the roomy one lets a member make their own palette.
  */
-export function AppearancePicker({ roomy = false, makeHref = "/profile#appearance" }: { roomy?: boolean; makeHref?: string }) {
+export function AppearancePicker({ roomy = false, makeHref = "/profile?section=appearance" }: { roomy?: boolean; makeHref?: string }) {
   const tN = useT("navigation");
   const theme = useTheme();
   const palette = usePalette();

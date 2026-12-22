@@ -50,6 +50,8 @@ export function hrefOfUse({ place, id }: MediaUse): string | null {
       return "/settings";
     case "whatsapp":
       return "/apps/whatsapp-button";
+    case "member":
+      return of("/team/*");
     case "review":
       return "/reviews";
     case "extension":

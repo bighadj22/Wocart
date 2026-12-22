@@ -8,6 +8,8 @@ export interface TeamMember {
   email: string;
   role: TeamRole;
   status: TeamStatus;
+  /** The URL of their photo. */
+  image?: string | null;
   createdAt: string;
   updatedAt: string;
   /** Admins carry the wildcard scope only; staff carry their grants. */

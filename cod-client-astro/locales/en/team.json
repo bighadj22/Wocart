@@ -257,5 +257,24 @@
     "reactivated": "{name} is active again"
   },
   "error_own_account": "You can't deactivate your own account or remove your own admin access.",
-  "error_last_admin": "Your store needs at least one active admin."
+  "error_last_admin": "Your store needs at least one active admin.",
+  "photo": {
+    "title": "Photo",
+    "upload": "Upload a photo",
+    "remove": "Remove photo",
+    "add": "Add a photo",
+    "change": "Change photo",
+    "saved": "Photo saved",
+    "removed": "Photo removed",
+    "failed": "The photo could not be saved. Please try again."
+  },
+  "sort": {
+    "label": "Sort by",
+    "name": "Sort by name",
+    "createdAt": "Newest first",
+    "role": "Sort by role",
+    "status": "Active first",
+    "permissions": "Most permissions first",
+    "email": "Sort by email"
+  }
 }

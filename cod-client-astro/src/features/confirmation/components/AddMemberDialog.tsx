@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, UserRound } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useTeamError } from "@/features/confirmation/errors";
+import { MemberAvatar } from "@/features/team/components/MemberAvatar";
 import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { Alert, Button, Dialog, SwitchField } from "@/components/ui";
@@ -75,7 +76,7 @@ export function AddMemberDialog({ onClose, onAdded }: { onClose: () => void; onA
               {people.map((candidate) => (
                 <Choice key={candidate.userId} selected={chosen === candidate.userId} onSelect={() => setChosen(candidate.userId)}>
                   <span className="flex items-center gap-2.5">
-                    <UserRound size={15} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <MemberAvatar userId={candidate.userId} name={candidate.name} className="size-8" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{candidate.name}</span>
                       <span className="block truncate text-xs font-normal text-muted-foreground">{candidate.email}</span>

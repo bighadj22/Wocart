@@ -1,6 +1,7 @@
-import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlarmClock, AlertTriangle, Archive, PackageOpen, Send, SlidersHorizontal, UserRoundPlus, X } from "lucide-react";
 import { canScope, useIdentity } from "@/features/auth/components/RequireAuth";
+import { MemberAvatar } from "@/features/team/components/MemberAvatar";
 import { useLocale, useT } from "@/i18n/react";
 import { placeLabel } from "@/lib/places";
 import { getOrderStageCounts, listDeliveryCompanies, listDrivers, listOrders, type OrderQuery } from "@/features/orders/api";
@@ -66,7 +67,7 @@ interface Filters {
   queue: "" | TeamQueue;
 }
 
-type FilterField = { key: Exclude<keyof Filters, "search" | "queue">; label: string; options: Array<{ value: string; label: string }> };
+type FilterField = { key: Exclude<keyof Filters, "search" | "queue">; label: string; options: Array<{ value: string; label: string }>; mark?: (value: string) => ReactNode };
 
 const NO_FILTERS: Filters = { search: "", kind: "", orderType: "", wilayaId: "", flagged: "", samePhone: "", metaHeldBack: "", source: "", assignee: "", queue: "" };
 
@@ -300,6 +301,10 @@ export function OrdersList() {
           {
             key: "assignee" as const,
             label: team$("list.filter"),
+            mark: (userId: string) => {
+              const member = team.members.find((one) => one.userId === userId);
+              return member && <MemberAvatar userId={userId} name={member.name} className="size-5 text-[10px]" />;
+            },
             options: [
               { value: "", label: team$("list.anyone") },
               { value: "none", label: team$("list.nobody") },
@@ -442,7 +447,7 @@ export function OrdersList() {
           />
           <div className="hidden md:contents">
             {fields.map((field) => (
-              <FilterPill key={field.key} label={field.label} value={filters[field.key]} onChange={(value) => setFilter(field.key, value as Filters[typeof field.key])}>
+              <FilterPill key={field.key} label={field.label} value={filters[field.key]} onChange={(value) => setFilter(field.key, value as Filters[typeof field.key])} mark={field.mark}>
                 {field.options.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -582,7 +587,7 @@ export function OrdersList() {
           <div className="space-y-4">
             {fields.map((field) => (
               <Field key={field.key} label={field.label}>
-                <Select value={filters[field.key]} onChange={(event) => setFilter(field.key, event.currentTarget.value as Filters[typeof field.key])}>
+                <Select value={filters[field.key]} onChange={(event) => setFilter(field.key, event.currentTarget.value as Filters[typeof field.key])} mark={field.mark}>
                   {field.options.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}

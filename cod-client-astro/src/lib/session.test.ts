@@ -37,7 +37,7 @@ describe("checking the session", () => {
     const { fetchIdentity } = await load();
 
     expect(await settle(fetchIdentity())).toEqual({
-      value: { user: { id: "u1", name: "Amina", email: "amina@example.com", language: undefined }, role: "admin", scopes: ["orders:read"] },
+      value: { user: { id: "u1", name: "Amina", email: "amina@example.com", language: undefined, image: null }, role: "admin", scopes: ["orders:read"] },
     });
   });
 
@@ -121,5 +121,26 @@ describe("checking the session", () => {
     fetchMock.mockResolvedValue(respond(200, { user, scopes: [] }));
     await settle(refreshJwt());
     expect(seen).toEqual(["u1", null]);
+  });
+});
+
+describe("a member who changed their own name or photo", () => {
+  it("is shown as they are now everywhere that watches, on the same token", async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, { user, scopes: [] }, { "set-auth-jwt": "first" }));
+    const { fetchIdentity, renewIdentity, watchIdentity, currentJwt, knownIdentity } = await load();
+    await settle(fetchIdentity());
+    const seen = vi.fn();
+    watchIdentity(seen);
+
+    fetchMock.mockResolvedValueOnce(respond(200, { user: { ...user, image: "https://media.shop.dz/team/a.webp" }, scopes: [] }));
+    const renewing = settle(renewIdentity());
+    expect(knownIdentity()?.user.image).toBeNull();
+    await renewing;
+
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen.mock.calls[0][0].user.image).toBe("https://media.shop.dz/team/a.webp");
+    expect(knownIdentity()?.user.image).toBe("https://media.shop.dz/team/a.webp");
+    expect(await currentJwt()).toBe("first");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

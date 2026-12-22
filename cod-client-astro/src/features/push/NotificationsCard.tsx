@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { BellRing, Smartphone, X } from "lucide-react";
+import { SectionCard } from "@/components/layout/SectionCard";
 import { useIdentity } from "@/features/auth/components/RequireAuth";
 import { Alert, Button, Skeleton } from "@/components/ui";
 import { SwitchField } from "@/components/ui/switch";
@@ -110,20 +111,8 @@ export function NotificationsCard() {
     });
 
   return (
-    <section id="notifications" aria-labelledby="notifications-title" className="scroll-mt-6 rounded-xl bg-card shadow-card">
-      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
-          <BellRing size={18} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 id="notifications-title" className="text-sm font-semibold text-foreground">
-            {t("notifications_title")}
-          </h2>
-          <p className="text-xs text-muted-foreground">{t("notifications_subtitle")}</p>
-        </div>
-      </div>
-
-      <div className="space-y-5 px-5 py-5" aria-busy={busy}>
+    <SectionCard icon={BellRing} title={t("notifications_title")} subtitle={t("notifications_subtitle")} busy={busy}>
+      <div className="space-y-5 px-5 py-5">
         {failed ? (
           <Alert role="alert" tone="critical">
             <span className="flex-1">{t("notifications_load_failed")}</span>
@@ -192,6 +181,6 @@ export function NotificationsCard() {
           </div>
         )}
       </div>
-    </section>
+    </SectionCard>
   );
 }

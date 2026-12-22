@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
+import { useState, type HTMLAttributes, type ReactNode, type TdHTMLAttributes, type ThHTMLAttributes } from "react";
 
 export function Table({
   className = "",
@@ -113,12 +113,17 @@ export function RowTitle({
   );
 }
 
-/** A round initial standing in for a person or company without a picture. */
-export function Initial({ name, className = "" }: { name: string; className?: string }) {
+/** A person's round photo, or their initial while there is none to show. */
+export function Initial({ name, photo, className = "" }: { name: string; photo?: string | null; className?: string }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  const look = `${/(^|\s)size-/.test(className) ? "" : "size-7 "}shrink-0 rounded-full bg-muted ${className}`;
+  if (photo && photo !== broken) {
+    return <img src={photo} alt="" loading="lazy" decoding="async" onError={() => setBroken(photo)} className={`object-cover ${look}`} />;
+  }
   return (
     <span
       aria-hidden="true"
-      className={`grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground ${className}`}
+      className={`grid place-items-center text-xs font-semibold text-muted-foreground ${look}`}
     >
       {name.trim().charAt(0).toUpperCase() || "?"}
     </span>

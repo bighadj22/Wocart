@@ -3,6 +3,7 @@ import {
   activityActionLabel,
   activityEntityLabel,
   filterTeamMembers,
+  firstDirection,
   formatRelativeTime,
   formatTeamDate,
   paginateTeamMembers,
@@ -48,6 +49,28 @@ describe("team model", () => {
     const rows = [member({ id: "1", name: "Zed" }), member({ id: "2", name: "Amel" }), member({ id: "3", name: "Meriem" })];
     expect(sortTeamMembers(rows, "name", "asc").map((item) => item.id)).toEqual(["2", "3", "1"]);
     expect(paginateTeamMembers(rows, 2, 2).map((item) => item.id)).toEqual(["3"]);
+  });
+
+  it("puts the newest member first by when they joined, the most permissions first with admins above all", () => {
+    const rows = [
+      member({ id: "old", createdAt: "2025-12-31T23:00:00.000Z", scopes: ["a", "b", "c"] }),
+      member({ id: "boss", role: "admin", createdAt: "2026-01-02T00:00:00.000Z", scopes: ["*"] }),
+      member({ id: "new", createdAt: "2026-11-01T00:00:00+01:00", scopes: ["a"] }),
+    ];
+    const by = (key: "createdAt" | "permissions") => sortTeamMembers(rows, key, firstDirection(key)).map((item) => item.id);
+    expect(by("createdAt")).toEqual(["new", "boss", "old"]);
+    expect(by("permissions")).toEqual(["boss", "old", "new"]);
+    expect(firstDirection("name")).toBe("asc");
+  });
+
+  it("orders names as the reader's language does, and keeps equal members by name from A either way", () => {
+    const rows = [member({ id: "z", name: "Zineb" }), member({ id: "e", name: "Élodie" }), member({ id: "f", name: "Farid", status: "inactive" }), member({ id: "a", name: "amel" })];
+    expect(sortTeamMembers(rows, "name", "asc", "fr").map((item) => item.id)).toEqual(["a", "e", "f", "z"]);
+    const both = [member({ id: "latin", name: "Ahmed" }), member({ id: "arabic", name: "أحمد" })];
+    expect(sortTeamMembers(both, "name", "asc", "ar").map((item) => item.id)).toEqual(["arabic", "latin"]);
+    expect(sortTeamMembers(both, "name", "asc", "en").map((item) => item.id)).toEqual(["latin", "arabic"]);
+    expect(sortTeamMembers(rows, "status", "asc", "fr").map((item) => item.id)).toEqual(["a", "e", "z", "f"]);
+    expect(sortTeamMembers(rows, "status", "desc", "fr").map((item) => item.id)).toEqual(["f", "a", "e", "z"]);
   });
 
   it("counts effective scopes", () => {

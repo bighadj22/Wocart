@@ -118,7 +118,7 @@ function BellPanel() {
         })}
       </div>
       <DropdownSeparator />
-      <DropdownLink href="/profile#notifications">
+      <DropdownLink href="/profile?section=notifications">
         <BellRing aria-hidden="true" />
         {t(takesThemHere() ? "bell.settings" : "bell.turn_on")}
       </DropdownLink>

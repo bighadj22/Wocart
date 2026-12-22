@@ -384,12 +384,13 @@ describe("one image", () => {
     server.uses = [
       { place: "product", id: "p 1", title: "Robe" },
       { place: "logo", id: null, title: null },
+      { place: "member", id: "u-lina", title: "Lina" },
       { place: "theme", id: null, title: null },
     ];
     await show(<MediaPageApp />);
     await press(/^Open the image/);
     const links = [...document.querySelectorAll('[role="dialog"] section a')].map((link) => [link.getAttribute("href"), link.textContent]);
-    expect(links).toEqual([["/products/p%201/edit", "RobeProduct"], ["/settings", "Store logo"]]);
+    expect(links).toEqual([["/products/p%201/edit", "RobeProduct"], ["/settings", "Store logo"], ["/team/u-lina", "LinaTeam member"]]);
     expect(document.querySelector('[role="dialog"] section')!.textContent).toContain("Store design");
     expect(button("Delete").disabled).toBe(true);
   });

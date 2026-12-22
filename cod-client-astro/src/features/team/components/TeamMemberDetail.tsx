@@ -8,6 +8,7 @@ import { getTeamMember, rotateTeamMemberApiKey, setTeamMemberStatus } from "@/fe
 import { formatTeamDate, permissionGroups, teamErrorMessage } from "@/features/team/model";
 import type { TeamMember } from "@/features/team/types";
 import { RoleBadge, StatusBadge } from "@/features/team/components/TeamMemberBadges";
+import { MemberPhoto } from "@/features/team/components/MemberPhoto";
 import { TeamActivitySection } from "@/features/team/components/TeamActivitySection";
 import { ScopeAssignmentDialog } from "@/features/team/components/ScopeAssignmentDialog";
 import { RotateKeyDialog } from "@/features/team/components/RotateKeyDialog";
@@ -120,7 +121,7 @@ export function TeamMemberDetail({ memberId }: { memberId: string }) {
         subtitle={<span dir="ltr">{shown.email}</span>}
         backHref="/team"
         backLabel={t("header.title")}
-        media={<Initial name={shown.name} className="size-12 text-base" />}
+        media={<Initial name={shown.name} photo={shown.image} className="size-12 text-base" />}
         badges={
           <>
             <RoleBadge role={shown.role} />
@@ -134,7 +135,10 @@ export function TeamMemberDetail({ memberId }: { memberId: string }) {
           <MemberPermissions member={shown} onManage={() => setManaging(true)} />
           <TeamActivitySection memberId={memberId} />
         </div>
-        <div className="order-first lg:order-none">
+        <div className="order-first space-y-5 lg:order-none">
+          <Card title={t("photo.title")}>
+            <MemberPhoto userId={shown.id} name={shown.name} image={shown.image} onChange={(image) => setMember((current) => current && { ...current, image })} />
+          </Card>
           <MemberAccess member={shown} isSelf={isSelf} busy={busy} onAccess={(status) => void setAccess(status)} onRotateKey={() => void rotateKey()} />
         </div>
       </div>

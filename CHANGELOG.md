@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Photos for the team** (no migration). Every member adds, changes or removes
+  their own photo from their profile, whatever their permissions; an admin does
+  it for anyone, and can also choose an image of the Media library. The store
+  makes each photo itself: a 512 px square WebP, without the place it was taken
+  or anything else a phone writes in the file. Photos are kept apart from the
+  Media library's list, and a replaced one is deleted. They show in the top
+  bar, on the Team pages, on orders (the list, its filter, the order and the
+  window that assigns it), and in the confirmation team, its results and its
+  pay; a member without one keeps their initial. New endpoints:
+  `PUT` and `DELETE /api/profile/photo`, `PUT` and `DELETE
+  /api/users/{id}/photo`, `PUT /api/users/{id}/photo/library` and
+  `GET /api/team/photos`.
+- **The profile is in sections**, like Settings: account, notifications,
+  password and appearance, one at a time, from a menu beside them on a computer
+  and above them on a phone. The open section of either page is in its address
+  (`/profile?section=password`), so a reload or a link opens the same one;
+  older links still work.
+- **The team list sorts on phones too**, by one choice, and everywhere by when a
+  member joined and by how many permissions they have. Names follow the
+  dashboard language's own order.
 - **A notification bell in the dashboard.** On every page it counts and lists
   what concerns the member (new orders, orders given to them, customers to call
   back), read from the event log, with or without notifications turned on. A new
@@ -208,6 +228,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The team list read page by page could miss a member or show one twice: its
+  pages now have a fixed order, and one query reads members with their
+  permissions instead of one more per member.
+- A name saved in the profile shows in the top bar at once, not only after the
+  page is loaded again.
+- A session can no longer set its picture to an address outside the store
+  through the sign-in API (`PHOTO_NOT_SET_HERE`).
 - **A removed variant is gone for good.** The product editor saves the whole
   variant list in one write (`PUT /api/products/{id}/variants`), so one
   refused row no longer leaves a removed variant on sale. Renaming an option

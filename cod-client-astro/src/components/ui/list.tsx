@@ -21,6 +21,7 @@ export function FilterPill({
   onChange,
   children,
   active,
+  mark,
 }: {
   label: string;
   value: string;
@@ -28,6 +29,8 @@ export function FilterPill({
   children: ReactNode;
   /** Whether the current value narrows the list; by default any value but "" and "all". */
   active?: boolean;
+  /** What stands before a value's words, such as a person's photo. */
+  mark?: (value: string) => ReactNode;
 } & Pick<SelectHTMLAttributes<HTMLSelectElement>, "disabled">) {
   const on = active ?? (value !== "" && value !== "all");
   return (
@@ -38,6 +41,7 @@ export function FilterPill({
       variant="pill"
       wrapperClassName={`w-auto shrink-0 ${on ? "[&_button]:border-solid [&_button]:bg-foreground/[0.06]" : ""}`}
       triggerClassName="w-auto max-w-56"
+      mark={mark}
     >
       {children}
     </Select>

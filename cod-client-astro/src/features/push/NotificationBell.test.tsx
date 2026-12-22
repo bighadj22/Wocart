@@ -307,7 +307,7 @@ describe("a test", () => {
     await arrives("test-2");
     expect(label()).toBe("Notifications, new: 2");
     await press();
-    expect(panel()!.querySelectorAll('a[href="/profile#notifications"] .font-semibold')).toHaveLength(2);
+    expect(panel()!.querySelectorAll('a[href="/profile?section=notifications"] .font-semibold')).toHaveLength(2);
     expect(label()).toBe("Notifications");
   });
 
