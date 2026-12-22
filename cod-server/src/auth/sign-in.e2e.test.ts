@@ -258,6 +258,37 @@ describe("the MCP sign-in relay", () => {
   });
 });
 
+describe("a member's photo in the session", () => {
+  const MEDIA = { MEDIA_HOST: "imagekit", MEDIA_DELIVERY: "imagekit", MEDIA_ORIGIN: "https://ik.imagekit.io/wocart/stores/maysa" };
+  const photoIn = async (cookie: string, env: Record<string, unknown>) => {
+    const res = await forwarded("/api/auth/get-session", { cookie, ip: freshIp() }, env);
+    const text = await res.text();
+    expect({ status: res.status, empty: text === "" }).toEqual({ status: 200, empty: false });
+    return (JSON.parse(text) as { user: { image: string | null } }).user.image;
+  };
+
+  it("is its URL, and nothing for a value that is not the store's own file or a store without media", async () => {
+    const { cookie } = await signIn("staff@shop.dz");
+    await d1.db.update(users).set({ image: "team/abc.webp" }).where(eq(users.id, "staff"));
+    expect(await photoIn(cookie, { ...ENV, ...MEDIA })).toBe(`${MEDIA.MEDIA_ORIGIN}/team/abc.webp?tr=w-192,c-at_max,f-auto`);
+    expect(await photoIn(cookie, ENV)).toBeNull();
+    await d1.db.update(users).set({ image: "https://elsewhere.example/a.png" }).where(eq(users.id, "staff"));
+    expect(await photoIn(cookie, { ...ENV, ...MEDIA })).toBeNull();
+    await d1.db.update(users).set({ image: null }).where(eq(users.id, "staff"));
+  });
+
+  it("cannot be set to any address through sign-in, while the name still can be", async () => {
+    const { cookie } = await signIn("staff@shop.dz");
+    const refused = await forwarded("/api/auth/update-user", { cookie, body: { name: "Changed", image: "https://elsewhere.example/a.png" } });
+    expect(refused.status).toBe(400);
+    const read = () => d1.db.select({ name: users.name, image: users.image }).from(users).where(eq(users.id, "staff")).get();
+    expect(await read()).toEqual({ name: "staff", image: null });
+    expect((await forwarded("/api/auth/update-user", { cookie, body: { name: "Amine" } })).status).toBe(200);
+    expect(await read()).toEqual({ name: "Amine", image: null });
+    await d1.db.update(users).set({ name: "staff" }).where(eq(users.id, "staff"));
+  });
+});
+
 describe("a store whose sign-in secret was lost", () => {
   const RESET_SQL = "UPDATE jwkss SET expires_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE expires_at IS NULL";
   const NEW_ENV = { ...ENV, BETTER_AUTH_SECRET: "n".repeat(64) };

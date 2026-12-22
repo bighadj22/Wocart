@@ -91,6 +91,17 @@ const routes = [
     handler: h.myMembership,
   }),
   defineRoute({
+    method: "get",
+    path: "/photos",
+    auth: "api-key",
+    tags: TAGS,
+    summary: "List members' photos",
+    description: "The photo of each of the store's people who has one, on the confirmation team or not, by their id, for a screen that names them.",
+    operationId: "listMemberPhotos",
+    responses: { 200: { description: "Each photo's URL", content: json(SuccessResponseSchema(z.array(z.object({ userId: z.string(), image: z.string() })))) } },
+    handler: h.listPhotos,
+  }),
+  defineRoute({
     method: "put",
     path: "/me/receiving",
     auth: "api-key",

@@ -17,6 +17,7 @@
 import type { AppDb } from "@/db";
 import { BusinessLogicError, ValidationError } from "@/lib/errors/classes";
 import { parseImageDimensions } from "@/lib/image-dimensions";
+import { photoToWebp } from "@/lib/webp";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import type { MediaLibrary } from "../../../../cod-shared/media/library";
 import { sniffMedia } from "../../../../cod-shared/media/keys";
@@ -52,34 +53,9 @@ export interface ReceiveDeps {
   images?: ImagesBinding;
 }
 
-/** Images errors 9400–9499 are about the input (not an image, too large, too many pixels): retrying cannot help. */
-function isBadImage(error: unknown): boolean {
-  const code = Number((error as { code?: unknown })?.code);
-  return code >= 9400 && code < 9500;
-}
-
-async function toWebp(images: ImagesBinding, bytes: Uint8Array<ArrayBuffer>, edge: number, quality: number): Promise<Uint8Array<ArrayBuffer>> {
-  const result = await images
-    .input(new Blob([bytes]).stream())
-    .transform({ width: edge, height: edge, fit: "scale-down" })
-    .output({ format: "image/webp", quality });
-  const response = result.response();
-  if (!response.ok) throw new Error(`image service answered HTTP ${response.status}`);
-  const webp = new Uint8Array(await response.arrayBuffer());
-  if (webp.byteLength === 0) throw new Error("image service returned an empty file");
-  return webp;
-}
-
 async function keepPhoto(deps: ReceiveDeps & { images: ImagesBinding }, folder: string, id: string, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
-  let full: Uint8Array<ArrayBuffer>;
-  let thumb: Uint8Array<ArrayBuffer>;
-  try {
-    full = await toWebp(deps.images, bytes, PHOTO_EDGE, PHOTO_QUALITY);
-    thumb = await toWebp(deps.images, bytes, THUMB_EDGE, THUMB_QUALITY);
-  } catch (error) {
-    if (isBadImage(error)) throw new ValidationError("This photo cannot be read — send another one", ERROR_CODES.INVALID_FILE_TYPE);
-    throw error;
-  }
+  const full = await photoToWebp(deps.images, bytes, { width: PHOTO_EDGE, height: PHOTO_EDGE, fit: "scale-down" }, { quality: PHOTO_QUALITY });
+  const thumb = await photoToWebp(deps.images, bytes, { width: THUMB_EDGE, height: THUMB_EDGE, fit: "scale-down" }, { quality: THUMB_QUALITY });
   const { key, thumbKey } = photoKeys(folder, id);
   const size = parseImageDimensions(full);
   const thumbSize = parseImageDimensions(thumb);

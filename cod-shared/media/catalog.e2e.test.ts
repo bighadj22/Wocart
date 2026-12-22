@@ -195,6 +195,7 @@ describe("where an image is used", () => {
     ["stores.logo_key", "UPDATE stores SET logo_key = ?1, updated_at = ?2", KEY, { place: "logo", id: null, title: null }],
     ["stores.og_image_key", "UPDATE stores SET og_image_key = ?1, updated_at = ?2", KEY, { place: "shareImage", id: null, title: null }],
     ["stores.whatsapp_widget_json", "UPDATE stores SET whatsapp_widget_json = ?1, updated_at = ?2", JSON_OF_KEY, { place: "whatsapp", id: null, title: null }],
+    ["users.image", "INSERT INTO users (id, name, email, image, created_at, updated_at) VALUES ('u1', 'Amine', 'amine@shop.dz', ?1, unixepoch(?2), unixepoch(?2))", KEY, { place: "member", id: "u1", title: "Amine" }],
     ["review_media.media_key", "INSERT INTO review_media (id, review_id, kind, media_key, content_type, bytes, created_at) VALUES ('u', 'r1', 'image', ?1, 'image/webp', 1, ?2)", KEY, review],
     ["review_media.thumb_key", "INSERT INTO review_media (id, review_id, kind, media_key, thumb_key, content_type, bytes, created_at) VALUES ('u', 'r1', 'image', 'reviews/r1/x.webp', ?1, 'image/webp', 1, ?2)", KEY, review],
     ["products.description", "UPDATE products SET description = ?1, updated_at = ?2 WHERE id = 'p1'", HTML, product],
@@ -217,7 +218,7 @@ describe("where an image is used", () => {
     await run("INSERT INTO theme_drafts (id, store_id, theme_key, theme_version, name, revision, created_at, updated_at) VALUES ('d1', 's1', 't', '1.0.0', 'Ramadan', 'r', ?1, ?1)", T);
   });
   beforeEach(async () => {
-    for (const table of ["landing_page_images", "review_media", "translations", "store_page_translations", "page_documents", "store_content_overrides", "store_theme_settings", "theme_draft_parts", "theme_publications", "extension_data"]) await run(`DELETE FROM ${table}`);
+    for (const table of ["landing_page_images", "review_media", "translations", "store_page_translations", "page_documents", "store_content_overrides", "store_theme_settings", "theme_draft_parts", "theme_publications", "extension_data", "users"]) await run(`DELETE FROM ${table}`);
     await run("UPDATE stores SET logo_key = NULL, og_image_key = NULL, whatsapp_widget_json = NULL");
     await run("UPDATE products SET description = NULL");
     await run("UPDATE product_categories SET image_key = NULL");

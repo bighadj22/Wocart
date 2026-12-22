@@ -9,6 +9,7 @@
  * - Rate limits are counted in D1 per client address (the forwarder signs it).
  * - The API key is never returned, and a JWT is issued only together with an
  *   identity the session check accepted, its role read from D1.
+ * - A member's photo is answered by its URL, and set at /api/profile/photo only.
  */
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -23,7 +24,7 @@ import { sendTransactionalEmail } from "../../../cod-shared/lib/transactional-em
 import { FORWARDED_CLIENT_IP_HEADER } from "../../../cod-shared/lib/forwarded-request";
 import type { SignInConfig } from "./config";
 
-export function createSignIn(db: AppDb, config: SignInConfig) {
+export function createSignIn(db: AppDb, config: SignInConfig, photoUrl: (image: string | null | undefined) => string | null) {
   const jwtOptions = {
     disableSettingJwtHeader: true,
     jwt: {
@@ -44,6 +45,13 @@ export function createSignIn(db: AppDb, config: SignInConfig) {
     trustedOrigins: config.trustedOrigins,
     disabledPaths: ["/token"],
     databaseHooks: {
+      user: {
+        update: {
+          before: async (change) => {
+            if (change.image !== undefined) throw APIError.from("BAD_REQUEST", { message: "Send a photo to /api/profile/photo", code: "PHOTO_NOT_SET_HERE" });
+          },
+        },
+      },
       session: {
         create: {
           before: async (session) => {
@@ -124,7 +132,7 @@ export function createSignIn(db: AppDb, config: SignInConfig) {
         }
 
         const { apiKey: _apiKey, ...safeUser } = user as typeof user & { apiKey?: string };
-        const identity = { ...safeUser, role: current.role, status: current.status };
+        const identity = { ...safeUser, role: current.role, status: current.status, image: photoUrl(user.image) };
         ctx.setHeader(
           "set-auth-jwt",
           await getJwtToken({ ...ctx, context: { ...ctx.context, session: { session, user: identity } } }, jwtOptions),

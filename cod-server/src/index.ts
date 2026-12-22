@@ -78,6 +78,7 @@ import { recordMcpLastUsed } from "@/mcp/last-used";
 import { mcpResourceMetadata } from "@/mcp/resource-metadata";
 import { EXTENSIONS, PERMISSIONS, mountExtensionRoutes } from "@/extensions";
 import extensionsRoutes from "@/endpoints/extensions/routes";
+import profileRoutes from "@/endpoints/profile/routes";
 
 // OpenAPIHono extends Hono: existing routes/middleware keep working, and
 // routes registered via app.openapi() validate requests and feed the
@@ -138,6 +139,7 @@ app.route("/api/events", eventsRoutes);
 app.route("/api/event-consumers", eventConsumersRoutes);
 app.route("/api/event-deliveries", eventDeliveriesRoutes);
 app.route("/api/push", pushRoutes);
+app.route("/api/profile", profileRoutes);
 app.route("/api/orders", ordersRoutes);
 app.route("/api/shipments", shipmentsRoutes);
 app.route("/api/users", usersRoutes);

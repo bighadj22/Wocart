@@ -14,6 +14,8 @@ import { BusinessLogicError, ConflictError, NotFoundError } from "@/lib/errors/c
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { assignOrders, shareOutWaiting } from "../../../../cod-shared/team/assign";
 import * as team from "../../../../cod-shared/team/queries";
+import { listMemberPhotos } from "../../../../cod-shared/team/photo";
+import { photoUrls } from "@/lib/member-photo";
 import { setCallback as setCallbackTime } from "../../../../cod-shared/team/callbacks";
 import type { Author } from "../../../../cod-shared/events/actor";
 import type * as v from "./validation";
@@ -34,6 +36,13 @@ export async function listMembers(c: Context<AppContext>) {
   const db = getDb(c.env.DB);
   const [members, queue] = await Promise.all([team.listTeamMembers(db), team.teamQueue(db)]);
   return c.json({ success: true, data: { members, ...queue } }, 200);
+}
+
+/** GET /team/photos */
+export async function listPhotos(c: Context<AppContext>) {
+  const url = photoUrls(c.env);
+  const photos = (await listMemberPhotos(getDb(c.env.DB))).map(({ userId, image }) => ({ userId, image: url(image) }));
+  return c.json({ success: true, data: photos.filter(({ image }) => image !== null) }, 200);
 }
 
 /** GET /team/candidates */

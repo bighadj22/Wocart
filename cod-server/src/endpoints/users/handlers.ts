@@ -16,6 +16,10 @@ import { scryptAsync } from "@noble/hashes/scrypt.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { sendInviteEmail } from "./invite-email";
 import { shareOutWaiting } from "../../../../cod-shared/team/assign";
+import { photoUrls, receivePhoto, choosePhoto, removePhoto } from "@/lib/member-photo";
+
+/** Members as the API answers them: their photo by its URL. */
+const shown = <T extends { image: string | null }>(c: Context<AppContext>, user: T): T => ({ ...user, image: photoUrls(c.env)(user.image) });
 
 /**
  * GET /users
@@ -32,7 +36,7 @@ export async function listUsers(c: Context<AppContext>) {
     offset: c.req.query("offset"),
   });
   const users = await queries.getAllUsers(db, filters);
-  return c.json({ success: true, data: users, count: users.length }, 200);
+  return c.json({ success: true, data: users.map((user) => shown(c, user)), count: users.length }, 200);
 }
 
 /**
@@ -48,7 +52,7 @@ export async function getUser(c: Context<AppContext>) {
     throw new NotFoundError("User", userId);
   }
   
-  return c.json({ success: true, data: user }, 200);
+  return c.json({ success: true, data: shown(c, user) }, 200);
 }
 
 // Same scrypt params as @better-auth/utils/password — must stay in sync.
@@ -187,7 +191,7 @@ export async function updateUser(c: Context<AppContext>) {
   const jsonBody: any = (c.req as any).valid?.("json");
   const validated = jsonBody ?? validation.updateUserSchema.parse(await c.req.json());
   const user = await changeUser(c, c.req.param("id")!, validated);
-  return c.json({ success: true, data: user, message: "User updated successfully" }, 200);
+  return c.json({ success: true, data: shown(c, user), message: "User updated successfully" }, 200);
 }
 
 /**
@@ -198,7 +202,7 @@ export async function updateUserRole(c: Context<AppContext>) {
   const jsonBody: any = (c.req as any).valid?.("json");
   const { role } = jsonBody ?? validation.updateUserRoleSchema.parse(await c.req.json());
   const user = await changeUser(c, c.req.param("id")!, { role });
-  return c.json({ success: true, data: user, message: "User role updated successfully" }, 200);
+  return c.json({ success: true, data: shown(c, user), message: "User role updated successfully" }, 200);
 }
 
 /**
@@ -218,7 +222,7 @@ export async function setScopes(c: Context<AppContext>) {
   const entity = { type: "user", id, label: before.name };
   await logActivities(db, actor, ACTIONS.USER_SCOPE_GRANTED, granted.map((scope) => ({ entity, metadata: { scope } })));
   await logActivities(db, actor, ACTIONS.USER_SCOPE_REVOKED, revoked.map((scope) => ({ entity, metadata: { scope } })));
-  return c.json({ success: true, data: await queries.getUserById(db, id), message: "Permissions saved" }, 200);
+  return c.json({ success: true, data: shown(c, (await queries.getUserById(db, id))!), message: "Permissions saved" }, 200);
 }
 
 /**
@@ -247,7 +251,7 @@ export async function grantScope(c: Context<AppContext>) {
         type: "user", id,
       }, { scope: validated.scope });
     }
-    return c.json({ success: true, data: user, message: "Scope granted successfully" }, 200);
+    return c.json({ success: true, data: shown(c, user), message: "Scope granted successfully" }, 200);
   } catch (err) {
     if (err instanceof Error && err.message === "Scope already granted to user") {
       throw new ConflictError(
@@ -285,7 +289,7 @@ export async function revokeScope(c: Context<AppContext>) {
   }
   const actor = c.get("user");
   await logActivity(db, actor, ACTIONS.USER_SCOPE_REVOKED, { type: "user", id }, { scope });
-  return c.json({ success: true, data: user, message: "Scope revoked successfully" }, 200);
+  return c.json({ success: true, data: shown(c, user), message: "Scope revoked successfully" }, 200);
 }
 
 /**
@@ -306,3 +310,20 @@ export async function rotateApiKey(c: Context<AppContext>) {
   return c.json({ success: true, data: result, message: "API key rotated successfully" }, 200);
 }
 
+/** Answers the member after their photo changed. */
+async function withPhoto(c: Context<AppContext>, change: (id: string) => Promise<unknown>) {
+  const id = c.req.param("id")!;
+  const db = getDb(c.env.DB);
+  if (!(await queries.getUserById(db, id))) throw new NotFoundError("User", id);
+  await change(id);
+  return c.json({ success: true, data: shown(c, (await queries.getUserById(db, id))!) }, 200);
+}
+
+/** PUT /users/:id/photo — a new photo, sent as a file. */
+export const putPhoto = (c: Context<AppContext>) => withPhoto(c, (id) => receivePhoto(c, id));
+
+/** PUT /users/:id/photo/library — an image of the Media Library as their photo. */
+export const pickPhoto = (c: Context<AppContext>) => withPhoto(c, (id) => choosePhoto(c, id, (c.req as any).valid("json").key));
+
+/** DELETE /users/:id/photo — no photo. */
+export const deletePhoto = (c: Context<AppContext>) => withPhoto(c, (id) => removePhoto(c, id));

@@ -12,7 +12,7 @@ export const UserSchema = z
     name: z.string().openapi({ example: "Ahmed Benali" }),
     email: z.string().email().openapi({ example: "staff@example.com" }),
     emailVerified: z.boolean().openapi({ example: true }),
-    image: z.string().nullable().openapi({ description: "Avatar image URL", example: null }),
+    image: z.string().nullable().openapi({ description: "The URL of their photo, null without one. Change it at `/{id}/photo`", example: null }),
     role: z.enum(["admin", "staff"]).openapi({ example: "staff" }),
     status: z.enum(["active", "inactive"]).openapi({ example: "active" }),
     language: z.string().openapi({

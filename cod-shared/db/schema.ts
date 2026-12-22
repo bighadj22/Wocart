@@ -27,6 +27,7 @@ export const users = sqliteTable("users", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+  /** The member's photo: its Media Key (team/photo.ts). Any other value is shown as no photo. */
   image: text("image"),
   role: text("role", { enum: ["admin", "staff"] })
     .notNull()

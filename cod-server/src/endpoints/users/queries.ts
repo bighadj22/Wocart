@@ -99,6 +99,7 @@ export async function createUser(
     status: userData.status,
     scopes: userData.role === "admin" ? ["*"] : scopes,
     emailVerified: true,
+    image: null,
     language: userData.language ?? "en",
     apiKey: userData.apiKey,
     createdAt: nowDate,  // Date object, not ISO string

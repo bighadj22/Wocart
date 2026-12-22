@@ -26,7 +26,7 @@ export interface MediaImage {
 }
 
 /** The kinds of things in a store that show an image. `other` is a text no kind below names. */
-export const MEDIA_PLACES = ["product", "category", "landingPage", "page", "logo", "shareImage", "whatsapp", "review", "theme", "themeDraft", "themeVersion", "extension", "other"] as const;
+export const MEDIA_PLACES = ["product", "category", "landingPage", "page", "logo", "shareImage", "whatsapp", "member", "review", "theme", "themeDraft", "themeVersion", "extension", "other"] as const;
 export type MediaPlace = (typeof MEDIA_PLACES)[number];
 
 /** One thing in the store that shows an image: its kind, and its id and title when it has them. */
