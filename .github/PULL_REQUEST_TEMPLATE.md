@@ -1,24 +1,22 @@
-## What does this PR do?
+<!-- Find your lane first: https://github.com/bighadj22/Wocart/blob/main/CONTRIBUTING.md#the-three-lanes -->
 
-<!-- Brief description of the change and why. -->
+## What changes, and why
 
-## Related issues
+<!-- What was wrong or missing, and what a merchant or shopper sees now. Screenshots for anything visible. -->
 
-<!-- Link any issues this closes, e.g. "Closes #12". -->
+## Issue
 
-## How to test
+<!-- "Closes #12". Yellow and red lanes need an issue labelled "approved". -->
 
-<!-- Commands to run and what to check. -->
+## How you tested it
 
-- [ ] I ran `npm run typecheck` and `npm test` in the affected package(s)
+<!-- The commands you ran, and what you checked by hand. -->
 
 ## Checklist
 
-- [ ] No secrets, API keys, or live credentials are introduced
-- [ ] Tests cover the change (or an existing test covers it)
-- [ ] README/docs claims match the implemented behavior (no unbuilt features claimed)
-- [ ] Conventional commit message (`feat:`, `fix:`, `chore:`, `docs:`, ...)
-
-## Areas affected
-
-<!-- cod-server / cod-client-astro / cod-astro/theme-00 / cod-shared / docs / CI -->
+- [ ] `npm run contribution:check` passes
+- [ ] Typecheck and tests pass in every package I changed
+- [ ] A test fails without this change (or this changes no behavior)
+- [ ] New text is in Arabic, French and English (or there is none)
+- [ ] No secrets and no real customer data
+- [ ] I read every line I am sending, including what an AI agent wrote

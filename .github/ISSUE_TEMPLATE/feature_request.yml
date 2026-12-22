@@ -1,46 +1,58 @@
 name: Feature request
-description: Suggest a feature for CodFlow
+description: Propose something new for Wocart, before writing the code
 title: "[Feature]: "
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for suggesting a feature. Be concrete so maintainers and
-        contributors can evaluate it.
+        Wait for the `approved` label before writing the code.
+        If this touches the database, the order or shipment lifecycle, money, sign-in, a public contract or a new dependency, [start a discussion](https://github.com/bighadj22/Wocart/discussions/new?category=ideas) instead.
   - type: textarea
     id: problem
     attributes:
-      label: Problem / motivation
-      description: What problem does this solve? Who is it for?
+      label: The problem
+      description: Who has it, and what do they do today?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed solution
-      description: What should the feature do?
+      label: What you propose
+      description: What the merchant or shopper would see and do.
+    validations:
+      required: true
+  - type: textarea
+    id: extension
+    attributes:
+      label: Could it be an extension?
+      description: "Extensions add pages, routes, MCP tools and storage without changing Wocart: https://docs.wocart.store/extensions. If one is not enough, say what is missing."
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives considered
-      description: What else did you try or consider?
+      label: Other options you considered
     validations:
       required: false
   - type: dropdown
     id: area
     attributes:
       label: Area
-      description: Which part of the project would this touch?
       options:
-        - cod-server (API / Workers)
+        - cod-server (API)
         - cod-client-astro (dashboard)
         - cod-astro/theme-00 (storefront theme)
-        - SDKs (@wocart/storefront / @wocart/theme)
         - cod-shared (schema / queries)
+        - wocart-extension (extensions)
+        - SDKs (@wocart/storefront / @wocart/theme)
         - Documentation
         - CI / tooling
     validations:
       required: true
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Would you write it?
+      options:
+        - label: Yes, once it is approved

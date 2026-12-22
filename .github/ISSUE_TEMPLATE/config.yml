@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Security vulnerabilities
+  - name: Question, or an idea that touches the database, orders, money or sign-in
+    url: https://github.com/bighadj22/Wocart/discussions
+    about: These start as a discussion. Arabic, French and English are welcome.
+  - name: Security vulnerability
     url: https://github.com/bighadj22/Wocart/security/advisories/new
     about: Please report security vulnerabilities privately, not as a public issue.

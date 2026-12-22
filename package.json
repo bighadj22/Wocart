@@ -29,7 +29,9 @@
     "db:setup:local": "npm run db:setup:local --workspace codflow-server",
     "seed:admin": "npm run seed:admin --workspace codflow-client-astro",
     "check:lockfile": "node scripts/check-workspace-lock.mjs",
-    "extensions": "node scripts/extensions.mjs"
+    "extensions": "node scripts/extensions.mjs",
+    "contribution:check": "node scripts/contribution/check.mjs",
+    "contribution:test": "node --test scripts/contribution/lanes.test.mjs"
   },
   "overrides": {
     "vite": "^8.2.2"

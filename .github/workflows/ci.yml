@@ -13,6 +13,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  contribution:
+    name: Contribution rules (test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm run contribution:test
+
   server:
     name: cod-server (typecheck + test + build)
     runs-on: ubuntu-latest
