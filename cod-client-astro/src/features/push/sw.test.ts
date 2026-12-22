@@ -67,6 +67,14 @@ describe("the service worker", () => {
     expect(shown.map(([title]) => title)).toEqual(["Wocart", "Wocart", "Wocart"]);
   });
 
+  it("tells an open page which sound it is for", async () => {
+    const told = vi.fn();
+    windows = [{ ...tab("/orders"), postMessage: (message, [port]) => (told(message), port!.postMessage(true)) }];
+    const event = { id: "evt-1", type: "order.callback_due", data: { order: { id: "o1", number: "1024", total: { amount: "4500.00", currency: "DZD" } } } } as unknown as Parameters<typeof pushMessage>[0];
+    await push({ json: () => JSON.parse(pushMessage(event, "en", ORIGIN)) });
+    expect(told).toHaveBeenCalledWith({ type: "store-notification", id: "evt-1", event: "order.callback_due" });
+  });
+
   it.each([
     ["no page is open", [], false],
     ["an open page rang", [false, true], true],

@@ -155,7 +155,7 @@ describe("what the browser reads", () => {
     await run(T0);
     expect(await read(sent[0]!)).toEqual({
       web_push: 8030,
-      notification: { title: "🛒 Nouvelle commande n° 1024", body: expect.stringMatching(/^Total : |^Total: /), lang: "fr", dir: "ltr", tag: expect.any(String), navigate: `${DASHBOARD}/orders/o1`, silent: false },
+      notification: { title: "🛒 Nouvelle commande n° 1024", body: expect.stringMatching(/^Total : |^Total: /), lang: "fr", dir: "ltr", tag: expect.any(String), navigate: `${DASHBOARD}/orders/o1`, silent: false, data: { event: "order.created" } },
     });
   });
 

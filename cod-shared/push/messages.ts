@@ -48,13 +48,15 @@ interface Notice {
   path: string;
   /** The same tag replaces: an event sent twice is shown once. */
   tag: string;
+  /** Which sound an open dashboard makes for it. */
+  event?: PushEvent;
 }
 
 /** Declarative Web Push JSON: shown by WebKit on its own, and by `sw.js` everywhere else. */
 function declarative(notice: Notice, locale: StoreLocale, dashboard: string): string {
   return JSON.stringify({
     web_push: 8030,
-    notification: { title: notice.title, body: notice.body, lang: locale, dir: locale === "ar" ? "rtl" : "ltr", tag: notice.tag, navigate: new URL(notice.path, dashboard).href, silent: false },
+    notification: { title: notice.title, body: notice.body, lang: locale, dir: locale === "ar" ? "rtl" : "ltr", tag: notice.tag, navigate: new URL(notice.path, dashboard).href, silent: false, ...(notice.event ? { data: { event: notice.event } } : {}) },
   });
 }
 
@@ -62,7 +64,7 @@ export function pushMessage(event: Extract<BusinessEvent, { type: PushEvent }>, 
   const { order } = event.data;
   const language = MESSAGE_LANGUAGES[locale];
   return declarative(
-    { title: TITLES[locale][event.type](order.number), body: `${language.words.total}: ${money(language, order.total)}`, path: `/orders/${encodeURIComponent(order.id)}`, tag: event.id },
+    { title: TITLES[locale][event.type](order.number), body: `${language.words.total}: ${money(language, order.total)}`, path: `/orders/${encodeURIComponent(order.id)}`, tag: event.id, event: event.type },
     locale,
     dashboard,
   );

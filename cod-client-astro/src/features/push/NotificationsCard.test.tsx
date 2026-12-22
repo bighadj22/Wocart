@@ -16,6 +16,16 @@ const browser = vi.hoisted(() => ({ currentSubscription: vi.fn(), pushSupport: v
 vi.mock("./browser", () => browser);
 const device = vi.hoisted(() => ({ turnOn: vi.fn(), turnOff: vi.fn() }));
 vi.mock("./this-device", () => device);
+const sound = vi.hoisted(() => ({ on: true, playSound: vi.fn(async () => true) }));
+vi.mock("./sound", () => ({ playSound: sound.playSound, soundIsOn: () => sound.on, setSound: (on: boolean) => (sound.on = on) }));
+const library = vi.hoisted(() => ({ choices: {} as Record<string, { sound: string; own?: { name: string } }>, keepOwnSound: vi.fn() }));
+vi.mock("./sounds", () => ({
+  SOUNDS: ["money", "pop", "phone", "bell"],
+  OWN_MAX_SECONDS: 5,
+  choiceOf: (event: string) => library.choices[event] ?? { sound: "money" },
+  chooseSound: (event: string, chosen: string) => (library.choices[event] = { ...library.choices[event], sound: chosen }),
+  keepOwnSound: library.keepOwnSound,
+}));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("@/lib/notify", () => ({ notify: toast }));
 vi.mock("@/features/auth/components/RequireAuth", () => ({ useIdentity: () => ({ user: { id: "u1" } }) }));
@@ -33,6 +43,9 @@ const laptop = { ...phone, id: "d2", name: "Edge · Windows", fingerprint: "othe
 
 beforeEach(() => {
   vi.resetAllMocks();
+  sound.on = true;
+  sound.playSound.mockResolvedValue(true);
+  library.choices = {};
   window.localStorage.setItem("locale", "en");
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -49,7 +62,9 @@ afterEach(() => {
 const mount = () => act(async () => root.render(<NotificationsCard />));
 const button = (label: RegExp) => Array.from(host.querySelectorAll("button")).find((each) => label.test(each.getAttribute("aria-label") ?? each.textContent ?? ""))!;
 const press = (label: RegExp) => act(async () => button(label).click());
-const switches = () => Array.from(host.querySelectorAll<HTMLElement>('[role="switch"]'));
+const everySwitch = () => Array.from(host.querySelectorAll<HTMLElement>('[role="switch"]'));
+/** The alerts of this device; the last switch is the dashboard's sound. */
+const switches = () => everySwitch().slice(0, -1);
 const on = (devices = [phone]) => {
   api.myDevices.mockResolvedValue({ publicKey: "KEY", devices });
   browser.currentSubscription.mockResolvedValue({ fingerprint: "mine" });
@@ -138,4 +153,56 @@ it("offers to try again when the store does not answer", async () => {
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
   await press(/again|retry/i);
   expect(button(/^Turn on/)).toBeDefined();
+});
+
+describe("the dashboard's sounds", () => {
+  const listen = () => Array.from(host.querySelectorAll<HTMLButtonElement>("button")).filter((each) => /^Listen/.test(each.getAttribute("aria-label") ?? ""));
+  const pick = async (row: number, option: RegExp) => {
+    await act(async () => host.querySelectorAll<HTMLButtonElement>('[aria-haspopup="listbox"]')[row]!.click());
+    await act(async () => void Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((each) => option.test(each.textContent!))!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+  };
+  const give = async (row: number, file: File) => {
+    const input = host.querySelectorAll<HTMLInputElement>('input[type="file"]')[row]!;
+    Object.defineProperty(input, "files", { configurable: true, value: [file] });
+    await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+  };
+
+  it("are chosen whether or not this browser takes notifications, each heard as it is chosen", async () => {
+    browser.pushSupport.mockReturnValue("unsupported");
+    await mount();
+    expect(listen()).toHaveLength(3);
+    await pick(1, /^Phone/);
+    expect(library.choices).toEqual({ "order.assigned": { sound: "phone" } });
+    expect(sound.playSound).toHaveBeenCalledExactlyOnceWith("order.assigned");
+  });
+
+  it("none is chosen in silence, and has nothing to listen to", async () => {
+    await mount();
+    await pick(0, /^No sound/);
+    expect(sound.playSound).not.toHaveBeenCalled();
+    expect(listen()[0]!.disabled).toBe(true);
+  });
+
+  it("the member's file is named, chosen and heard", async () => {
+    await mount();
+    library.keepOwnSound.mockImplementation(async (event: string, file: File) => ((library.choices[event] = { sound: "own", own: { name: file.name } }), "kept"));
+    await give(0, new File(["x"], "caisse.mp3"));
+    expect(host.textContent).toContain("caisse.mp3");
+    expect(sound.playSound).toHaveBeenCalledExactlyOnceWith("order.created");
+  });
+
+  it.each([["too_long", /5 seconds/], ["unreadable", /MP3 or WAV/]])("a file that will not do is said to be so: %s", async (outcome, said) => {
+    await mount();
+    library.keepOwnSound.mockResolvedValue(outcome);
+    await give(0, new File(["x"], "song.mp3"));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(said));
+    expect(sound.playSound).not.toHaveBeenCalled();
+  });
+
+  it("turned off, leave nothing to choose", async () => {
+    await mount();
+    await act(async () => everySwitch().at(-1)!.click());
+    expect(sound.on).toBe(false);
+    expect(listen()).toHaveLength(0);
+  });
 });

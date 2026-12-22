@@ -9,6 +9,7 @@ import { notify } from "@/lib/notify";
 import { PUSH_DEVICES_MAX, PUSH_EVENTS } from "../../../../cod-shared/push/model";
 import { chooseEvents, myDevices, removeDevice, sendTest, type MyDevices, type PushDeviceView, type PushEvent } from "./api";
 import { currentSubscription, pushSupport, type PushSupport } from "./browser";
+import { SoundChoices } from "./SoundChoices";
 import { turnOff, turnOn } from "./this-device";
 
 const EVENT_KEYS = {
@@ -157,6 +158,8 @@ export function NotificationsCard() {
         ) : (
           <Alert tone="info">{t(SUPPORT_KEYS[loaded.support])}</Alert>
         )}
+
+        <SoundChoices />
 
         {others.length > 0 && (
           <div className="space-y-2 border-t border-border pt-4">

@@ -91,7 +91,7 @@ describe("the bell", () => {
     await aMinute();
     expect(api.apiFetch).toHaveBeenLastCalledWith("/api/push/recent?after=1");
     expect(label()).toBe("Notifications, new: 1");
-    expect(sound.ring).toHaveBeenCalledExactlyOnceWith(["e2"]);
+    expect(sound.ring).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: "e2", type: "order.callback_due" })]);
     expect(host.textContent).toBe("11");
   });
 
@@ -181,8 +181,8 @@ describe("the bell", () => {
     await aMinute();
     happens();
     const postMessage = vi.fn();
-    await act(async () => toPage!({ data: { type: "store-notification", id: "e1" }, ports: [{ postMessage }] }));
-    expect(sound.ring).toHaveBeenCalledWith(["e1"]);
+    await act(async () => toPage!({ data: { type: "store-notification", id: "e1", event: "order.assigned" }, ports: [{ postMessage }] }));
+    expect(sound.ring).toHaveBeenCalledWith([{ id: "e1", type: "order.assigned" }]);
     expect(postMessage).toHaveBeenCalledWith(true);
     await act(async () => finish());
     await settle();

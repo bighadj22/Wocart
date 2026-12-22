@@ -16,7 +16,7 @@ function readNotification(data) {
 }
 
 /** Whether one open page rang for it, or will not have it ring: then it is shown without a second sound. A page that sleeps does not answer. */
-function anOpenPageRang(id) {
+function anOpenPageRang(id, event) {
   return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((pages) => {
     if (pages.length === 0) return false;
     return new Promise((resolve) => {
@@ -28,7 +28,7 @@ function anOpenPageRang(id) {
           waiting -= 1;
           if (data === true || waiting === 0) resolve(data === true);
         };
-        page.postMessage({ type: "store-notification", id }, [port2]);
+        page.postMessage({ type: "store-notification", id, event }, [port2]);
       }
     });
   });
@@ -37,9 +37,9 @@ function anOpenPageRang(id) {
 self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("push", (event) => {
-  const { title, body, lang, dir, tag, navigate } = event.data ? readNotification(event.data) : FALLBACK;
+  const { title, body, lang, dir, tag, navigate, data } = event.data ? readNotification(event.data) : FALLBACK;
   event.waitUntil(
-    anOpenPageRang(tag)
+    anOpenPageRang(tag, data && data.event)
       .catch(() => false)
       .then((silent) =>
         self.registration.showNotification(title, {

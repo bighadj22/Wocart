@@ -5,6 +5,7 @@
 
 import type { RecentNotice, RecentNotices } from "../../../../cod-shared/push/recent";
 import { apiFetch } from "@/lib/api";
+import { isPushEvent } from "../../../../cod-shared/push/model";
 import { ring } from "./sound";
 
 export type { RecentNotice };
@@ -74,7 +75,7 @@ async function ask(): Promise<void> {
   const seen = savedSeen();
   if (seen === null || seen > data.cursor) saveSeen(data.cursor);
   else if (seen !== bell.seen) change({ seen });
-  if (!first && fresh.length > 0) void ring(fresh.map((notice) => notice.id));
+  if (!first && fresh.length > 0) void ring(fresh);
 }
 
 /** Read what is new; asked for during a read, it reads once more after it. A failure is left for the next time: the bell never interrupts the work. */
@@ -124,7 +125,7 @@ export function keepBell(userId: string): () => void {
   const onMessage = (event: MessageEvent) => {
     if (event.data?.type !== "store-notification") return;
     const [answer] = event.ports;
-    void ring([String(event.data.id)])
+    void ring([{ id: String(event.data.id), type: isPushEvent(event.data.event) ? event.data.event : undefined }])
       .catch(() => false)
       .then((quiet) => answer?.postMessage(quiet));
     void refreshBell();

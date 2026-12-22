@@ -4,6 +4,9 @@
  * page; a phone that takes notifications rings by itself.
  */
 
+import { PUSH_EVENTS, type PushEvent } from "../../../../cod-shared/push/model";
+import { choiceOf, soundFor } from "./sounds";
+
 const CHOICE = "bell-sound";
 const RUNG = "bell-rung";
 const RUNG_KEPT = 30;
@@ -11,6 +14,7 @@ const RUNG_KEPT = 30;
 const RUNG_HELD_MS = 5000;
 /** Chrome takes a third of a second to start a computer's audio; `sw.js` waits longer than this for the answer. */
 const START_WAIT_MS = 1000;
+const READ_WAIT_MS = 1000;
 /** Two notes of a small bell: when each starts, in seconds, and its pitch. */
 const NOTES = [
   [0, 1318.5],
@@ -20,6 +24,9 @@ const LASTS = 1.1;
 
 let audio: AudioContext | null = null;
 let quietAt = 0;
+let playing: AudioBufferSourceNode | null = null;
+
+const after = <T>(ms: number, value: T) => new Promise<T>((resolve) => setTimeout(resolve, ms, value));
 
 function saved(key: string): string | null {
   try {
@@ -48,7 +55,7 @@ export function deviceRings(): boolean {
 async function started(): Promise<AudioContext | null> {
   if (!("AudioContext" in window) || navigator.userActivation?.hasBeenActive === false) return null;
   audio ??= new AudioContext();
-  if (audio.state !== "running") await Promise.race([audio.resume(), new Promise((resolve) => setTimeout(resolve, START_WAIT_MS))]);
+  if (audio.state !== "running") await Promise.race([audio.resume(), after(START_WAIT_MS, undefined)]);
   return audio.state === "running" ? audio : null;
 }
 
@@ -62,18 +69,16 @@ export function readyOnFirstPress(): () => void {
   const stop = () => ["pointerdown", "keydown"].forEach((type) => removeEventListener(type, ready, true));
   const ready = () => {
     stop();
-    if (soundIsOn()) void started().then((context) => context && rest(context)).catch(() => undefined);
+    if (!soundIsOn()) return;
+    PUSH_EVENTS.forEach((event) => void soundFor(event));
+    void started().then((context) => context && rest(context)).catch(() => undefined);
   };
   ["pointerdown", "keydown"].forEach((type) => addEventListener(type, ready, true));
   return stop;
 }
 
-/** False when the browser does not let the page make a sound. */
-export async function playSound(): Promise<boolean> {
-  const context = await started().catch(() => null);
-  if (!context) return false;
+function playBell(context: AudioContext): number {
   const now = context.currentTime;
-  quietAt = now + LASTS;
   for (const [at, pitch] of NOTES) {
     const note = context.createOscillator();
     const volume = context.createGain();
@@ -85,7 +90,27 @@ export async function playSound(): Promise<boolean> {
     note.start(now + at);
     note.stop(now + at + LASTS - 0.2);
   }
-  setTimeout(rest, (LASTS + 0.2) * 1000, context);
+  return LASTS;
+}
+
+function playRead(context: AudioContext, sound: AudioBuffer): number {
+  playing?.stop();
+  playing = context.createBufferSource();
+  playing.buffer = sound;
+  playing.connect(context.destination);
+  playing.start();
+  return sound.duration;
+}
+
+/** This notification's sound. False when the browser does not let the page make one. */
+export async function playSound(event: PushEvent = "order.created"): Promise<boolean> {
+  const [context, sound] = await Promise.all([started().catch(() => null), Promise.race([soundFor(event), after(READ_WAIT_MS, null)])]);
+  if (!context) return false;
+  const lasts = sound ? playRead(context, sound) : playBell(context);
+  quietAt = context.currentTime + lasts;
+  /* The first press may have just sent the audio to sleep, which the browser does a moment later. */
+  void context.resume();
+  setTimeout(rest, (lasts + 0.2) * 1000, context);
   return true;
 }
 
@@ -118,16 +143,23 @@ async function rememberRung(ids: readonly string[]): Promise<void> {
 
 const oneTabAtATime = <T>(work: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request("bell", work) : work());
 
-/** Ring once for these events, in one tab. True when the system need not ring for them: they rang, or the person turned the sound off. */
-export function ring(ids: readonly string[]): Promise<boolean> {
+export interface Rung {
+  id: string;
+  /** None for a test. */
+  type?: PushEvent | undefined;
+}
+
+/** Ring once for these events, in one tab, with the sound of the newest that has one. True when the system need not ring for them: they rang, or the person wants no sound. */
+export function ring(events: readonly Rung[]): Promise<boolean> {
   if (deviceRings()) return Promise.resolve(false);
   if (!soundIsOn()) return Promise.resolve(true);
   return oneTabAtATime(async () => {
     const before = await rungInAnyTab();
-    const fresh = ids.filter((id) => !before.includes(id));
+    const fresh = events.filter(({ id }) => !before.includes(id));
     if (fresh.length === 0) return true;
-    if (!(await playSound())) return false;
-    await rememberRung(fresh);
+    const heard = fresh.find(({ type }) => !type || choiceOf(type).sound !== "none");
+    if (heard && !(await playSound(heard.type))) return false;
+    await rememberRung(fresh.map(({ id }) => id));
     return true;
   });
 }
