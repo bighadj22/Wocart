@@ -181,10 +181,12 @@ describe("getStockOverview — real D1", () => {
     const overview = await getStockOverview(db);
     const vp = overview.allItems.find((i) => i.variantId === "vp-a")!;
     expect(vp.variantLabel).toBe("Red");
+    expect(vp.price).toBe(150);
     expect(vp.productName).toBe("Product variant-parent");
 
     const simple = overview.allItems.find((i) => i.productId === "simple-ok")!;
     expect(simple.variantLabel).toBeNull();
+    expect(simple.price).toBe(100);
     expect(simple.variantId).toBeNull();
   });
 

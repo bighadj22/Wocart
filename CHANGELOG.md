@@ -28,6 +28,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   settings. The arrows and Enter open a result, and "See all that match" opens
   the list, searched the same way. A member finds only what they may read. On
   a phone it is one press away in the top bar. New: `GET /api/search`.
+- **Lists saved as Excel files.** Orders, customers and stock have an Export
+  button: it saves every row the list leaves with its search and filters, not
+  only the page shown, as an `.xlsx` file that Excel, Google Sheets and Numbers
+  open. Phones keep their first 0, amounts can be summed and dates sorted, and
+  the titles are in the reader's language. The orders' file says what each
+  order sold and when it was delivered, and its second sheet has a line for
+  each product. Only a member who sees every order can export them, and who
+  exported orders or customers, and how many, is in the activity log. New:
+  `GET /api/orders/export` and `GET /api/customers/export` (200 rows a page),
+  and `price` on each stock row.
 - **An activity log of the whole store** (migration 0104: one index). Admins
   have a new page, Activity: who did what, to which order, product or member,
   what it changed (the old and new price, the status, the member an order was

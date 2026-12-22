@@ -18,6 +18,7 @@ export const ACTIONS = {
   ORDER_UNARCHIVED:        "order.unarchived",
   ORDER_CALLBACK_SET:      "order.callback_set",
   ORDER_ASSIGNED:          "order.assigned",
+  ORDER_EXPORTED:          "order.exported",
 
   // Abandoned checkouts
   CHECKOUT_CONTACTED:      "abandoned_order.contacted",
@@ -61,6 +62,7 @@ export const ACTIONS = {
   CUSTOMER_CREATED:        "customer.created",
   CUSTOMER_UPDATED:        "customer.updated",
   CUSTOMER_DELETED:        "customer.deleted",
+  CUSTOMER_EXPORTED:       "customer.exported",
 
   // Customer Groups
   CUSTOMER_GROUP_CREATED:        "customer_group.created",

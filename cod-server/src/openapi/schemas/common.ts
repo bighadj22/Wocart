@@ -111,6 +111,16 @@ export function ListWithTotalResponseSchema<T extends z.ZodType>(itemSchema: T) 
   });
 }
 
+/** One page of an export: the rows, where the next page starts, and how many rows there are in all. */
+export function ExportPageSchema<T extends z.ZodType>(itemSchema: T) {
+  return z.object({
+    success: z.boolean().openapi({ example: true }),
+    data: z.array(itemSchema),
+    nextCursor: z.string().nullable().openapi({ description: "Pass as `cursor` for the next page; null on the last page" }),
+    total: z.number().int().nullable().openapi({ description: "Rows on every page together; on the first page only, null after" }),
+  });
+}
+
 // ─── Utility Schemas ──────────────────────────────────────────────────────────
 
 /**

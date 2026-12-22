@@ -4,7 +4,7 @@ import { canScope, useIdentity } from "@/features/auth/components/RequireAuth";
 import { MemberAvatar } from "@/features/team/components/MemberAvatar";
 import { useLocale, useT } from "@/i18n/react";
 import { placeLabel } from "@/lib/places";
-import { getOrderStageCounts, listDeliveryCompanies, listDrivers, listOrders, type OrderQuery } from "@/features/orders/api";
+import { exportOrders, getOrderStageCounts, listDeliveryCompanies, listDrivers, listOrders, type OrderQuery } from "@/features/orders/api";
 import { listWilayas } from "@/features/geography/api";
 import {
   BULK_HANDOFF_LIMIT,
@@ -41,6 +41,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui";
+import { ExportButton } from "@/components/ExportButton";
+import { orderSheets } from "@/features/orders/export";
 import { OrderDesktopRow, OrderMobileCard } from "@/features/orders/components/OrderRow";
 import { BulkHandoffDialog } from "@/features/orders/components/BulkHandoffDialog";
 import { GiveOrdersDialog } from "@/features/confirmation/components/GiveOrdersDialog";
@@ -114,6 +116,7 @@ export function OrdersList() {
   const team$ = useT("confirmation");
   const locale = useLocale();
   const common = useT("common");
+  const file = useT("export");
   const identity = useIdentity();
   const may = (scope: string) => canScope(identity, scope);
   const [view, setView] = useState<OrderView>(initialView);
@@ -470,6 +473,15 @@ export function OrdersList() {
               </span>
             )}
           </Button>
+          {may("orders:read") && (
+            <div className="shrink-0 md:ms-auto">
+              <ExportButton
+                source={{ of: "orders", read: (from) => exportOrders(query(from)), sheets: (rows) => orderSheets(rows, { locale, file, orders: t }) }}
+                narrowed={hasFilters || view !== "all"}
+                disabled={!orders?.length}
+              />
+            </div>
+          )}
         </div>
 
         {orders === null ? (

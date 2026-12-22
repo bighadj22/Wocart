@@ -65,6 +65,8 @@ export interface CustomerPage {
   direction?: "asc" | "desc";
   limit?: number;
   offset?: number;
+  /** Only who joined before this customer: the next page, newest first, whoever joins or leaves meanwhile. */
+  before?: { createdAt: string; id: string };
 }
 
 export interface CreateCustomerData {
@@ -135,7 +137,7 @@ export async function getAllCustomers(db: AppDb, filters: CustomerFilters & Cust
   const page = await db
     .select({ id: customers.id })
     .from(customers)
-    .where(matching(db, filters))
+    .where(and(matching(db, filters), filters.before && sql`(${customers.createdAt}, ${customers.id}) < (${filters.before.createdAt}, ${filters.before.id})`))
     .orderBy(...inOrder(filters))
     .limit(filters.limit || 50)
     .offset(filters.offset || 0)

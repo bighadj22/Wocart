@@ -68,6 +68,7 @@ const alert = (overrides: Partial<StockAlertItem> = {}): StockAlertItem => ({
   productName: "T-Shirt",
   variantLabel: null,
   sku: "TS-001",
+  price: 1500,
   inventory: 0,
   lowStockThreshold: 5,
   isOutOfStock: true,

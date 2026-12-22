@@ -255,9 +255,13 @@ export const orderFiltersSchema = z.object({
     ),
 });
 
+/** The orders of an export: what the list is filtered by, one page after the other. */
+export const orderExportSchema = orderFiltersSchema.omit({ limit: true, offset: true });
+
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type UpdateOrderInput = z.infer<typeof updateOrderSchema>;
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+export type OrderExportInput = z.infer<typeof orderExportSchema>;
 export type OrderFiltersInput = z.infer<typeof orderFiltersSchema>;
 export type ReturnOrderProductInput = z.infer<typeof returnOrderProductSchema>;
 

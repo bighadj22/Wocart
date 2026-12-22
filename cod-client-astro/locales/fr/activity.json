@@ -61,7 +61,13 @@
     "products_other": "{count} produits",
     "files_one": "{count} fichier",
     "files_many": "{count} fichiers",
-    "files_other": "{count} fichiers"
+    "files_other": "{count} fichiers",
+    "orders_one": "{count} commande",
+    "orders_many": "{count} commandes",
+    "orders_other": "{count} commandes",
+    "customers_one": "{count} client",
+    "customers_many": "{count} clients",
+    "customers_other": "{count} clients"
   },
   "fields": {
     "customerName": "Nom",
@@ -104,6 +110,7 @@
     "order.unarchived": "A restauré une commande archivée",
     "order.callback_set": "A fixé quand rappeler un client",
     "order.assigned": "A changé qui suit une commande",
+    "order.exported": "A exporté des commandes dans un fichier",
     "abandoned_order.contacted": "A contacté un client parti sans commander",
     "abandoned_order.assigned": "A changé qui suit une commande abandonnée",
     "abandoned_order.status_changed": "A changé le statut d'une commande abandonnée",
@@ -137,6 +144,7 @@
     "customer.created": "A ajouté un nouveau client",
     "customer.updated": "A mis à jour les infos client",
     "customer.deleted": "A supprimé un client",
+    "customer.exported": "A exporté des clients dans un fichier",
     "customer_group.created": "A créé un groupe de clients",
     "customer_group.updated": "A modifié un groupe de clients",
     "customer_group.deleted": "A supprimé un groupe de clients",

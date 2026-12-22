@@ -4,7 +4,7 @@ import type { Customer } from "@/features/customers/types";
 import { button, clear, pick, press, show, words } from "@/test-utils/screen";
 import { typeIn, until } from "@/test-utils/until";
 
-const api = vi.hoisted(() => ({ listCustomers: vi.fn(), deleteCustomer: vi.fn() }));
+const api = vi.hoisted(() => ({ listCustomers: vi.fn(), exportCustomers: vi.fn(), deleteCustomer: vi.fn() }));
 const groups = vi.hoisted(() => ({ listAllCustomerGroups: vi.fn() }));
 const tags = vi.hoisted(() => ({ listAllCustomerTags: vi.fn() }));
 const me = vi.hoisted(() => ({ scopes: [] as string[] }));
@@ -19,6 +19,9 @@ vi.mock("@/features/auth/components/RequireAuth", () => ({
   canScope: (_identity: unknown, scope: string) => me.scopes.includes(scope),
 }));
 
+vi.mock("@/lib/export", async (original) => ({ ...(await original<typeof import("@/lib/export")>()), saveFile: vi.fn() }));
+
+import { saveFile } from "@/lib/export";
 import { CustomersList } from "./CustomersList";
 
 const customer = (id: string, more: Partial<Customer> = {}): Customer => ({
@@ -174,5 +177,26 @@ describe("the customer list", () => {
     await show(<CustomersList />, "/customers");
     expect(api.listCustomers).not.toHaveBeenCalled();
     expect(document.querySelector('[role="alert"]')).not.toBeNull();
+  });
+});
+
+describe("its file", () => {
+  it("holds every customer the list is narrowed to, whatever page is open", async () => {
+    api.exportCustomers.mockResolvedValue({ rows: [customer("Amina")], next: null, total: 1 });
+    await show(<CustomersList />, "/customers?search=%20ami%20&wilaya=16&group=g1&risky=true&sort=spent");
+    await row("Amina");
+    await press(button("Export customers"));
+    expect(words()).toContain("with your search and filters");
+    await press(button("Download"));
+    await until(() => vi.mocked(saveFile).mock.calls.length === 1);
+    expect(api.exportCustomers.mock.calls).toEqual([[{ search: "ami", wilayaId: 16, groupId: "g1", tagId: "", risky: true }, null]]);
+    expect(vi.mocked(saveFile).mock.calls[0]![1]).toMatch(/^customers-\d{4}-\d\d-\d\d\.xlsx$/);
+  });
+
+  it("is not offered when there is nobody to put in it", async () => {
+    api.listCustomers.mockResolvedValue({ data: [], total: 0 });
+    await show(<CustomersList />, "/customers");
+    await until(() => words().includes("No customers"));
+    expect((await button("Export customers")).disabled).toBe(true);
   });
 });

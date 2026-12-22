@@ -18,6 +18,7 @@ const NAMESPACES = [
   "ads",
   "media",
   "activity",
+  "export",
 ] as const;
 const EXTENSIONS = new Set([".astro", ".js", ".jsx", ".ts", ".tsx"]);
 

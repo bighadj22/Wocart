@@ -49,6 +49,13 @@ List customers with optional filtering, segmentation, and pagination.
   `lastOrderAt`, plus Arabic display names `wilaya` / `commune`.
   List items do **not** include `recentOrders`.
 
+### GET /api/customers/export
+
+The same filters, without `sort` and `offset`: every customer they leave,
+newest first, 200 a page, for a file. Pass `nextCursor` as `cursor` until it is
+null. The first page counts them (`total`) and is recorded in the Activity Log
+(`customer.exported`).
+
 ### GET /api/customers/:id
 
 Get a single customer's full profile plus `recentOrders` (up to 10 most

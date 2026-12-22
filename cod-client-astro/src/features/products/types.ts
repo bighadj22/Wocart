@@ -141,6 +141,8 @@ export interface StockAlertItem {
   productName: string;
   variantLabel: string | null;
   sku: string | null;
+  /** What one unit sells for. */
+  price: number;
   inventory: number;
   lowStockThreshold: number;
   isOutOfStock: boolean;

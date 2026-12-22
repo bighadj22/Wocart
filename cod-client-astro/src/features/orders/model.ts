@@ -575,6 +575,12 @@ export function sourceHeadline(source: { channel: OrderChannel | null; platform:
   return { key: channel, network: null };
 }
 
+/** An order's source as a person reads it: "Instagram ad", "Direct visit". */
+export function sourceLabel(t: Translate, source: Parameters<typeof sourceHeadline>[0]): string | null {
+  const headline = sourceHeadline(source);
+  return headline && t(`source.headline.${headline.key}`, headline.network ? { network: t(`source.network.${headline.network}`) } : undefined);
+}
+
 /** The network a source names, as a key under `source.network`: the Meta app when known. */
 export function networkOf(platform: string | null, app: string | null): string {
   if (platform === "meta") return app ?? "meta";

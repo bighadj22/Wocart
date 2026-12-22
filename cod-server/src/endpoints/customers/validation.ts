@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { editedEmailField, newEmailField } from "@/lib/email-field";
+import { parseOrderCursor } from "../../../../cod-shared/queries/orders";
 import { LAST_WILAYA_ID } from "../../../../cod-shared/places";
 import { CUSTOMER_SORTS } from "../../../../cod-shared/customers/sorts";
 import { RISKY_RETURNED_PARCELS, RISKY_RETURNED_RATE } from "../../../../cod-shared/orders/delivery-record";
@@ -50,6 +51,17 @@ export const customerFiltersSchema = z.object({
   offset: z.coerce.number().int().min(0).default(0).describe("Number of results to skip for pagination"),
 });
 
+/** The customers of an export: what the list is filtered by, one page after the other. */
+export const customerExportSchema = customerFiltersSchema.omit({ sort: true, direction: true, limit: true, offset: true }).extend({
+  cursor: z
+    .string()
+    .max(300)
+    .refine((cursor) => parseOrderCursor(cursor) !== null, "Invalid cursor")
+    .optional()
+    .describe("The `nextCursor` of the page before; left out for the first page"),
+});
+
 export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
 export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;
+export type CustomerExportInput = z.infer<typeof customerExportSchema>;
 export type CustomerFiltersInput = z.infer<typeof customerFiltersSchema>;

@@ -23,7 +23,7 @@ function skuRow(overrides: Record<string, unknown> = {}): Record<string, unknown
     sku: "TSHIRT-01",
     inventory: 2,
     low_stock_threshold: 5,
-    inventory_value: 3000,
+    price: 1500,
     is_out_of_stock: 0,
     updated_at: "2025-01-15T10:30:00.000Z",
     ...overrides,
@@ -34,16 +34,15 @@ describe("getStockOverview", () => {
   it("buckets rows from one query: out-of-stock, low, healthy", async () => {
     const db = makeMockDb([
       a([
-        skuRow({ product_id: "p-out", inventory: 0, is_out_of_stock: 1, inventory_value: 0 }),
-        skuRow({ product_id: "p-neg", inventory: -2, is_out_of_stock: 1, inventory_value: -3000 }),
+        skuRow({ product_id: "p-out", inventory: 0, is_out_of_stock: 1 }),
+        skuRow({ product_id: "p-neg", inventory: -2, is_out_of_stock: 1 }),
         skuRow({ product_id: "p-low", inventory: 3 }),
-        skuRow({ product_id: "p-ok", inventory: 50, inventory_value: 75000 }),
+        skuRow({ product_id: "p-ok", inventory: 50 }),
         skuRow({
           product_id: "p-v",
           variant_id: "var_1",
           variations: '{"Color":"Red","Size":"M"}',
           inventory: 4,
-          inventory_value: 6000,
         }),
       ]),
     ]);
@@ -53,7 +52,7 @@ describe("getStockOverview", () => {
     expect(overview.totalSkus).toBe(5);
     expect(overview.outOfStockCount).toBe(2);
     expect(overview.lowStockCount).toBe(2);
-    expect(overview.totalInventoryValue).toBe(-3000 + 3000 + 75000 + 6000);
+    expect(overview.totalInventoryValue).toBe(-3000 + 4500 + 75000 + 6000);
     expect(overview.currency).toBe("DZD");
 
     expect(overview.outOfStockItems.map((i) => i.productId)).toEqual(["p-out", "p-neg"]);

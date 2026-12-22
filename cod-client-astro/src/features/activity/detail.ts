@@ -68,7 +68,7 @@ const priced = (value: unknown, currency: unknown, { locale }: Words) => {
   const [amount, code] = [number(value), text(currency)];
   return amount === null || !code ? null : formatIn(amount, code, locale);
 };
-const counted = (key: "units" | "products" | "files", value: unknown, { activity }: Words) => {
+const counted = (key: "units" | "products" | "files" | "orders" | "customers", value: unknown, { activity }: Words) => {
   const count = number(value);
   return count === null ? null : activity(`detail.${key}`, { count });
 };
@@ -104,6 +104,8 @@ const DETAILS: Partial<Record<ActivityAction, Detail>> = {
     const at = text(kept.at);
     return at && !Number.isNaN(Date.parse(at)) ? storeClock(at, locale, true) : null;
   },
+  "order.exported": (kept, words) => counted("orders", kept.count, words),
+  "customer.exported": (kept, words) => counted("customers", kept.count, words),
   "abandoned_order.contacted": (kept, { orders }) => word(orders, "abandoned.contact", kept.channel),
   "abandoned_order.assigned": follower,
   "abandoned_order.status_changed": (kept, { orders }) => word(orders, "abandoned.status", kept.status),

@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { exportPage, type ExportPage } from "@/lib/export";
 import type { CustomerSort } from "../../../../cod-shared/customers/sorts";
 import type {
   Customer,
@@ -43,16 +44,21 @@ export interface CustomerListParams {
   direction?: "asc" | "desc";
 }
 
+const FILTERS = ["search", "wilayaId", "groupId", "tagId", "exceptGroupId", "exceptTagId", "risky"] as const;
+
+function searchOf(params: Record<string, string | number | boolean | null | undefined>): URLSearchParams {
+  return new URLSearchParams(Object.entries(params).flatMap(([key, value]) => (value == null || value === "" || value === false ? [] : [[key, String(value)]])));
+}
+const filtersOf = (params: CustomerListParams) => Object.fromEntries(FILTERS.map((key) => [key, params[key]]));
+
 export async function listCustomers(params: CustomerListParams = {}) {
-  const query = new URLSearchParams({
-    limit: String(params.limit ?? 100),
-    offset: String(params.offset ?? 0),
-  });
-  for (const key of ["search", "wilayaId", "groupId", "tagId", "exceptGroupId", "exceptTagId", "risky", "sort", "direction"] as const) {
-    const value = params[key];
-    if (value !== undefined && value !== "" && value !== false) query.set(key, String(value));
-  }
+  const query = searchOf({ limit: params.limit ?? 100, offset: params.offset ?? 0, ...filtersOf(params), sort: params.sort, direction: params.direction });
   return apiFetch<ListEnvelope<Customer> & { total: number }>(`/api/customers?${query}`);
+}
+
+/** The next customers of a file, the newest first whatever the list is ordered by. */
+export async function exportCustomers(params: CustomerListParams, cursor: string | null): Promise<ExportPage<Customer>> {
+  return exportPage(await apiFetch(`/api/customers/export?${searchOf({ ...filtersOf(params), cursor })}`));
 }
 
 export async function getCustomer(id: string) {

@@ -7,6 +7,7 @@ import {
   addRemark,
   askReturn,
   confirmReturn,
+  exportOrders,
   getOrderStageCounts,
   handOffOrder,
   handOffToCarrier,
@@ -37,6 +38,13 @@ describe("the orders API seam", () => {
     const page = await listOrders({ stages: ["new", "unreachable"], attention: true, kind: "driver", orderType: "offline", wilayaId: 16, search: " 0551 ", limit: 25, cursor: "c1" });
     expect(seam.apiFetch).toHaveBeenCalledWith("/api/orders?limit=25&stage=new%2Cunreachable&attention=true&kind=driver&orderType=offline&wilayaId=16&search=0551&cursor=c1");
     expect(page).toEqual({ orders: [{ id: "o1" }], nextCursor: "c2" });
+  });
+
+  it("asks for a file's orders with the list's filters; the server sizes the pages", async () => {
+    seam.apiFetch.mockResolvedValue({ success: true, data: [{ id: "o1" }], nextCursor: null, total: 1 });
+    const query = { stages: ["new" as const], assignee: "none", limit: 25, cursor: "c1" };
+    expect(await exportOrders(query)).toEqual({ rows: [{ id: "o1" }], next: null, total: 1 });
+    expect(seam.apiFetch).toHaveBeenCalledWith("/api/orders/export?stage=new&assignee=none&cursor=c1");
   });
 
   it("sends nothing it was not given", async () => {

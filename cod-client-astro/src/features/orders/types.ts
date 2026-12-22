@@ -123,6 +123,15 @@ export interface OrderListItem extends OrderBase {
   source?: OrderSourceSummary | null;
 }
 
+/** A product line as an export gives it. */
+export type SoldLine = Pick<OrderProduct, "productName" | "variantLabel" | "quantity" | "returnedQuantity" | "pricePerUnit" | "lineTotal"> & { sku: string | null };
+
+/** An order as an export gives it: the list's row, with what it sold. */
+export interface ExportedOrder extends OrderListItem {
+  deliveredAt: string | null;
+  lines: SoldLine[];
+}
+
 export interface ShipmentEvent {
   id: string;
   source: ShipmentEventSource;

@@ -31,6 +31,8 @@ import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 import { getStockOverview } from "@/features/products/api";
 import { filterStockItems, formatMoneyValue, formatStockDate, sortStockItems, stockAlertTone, type StockSortKey } from "@/features/products/model";
 import type { StockAlertItem, StockOverview } from "@/features/products/types";
+import { ExportButton } from "@/components/ExportButton";
+import { stockSheets } from "@/features/products/export";
 import { StockHistoryDrawer } from "@/features/products/components/StockHistoryDrawer";
 import { StockAdjustmentDialog } from "@/features/products/components/StockAdjustmentDialog";
 
@@ -121,6 +123,7 @@ function StockOverviewList() {
   const t = useT("products");
   const common = useT("common");
   const auth = useT("auth");
+  const file = useT("export");
   const locale = useLocale();
   const identity = useIdentity();
   const [overview, setOverview] = useState<StockOverview | null>(null);
@@ -188,6 +191,7 @@ function StockOverviewList() {
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput value={query} onChange={setQuery} placeholder={t("stock_overview.search_placeholder")} className="basis-full sm:basis-72" />
             <span className="ms-auto shrink-0 px-1 text-xs tabular-nums text-muted-foreground" aria-live="polite">{number(matched.length)} {t("stock_overview.results_count")}</span>
+            <ExportButton source={{ of: "stock", read: async () => ({ rows: sorted, next: null, total: sorted.length }), sheets: (rows) => stockSheets(rows, { file, products: t }) }} narrowed={searching || tab !== "all"} disabled={sorted.length === 0} />
           </div>
         </div>
         {sorted.length === 0 ? (

@@ -37,6 +37,8 @@ import {
   isNotNull,
   inArray,
   ne,
+  count,
+  type SQL,
 } from "drizzle-orm";
 
 const driversAlias = aliasedTable(drivers, "d");
@@ -143,12 +145,9 @@ export function parseOrderCursor(
  */
 const { fbc: _fbc, fbp: _fbp, ipAddress: _ipAddress, userAgent: _userAgent, checkoutKey: _checkoutKey, revision: _revision, ...orderResponseColumns } = getTableColumns(orders);
 
-/**
- * Get all orders with optional filtering.
- * Joins wilayas + communes to return Arabic display names.
- */
-export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
-  const conditions = [];
+/** What the filters ask of an order, its shipment and its source; not where the page starts. */
+function matching(filters: OrderFilters): SQL[] {
+  const conditions: SQL[] = [];
 
   const archived = filters.archived ?? "exclude";
   if (archived === "exclude") conditions.push(isNull(orders.archivedAt));
@@ -174,8 +173,7 @@ export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
     conditions.push(filters.assigneeId === null ? isNull(orders.assigneeId) : eq(orders.assigneeId, filters.assigneeId));
   }
 
-  const byCallback = filters.callback === "set";
-  if (byCallback) {
+  if (filters.callback === "set") {
     conditions.push(isNotNull(orders.callbackAt), inArray(orders.status, WAITING_STATUSES));
   }
 
@@ -221,7 +219,28 @@ export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
 
   const searched = searchIn(filters.search, { text: [orders.orderNumber, orders.customerName, shipments.trackingNumber], phones: [orders.phone] });
   if (searched) conditions.push(searched);
+  return conditions;
+}
 
+/** How many orders the filters leave, on every page together. */
+export async function countOrders(db: AppDb, filters: OrderFilters = {}): Promise<number> {
+  const row = await db
+    .select({ total: count() })
+    .from(orders)
+    .leftJoin(shipments, eq(shipments.orderId, orders.id))
+    .leftJoin(orderAttribution, eq(orderAttribution.orderId, orders.id))
+    .where(and(...matching(filters)))
+    .get();
+  return row?.total ?? 0;
+}
+
+/**
+ * Get all orders with optional filtering.
+ * Joins wilayas + communes to return Arabic display names.
+ */
+export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
+  const conditions = matching(filters);
+  const byCallback = filters.callback === "set";
   let offset = filters.offset ?? 0;
   if (filters.cursor) {
     const after = parseOrderCursor(filters.cursor);

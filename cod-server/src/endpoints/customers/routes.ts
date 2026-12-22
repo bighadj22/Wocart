@@ -14,7 +14,7 @@ import { defineRoute } from "@/lib/route-builder";
 import { editedEmailField, newEmailField } from "@/lib/email-field";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import * as handlers from "./handlers";
-import { customerFiltersSchema } from "./validation";
+import { customerExportSchema, customerFiltersSchema } from "./validation";
 import {
   CustomerSchema,
   CustomerOrderSummarySchema,
@@ -25,7 +25,9 @@ import {
   MessageResponseSchema,
   ListResponseSchema,
   ListWithTotalResponseSchema,
+  ExportPageSchema,
 } from "@/openapi/schemas";
+import { EXPORT_PAGE } from "../../../../cod-shared/queries/exports";
 import { LAST_WILAYA_ID } from "../../../../cod-shared/places";
 
 const jsonContent = <T extends z.ZodType>(schema: T) => ({
@@ -105,6 +107,24 @@ const listCustomersRoute = defineRoute({
     },
   },
   handler: handlers.listCustomers,
+});
+
+const exportCustomersRoute = defineRoute({
+  method: "get",
+  path: "/export",
+  auth: { scope: SCOPES.CUSTOMERS_READ },
+  tags: ["Customers"],
+  summary: "Export customers",
+  description: `Every customer the filters leave, newest first, ${EXPORT_PAGE} at a time, to build a file from: pass \`nextCursor\` as \`cursor\` until it is null. \`total\` counts them, on the first page only; that first page is recorded in the Activity Log.`,
+  operationId: "exportCustomers",
+  query: customerExportSchema,
+  responses: {
+    200: {
+      description: "The next customers of the export",
+      content: jsonContent(ExportPageSchema(CustomerSchema)),
+    },
+  },
+  handler: handlers.exportCustomers,
 });
 
 const createCustomerRoute = defineRoute({
@@ -268,6 +288,7 @@ const listCustomerTagsRoute = defineRoute({
 const router = new OpenAPIHono<AppContext>();
 
 router.openapi(listCustomersRoute.route, listCustomersRoute.handler);
+router.openapi(exportCustomersRoute.route, exportCustomersRoute.handler);
 router.openapi(createCustomerRoute.route, createCustomerRoute.handler);
 router.openapi(getCustomerRoute.route, getCustomerRoute.handler);
 router.openapi(updateCustomerRoute.route, updateCustomerRoute.handler);

@@ -1,4 +1,5 @@
 import { apiFetch, apiFetchBlob } from "@/lib/api";
+import { exportPage, saveFile, type ExportPage } from "@/lib/export";
 import type {
   AbandonedOrder,
   AbandonedStats,
@@ -11,6 +12,7 @@ import type {
   DeliveryCompany,
   DeliveryType,
   Driver,
+  ExportedOrder,
   HandoffItem,
   OrderDetail,
   OrderListItem,
@@ -80,8 +82,10 @@ export interface OrderQuery {
   cursor?: string | null;
 }
 
-export async function listOrders(params: OrderQuery = {}): Promise<OrderPage> {
-  const query = new URLSearchParams({ limit: String(params.limit ?? 25) });
+/** The filters and the page as the server takes them. */
+function searchOf(params: OrderQuery): URLSearchParams {
+  const query = new URLSearchParams();
+  if (params.limit) query.set("limit", String(params.limit));
   if (params.stages?.length) query.set("stage", params.stages.join(","));
   if (params.attention !== undefined) query.set("attention", String(params.attention));
   if (params.flagged) query.set("flagged", "true");
@@ -98,8 +102,17 @@ export async function listOrders(params: OrderQuery = {}): Promise<OrderPage> {
   if (params.team) query.set("team", params.team);
   if (params.calls) query.set("calls", String(params.calls));
   if (params.cursor) query.set("cursor", params.cursor);
-  const page = await apiFetch<ListEnvelope<OrderListItem> & { nextCursor: string | null }>(`/api/orders?${query}`);
+  return query;
+}
+
+export async function listOrders(params: OrderQuery = {}): Promise<OrderPage> {
+  const page = await apiFetch<ListEnvelope<OrderListItem> & { nextCursor: string | null }>(`/api/orders?${searchOf({ ...params, limit: params.limit ?? 25 })}`);
   return { orders: page.data, nextCursor: page.nextCursor };
+}
+
+/** The next orders of a file, each with what it sold. The server sizes its pages. */
+export async function exportOrders(params: Omit<OrderQuery, "limit">): Promise<ExportPage<ExportedOrder>> {
+  return exportPage(await apiFetch(`/api/orders/export?${searchOf({ ...params, limit: undefined })}`));
 }
 
 /** Every order counted by stage (the overview), or only the working list's (`working`), archived ones left out. */
@@ -253,13 +266,7 @@ export function addRemark(id: string, content: string) {
 }
 
 export async function downloadLabel(shipment: Pick<Shipment, "id" | "trackingNumber">) {
-  const blob = await apiFetchBlob(shipmentPath(shipment.id, "/label"));
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${shipment.trackingNumber ?? shipment.id}-label.pdf`;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  saveFile(await apiFetchBlob(shipmentPath(shipment.id, "/label")), `${shipment.trackingNumber ?? shipment.id}-label.pdf`);
 }
 
 export async function listDrivers() {

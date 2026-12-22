@@ -10,6 +10,7 @@ import type { AppContext } from "@/types";
 import { getDb } from "@/db";
 import * as queries from "./queries";
 import * as validation from "./validation";
+import { exportCustomers as exportedCustomers } from "../../../../cod-shared/queries/exports";
 import { logActivity, ACTIONS } from "@/lib/activity";
 import { NotFoundError, ValidationError, BusinessLogicError, ConflictError, SystemError } from "@/lib/errors/classes";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
@@ -25,6 +26,17 @@ export async function listCustomers(c: Context<AppContext>) {
   const [customers, total] = await Promise.all([queries.getAllCustomers(db, filters), queries.countCustomers(db, filters)]);
 
   return c.json({ success: true, data: customers, count: customers.length, total }, 200);
+}
+
+/**
+ * GET /customers/export
+ * The next page of the customers a file is made of. Its first page is recorded: a file leaves the store with every customer's phone.
+ */
+export async function exportCustomers(c: Context<AppContext>) {
+  const db = getDb(c.env.DB);
+  const { rows, next, total } = await exportedCustomers(db, c.req.valid("query" as never) as validation.CustomerExportInput);
+  if (total) await logActivity(db, c.get("user"), ACTIONS.CUSTOMER_EXPORTED, { type: "customer", id: "export" }, { count: total });
+  return c.json({ success: true, data: rows, nextCursor: next, total }, 200);
 }
 
 /**

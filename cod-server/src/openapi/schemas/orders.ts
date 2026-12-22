@@ -261,6 +261,13 @@ export const OrderListItemSchema = OrderBaseSchema.extend({
   description: "Order summary for list view - includes joins but not nested arrays",
 });
 
+export const OrderExportItemSchema = OrderListItemSchema.extend({
+  deliveredAt: z.string().nullable().openapi({ description: "When its shipment was delivered; null while it is not" }),
+  lines: z
+    .array(OrderProductSchema.pick({ productName: true, variantLabel: true, sku: true, quantity: true, returnedQuantity: true, pricePerUnit: true, lineTotal: true }))
+    .openapi({ description: "What it sold, in the order it was written" }),
+}).openapi("OrderExportItem", { description: "An order as an export gives it: the list's row with its products" });
+
 // ─── Detail View (for GET /orders/{id}) ───────────────────────────────────────
 
 /**

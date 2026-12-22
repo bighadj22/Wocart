@@ -292,6 +292,7 @@ export const StockAlertItemSchema = z
       description: "SKU code of the tracked row. Null when a simple product has none.",
       example: "TSHIRT-RED-M",
     }),
+    price: z.number().openapi({ description: "What one unit sells for, in dinars", example: 4500 }),
     inventory: z.number().int().openapi({ example: 2 }),
     lowStockThreshold: z.number().int().openapi({ example: 5 }),
     isOutOfStock: z.boolean().openapi({ example: false }),

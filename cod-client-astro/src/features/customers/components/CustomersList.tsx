@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Users } from "lucide-react";
 import { canScope, useIdentity } from "@/features/auth/components/RequireAuth";
 import { useLocale, useT } from "@/i18n/react";
@@ -9,7 +9,9 @@ import { useSettled } from "@/hooks/use-settled";
 import { listAllCustomerGroups } from "@/features/customer-groups/api";
 import { listAllCustomerTags } from "@/features/customer-tags/api";
 import { listWilayas } from "@/features/geography/api";
-import { deleteCustomer, listCustomers } from "@/features/customers/api";
+import { deleteCustomer, exportCustomers, listCustomers } from "@/features/customers/api";
+import { ExportButton } from "@/components/ExportButton";
+import { customerSheets } from "@/features/customers/export";
 import { CustomerDesktopRow, CustomerMobileCard } from "@/features/customers/components/CustomerRow";
 import {
   CUSTOMER_ORDERS,
@@ -84,6 +86,8 @@ function useChoices() {
 function CustomersTable() {
   const t = useT("customers");
   const common = useT("common");
+  const file = useT("export");
+  const locale = useLocale();
   const identity = useIdentity();
   const confirm = useConfirmDialog();
   const choices = useChoices();
@@ -91,11 +95,8 @@ function CustomersTable() {
   const search = useSettled(view.search);
   const { wilaya, group, tag, risky, sort, direction } = view;
 
-  const fetchPage = useCallback(
-    (page: { limit: number; offset: number }) =>
-      listCustomers({ ...page, search: search.trim(), wilayaId: wilaya ? Number(wilaya) : undefined, groupId: group, tagId: tag, risky: risky === "true", sort, direction }),
-    [search, wilaya, group, tag, risky, sort, direction],
-  );
+  const filters = useMemo(() => ({ search: search.trim(), wilayaId: wilaya ? Number(wilaya) : undefined, groupId: group, tagId: tag, risky: risky === "true" }), [search, wilaya, group, tag, risky]);
+  const fetchPage = useCallback((page: { limit: number; offset: number }) => listCustomers({ ...page, ...filters, sort, direction }), [filters, sort, direction]);
   const { rows, total, failed, page, setPage, pageCount, reload } = useOffsetPage(fetchPage, PAGE_SIZE);
 
   useEffect(() => {
@@ -170,6 +171,7 @@ function CustomersTable() {
               {common("clear_filters")}
             </Button>
           )}
+          <ExportButton source={{ of: "customers", read: (from) => exportCustomers(filters, from), sheets: (all) => customerSheets(all, { locale, file }) }} narrowed={narrowed} disabled={!rows?.length} />
         </ListToolbar>
         {rows === null ? (
           !failed && <TableSkeleton columns={6} />

@@ -57,7 +57,11 @@
     "products_one": "{count} product",
     "products_other": "{count} products",
     "files_one": "{count} file",
-    "files_other": "{count} files"
+    "files_other": "{count} files",
+    "orders_one": "{count} order",
+    "orders_other": "{count} orders",
+    "customers_one": "{count} customer",
+    "customers_other": "{count} customers"
   },
   "fields": {
     "customerName": "Name",
@@ -100,6 +104,7 @@
     "order.unarchived": "Restored an archived order",
     "order.callback_set": "Set when to call a customer back",
     "order.assigned": "Changed who follows an order",
+    "order.exported": "Exported orders to a file",
     "abandoned_order.contacted": "Contacted a customer who left without ordering",
     "abandoned_order.assigned": "Changed who follows an abandoned order",
     "abandoned_order.status_changed": "Changed the status of an abandoned order",
@@ -133,6 +138,7 @@
     "customer.created": "Added a new customer",
     "customer.updated": "Updated customer info",
     "customer.deleted": "Deleted a customer",
+    "customer.exported": "Exported customers to a file",
     "customer_group.created": "Created a customer group",
     "customer_group.updated": "Edited a customer group",
     "customer_group.deleted": "Deleted a customer group",

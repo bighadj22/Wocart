@@ -12,6 +12,7 @@ import type { AppContext } from "@/types";
 import { getDb } from "@/db";
 import * as queries from "./queries";
 import * as validation from "./validation";
+import { exportOrders as exportedOrders } from "../../../../cod-shared/queries/exports";
 import { lineReturnRefusal, linesEditRefusal, refusalFor, stockRefusal } from "./refusals";
 import { editOrderLines, quoteOrderLines } from "../../../../cod-shared/queries/order-lines";
 import { OrderStockError, assertStockCovers } from "../../../../cod-shared/queries/order-stock";
@@ -53,6 +54,18 @@ export async function listOrders(c: Context<AppContext>) {
   } catch (error) {
     throw error;
   }
+}
+
+/**
+ * GET /orders/export
+ * The next page of the orders a file is made of. Its first page is recorded: a file leaves the store with every customer's phone.
+ */
+export async function exportOrders(c: Context<AppContext>) {
+  const db = getDb(c.env.DB);
+  const { assignee, team, ...filters } = c.req.valid("query" as never) as validation.OrderExportInput;
+  const { rows, next, total } = await exportedOrders(db, { ...filters, assigneeId: assignee === "none" ? null : assignee, teamQueue: team });
+  if (total) await logActivity(db, c.get("user"), ACTIONS.ORDER_EXPORTED, { type: "order", id: "export" }, { count: total });
+  return c.json({ success: true, data: rows, nextCursor: next, total }, 200);
 }
 
 /**

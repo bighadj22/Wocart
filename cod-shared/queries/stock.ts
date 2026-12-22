@@ -45,6 +45,8 @@ export interface StockAlertItem {
   variantLabel: string | null;
   /** Merchant-facing code — searchable in the dashboard. Null when unset on a simple product. */
   sku: string | null;
+  /** What one unit sells for. */
+  price: number;
   inventory: number;
   lowStockThreshold: number;
   isOutOfStock: boolean;
@@ -121,9 +123,9 @@ interface TrackedSkuRow {
   product_name: string;
   variations: string | null;
   sku: string | null;
+  price: number;
   inventory: number;
   low_stock_threshold: number;
-  inventory_value: number;
   is_out_of_stock: number;
   updated_at: string;
 }
@@ -144,18 +146,16 @@ function trackedSkuSql(alertsOnly: boolean) {
 
   return sql`
     SELECT products.id AS product_id, NULL AS variant_id, products.name AS product_name,
-           NULL AS variations, products.sku AS sku, products.inventory AS inventory,
+           NULL AS variations, products.sku AS sku, products.price AS price, products.inventory AS inventory,
            products.low_stock_threshold AS low_stock_threshold,
-           products.inventory * products.price AS inventory_value,
            products.inventory <= 0 AS is_out_of_stock,
            products.updated_at AS updated_at
     FROM products
     WHERE products.has_variants = 0 AND products.track_inventory = 1${simpleAlertFilter}
     UNION ALL
     SELECT product_variants.product_id, product_variants.id, products.name,
-           product_variants.variations, product_variants.sku, product_variants.inventory,
+           product_variants.variations, product_variants.sku, product_variants.price, product_variants.inventory,
            product_variants.low_stock_threshold,
-           product_variants.inventory * product_variants.price,
            product_variants.inventory <= 0,
            product_variants.updated_at
     FROM product_variants
@@ -174,6 +174,7 @@ function toAlertItem(row: TrackedSkuRow): StockAlertItem {
       ? Object.values(JSON.parse(row.variations) as Record<string, string>).join(" / ")
       : null,
     sku: row.sku ?? null,
+    price: row.price,
     inventory: row.inventory,
     lowStockThreshold: row.low_stock_threshold,
     isOutOfStock: Boolean(row.is_out_of_stock),
@@ -195,7 +196,7 @@ export async function getStockOverview(db: AppDb): Promise<StockOverview> {
 
   for (const row of rows) {
     const item = toAlertItem(row);
-    totalInventoryValue += row.inventory_value;
+    totalInventoryValue += row.inventory * row.price;
     allItems.push(item);
     if (item.isOutOfStock) outOfStockItems.push(item);
     else if (item.inventory <= item.lowStockThreshold) lowStockItems.push(item);

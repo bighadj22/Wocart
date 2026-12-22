@@ -44,6 +44,8 @@ describe("what an action changed", () => {
     ["order.callback_set", { at: "2026-12-22T09:30:00.000Z" }, "Tue, Dec 22, 10:30"],
     ["order.callback_set", { at: null }, "No callback"],
     ["order.callback_set", { at: "soon" }, null],
+    ["order.exported", { count: 1 }, "1 order"],
+    ["customer.exported", { count: 1240 }, "1,240 customers"],
     ["abandoned_order.contacted", { channel: "whatsapp" }, "WhatsApp"],
     ["abandoned_order.assigned", { to: "u1", member: "Lina" }, "Lina"],
     ["abandoned_order.status_changed", { status: "lost" }, "Not interested"],

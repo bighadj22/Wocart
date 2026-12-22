@@ -8,6 +8,7 @@ import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { guardOrderId } from "@/lib/order-visibility";
+import { EXPORT_PAGE } from "../../../../cod-shared/queries/exports";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 
 import * as handlers from "./handlers";
@@ -24,6 +25,7 @@ import {
   updateOrderStatusSchema,
   returnOrderProductSchema,
   orderFiltersSchema,
+  orderExportSchema,
   orderLinesSchema,
   editOrderLinesSchema,
 } from "./validation";
@@ -35,6 +37,8 @@ import {
   ListResponseSchema,
   IdParamSchema,
   OrderListItemSchema,
+  OrderExportItemSchema,
+  ExportPageSchema,
   OrderDetailSchema,
   OrderCreatedDataSchema,
   ReturnProductDataSchema,
@@ -65,6 +69,24 @@ const listOrdersRoute = defineRoute({
     },
   },
   handler: handlers.listOrders,
+});
+
+const exportOrdersRoute = defineRoute({
+  method: "get",
+  path: "/export",
+  auth: { scope: SCOPES.ORDERS_READ },
+  tags: ["Orders"],
+  summary: "Export orders",
+  description: `Every order the filters leave, ${EXPORT_PAGE} at a time, to build a file from: the orders as the list answers them, each with the products it sold (\`lines\`) and when it was delivered. Pass \`nextCursor\` as \`cursor\` until it is null. \`total\` counts them, on the first page only; that first page is recorded in the Activity Log. For members who see every order.`,
+  operationId: "exportOrders",
+  query: orderExportSchema,
+  responses: {
+    200: {
+      description: "The next orders of the export",
+      content: jsonContent(ExportPageSchema(OrderExportItemSchema)),
+    },
+  },
+  handler: handlers.exportOrders,
 });
 
 const getOrderRoute = defineRoute({
@@ -432,6 +454,7 @@ const router = new OpenAPIHono<AppContext>();
 router.use("/:id/*", guardOrderId());
 
 router.openapi(listOrdersRoute.route, listOrdersRoute.handler);
+router.openapi(exportOrdersRoute.route, exportOrdersRoute.handler);
 
 router.openapi(deliveryQuoteRoute.route, deliveryQuoteRoute.handler);
 router.openapi(getOrderRoute.route, getOrderRoute.handler);
