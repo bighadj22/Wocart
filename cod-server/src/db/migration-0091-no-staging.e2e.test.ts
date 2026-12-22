@@ -36,7 +36,7 @@ beforeAll(async () => {
   );
   reviewsBefore = await all("SELECT * FROM reviews ORDER BY id");
   mediaBefore = await all("SELECT * FROM media ORDER BY id");
-  await d1.applyRemaining();
+  await d1.applyRemaining({ until: "0092_ad_placements_and_creatives.sql" });
 }, 120_000);
 
 afterAll(async () => {
