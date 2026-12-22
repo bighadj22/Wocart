@@ -9,8 +9,9 @@
  * relayed file is held to its ticket's type and size; an unknown upload is
  * 404, one never sent is 409; the media configuration missing is
  * MEDIA_NOT_CONFIGURED; uploads need products:manage; /media/:key serves only
- * ready files of a store whose server serves its own, cached as immutable; the
- * library is listed page by page with small previews, and deletes only what
+ * ready files of a store whose server serves its own, cached as immutable; names
+ * and folders are kept, searched and changed, and an image says where it is
+ * used; the library is listed page by page with small previews, and deletes only what
  * the store no longer shows.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -150,7 +151,7 @@ describe("the store's images", () => {
     const keys = await kept(5);
     const first = await list("?limit=2");
     expect(first).toMatchObject({ status: 200, body: { success: true, count: 2 } });
-    expect(first.body.data[0]).toEqual({ key: keys[4], url: `${TEST_DELIVERY.origin}/${keys[4]}`, thumbUrl: `${TEST_DELIVERY.origin}/${keys[4]}`, width: 800, height: 600, createdAt: at(4) });
+    expect(first.body.data[0]).toEqual({ key: keys[4], url: `${TEST_DELIVERY.origin}/${keys[4]}`, thumbUrl: `${TEST_DELIVERY.origin}/${keys[4]}`, width: 800, height: 600, name: null, folderId: null, createdAt: at(4) });
 
     const seen = first.body.data.map((image: { key: string }) => image.key);
     let after: string | null = first.body.nextCursor;
@@ -168,7 +169,7 @@ describe("the store's images", () => {
     await kept(1, "reviews");
     expect((await list()).body.data.map((image: { key: string }) => image.key).sort()).toEqual([...landing, ...products].sort());
     expect((await list("?folder=landing")).body.data.map((image: { key: string }) => image.key)).toEqual(landing);
-    expect((await list("?folder=reviews")).status).toBe(400);
+    expect((await list("?folder=reviews")).body.data).toEqual([]);
     expect((await list("?limit=101")).status).toBe(400);
   });
 
@@ -210,6 +211,93 @@ describe("the store's images", () => {
     expect((await release([key])).status).toBe(403);
     scopes = ["orders:read"];
     expect((await list()).status).toBe(403);
+  });
+});
+
+describe("the merchant's order in the library", () => {
+  const call = async (method: string, path: string, data?: unknown) => answer(await app.request(`/api/media${path}`, data === undefined ? { method } : json(method, data)));
+  const folder = async (name: string) => (await call("POST", "/folders", { name })).body.data as { id: string; name: string };
+
+  beforeEach(async () => {
+    await d1.db.delete(schema.mediaFolders);
+    await d1.db.delete(schema.activityLogs);
+  });
+
+  async function uploaded(more: Record<string, unknown> = {}) {
+    const file = webp(512);
+    const issued = await answer(await app.request("/api/media/uploads", json("POST", { folder: "products", contentType: "image/webp", bytes: 512, ...more })));
+    expect(issued.status).toBe(201);
+    await relay(issued.body.data.send, file);
+    expect((await complete(issued.body.data.mediaId)).status).toBe(200);
+    return issued.body.data.key as string;
+  }
+
+  it("keeps an upload's file name and folder, finds it by them, and renames and moves it", async () => {
+    const summer = await folder("Summer");
+    const key = await uploaded({ name: "Robe_rouge.webp", folderId: summer.id });
+    await uploaded();
+
+    const found = await call("GET", `?folder=${summer.id}&search=${encodeURIComponent("rouge robe")}`);
+    expect(found.body.data).toMatchObject([{ key, name: "Robe_rouge", folderId: summer.id }]);
+
+    expect(await call("POST", "/rename", { key, name: "Robe d'été" })).toMatchObject({ status: 200, body: { data: { key, name: "Robe d'été", thumbUrl: expect.stringContaining(key) } } });
+    expect((await call("GET", `?search=${encodeURIComponent("été")}`)).body.data).toHaveLength(1);
+    expect(await call("POST", "/move", { keys: [key], folderId: null })).toEqual({ status: 200, body: { success: true, data: { moved: 1 } } });
+    expect((await call("GET", `?folder=${summer.id}`)).body.data).toEqual([]);
+    expect((await call("GET", "?folder=products")).body.data).toHaveLength(2);
+  });
+
+  it("answers what a merchant can act on", async () => {
+    const summer = await folder("Summer");
+    const key = await uploaded();
+    expect(await call("POST", "/folders", { name: "summer" })).toMatchObject({ status: 409, body: { code: "MEDIA_FOLDER_NAME_TAKEN" } });
+    expect(await call("POST", "/folders", { name: "  " })).toMatchObject({ status: 400 });
+    expect(await call("PATCH", "/folders/gone", { name: "Winter" })).toMatchObject({ status: 404, body: { code: "MEDIA_FOLDER_NOT_FOUND" } });
+    expect(await call("DELETE", "/folders/gone")).toMatchObject({ status: 404, body: { code: "MEDIA_FOLDER_NOT_FOUND" } });
+    expect(await call("POST", "/move", { keys: [key], folderId: "gone" })).toMatchObject({ status: 404, body: { code: "MEDIA_FOLDER_NOT_FOUND" } });
+    expect(await call("POST", "/uploads", { folder: "products", contentType: "image/webp", bytes: 10, folderId: "gone" })).toMatchObject({ status: 404, body: { code: "MEDIA_FOLDER_NOT_FOUND" } });
+    expect(await call("POST", "/rename", { key: "products/none.webp", name: "x" })).toMatchObject({ status: 404, body: { code: "MEDIA_NOT_FOUND" } });
+    expect(await call("PATCH", `/folders/${summer.id}`, { name: "Winter" })).toMatchObject({ status: 200, body: { data: { id: summer.id, name: "Winter" } } });
+    expect((await call("GET", "/folders")).body).toEqual({ success: true, data: [{ id: summer.id, name: "Winter" }], count: 1 });
+  });
+
+  it("deletes a folder, keeps its images, and logs who did", async () => {
+    const summer = await folder("Summer");
+    const key = await uploaded({ folderId: summer.id });
+    expect((await call("DELETE", `/folders/${summer.id}`)).status).toBe(200);
+    expect((await call("GET", "")).body.data).toMatchObject([{ key, folderId: null }]);
+    expect(await d1.db.select().from(schema.activityLogs)).toMatchObject([{ action: "media.folder_deleted", actorId: "u1", metadata: JSON.stringify({ name: "Summer" }) }]);
+  });
+
+  it("says where an image is used", async () => {
+    const key = await uploaded();
+    const uses = () => call("GET", `/uses?key=${encodeURIComponent(key)}`);
+    expect((await uses()).body.data).toEqual({ uses: [], more: false });
+    await d1.db.insert(schema.stores).values({ id: "s1", name: "Boutique", logoKey: key, createdAt: "2026-01-01", updatedAt: "2026-01-01" });
+    try {
+      expect((await uses()).body.data).toEqual({ uses: [{ place: "logo", id: null, title: null }], more: false });
+    } finally {
+      await d1.db.delete(schema.stores);
+    }
+    expect((await call("GET", "/uses?key=../etc")).status).toBe(400);
+  });
+
+  it("is read with products:read, and changed with products:manage", async () => {
+    scopes = ["products:read"];
+    expect((await call("GET", "/folders")).status).toBe(200);
+    expect((await call("GET", "/uses?key=products/a.webp")).status).toBe(200);
+    for (const [method, path, data] of [
+      ["POST", "/folders", { name: "x" }],
+      ["PATCH", "/folders/f", { name: "x" }],
+      ["DELETE", "/folders/f", undefined],
+      ["POST", "/rename", { key: "products/a.webp", name: "x" }],
+      ["POST", "/move", { keys: ["products/a.webp"], folderId: null }],
+    ] as const) {
+      expect((await call(method, path, data)).status, `${method} ${path}`).toBe(403);
+    }
+    scopes = ["orders:read"];
+    expect((await call("GET", "/folders")).status).toBe(403);
+    expect((await call("GET", "/uses?key=products/a.webp")).status).toBe(403);
   });
 });
 

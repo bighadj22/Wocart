@@ -8,6 +8,7 @@ import { getDb } from "@/db";
 import { AppError } from "@/lib/errors/classes";
 import type { Env } from "@/types/env";
 import { ERROR_CATEGORIES, ERROR_CODES, type ErrorCategory, type ErrorCode } from "../../../cod-shared/errors/codes";
+import { mediaCatalog, type MediaCatalog } from "../../../cod-shared/media/catalog";
 import { mediaDelivery, type MediaDelivery } from "../../../cod-shared/media/delivery";
 import { MediaError, type MediaErrorReason } from "../../../cod-shared/media/errors";
 import type { MediaHost } from "../../../cod-shared/media/hosts/host";
@@ -49,15 +50,21 @@ export function mediaOf(env: Env): MediaLibrary {
   return mediaLibrary({ db: getDb(env.DB), host: mediaHostOf(env), delivery: mediaDeliveryOf(env), relayUrl: relayPath });
 }
 
+/** The merchant's order in the Media Library: names, folders, search, and where an image is used. */
+export function catalogOf(env: Env): MediaCatalog {
+  return mediaCatalog({ db: getDb(env.DB), host: mediaHostOf(env).kind, delivery: mediaDeliveryOf(env) });
+}
+
 /**
  * Release keys a committed change no longer shows, for a caller whose change
- * already stands: when the host cannot delete now, the files stay with their
+ * already stands. An image the merchant put in a folder stays in their
+ * library: only they delete it. When the host cannot delete now, the files stay with their
  * rows and the sweep forgets them later. Answers how many were deleted.
  */
 export async function releaseShown(env: Env, keys: readonly string[], what: string): Promise<number> {
   if (keys.length === 0) return 0;
   try {
-    return (await mediaOf(env).release(keys)).released.length;
+    return (await mediaOf(env).release(await catalogOf(env).unfiled(keys))).released.length;
   } catch (error) {
     if (!(error instanceof MediaError)) throw error;
     console.error(`[media] ${what}: ${keys.length} file(s) not released now (${error.reason}); the sweep forgets them`, error.message);
@@ -70,6 +77,10 @@ const ANSWERS: Record<MediaErrorReason, { status: number; code: ErrorCode; categ
   type_refused: { status: 400, code: ERROR_CODES.INVALID_FILE_TYPE, category: ERROR_CATEGORIES.VALIDATION },
   too_large: { status: 400, code: ERROR_CODES.FILE_TOO_LARGE, category: ERROR_CATEGORIES.VALIDATION },
   folder_refused: { status: 400, code: ERROR_CODES.VALIDATION_FAILED, category: ERROR_CATEGORIES.VALIDATION },
+  folder_unknown: { status: 404, code: ERROR_CODES.MEDIA_FOLDER_NOT_FOUND, category: ERROR_CATEGORIES.BUSINESS_LOGIC },
+  folder_name_taken: { status: 409, code: ERROR_CODES.MEDIA_FOLDER_NAME_TAKEN, category: ERROR_CATEGORIES.BUSINESS_LOGIC },
+  folder_limit: { status: 422, code: ERROR_CODES.MEDIA_FOLDER_LIMIT_REACHED, category: ERROR_CATEGORIES.BUSINESS_LOGIC },
+  name_refused: { status: 400, code: ERROR_CODES.VALIDATION_FAILED, category: ERROR_CATEGORIES.VALIDATION },
   key_invalid: { status: 400, code: ERROR_CODES.MEDIA_KEY_INVALID, category: ERROR_CATEGORIES.VALIDATION },
   not_ready: { status: 409, code: ERROR_CODES.MEDIA_NOT_READY, category: ERROR_CATEGORIES.BUSINESS_LOGIC },
   upload_unknown: { status: 404, code: ERROR_CODES.MEDIA_UPLOAD_UNKNOWN, category: ERROR_CATEGORIES.BUSINESS_LOGIC },

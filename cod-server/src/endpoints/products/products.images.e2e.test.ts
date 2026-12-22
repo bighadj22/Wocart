@@ -112,6 +112,18 @@ describe("a product's images", () => {
     expect(await held(KEY("a"))).toBe(true);
   });
 
+  it("keeps a removed image's file when the merchant put it in a folder, and deletes it with no other", async () => {
+    await d1.db.insert(schema.mediaFolders).values({ id: "f1", name: "Summer", createdAt: "2026-12-01" });
+    await d1.db.update(schema.media).set({ folderId: "f1" }).where(eq(schema.media.key, KEY("a")));
+    try {
+      expect((await app.request("/api/products/p1/images/i1", { method: "DELETE" })).status).toBe(200);
+      expect((await app.request("/api/products/p1/images/i2", { method: "DELETE" })).status).toBe(200);
+      expect([await held(KEY("a")), await held(KEY("b"))]).toEqual([true, false]);
+    } finally {
+      await d1.db.delete(schema.mediaFolders);
+    }
+  });
+
   it("takes the position it is given, the images from there moving down one; past the end is the end", async () => {
     const first = await app.request("/api/products/p1/images", json("POST", { mediaKey: KEY("d"), position: 1 }));
     expect(((await first.json()) as { data: { position: number } }).data.position).toBe(1);

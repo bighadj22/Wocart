@@ -1722,6 +1722,15 @@ export const landingPageImages = sqliteTable("landing_page_images", {
 
 // ─── Media (migration 0068, ADR 0021) ────────────────────────────────────────
 
+/** A folder the merchant made in the Media Library (migration 0100). A row, never a part of a Media Key: moving an image changes no key. Names are unique whatever their case. */
+export const mediaFolders = sqliteTable("media_folders", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  createdAt: text("created_at").notNull(),
+}, (t) => ({
+  nameUnique: uniqueIndex("media_folders_name").on(t.name),
+}));
+
 /**
  * One file the store keeps to show (cod-shared/media). Tables and documents
  * that show it hold only its `key`; its bytes are on `host`. Pending until the
@@ -1745,8 +1754,13 @@ export const media = sqliteTable("media", {
   readyAt: text("ready_at"),
   /** A voice note's length (migration 0091); null for an image. */
   durationMs: integer("duration_ms"),
+  /** What the merchant finds it by (migration 0100): its file's name until renamed; null for what was kept before names, and for what no merchant named. */
+  name: text("name"),
+  /** The merchant's folder it is in (migration 0100); null is the folder its key names. */
+  folderId: text("folder_id").references(() => mediaFolders.id, { onDelete: "set null" }),
 }, (t) => ({
   statusIdx: index("idx_media_status_created").on(t.status, t.createdAt),
+  inFolder: index("media_in_folder").on(t.folderId, t.status, t.createdAt).where(sql`folder_id IS NOT NULL`),
 }));
 
 // `dashboard_brand` (migrations 0000 and 0008) is dropped by migration 0064:

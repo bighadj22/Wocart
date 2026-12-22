@@ -20,7 +20,6 @@ import { MAX_LANDING_IMAGE_GAP, type ExtensionData, type LandingPagesData, type 
 import { ExtensionError } from "../../../wocart-extension/src/routes";
 import type { MediaDelivery } from "../../../cod-shared/media/delivery";
 import type { MediaLibrary } from "../../../cod-shared/media/library";
-import { MediaError } from "../../../cod-shared/media/errors";
 import {
   addLandingPageImage,
   deleteLandingPageImage,
@@ -142,10 +141,11 @@ function ordersData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor): Ord
   };
 }
 
-/** What landing pages need of the store's media: how browsers fetch it, and its library (a ready check, releasing a file). */
+/** What landing pages need of the store's media: how browsers fetch it, its library (a ready check), and the release of files a change no longer shows. */
 export interface DataMedia {
   readonly delivery: MediaDelivery;
   library(): MediaLibrary;
+  release(keys: readonly string[], what: string): Promise<unknown>;
 }
 
 const LANDING_NOT_FOUND = () => new ExtensionError(404, "LANDING_PAGE_NOT_FOUND", "Landing page not found");
@@ -210,12 +210,7 @@ function landingPagesData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor
       const image = await getLandingPageImage(db, row.id, checkId(imageId));
       if (!image) throw new ExtensionError(404, "LANDING_IMAGE_NOT_FOUND", "Image not found");
       await deleteLandingPageImage(db, row.id, image.id);
-      try {
-        await media.library().release([image.mediaKey]);
-      } catch (error) {
-        if (!(error instanceof MediaError)) throw error;
-        console.error(`[extension ${by.author.extension}] image ${image.id} of landing page ${row.id}: its file is not released now (${error.reason}); the sweep forgets it`);
-      }
+      await media.release([image.mediaKey], `extension ${by.author.extension}: image ${image.id} of landing page ${row.id}`);
       await changed(row.id, "images");
       return view(row);
     },

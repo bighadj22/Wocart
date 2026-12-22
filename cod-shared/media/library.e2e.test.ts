@@ -372,18 +372,6 @@ describe.each(SETUPS)("the Media Library, %s", (_name, makeRig, reach) => {
       expect([...second.items, ...third.items].map((item) => item.key)).toEqual([keys[2], keys[1], keys[0]]);
       expect(third.next).toBeNull();
     });
-
-    it("are listed from every folder a browser uploads into, never a review's photos", async () => {
-      await run("DELETE FROM media");
-      clock.at += 1000;
-      const product = (await library.store({ folder: "products", contentType: "image/webp", body: webp() })).key;
-      clock.at += 1000;
-      await library.store({ key: "reviews/r1/photo.webp", contentType: "image/webp", body: webp() });
-      clock.at += 1000;
-      const landing = (await library.store({ folder: "landing", contentType: "image/webp", body: webp() })).key;
-      expect((await library.list({})).items.map((item) => item.key)).toEqual([landing, product]);
-      expect((await library.list({ folder: "products" })).items.map((item) => item.key)).toEqual([product]);
-    });
   });
 
   describe("serving", () => {

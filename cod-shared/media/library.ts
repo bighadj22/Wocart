@@ -4,15 +4,14 @@
  * owns the bytes. A browser's upload is pending until the host confirms it,
  * and nothing is deleted while stored data still shows it.
  */
-import { and, desc, eq, inArray, like, lt, or } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, like, sql } from "drizzle-orm";
 import type { StoreDb } from "../db/client";
 import { media } from "../db/schema";
 import { mediaImage, mediaUrl, type MediaDelivery } from "./delivery";
-import { MediaError } from "./errors";
+import { MediaError, inKnownFolder } from "./errors";
 import type { HostFile, HostObject, MediaHost } from "./hosts/host";
 import {
   MEDIA_MAX_BYTES,
-  UPLOAD_FOLDERS,
   UPLOAD_TICKET_SECONDS,
   isImageType,
   isMediaKey,
@@ -25,10 +24,19 @@ import {
   type UploadFolder,
 } from "./keys";
 import type { MediaImage } from "./model";
+import { imageName } from "./names";
+import { afterPage, newestFirst, pageOf, pageSize } from "./page";
 import { shownKeys } from "./references";
 import { readCapped } from "./stream";
 
-export type StoredMedia = typeof media.$inferSelect;
+/**
+ * What a file is. The merchant's name and folder for it are the catalog's
+ * (`catalog.ts`): the Cloud runs this library on stores not yet migrated to
+ * them, so nothing here reads them.
+ */
+const { name: _name, folderId: _folderId, ...FILE } = getTableColumns(media);
+
+export type StoredMedia = Omit<typeof media.$inferSelect, "name" | "folderId">;
 
 /** How a browser sends the file of an Upload Ticket. */
 export type UploadSend =
@@ -65,17 +73,25 @@ export function mediaLibrary(config: MediaLibraryConfig) {
   const { db, host, delivery } = config;
   const now = config.now ?? (() => new Date());
 
+  /** A row its file has yet to reach. It names only the columns it has a value for, so an older store takes it too; a key already kept stays as it is. */
+  async function pend(row: Pick<typeof media.$inferInsert, "id" | "key" | "contentType"> & Partial<typeof media.$inferInsert>): Promise<void> {
+    const columns = getTableColumns(media);
+    const values = Object.entries({ host: host.kind, status: "pending", createdAt: now().toISOString(), ...row }).filter(([, value]) => value !== null && value !== undefined);
+    const names = values.map(([field]) => sql.identifier(columns[field as keyof typeof columns].name));
+    await db.run(sql`insert into ${media} (${sql.join(names, sql`, `)}) values (${sql.join(values.map(([, value]) => sql`${value}`), sql`, `)}) on conflict (${sql.identifier(media.key.name)}) do nothing`);
+  }
+
   async function byId(id: string): Promise<StoredMedia | null> {
-    return (await db.select().from(media).where(eq(media.id, id)).get()) ?? null;
+    return (await db.select(FILE).from(media).where(eq(media.id, id)).get()) ?? null;
   }
 
   async function byKey(key: string): Promise<StoredMedia | null> {
-    return (await db.select().from(media).where(eq(media.key, key)).get()) ?? null;
+    return (await db.select(FILE).from(media).where(eq(media.key, key)).get()) ?? null;
   }
 
   async function rowsOf(keys: readonly string[]): Promise<StoredMedia[]> {
     const rows: StoredMedia[] = [];
-    for (const part of chunks(keys, PARAMS_PER_STATEMENT)) rows.push(...(await db.select().from(media).where(inArray(media.key, part)).all()));
+    for (const part of chunks(keys, PARAMS_PER_STATEMENT)) rows.push(...(await db.select(FILE).from(media).where(inArray(media.key, part)).all()));
     return rows;
   }
 
@@ -127,8 +143,12 @@ export function mediaLibrary(config: MediaLibraryConfig) {
       return row;
     },
 
-    /** Ticket one browser upload of `bytes` bytes of `contentType` into `folder`; its row is pending until `completeUpload` confirms it. */
-    async requestUpload(upload: { folder: UploadFolder; contentType: string; bytes: number }): Promise<UploadTicket> {
+    /**
+     * Ticket one browser upload of `bytes` bytes of `contentType` into
+     * `folder`; its row is pending until `completeUpload` confirms it. `name`
+     * and `folderId` are the merchant's name for it and the folder it goes in.
+     */
+    async requestUpload(upload: { folder: UploadFolder; contentType: string; bytes: number; name?: string | null; folderId?: string | null }): Promise<UploadTicket> {
       if (!isUploadFolder(upload.folder)) throw new MediaError("folder_refused", "A browser uploads into products or landing only", { folder: upload.folder });
       if (!isImageType(upload.contentType)) throw new MediaError("type_refused", "An image is jpg, png, webp or gif", { contentType: upload.contentType });
       if (!Number.isInteger(upload.bytes) || upload.bytes < 1 || upload.bytes > MEDIA_MAX_BYTES) {
@@ -146,21 +166,9 @@ export function mediaLibrary(config: MediaLibraryConfig) {
       } else {
         send = signed.kind === "form" ? { ...signed, method: "POST" } : { ...signed, method: "PUT" };
       }
-      await db.insert(media).values({
-        id,
-        key,
-        host: host.kind,
-        hostRef: null,
-        kind: "image",
-        contentType: upload.contentType,
-        bytes: upload.bytes,
-        width: null,
-        height: null,
-        status: "pending",
-        createdAt: createdAt.toISOString(),
-        readyAt: null,
-        durationMs: null,
-      });
+      await inKnownFolder(upload.folderId, () =>
+        pend({ id, key, kind: "image", contentType: upload.contentType, bytes: upload.bytes, createdAt: createdAt.toISOString(), name: upload.name ? imageName(upload.name) : null, folderId: upload.folderId }),
+      );
       return { mediaId: id, key, expiresAt: expiresAt.toISOString(), send };
     },
 
@@ -218,24 +226,7 @@ export function mediaLibrary(config: MediaLibraryConfig) {
       const existing = await byKey(key);
       if (existing?.status === "ready") return existing;
       if (existing === null) {
-        await db
-          .insert(media)
-          .values({
-            id: crypto.randomUUID().replace(/-/g, ""),
-            key,
-            host: host.kind,
-            hostRef: null,
-            kind: mediaKindOf(file.contentType),
-            contentType: file.contentType,
-            bytes: file.body.byteLength,
-            width: null,
-            height: null,
-            status: "pending",
-            createdAt: now().toISOString(),
-            readyAt: null,
-            durationMs: file.durationMs ?? null,
-          })
-          .onConflictDoNothing({ target: media.key });
+        await pend({ id: crypto.randomUUID().replace(/-/g, ""), key, kind: mediaKindOf(file.contentType), contentType: file.contentType, bytes: file.body.byteLength, durationMs: file.durationMs });
       }
       const stored = await host.put({ key, contentType: file.contentType, body: file.body });
       return markReady((await byKey(key))!, stored, file);
@@ -257,31 +248,18 @@ export function mediaLibrary(config: MediaLibraryConfig) {
       return { released: [...released], kept: keys.filter((key) => !released.has(key)), shown: [...shown] };
     },
 
-    /** The store's ready images in `folder`, or in every folder a browser uploads into, newest first; `after` continues from the last page's `next`. */
-    async list(options: { folder?: UploadFolder; after?: string | null; limit?: number }): Promise<{ items: Array<MediaImage & { createdAt: string }>; next: string | null }> {
-      const limit = Math.min(Math.max(options.limit ?? 50, 1), 100);
-      const [afterAt, afterId] = options.after?.split("|") ?? [];
+    /** The store's ready images whose key is in `folder`, newest first; `after` continues from the last page's `next`. */
+    async list(options: { folder: UploadFolder; after?: string | null; limit?: number }): Promise<{ items: Array<MediaImage & { createdAt: string }>; next: string | null }> {
+      const size = pageSize(options.limit);
       const rows = await db
-        .select()
+        .select(FILE)
         .from(media)
-        .where(
-          and(
-            eq(media.host, host.kind),
-            eq(media.status, "ready"),
-            eq(media.kind, "image"),
-            or(...(options.folder ? [options.folder] : UPLOAD_FOLDERS).map((folder) => like(media.key, `${folder}/%`))),
-            afterAt !== undefined && afterId !== undefined ? or(lt(media.createdAt, afterAt), and(eq(media.createdAt, afterAt), lt(media.id, afterId))) : undefined,
-          ),
-        )
-        .orderBy(desc(media.createdAt), desc(media.id))
-        .limit(limit + 1)
+        .where(and(eq(media.host, host.kind), eq(media.status, "ready"), eq(media.kind, "image"), like(media.key, `${options.folder}/%`), afterPage(options.after)))
+        .orderBy(...newestFirst)
+        .limit(size + 1)
         .all();
-      const page = rows.slice(0, limit);
-      const last = page.at(-1);
-      return {
-        items: page.map((row) => ({ ...image(row), createdAt: row.createdAt })),
-        next: rows.length > limit && last ? `${last.createdAt}|${last.id}` : null,
-      };
+      const { page, next } = pageOf(rows, size);
+      return { items: page.map((row) => ({ ...image(row), createdAt: row.createdAt })), next };
     },
 
     /**

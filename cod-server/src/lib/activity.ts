@@ -126,6 +126,7 @@ export const ACTIONS = {
 
   // Media Library
   MEDIA_DELETED:           "media.deleted",
+  MEDIA_FOLDER_DELETED:    "media.folder_deleted",
 
   // Business Events: the merchant's word on who receives them
   EVENT_CONSUMER_ENABLED:  "event_consumer.enabled",

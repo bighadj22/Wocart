@@ -13,6 +13,14 @@ export type MediaErrorReason =
   | "too_large"
   /** A folder a browser may not upload into. */
   | "folder_refused"
+  /** No folder of the merchant's has this id. */
+  | "folder_unknown"
+  /** Another folder has this name. */
+  | "folder_name_taken"
+  /** The store has as many folders as it may keep. */
+  | "folder_limit"
+  /** A name with nothing in it. */
+  | "name_refused"
   /** Not a Media Key. */
   | "key_invalid"
   /** A key no ready file has: never uploaded, still pending, or kept by another host. */
@@ -47,4 +55,15 @@ export class MediaError extends Error {
 /** The reason a host's HTTP status means. */
 export function hostFailure(status: number): MediaErrorReason {
   return status === 408 || status === 429 || status >= 500 ? "host_unavailable" : "host_refused";
+}
+
+/** Runs a write that puts images in the merchant's folder `folderId`: refused (`folder_unknown`) when there is no such folder, which the database itself checks. */
+export async function inKnownFolder<T>(folderId: string | null | undefined, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : "";
+    if (folderId && `${error} ${cause}`.includes("FOREIGN KEY constraint failed")) throw new MediaError("folder_unknown", "No folder has this id", { folderId });
+    throw error;
+  }
 }

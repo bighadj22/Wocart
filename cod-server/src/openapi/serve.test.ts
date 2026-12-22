@@ -737,6 +737,11 @@ describe("GET /api/openapi.json (merged spec)", () => {
 
     expect(spec.paths["/api/media"]?.get?.operationId).toBe("listMediaImages");
     expect(spec.paths["/api/media/release"]?.post?.operationId).toBe("releaseMediaImages");
+    expect(spec.paths["/api/media/uses"]?.get?.operationId).toBe("listMediaImageUses");
+    expect(spec.paths["/api/media/rename"]?.post?.operationId).toBe("renameMediaImage");
+    expect(spec.paths["/api/media/move"]?.post?.operationId).toBe("moveMediaImages");
+    expect(Object.keys(spec.paths["/api/media/folders"])).toEqual(["get", "post"]);
+    expect(Object.keys(spec.paths["/api/media/folders/{id}"])).toEqual(["patch", "delete"]);
 
     expect(spec.components.schemas.MediaImage.properties).toHaveProperty("key");
     expect(spec.components.schemas.MediaDelivery).toBeDefined();

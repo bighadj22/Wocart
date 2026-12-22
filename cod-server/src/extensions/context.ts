@@ -18,7 +18,7 @@ import { extensionStorage, type ExtensionStorage } from "../../../cod-shared/ext
 import type { Origin } from "../../../cod-shared/events/actor";
 import { extensionData, type ExtensionData } from "./data";
 import { extensionMedia } from "./media";
-import { mediaDeliveryOf, mediaOf } from "@/lib/media";
+import { mediaDeliveryOf, mediaOf, releaseShown } from "@/lib/media";
 
 export type ExtensionAccessCode = "SECRET_UNDECLARED" | "SECRET_MISSING" | "HOST_UNDECLARED" | "NOT_HTTPS" | "TOO_MANY_REDIRECTS";
 
@@ -139,7 +139,7 @@ export async function extensionContext({ passport, env, member, origin, fetch: s
       extension: passport.key,
     },
     member: member ? { id: member.id, name: member.name, role: member.role } : null,
-  }, { delivery: mediaDeliveryOf(env), library: () => mediaOf(env) });
+  }, { delivery: mediaDeliveryOf(env), library: () => mediaOf(env), release: (keys, what) => releaseShown(env, keys, what) });
   const context: ExtensionContext = {
     extension: Object.freeze({ key: passport.key, version: passport.version }),
     store: Object.freeze({ id: store.id, name: store.name, domain: store.domain ?? null, media: mediaDelivery(env.MEDIA_DELIVERY, env.MEDIA_ORIGIN) }),

@@ -117,6 +117,12 @@ export {
 export {
   MediaKeySchema,
   MediaImageSchema,
+  MediaFolderSchema,
+  MediaFolderNameSchema,
+  MediaUsesQuerySchema,
+  MediaUsesSchema,
+  MoveImagesSchema,
+  RenameImageSchema,
   LibraryImageSchema,
   LibraryQuerySchema,
   ReleaseRequestSchema,
