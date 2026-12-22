@@ -10,10 +10,15 @@ export async function until<T>(look: () => T | null | undefined | false | Promis
   throw new Error(`never happened: ${look}\n${document.body.textContent}`);
 }
 
-/** Types into a field as a person does: React sees the change. */
-export async function typeIn(field: HTMLInputElement, value: string): Promise<void> {
+/** Types into several fields at once, as a person does one by one: React sees each change, and draws the screen once. */
+export async function typeInAll(fields: Iterable<HTMLInputElement>, value: string): Promise<void> {
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
+    for (const field of fields) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
   });
 }
+
+/** Types into a field as a person does: React sees the change. */
+export const typeIn = (field: HTMLInputElement, value: string): Promise<void> => typeInAll([field], value);

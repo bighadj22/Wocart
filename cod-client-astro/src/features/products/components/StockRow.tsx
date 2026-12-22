@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import { memo, type KeyboardEvent } from "react";
 import { ArrowRight, History, PackagePlus } from "lucide-react";
 import { Badge, CellEmpty, IconButton, RowActions, RowTitle, TableCell, TableRow, inputClass, openRowOnClick } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
@@ -94,7 +94,8 @@ function StockActions({ item, manage, onAdjust, onHistory }: StockRowProps) {
   );
 }
 
-export function StockDesktopRow(props: StockRowProps) {
+/** A row is drawn again only when it changes: typing in one leaves the others alone. */
+export const StockDesktopRow = memo(function StockDesktopRow(props: StockRowProps) {
   const { item, manage } = props;
   const updated = formatStockDate(item.updatedAt, useLocale());
   return (
@@ -124,9 +125,9 @@ export function StockDesktopRow(props: StockRowProps) {
       </TableCell>
     </TableRow>
   );
-}
+});
 
-export function StockMobileRow(props: StockRowProps) {
+export const StockMobileRow = memo(function StockMobileRow(props: StockRowProps) {
   const { item, manage } = props;
   return (
     <div className="space-y-2 px-4 py-3">
@@ -149,4 +150,4 @@ export function StockMobileRow(props: StockRowProps) {
       </div>
     </div>
   );
-}
+});

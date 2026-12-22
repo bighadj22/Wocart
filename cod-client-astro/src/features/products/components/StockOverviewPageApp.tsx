@@ -129,9 +129,9 @@ function useCounts(onSaved: () => Promise<void>) {
       setRefused([]);
     },
     closeRefused: () => setRefused([]),
-    onType: (item: StockListItem, text: string) => setDrafts((current) => withTyped(current, item, text)),
-    onLeave: (item: StockListItem) => setDrafts((current) => leftEmpty(current, item)),
-    onUndo: (item: StockListItem) => setDrafts((current) => undone(current, item)),
+    onType: useCallback((item: StockListItem, text: string) => setDrafts((current) => withTyped(current, item, text)), []),
+    onLeave: useCallback((item: StockListItem) => setDrafts((current) => leftEmpty(current, item)), []),
+    onUndo: useCallback((item: StockListItem) => setDrafts((current) => undone(current, item)), []),
   };
 }
 

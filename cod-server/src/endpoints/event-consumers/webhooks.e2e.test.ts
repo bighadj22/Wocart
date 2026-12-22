@@ -10,7 +10,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { asc, eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { AppContext, Env } from "@/types";
 import { errorHandler } from "@/middleware/error";
 import { openApiValidationHook } from "@/openapi/validation-hook";
@@ -81,7 +81,7 @@ const record = (orderId: string, occurredAt = new Date().toISOString()) =>
   ]);
 const runDrain = (now = new Date(Date.now() + 60_000)) => drain({ DB: d1.raw, EVENTS_QUEUE: { send: async () => {} } } as unknown as Env, { now: () => now });
 const row = async (id: string) => (await d1.db.select().from(schema.eventConsumers).where(eq(schema.eventConsumers.id, id)).get())!;
-const activity = () => d1.db.select().from(schema.activityLogs).orderBy(asc(schema.activityLogs.createdAt)).all();
+const activity = () => d1.db.select().from(schema.activityLogs).orderBy(sql`rowid`).all();
 
 /** A receiver's check, per Standard Webhooks, sharing no code with the sender. */
 function verifies(secret: string, request: { headers: Headers; body: string }): boolean {

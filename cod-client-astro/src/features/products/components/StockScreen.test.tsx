@@ -2,7 +2,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { button, clear, pick, press, show, words } from "@/test-utils/screen";
-import { typeIn, until } from "@/test-utils/until";
+import { typeIn, typeInAll, until } from "@/test-utils/until";
 
 const api = vi.hoisted(() => ({ listStock: vi.fn(), exportStock: vi.fn(), saveStockCounts: vi.fn(), adjustProductStock: vi.fn(), adjustVariantStock: vi.fn(), getStockHistory: vi.fn() }));
 const me = vi.hoisted(() => ({ scopes: [] as string[] }));
@@ -207,7 +207,8 @@ describe("typing quantities", () => {
     api.listStock.mockResolvedValue({ data: many, total: 104, summary });
     api.saveStockCounts.mockImplementation(async ([first, ...others]: Array<{ productId: string }>) => ({ written: others.length, moved: [{ productId: first!.productId, variantId: null, inventory: 2 }] }));
     await show(<StockScreen />, "/products/stock");
-    for (const item of many) await type(item.productName, "5");
+    await quantity("Sac p103");
+    await typeInAll(table().querySelectorAll<HTMLInputElement>("[data-quantity]"), "5");
     await press(button("Save"));
     await until(() => notify.success.mock.calls.length === 1);
     expect(api.saveStockCounts.mock.calls.map(([counts]) => counts.length)).toEqual([100, 4]);
@@ -216,7 +217,7 @@ describe("typing quantities", () => {
     await until(async () => !(await quantity("Sac p0")).disabled);
     await press(button("Discard"));
     expect(words()).not.toContain("2 now");
-  }, 30_000);
+  });
 
   it("is discarded, or undone row by row with Escape; an emptied row takes its number back", async () => {
     await show(<StockScreen />, "/products/stock");
