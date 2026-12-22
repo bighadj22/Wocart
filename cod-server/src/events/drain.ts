@@ -28,8 +28,8 @@ export interface DrainMessage {
 
 /** The most one inbox event may cost: its claim, its company and shipment, recording it (with retries), settling it. */
 const INBOX_EVENT: Cost = { external: 0, services: 40 };
-/** One fan-out: the events waiting, the Consumers, one batch. */
-const FAN_OUT: Cost = { external: 0, services: 3 };
+/** One fan-out: the events waiting, the Consumers, whose devices they are, one batch. */
+const FAN_OUT: Cost = { external: 0, services: 4 };
 /** A Delivery's own trips, beside its kind's: the claim, reading what it carries, the settlement. */
 const DELIVERY: Cost = { external: 0, services: 3 };
 const SCAN = 100;

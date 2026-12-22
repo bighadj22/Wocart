@@ -41,7 +41,7 @@ export function clip(text: string, max: number): string {
 
 const fact = (text: string) => clip(text.replace(/\s+/g, " ").trim(), FACT_MAX);
 
-function money(language: MessageLanguage, value: Money): string {
+export function money(language: MessageLanguage, value: Money): string {
   return `${new Intl.NumberFormat(language.numbers, { maximumFractionDigits: 2 }).format(Number(value.amount))} ${language.currency}`;
 }
 

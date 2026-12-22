@@ -57,7 +57,7 @@ export function retryAfterSeconds(header: string | null, now: Date): number | un
 }
 
 /** The start of what the endpoint answered; what arrives before the answer is cut off is kept. */
-async function answerExcerpt(response: Response): Promise<string | undefined> {
+export async function answerExcerpt(response: Response): Promise<string | undefined> {
   if (!response.body) return undefined;
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];

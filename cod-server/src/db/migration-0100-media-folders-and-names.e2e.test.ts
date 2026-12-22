@@ -51,7 +51,7 @@ describe("migration 0100", () => {
   beforeAll(async () => {
     before = await all("SELECT * FROM media");
     expect(before.map((row) => row.key)).toEqual([kept]);
-    await d1.applyRemaining();
+    await d1.applyRemaining({ until: "0101_push_devices.sql" });
   });
 
   it("keeps every image as it was, in no folder and with no name", async () => {

@@ -7,6 +7,7 @@ import { SCOPES } from "../rbac/scopes";
 import { hasPermission } from "../rbac/utils";
 import { WEBHOOK_KIND } from "../events/webhooks";
 import { TELEGRAM_KIND } from "../events/telegram";
+import { PUSH_KIND } from "../push/model";
 
 export const APP_CATEGORIES = ["marketing", "checkout_protection", "messaging", "storefront"] as const;
 export type AppCategory = (typeof APP_CATEGORIES)[number];
@@ -122,6 +123,12 @@ export const INTEGRATIONS = {
   permissions: { read: SCOPES.INTEGRATIONS_READ, manage: SCOPES.INTEGRATIONS_MANAGE },
   consumerKinds: [WEBHOOK_KIND],
 } as const;
+
+/**
+ * The Consumers that are a member's own device: theirs alone, reached through
+ * `/api/push`, so no permission sees or steers them among the store's.
+ */
+export const PERSONAL_CONSUMER_KINDS: readonly string[] = [PUSH_KIND];
 
 export type ConsumerOwner = AppKey | "integrations";
 
