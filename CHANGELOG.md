@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Notifications on each member's own phone or computer** (migration 0101,
+  additive: two tables, their indexes and a trigger). A member turns them on
+  from their profile, chooses among new orders, orders given to them and
+  customers to call back, and sends a test. They arrive with the dashboard
+  closed, in the member's language, and show the order's number and total,
+  never the customer. Each device is a consumer of the store's event log, so
+  deliveries are retried and never doubled. The store makes its own sending
+  key on first use and encrypts every message itself (RFC 8030, 8291 and
+  8292): no setup, no third-party account and no new dependency. On iPhone and
+  iPad the dashboard is first added to the Home Screen, which it now supports.
 - **The Media library** (migration 0100, additive: a table, two nullable
   columns and two indexes). One page lists the store's images, and product
   pictures, category images, the logo and the share image can be chosen from

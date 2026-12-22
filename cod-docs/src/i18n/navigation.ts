@@ -65,6 +65,7 @@ const englishOnlyGroups: Group[] = [
       { slug: "/features/order-source", en: "Where an order comes from", fr: "Origine d'une commande", ar: "مصدر الطلب" },
       { slug: "/features/legal-pages", en: "Legal pages", fr: "Pages légales", ar: "الصفحات القانونية" },
       { slug: "/features/email", en: "Email", fr: "E-mail", ar: "البريد الإلكتروني" },
+      { slug: "/features/notifications", en: "Notifications", fr: "Notifications", ar: "الإشعارات" },
     ],
   },
 ];
