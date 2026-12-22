@@ -78,6 +78,7 @@
     "empty": "لا يوجد نشاط مسجّل بعد",
     "load_more": "تحميل المزيد",
     "filters": {
+      "media": "الصور",
       "all": "الكل",
       "orders": "الطلبات",
       "customers": "العملاء",
@@ -124,6 +125,7 @@
       "order.unarchived": "استعاد طلبًا مؤرشفًا",
       "review.created": "أضاف تقييمًا",
       "review.media_removed": "حذف صورة أو رسالة صوتية من تقييم",
+      "media.deleted": "حذف صورًا من مكتبة الصور",
       "event_consumer.enabled": "شغّل تكاملًا",
       "event_consumer.disabled": "أوقف تكاملًا",
       "event_consumer.replayed": "أعاد إرسال أحداث إلى تكامل",

@@ -6,6 +6,7 @@ import {
   FolderOpen,
   Gift,
   Home,
+  Images,
   Inbox,
   LayoutGrid,
   Layers,
@@ -237,6 +238,13 @@ export function useNavSections(): NavSection[] {
       id: "store",
       label: tN("sidebar.online_store"),
       items: [
+        {
+          kind: "leaf",
+          href: "/media",
+          label: tN("sidebar.media"),
+          icon: Images,
+          scope: SCOPES.PRODUCTS_READ,
+        },
         {
           kind: "leaf",
           href: "/landing-pages",

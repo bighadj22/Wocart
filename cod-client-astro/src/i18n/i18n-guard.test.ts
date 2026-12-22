@@ -16,6 +16,7 @@ const NAMESPACES = [
   "team", "mcp", "profile", "store-pages", "menus", "collections", "checkout-form", "whatsapp",
   "translations", "events", "apps", "confirmation", "finance",
   "ads",
+  "media",
 ] as const;
 const EXTENSIONS = new Set([".astro", ".js", ".jsx", ".ts", ".tsx"]);
 
