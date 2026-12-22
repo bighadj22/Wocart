@@ -10,6 +10,7 @@ import { getDb } from "@/db";
 import { toolOutput, timestampSchema } from "@/lib/tool-output-schema";
 import { toolId } from "@/lib/tool-input";
 import { LAST_WILAYA_ID } from "../../../../cod-shared/places";
+import { CUSTOMER_SORTS } from "../../../../cod-shared/customers/sorts";
 
 /**
  * Layer-2 validation schemas, hoisted to module level and exported so the MCP
@@ -59,11 +60,16 @@ const customerRowSchema = z.looseObject({
   totalSpent: z.number().optional().describe("The goods of their delivered orders, net of units refused at the door, in DZD"),
   totalOrders: z.number().optional().describe("Every order they placed that still exists, in any status"),
   lastOrderAt: timestampSchema.nullable().optional().describe("When they placed their newest order, or null"),
+  deliveryRecord: z
+    .object({ orders: z.number().int(), delivered: z.number().int(), returned: z.number().int() })
+    .optional()
+    .describe("How their orders went: every order, those delivered, and those refused or not collected"),
 });
 
 export const CUSTOMER_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
   listCustomers: toolOutput({
-    count: z.number().int(),
+    count: z.number().int().describe("How many customers this page holds"),
+    total: z.number().int().describe("How many customers the filters leave in all"),
     customers: z.array(customerRowSchema).describe("Customers matching the filters"),
   }),
   getCustomerDetails: toolOutput({
@@ -123,7 +129,7 @@ export const getCustomerTools = (db: ReturnType<typeof getDb>) => ({
 
   
   listCustomers: tool({
-    description: "Search and filter customers in the CRM. Returns basic profile info for multiple customers. Use this for discovery, finding groups by wilaya, or general search.",
+    description: "Search and filter customers in the CRM. Returns basic profile info for multiple customers. Use this for discovery, finding groups by wilaya, general search, the best customers (sort by orders or spent), or the ones who send back too many parcels (risky).",
     inputSchema: z.object({}).passthrough(), // Layer 1: Permissive input
     execute: async (args) => {
       // Layer 2: Strict validation
@@ -135,15 +141,16 @@ export const getCustomerTools = (db: ReturnType<typeof getDb>) => ({
           .join('; ');
         return {
           success: false,
-          error: `Invalid filter arguments: ${errorDetails}. Expected: wilayaId (1–${LAST_WILAYA_ID}), search (string), groupId (ID), tagId (ID), exceptGroupId (ID), exceptTagId (ID), limit (1-100), offset (number)`,
+          error: `Invalid filter arguments: ${errorDetails}. Expected: wilayaId (1–${LAST_WILAYA_ID}), search (string), groupId (ID), tagId (ID), exceptGroupId (ID), exceptTagId (ID), risky ("true"), sort (${CUSTOMER_SORTS.join(" | ")}), direction (asc | desc), limit (1-100), offset (number)`,
         };
       }
 
       try {
-        const customers = await queries.getAllCustomers(db, parsed.data);
+        const [customers, total] = await Promise.all([queries.getAllCustomers(db, parsed.data), queries.countCustomers(db, parsed.data)]);
         return { 
           success: true,
           count: customers.length,
+          total,
           customers: customers.map(c => ({
             id: c.id,
             name: c.name,
@@ -152,7 +159,8 @@ export const getCustomerTools = (db: ReturnType<typeof getDb>) => ({
             commune: c.commune,
             totalSpent: c.totalSpent,
             totalOrders: c.totalOrders,
-            lastOrderAt: c.lastOrderAt
+            lastOrderAt: c.lastOrderAt,
+            deliveryRecord: c.deliveryRecord,
           }))
         };
       } catch (error: any) {

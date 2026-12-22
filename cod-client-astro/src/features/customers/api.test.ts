@@ -21,6 +21,10 @@ describe("customer API adapters", () => {
   it("always sends explicit pagination and encodes list filters", async () => {
     await listCustomers({ limit: 25, offset: 50, search: "Ahmed Benali", wilayaId: 16, groupId: "group/1", tagId: "tag 1" });
     expect(seam.apiFetch).toHaveBeenCalledWith("/api/customers?limit=25&offset=50&search=Ahmed+Benali&wilayaId=16&groupId=group%2F1&tagId=tag+1");
+    await listCustomers({ limit: 25, search: "", risky: false, sort: "spent", direction: "asc" });
+    expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/customers?limit=25&offset=0&sort=spent&direction=asc");
+    await listCustomers({ limit: 25, risky: true });
+    expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/customers?limit=25&offset=0&risky=true");
   });
 
   it("uses the customer CRUD methods and URL encodes IDs", async () => {

@@ -124,6 +124,12 @@ describe("who the customer is to the store", () => {
     expect(show({ customerRecord: record({ orders: 3, delivered: 1 }) }).querySelector("[data-customer-record]")?.textContent).toBe("3 orders · 1 delivered");
   });
 
+  it("marks a customer who often sends parcels back, and nobody else", () => {
+    expect(show({ customerRecord: record({ orders: 4, delivered: 1, returned: 2 }) }).querySelector("[data-often-returns]")?.textContent).toBe("Often returns");
+    expect(show({ customerRecord: record({ orders: 4, delivered: 3, returned: 1 }) }).querySelector("[data-often-returns]")).toBeNull();
+    expect(show({}).querySelector("[data-often-returns]")).toBeNull();
+  });
+
   it("shows their tags", () => {
     expect(show({ customerRecord: record({ tags: [{ id: "t1", name: "VIP", color: "#16a34a" }] }) }).textContent).toContain("VIP");
   });

@@ -1,6 +1,7 @@
 import type { PickerOption } from "@/components/ui";
 import { listCollections } from "@/features/collections/api";
-import { listCustomerGroups, listCustomers } from "@/features/customers/api";
+import { listAllCustomerGroups } from "@/features/customer-groups/api";
+import { listCustomers } from "@/features/customers/api";
 import { listProducts } from "@/features/products/api";
 
 /** What a coupon's pickers search: products and customers on the server, collections and groups in their (short) lists. */
@@ -21,7 +22,7 @@ export const couponPickers = {
   },
   async groups(query: string): Promise<PickerOption[]> {
     const wanted = query.trim().toLocaleLowerCase();
-    return (await listCustomerGroups())
+    return (await listAllCustomerGroups())
       .filter((group) => !wanted || group.name.toLocaleLowerCase().includes(wanted))
       .map((group) => ({ id: group.id, label: group.name }));
   },

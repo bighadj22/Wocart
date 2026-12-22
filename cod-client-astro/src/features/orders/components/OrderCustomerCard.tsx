@@ -3,6 +3,7 @@ import { House, Mail, MapPin, MessageCircle, Phone, Store } from "lucide-react";
 import { Card, InfoTip, LinkButton } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
 import { communeLabel, wilayaLabel } from "@/lib/places";
+import { OftenReturns } from "@/features/customers/components/OftenReturns";
 import type { OrderDetail } from "@/features/orders/types";
 import { COMMUNE_RECORD_MIN_PARCELS, deliveredRateOf } from "../../../../../cod-shared/orders/delivery-record";
 
@@ -107,7 +108,7 @@ export function OrderCustomerCard({ order, chat = null, canOpenCustomer = false 
           {initials(order.customerName)}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-base font-semibold leading-6">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold leading-6">
             {canOpenCustomer && order.customerId ? (
               <a href={`/customers/${encodeURIComponent(order.customerId)}`} className="underline-offset-4 hover:text-link hover:underline" aria-label={t("customer_record.open_customer", { name: order.customerName })}>
                 <bdi>{order.customerName}</bdi>
@@ -115,6 +116,7 @@ export function OrderCustomerCard({ order, chat = null, canOpenCustomer = false 
             ) : (
               <bdi>{order.customerName}</bdi>
             )}
+            <OftenReturns record={order.customerRecord} />
           </p>
           {order.customerRecord && <CustomerHistory record={order.customerRecord} />}
           {order.customerEmail && (

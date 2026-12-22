@@ -49,3 +49,14 @@ export function returnedRateOf(record: Pick<DeliveryRecord, "delivered" | "retur
   const delivered = deliveredRateOf(record);
   return delivered === null ? null : 100 - delivered;
 }
+
+/** A customer is risky from this many returned parcels: one can happen to anybody. */
+export const RISKY_RETURNED_PARCELS = 2;
+
+/** And when at least this share of their finished parcels came back, in percent. */
+export const RISKY_RETURNED_RATE = 50;
+
+/** Whether a customer sends back so many parcels that the merchant should think before shipping another. `riskyCustomers` (queries/delivery-records.ts) says the same in SQL. */
+export function isRiskyRecord({ delivered, returned }: Pick<DeliveryRecord, "delivered" | "returned">): boolean {
+  return returned >= RISKY_RETURNED_PARCELS && returned * 100 >= RISKY_RETURNED_RATE * (delivered + returned);
+}

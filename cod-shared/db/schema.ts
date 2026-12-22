@@ -67,7 +67,9 @@ export const customers = sqliteTable("customers", {
   createdAt: text("created_at").notNull(),
   /** Lower-cased. Typed by the merchant, or taken from the first order that brings one; never overwritten by a later order. Not unique (migration 0069). */
   email: text("email"),
-});
+}, (t) => ({
+  createdIdx: index("customers_created").on(desc(t.createdAt), desc(t.id)),
+}));
 
 // ─── Customer Groups ──────────────────────────────────────────────────────────
 

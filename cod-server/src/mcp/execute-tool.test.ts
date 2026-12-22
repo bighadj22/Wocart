@@ -45,6 +45,7 @@ describe("executeMcpTool", () => {
     const execute = vi.fn(async () => ({
       success: true,
       count: 0,
+      total: 0,
       customers: [],
     }));
 
@@ -59,9 +60,9 @@ describe("executeMcpTool", () => {
     expect(execute).toHaveBeenCalledWith({}, { toolCallId: "" });
     expect(result).toEqual({
       content: [
-        { type: "text", text: JSON.stringify({ success: true, count: 0, customers: [] }) },
+        { type: "text", text: JSON.stringify({ success: true, count: 0, total: 0, customers: [] }) },
       ],
-      structuredContent: { success: true, count: 0, customers: [] },
+      structuredContent: { success: true, count: 0, total: 0, customers: [] },
     });
     expect(activity.logActivity).toHaveBeenCalledWith(
       db,
@@ -214,7 +215,7 @@ describe("executeMcpTool", () => {
       db,
       actor,
       name: "listCustomers",
-      tool: stubTool(async () => ({ success: true, count: 0, customers: [] })),
+      tool: stubTool(async () => ({ success: true, count: 0, total: 0, customers: [] })),
       args: {},
       clientMeta: { subject: "sub-anon-1", session: "sess-anon-2" },
     });
@@ -238,7 +239,7 @@ describe("executeMcpTool", () => {
       db,
       actor,
       name: "listCustomers",
-      tool: stubTool(async () => ({ success: true, count: 0, customers: [] })),
+      tool: stubTool(async () => ({ success: true, count: 0, total: 0, customers: [] })),
       args: {},
     });
 

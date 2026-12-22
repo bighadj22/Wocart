@@ -7,6 +7,8 @@
 import { z } from "zod";
 import { editedEmailField, newEmailField } from "@/lib/email-field";
 import { LAST_WILAYA_ID } from "../../../../cod-shared/places";
+import { CUSTOMER_SORTS } from "../../../../cod-shared/customers/sorts";
+import { RISKY_RETURNED_PARCELS, RISKY_RETURNED_RATE } from "../../../../cod-shared/orders/delivery-record";
 
 export const createCustomerSchema = z.object({
   name: z.string().min(1, "Name is required").describe("The full name of the customer"),
@@ -36,11 +38,14 @@ export const updateCustomerSchema = z.object({
 
 export const customerFiltersSchema = z.object({
   wilayaId: z.coerce.number().int().min(1).max(LAST_WILAYA_ID).optional().describe(`Filter by Algerian wilaya ID (1–${LAST_WILAYA_ID})`),
-  search: z.string().optional().describe("Search term for name, phone number or email"),
+  search: z.string().optional().describe("Search term for name, phone number or email; a phone may be typed with spaces or +213"),
   groupId: z.string().optional().describe("Filter by customer group UUID"),
   tagId: z.string().optional().describe("Filter by customer tag UUID"),
   exceptGroupId: z.string().optional().describe("Leave out the customers of this customer group (UUID)"),
   exceptTagId: z.string().optional().describe("Leave out the customers with this customer tag (UUID)"),
+  risky: z.enum(["true"]).transform(() => true).optional().describe(`true: only the customers who send back too many parcels: at least ${RISKY_RETURNED_PARCELS}, and at least ${RISKY_RETURNED_RATE}% of their finished ones`),
+  sort: z.enum(CUSTOMER_SORTS).default("created").describe("What to order by: when they joined (created), their name, how many orders they placed, or what they spent"),
+  direction: z.enum(["asc", "desc"]).default("desc").describe("desc for the newest, or the most, first"),
   limit: z.coerce.number().int().positive().max(100).default(50).describe("Maximum number of results to return (max 100)"),
   offset: z.coerce.number().int().min(0).default(0).describe("Number of results to skip for pagination"),
 });

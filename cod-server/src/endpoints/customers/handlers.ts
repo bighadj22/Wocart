@@ -16,30 +16,15 @@ import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 
 /**
  * GET /customers
- * List all customers with optional filters
+ * One page of the customers the filters leave, and how many they are in all
  */
 export async function listCustomers(c: Context<AppContext>) {
   const db = getDb(c.env.DB);
 
-  const query: any = (c.req as any).valid?.("query");
-  const filters = query ?? validation.customerFiltersSchema.parse({
-    wilayaId: c.req.query("wilayaId"),
-    search: c.req.query("search"),
-    groupId: c.req.query("groupId"),
-    tagId: c.req.query("tagId"),
-    exceptGroupId: c.req.query("exceptGroupId"),
-    exceptTagId: c.req.query("exceptTagId"),
-    limit: c.req.query("limit"),
-    offset: c.req.query("offset"),
-  });
+  const filters = c.req.valid("query" as never) as validation.CustomerFiltersInput;
+  const [customers, total] = await Promise.all([queries.getAllCustomers(db, filters), queries.countCustomers(db, filters)]);
 
-  const customers = await queries.getAllCustomers(db, filters);
-
-  return c.json({
-    success: true,
-    data: customers,
-    count: customers.length,
-  }, 200);
+  return c.json({ success: true, data: customers, count: customers.length, total }, 200);
 }
 
 /**

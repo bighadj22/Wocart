@@ -17,7 +17,7 @@ export interface Customer {
   createdAt: string;
   lastOrderAt: string | null;
   recentOrders?: Array<Record<string, unknown>>;
-  /** How their orders went; only on a single customer's read. */
+  /** How their orders went; in the customer list and on a single customer's read. */
   deliveryRecord?: DeliveryRecord;
 }
 

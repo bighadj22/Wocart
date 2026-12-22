@@ -11,16 +11,18 @@ export interface OffsetPageAnswer<T> {
  * a removal left empty steps back to the last page that has rows, and an
  * answer for a page or filter no longer shown is dropped. `fetchPage` changes
  * when what it lists changes (its filter); the list then starts again at its
- * first page.
+ * first page. `failed` is true from an answer that never came until the next
+ * one that does.
  */
-export function useOffsetPage<T>(fetchPage: (page: { limit: number; offset: number }) => Promise<OffsetPageAnswer<T>>, pageSize: number, onError: () => void) {
+export function useOffsetPage<T>(fetchPage: (page: { limit: number; offset: number }) => Promise<OffsetPageAnswer<T>>, pageSize: number, onError?: () => void) {
   const [page, setPage] = useState(1);
   const [rows, setRows] = useState<T[] | null>(null);
   const [total, setTotal] = useState(0);
+  const [failed, setFailed] = useState(false);
   const asked = useRef(0);
   const listed = useRef(fetchPage);
-  const failed = useRef(onError);
-  failed.current = onError;
+  const tellError = useRef(onError);
+  tellError.current = onError;
 
   if (listed.current !== fetchPage) {
     listed.current = fetchPage;
@@ -39,8 +41,11 @@ export function useOffsetPage<T>(fetchPage: (page: { limit: number; offset: numb
       }
       setRows(answer.data);
       setTotal(answer.total);
+      setFailed(false);
     } catch {
-      if (ticket === asked.current) failed.current();
+      if (ticket !== asked.current) return;
+      setFailed(true);
+      tellError.current?.();
     }
   }, [fetchPage, page, pageSize]);
 
@@ -48,5 +53,5 @@ export function useOffsetPage<T>(fetchPage: (page: { limit: number; offset: numb
     void reload();
   }, [reload]);
 
-  return { rows, total, page, setPage, pageCount: Math.ceil(total / pageSize), reload };
+  return { rows, total, failed, page, setPage, pageCount: Math.ceil(total / pageSize), reload };
 }

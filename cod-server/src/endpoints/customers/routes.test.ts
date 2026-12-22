@@ -83,7 +83,8 @@ describe("Customers routes (OpenAPIHono)", () => {
 
   describe("GET /api/customers", () => {
     it("returns 200 with list of customers and count", async () => {
-      vi.mocked(queries.getAllCustomers).mockResolvedValue([customerRow()]);
+      vi.mocked(queries.getAllCustomers).mockResolvedValue([{ ...customerRow(), deliveryRecord: { orders: 4, delivered: 1, returned: 3 } }]);
+      vi.mocked(queries.countCustomers).mockResolvedValue(145);
 
       const res = await app.request("/api/customers");
 
@@ -91,27 +92,41 @@ describe("Customers routes (OpenAPIHono)", () => {
       const body: any = await res.json();
       expect(body.success).toBe(true);
       expect(body.count).toBe(1);
+      expect(body.total).toBe(145);
       expect(body.data).toHaveLength(1);
+      expect(body.data[0].deliveryRecord).toEqual({ orders: 4, delivered: 1, returned: 3 });
     });
 
     it("passes query parameters to queries.getAllCustomers", async () => {
       vi.mocked(queries.getAllCustomers).mockResolvedValue([]);
 
       const res = await app.request(
-        "/api/customers?search=fatima&groupId=grp_1&tagId=tag_1&exceptGroupId=grp_2&exceptTagId=tag_2&wilayaId=16&limit=10&offset=5"
+        "/api/customers?search=fatima&groupId=grp_1&tagId=tag_1&exceptGroupId=grp_2&exceptTagId=tag_2&wilayaId=16&risky=true&sort=spent&direction=asc&limit=10&offset=5"
       );
 
       expect(res.status).toBe(200);
-      expect(queries.getAllCustomers).toHaveBeenCalledWith(mockDb, {
+      const asked = {
         search: "fatima",
         groupId: "grp_1",
         tagId: "tag_1",
         exceptGroupId: "grp_2",
         exceptTagId: "tag_2",
         wilayaId: 16,
+        risky: true,
+        sort: "spent",
+        direction: "asc",
         limit: 10,
         offset: 5,
-      });
+      };
+      expect(queries.getAllCustomers).toHaveBeenCalledWith(mockDb, asked);
+      expect(queries.countCustomers).toHaveBeenCalledWith(mockDb, asked);
+    });
+
+    it("lists the newest first, and refuses an order or a mark it does not know", async () => {
+      vi.mocked(queries.getAllCustomers).mockResolvedValue([]);
+      await app.request("/api/customers");
+      expect(queries.getAllCustomers).toHaveBeenCalledWith(mockDb, { sort: "created", direction: "desc", limit: 50, offset: 0 });
+      for (const query of ["sort=age", "direction=up", "risky=false"]) expect((await app.request(`/api/customers?${query}`)).status, query).toBe(400);
     });
 
     it("returns 400 for limit > 100", async () => {

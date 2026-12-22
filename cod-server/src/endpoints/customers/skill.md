@@ -47,13 +47,18 @@ Use this when the user wants to browse customers or find multiple matches.
 - "Find customers in the VIP group"
 - "Search for customers named Ahmed"
 - "List customers with the 'high-value' tag"
+- "Who are my best customers?" (sort: "spent")
+- "Who refuses my parcels?" (risky: "true")
 
 **Parameters:**
 - `wilayaId`: Filter by wilaya (1–69)
-- `search`: Search in name or phone (partial match works)
+- `search`: Search in name, phone or email (partial match works; a phone may be typed with spaces or +213)
 - `groupId`: Filter by customer group UUID
 - `tagId`: Filter by customer tag UUID
 - `exceptGroupId`, `exceptTagId`: Leave out the customers of that group, or with that tag
+- `risky`: `"true"` for only the customers who send back too many parcels
+- `sort`: `created` (default), `name`, `orders` or `spent`
+- `direction`: `desc` (default: newest, or most, first) or `asc`
 - `limit`: Max results (default 50, max 100)
 - `offset`: For pagination
 
@@ -67,7 +72,7 @@ Use this when the user wants to browse customers or find multiple matches.
 ```
 
 **What you get back:**
-A list with basic info: id, name, phone, wilaya, commune, totalSpent, totalOrders, lastOrderAt
+A list with basic info: id, name, phone, wilaya, commune, totalSpent, totalOrders, lastOrderAt and deliveryRecord (orders, delivered, returned), plus `total`, how many customers the filters leave in all
 
 ### 2. getCustomerDetails - Full Profile
 

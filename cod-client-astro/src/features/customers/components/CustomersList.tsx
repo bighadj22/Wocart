@@ -1,208 +1,185 @@
-import { useDeferredValue, useEffect, useState } from "react";
-import { Plus, Users, X } from "lucide-react";
-import {
-  canScope,
-  useIdentity,
-} from "@/features/auth/components/RequireAuth";
-import { useT } from "@/i18n/react";
+import { useCallback, useEffect, useState } from "react";
+import { Plus, Users } from "lucide-react";
+import { canScope, useIdentity } from "@/features/auth/components/RequireAuth";
+import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
-import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
-import { deleteCustomer, listAllCustomers } from "@/features/customers/api";
+import { placeLabel } from "@/lib/places";
+import { useOffsetPage } from "@/hooks/use-offset-page";
+import { useSettled } from "@/hooks/use-settled";
+import { listAllCustomerGroups } from "@/features/customer-groups/api";
+import { listAllCustomerTags } from "@/features/customer-tags/api";
+import { listWilayas } from "@/features/geography/api";
+import { deleteCustomer, listCustomers } from "@/features/customers/api";
+import { CustomerDesktopRow, CustomerMobileCard } from "@/features/customers/components/CustomerRow";
 import {
-  customerCanDelete,
+  CUSTOMER_ORDERS,
   customerErrorMessage,
-  filterCustomers,
-  paginateCustomers,
-  sortCustomers,
-  type CustomerFilters,
-  type CustomerSortKey,
+  customerViewFrom,
+  customerViewSearch,
+  EVERY_CUSTOMER,
+  isNarrowed,
+  orderOf,
+  pressColumn,
+  withOrder,
+  type CustomerView,
 } from "@/features/customers/model";
 import type { Customer } from "@/features/customers/types";
+import type { CustomerSort } from "../../../../../cod-shared/customers/sorts";
+import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 import {
-  Button,
-  EmptyState,
-  LinkButton,
   Alert,
+  Button,
   Card,
+  EmptyState,
   FilterPill,
+  LinkButton,
   ListToolbar,
-  TableSkeleton,
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  useConfirmDialog,
-  SortHeader,
   Pagination,
   SearchInput,
+  SortHeader,
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableSkeleton,
+  useConfirmDialog,
 } from "@/components/ui";
-import {
-  CustomerDesktopRow,
-  CustomerMobileCard,
-} from "@/features/customers/components/CustomerRow";
 
-const EMPTY_FILTERS: CustomerFilters = { query: "", wilaya: "all" };
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 25;
 
-export function CustomersList() {
+type Choice = { value: string; label: string };
+type ViewFilter = "wilaya" | "group" | "tag" | "risky";
+
+const named = (rows: Array<{ id: string; name: string }>): Choice[] => rows.map(({ id, name }) => ({ value: id, label: name }));
+
+/** What the list can be narrowed to: every wilaya, and the store's own groups and tags when the member may read them. */
+function useChoices() {
+  const identity = useIdentity();
+  const locale = useLocale();
+  const readGroups = canScope(identity, SCOPES.CUSTOMER_GROUPS_READ);
+  const readTags = canScope(identity, SCOPES.CUSTOMER_TAGS_READ);
+  const [wilayas, setWilayas] = useState<Choice[]>([]);
+  const [groups, setGroups] = useState<Choice[]>([]);
+  const [tags, setTags] = useState<Choice[]>([]);
+
+  useEffect(() => {
+    listWilayas()
+      .then((rows) => setWilayas(rows.map((wilaya) => ({ value: String(wilaya.id), label: `${wilaya.id} · ${placeLabel(wilaya, locale)}` }))))
+      .catch(() => setWilayas([]));
+  }, [locale]);
+  useEffect(() => {
+    if (readGroups) listAllCustomerGroups().then((rows) => setGroups(named(rows))).catch(() => setGroups([]));
+    if (readTags) listAllCustomerTags().then((rows) => setTags(named(rows))).catch(() => setTags([]));
+  }, [readGroups, readTags]);
+
+  return { wilayas, groups, tags };
+}
+
+/**
+ * The store's customers, newest first: what each ordered and spent, and how
+ * often their parcels come back. The server searches, filters, orders and
+ * pages, so the dashboard never reads more than the page it shows.
+ */
+function CustomersTable() {
   const t = useT("customers");
   const common = useT("common");
-  const auth = useT("auth");
   const identity = useIdentity();
   const confirm = useConfirmDialog();
-  const [customers, setCustomers] = useState<Customer[] | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [filters, setFilters] = useState<CustomerFilters>(EMPTY_FILTERS);
-  const [sortKey, setSortKey] = useState<CustomerSortKey>("createdAt");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
-  const [page, setPage] = useState(1);
-  const deferredFilters = useDeferredValue(filters);
+  const choices = useChoices();
+  const [view, setView] = useState<CustomerView>(() => customerViewFrom(window.location.search));
+  const search = useSettled(view.search);
+  const { wilaya, group, tag, risky, sort, direction } = view;
 
-  async function load() {
-    setLoadError(null);
-    try {
-      setCustomers(await listAllCustomers());
-    } catch (cause) {
-      setLoadError(cause);
-    }
-  }
+  const fetchPage = useCallback(
+    (page: { limit: number; offset: number }) =>
+      listCustomers({ ...page, search: search.trim(), wilayaId: wilaya ? Number(wilaya) : undefined, groupId: group, tagId: tag, risky: risky === "true", sort, direction }),
+    [search, wilaya, group, tag, risky, sort, direction],
+  );
+  const { rows, total, failed, page, setPage, pageCount, reload } = useOffsetPage(fetchPage, PAGE_SIZE);
 
   useEffect(() => {
-    if (canScope(identity, SCOPES.CUSTOMERS_READ)) void load();
-  }, [identity?.role, identity?.scopes.join(",")]);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${customerViewSearch(view)}`);
+  }, [view]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [deferredFilters, sortKey, sortDirection]);
-
-  if (!canScope(identity, SCOPES.CUSTOMERS_READ))
-    return (
-      <Alert role="alert" tone="critical">
-        {auth("no_access")}
-      </Alert>
-    );
-  if (loadError)
-    return (
-      <Alert role="alert" tone="critical">
-        <div className="flex-1">
-          <p className="font-semibold">{t("error_load")}</p>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="mt-3 text-xs font-semibold underline underline-offset-4"
-          >
-            {common("retry")}
-          </button>
-        </div>
-      </Alert>
-    );
-  if (customers === null) return <div className="overflow-hidden rounded-xl shadow-card"><TableSkeleton columns={5} /></div>;
-
-  const filtered = filterCustomers(customers, deferredFilters);
-  const sorted = sortCustomers(filtered, sortKey, sortDirection);
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const visible = paginateCustomers(sorted, safePage, PAGE_SIZE);
-  const wilayas = [
-    ...new Map(
-      customers
-        .filter((customer) => customer.wilayaId != null)
-        .map((customer) => [customer.wilayaId, customer.wilaya]),
-    ).entries(),
-  ].sort((a, b) => Number(a[0]) - Number(b[0]));
-  const hasFilters = filters.query.trim() !== "" || filters.wilaya !== "all";
   const canEdit = canScope(identity, SCOPES.CUSTOMERS_UPDATE);
   const canDelete = canScope(identity, SCOPES.CUSTOMERS_DELETE);
+  const narrowed = isNarrowed(view);
+  const change = (next: Partial<CustomerView>) => setView((current) => ({ ...current, ...next }));
+  const sortBy = { activeKey: sort, direction, onSort: (key: string) => setView((current) => pressColumn(current, key as CustomerSort)) };
 
-  function onSort(key: CustomerSortKey) {
-    if (sortKey === key)
-      setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
-    else {
-      setSortKey(key);
-      setSortDirection("asc");
-    }
-  }
   async function onDelete(customer: Customer) {
-    if (!customerCanDelete(customer)) {
-      const message = t("error_cannot_delete_with_orders");
-      setActionError(message);
-      notify.error(message);
-      return;
-    }
-    if (
-      !(await confirm({
-        title: common("confirm_delete_title", { name: customer.name }),
-        description: common("delete_description"),
-        confirmLabel: common("delete"),
-        tone: "danger",
-      }))
-    )
-      return;
+    const accepted = await confirm({
+      title: common("confirm_delete_title", { name: customer.name }),
+      description: common("delete_description"),
+      confirmLabel: common("delete"),
+      tone: "danger",
+    });
+    if (!accepted) return;
     try {
       await deleteCustomer(customer.id);
-      setCustomers(
-        (current) =>
-          current?.filter((item) => item.id !== customer.id) ?? current,
-      );
       notify.success(t("success_deleted"));
     } catch (cause) {
-      const message = customerErrorMessage(cause, t);
-      setActionError(message);
-      notify.error(message);
+      notify.error(customerErrorMessage(cause, t));
     }
+    await reload();
   }
+
+  const pill = (key: ViewFilter, label: string, any: string, options: Choice[]) =>
+    options.length > 0 && (
+      <FilterPill label={label} value={view[key]} onChange={(value) => change({ [key]: value })}>
+        <option value="">{any}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </FilterPill>
+    );
 
   return (
     <div className="space-y-3">
-      {actionError && (
+      {failed && (
         <Alert role="alert" tone="critical">
-          <span className="flex-1">{actionError}</span>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            aria-label={common("cancel")}
-          >
-            <X size={16} />
-          </button>
+          <div className="flex-1">
+            <p className="font-semibold">{t("error_load")}</p>
+            <button type="button" onClick={() => void reload()} className="mt-3 text-xs font-semibold underline underline-offset-4">
+              {common("retry")}
+            </button>
+          </div>
         </Alert>
       )}
       <Card flush>
-        <ListToolbar count={t("count", { count: filtered.length })}>
-          <SearchInput
-            value={filters.query}
-            onChange={(value) => setFilters((current) => ({ ...current, query: value }))}
-            placeholder={t("search_placeholder")}
-            className="basis-full sm:basis-72"
-          />
-          <FilterPill
-            label={t("filters.wilaya")}
-            value={filters.wilaya}
-            onChange={(wilaya) => setFilters((current) => ({ ...current, wilaya }))}
-          >
-            <option value="all">{t("filters.all_wilayas")}</option>
-            {wilayas.map(([id, name]) => (
-              <option key={id} value={id ?? ""}>
-                {name || id}
-              </option>
-            ))}
-          </FilterPill>
-          {hasFilters && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setFilters(EMPTY_FILTERS)}>
+        <ListToolbar count={rows && t("count", { count: total })}>
+          <SearchInput value={view.search} onChange={(value) => change({ search: value })} placeholder={t("search_placeholder")} className="basis-full sm:basis-72" />
+          {pill("wilaya", t("filters.wilaya"), t("filters.all_wilayas"), choices.wilayas)}
+          {pill("group", t("filters.group"), t("filters.all_groups"), choices.groups)}
+          {pill("tag", t("filters.tag"), t("filters.all_tags"), choices.tags)}
+          {pill("risky", t("filters.returns"), t("filters.any_returns"), [{ value: "true", label: t("returns.often") }])}
+          <div className="md:hidden">
+            <FilterPill label={t("order.label")} value={orderOf(view)} active={orderOf(view) !== orderOf(EVERY_CUSTOMER)} onChange={(order) => setView((current) => withOrder(current, order))}>
+              {CUSTOMER_ORDERS.map((order) => (
+                <option key={order} value={order}>
+                  {t(`order.${order}`)}
+                </option>
+              ))}
+            </FilterPill>
+          </div>
+          {narrowed && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setView({ ...EVERY_CUSTOMER, sort, direction })}>
               {common("clear_filters")}
             </Button>
           )}
         </ListToolbar>
-        {sorted.length === 0 ? (
+        {rows === null ? (
+          !failed && <TableSkeleton columns={6} />
+        ) : rows.length === 0 ? (
           <EmptyState
             icon={<Users />}
-            title={
-              hasFilters ? common("no_results_found") : t("empty_state.title")
-            }
-            description={hasFilters ? undefined : t("empty_state.description")}
+            title={narrowed ? common("no_results_found") : t("empty_state.title")}
+            description={narrowed ? undefined : t("empty_state.description")}
             action={
-              !hasFilters && canScope(identity, SCOPES.CUSTOMERS_CREATE) ? (
+              !narrowed && canScope(identity, SCOPES.CUSTOMERS_CREATE) ? (
                 <LinkButton href="/customers/new">
                   <Plus size={16} />
                   {t("empty_state.action")}
@@ -213,67 +190,46 @@ export function CustomersList() {
         ) : (
           <>
             <div className="divide-y divide-border border-t border-border md:hidden">
-              {visible.map((customer) => (
+              {rows.map((customer) => (
                 <CustomerMobileCard key={customer.id} customer={customer} />
               ))}
             </div>
             <div className="hidden overflow-x-auto md:block">
-              <Table className="min-w-[760px]">
+              <Table className="min-w-[820px]">
                 <TableHeader>
                   <TableRow>
-                    <SortHeader
-                      label={t("table.customer")}
-                      sortKey="name"
-                      activeKey={sortKey}
-                      direction={sortDirection}
-                      onSort={(key) => onSort(key as CustomerSortKey)}
-                    />
+                    <SortHeader label={t("table.customer")} sortKey="name" {...sortBy} />
                     <TableHead>{t("table.phone")}</TableHead>
                     <TableHead>{t("table.wilaya")}</TableHead>
-                    <SortHeader
-                      label={t("table.orders")}
-                      sortKey="totalOrders"
-                      activeKey={sortKey}
-                      direction={sortDirection}
-                      onSort={(key) => onSort(key as CustomerSortKey)}
-                      align="end"
-                    />
-                    <SortHeader
-                      label={t("table.total_spent")}
-                      sortKey="totalSpent"
-                      activeKey={sortKey}
-                      direction={sortDirection}
-                      onSort={(key) => onSort(key as CustomerSortKey)}
-                      align="end"
-                    />
+                    <SortHeader label={t("table.orders")} sortKey="orders" align="end" {...sortBy} />
+                    <SortHeader label={t("table.total_spent")} sortKey="spent" align="end" {...sortBy} />
+                    <TableHead numeric>{t("table.return_rate")}</TableHead>
                     <TableHead className="w-20">
                       <span className="sr-only">{common("table.actions")}</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visible.map((customer) => (
-                    <CustomerDesktopRow
-                      key={customer.id}
-                      customer={customer}
-                      canEdit={canEdit}
-                      canDelete={canDelete}
-                      onDelete={onDelete}
-                    />
+                  {rows.map((customer) => (
+                    <CustomerDesktopRow key={customer.id} customer={customer} canEdit={canEdit} canDelete={canDelete} onDelete={onDelete} />
                   ))}
                 </TableBody>
               </Table>
             </div>
-            <Pagination
-              page={safePage}
-              totalPages={totalPages}
-              total={sorted.length}
-              pageSize={PAGE_SIZE}
-              onPageChange={setPage}
-            />
+            <Pagination page={page} totalPages={pageCount} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} />
           </>
         )}
       </Card>
     </div>
+  );
+}
+
+export function CustomersList() {
+  const auth = useT("auth");
+  if (canScope(useIdentity(), SCOPES.CUSTOMERS_READ)) return <CustomersTable />;
+  return (
+    <Alert role="alert" tone="critical">
+      {auth("no_access")}
+    </Alert>
   );
 }

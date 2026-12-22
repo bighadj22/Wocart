@@ -1,10 +1,9 @@
 import { apiFetch } from "@/lib/api";
+import type { CustomerSort } from "../../../../cod-shared/customers/sorts";
 import type {
   Customer,
-  CustomerGroup,
   CustomerGroupMembership,
   CustomerOrderSummary,
-  CustomerTag,
   CustomerTagMembership,
 } from "./types";
 
@@ -38,6 +37,10 @@ export interface CustomerListParams {
   exceptGroupId?: string;
   /** Leaves out the customers with this tag. */
   exceptTagId?: string;
+  /** Only the customers who often send parcels back. */
+  risky?: boolean;
+  sort?: CustomerSort;
+  direction?: "asc" | "desc";
 }
 
 export async function listCustomers(params: CustomerListParams = {}) {
@@ -45,21 +48,11 @@ export async function listCustomers(params: CustomerListParams = {}) {
     limit: String(params.limit ?? 100),
     offset: String(params.offset ?? 0),
   });
-  for (const key of ["search", "wilayaId", "groupId", "tagId", "exceptGroupId", "exceptTagId"] as const) {
+  for (const key of ["search", "wilayaId", "groupId", "tagId", "exceptGroupId", "exceptTagId", "risky", "sort", "direction"] as const) {
     const value = params[key];
-    if (value !== undefined && value !== "") query.set(key, String(value));
+    if (value !== undefined && value !== "" && value !== false) query.set(key, String(value));
   }
-  return apiFetch<ListEnvelope<Customer>>(`/api/customers?${query}`);
-}
-
-export async function listAllCustomers() {
-  const rows: Customer[] = [];
-  const limit = 100;
-  for (let offset = 0; ; offset += limit) {
-    const response = await listCustomers({ limit, offset });
-    rows.push(...response.data);
-    if (response.data.length < limit) return rows;
-  }
+  return apiFetch<ListEnvelope<Customer> & { total: number }>(`/api/customers?${query}`);
 }
 
 export async function getCustomer(id: string) {
@@ -104,14 +97,6 @@ export async function getCustomerGroups(id: string) {
 
 export async function getCustomerTags(id: string) {
   return (await apiFetch<ListEnvelope<CustomerTagMembership>>(`/api/customers/${encodeURIComponent(id)}/tags`)).data;
-}
-
-export async function listCustomerGroups() {
-  return (await apiFetch<ListEnvelope<CustomerGroup>>("/api/customer-groups?limit=100&offset=0")).data;
-}
-
-export async function listCustomerTags() {
-  return (await apiFetch<ListEnvelope<CustomerTag>>("/api/customer-tags?limit=100&offset=0")).data;
 }
 
 export function addCustomerToGroup(groupId: string, customerId: string) {

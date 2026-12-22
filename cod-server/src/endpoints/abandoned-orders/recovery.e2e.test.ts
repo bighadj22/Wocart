@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
+import { plansOf } from "@/test-utils/plans";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
 import { ADMIN, apiAs, staff } from "@/test-utils/api";
 import * as schema from "@/db/schema";
@@ -465,37 +465,17 @@ describe("the order made from a checkout", () => {
 });
 
 describe("what each query reads", () => {
-  /** The plan of every statement `work` prepares, as D1 would run it. */
-  async function plans(work: (db: TestD1["db"]) => Promise<unknown>): Promise<string[]> {
-    const texts: string[] = [];
-    const recording = new Proxy(d1.raw, {
-      get(target, key) {
-        const value = Reflect.get(target, key, target);
-        if (key === "prepare") return (text: string) => (texts.push(text), target.prepare(text));
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    await work(drizzle(recording, { schema }) as never);
-    return Promise.all(
-      texts.map(async (text) => {
-        const nothing = (text.match(/\?/g) ?? []).map(() => null);
-        const { results } = await d1.raw.prepare(`EXPLAIN QUERY PLAN ${text}`).bind(...nothing).all<{ detail: string }>();
-        return results.map((row) => row.detail).join(" | ");
-      }),
-    );
-  }
-
   it("the lists walk their index already in order, and never the orders or customers whole", async () => {
     for (const view of ["to_contact", "contacted", "recovered", "lost"] as const) {
-      const [rows] = await plans((db) => listCheckouts(db, { view }));
+      const [rows] = await plansOf(d1, (db) => listCheckouts(db, { view }));
       expect(rows, view).toContain("abandoned_orders_status_abandoned");
     }
-    const every = await plans((db) => listCheckouts(db));
+    const every = await plansOf(d1, (db) => listCheckouts(db));
     expect(every[0]).toContain("abandoned_orders_abandoned");
-    for (const plan of [...every, ...(await plans((db) => recoveryStats(db)))]) expect(plan).not.toMatch(/SCAN (o|c|orders|customers|assignee|contacted_by)\b/);
+    for (const plan of [...every, ...(await plansOf(d1, (db) => recoveryStats(db)))]) expect(plan).not.toMatch(/SCAN (o|c|orders|customers|assignee|contacted_by)\b/);
   });
 
   it("the sweep reads only what is open", async () => {
-    for (const plan of await plans((db) => sweepPendingToAbandoned(db))) expect(plan).not.toMatch(/SCAN abandoned_orders/);
+    for (const plan of await plansOf(d1, (db) => sweepPendingToAbandoned(db))) expect(plan).not.toMatch(/SCAN abandoned_orders/);
   });
 });

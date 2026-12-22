@@ -68,7 +68,7 @@ export const CustomerSchema = z
         returned: z.number().int().openapi({ description: "Refused or not collected: coming back, or back" }),
       })
       .optional()
-      .openapi({ description: "How their orders went. Included only in GET /api/customers/{id}." }),
+      .openapi({ description: "How their orders went. In the customer list and in GET /api/customers/{id}; not in a group's or a tag's members." }),
   })
   .openapi("Customer", {
     description: "Customer profile with denormalized purchase statistics",

@@ -29,6 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parcel that is stuck, or thanking the customer. It is written in the language
   the customer ordered in, else the store's. A number that is no mobile offers
   the call only.
+- **A customer list that searches the whole store** (migration 0103: one index).
+  The server now searches, filters, orders and pages it, newest customers
+  first; the dashboard used to download every customer. It filters by wilaya,
+  group and tag, shows each customer's return rate, and marks those who often
+  return: at least two parcels back, and at least half of their finished ones.
+  The mark is also on the customer's page and on their orders. A phone is found
+  with spaces or +213, the second number too. `GET /api/customers` answers
+  `total` and each customer's `deliveryRecord`, and takes `risky`, `sort` and
+  `direction`; so does the `listCustomers` MCP tool.
 - **More to be told of, in the bell and on members' devices** (no migration):
   failed deliveries, returned parcels, new reviews, low stock and abandoned
   orders, each with its own switch and sound. Each is told only to those whose

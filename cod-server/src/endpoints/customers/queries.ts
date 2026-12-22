@@ -13,6 +13,7 @@ import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 
 export {
   getAllCustomers,
+  countCustomers,
   getCustomerById,
   getCustomerByPhone,
   createCustomer,

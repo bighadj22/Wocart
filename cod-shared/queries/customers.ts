@@ -4,7 +4,7 @@
  * deleteCustomer stays in cod-server because it raises BusinessLogicError.
  */
 
-import { eq, and, like, or, desc, exists, isNull, notExists, sql, getTableColumns } from "drizzle-orm";
+import { eq, and, or, asc, desc, count, exists, inArray, isNull, notExists, sql, getTableColumns } from "drizzle-orm";
 import {
   customers,
   orders,
@@ -17,10 +17,11 @@ import {
   shipments,
 } from "../db/schema";
 import type { AppDb } from "../db/client";
-import { safeLikeTerm } from "./search";
+import type { CustomerSort } from "../customers/sorts";
+import { searchIn } from "./search";
 import { orderStageSql } from "../orders/stage-sql";
 import { deliveryRecordOf } from "../orders/delivery-record";
-import { customerStageCounts } from "./delivery-records";
+import { customersStageCounts, customerStageCounts, deliveryRecordsOf, riskyCustomers } from "./delivery-records";
 
 /**
  * A customer's totals, read from their orders — never stored, so they cannot
@@ -52,7 +53,16 @@ export interface CustomerFilters {
   tagId?: string;
   /** Only customers without this tag. */
   exceptTagId?: string;
+  /** A name, an email, or either phone however it is typed. */
   search?: string;
+  /** Only customers who send back too many parcels (`isRiskyRecord`). */
+  risky?: boolean;
+}
+
+export interface CustomerPage {
+  /** The newest customers first unless asked otherwise. */
+  sort?: CustomerSort;
+  direction?: "asc" | "desc";
   limit?: number;
   offset?: number;
 }
@@ -91,39 +101,64 @@ const tagAssignment = (db: AppDb, tagId: string) =>
     .from(customerTagAssignments)
     .where(and(eq(customerTagAssignments.customerId, customers.id), eq(customerTagAssignments.tagId, tagId)));
 
-export async function getAllCustomers(db: AppDb, filters?: CustomerFilters) {
-  const conditions = [];
+function matching(db: AppDb, filters: CustomerFilters) {
+  return and(
+    filters.wilayaId ? eq(customers.wilayaId, filters.wilayaId) : undefined,
+    searchIn(filters.search, { text: [customers.name, customers.email], phones: [customers.phone, customers.phone2] }),
+    filters.groupId ? exists(groupMembership(db, filters.groupId)) : undefined,
+    filters.exceptGroupId ? notExists(groupMembership(db, filters.exceptGroupId)) : undefined,
+    filters.tagId ? exists(tagAssignment(db, filters.tagId)) : undefined,
+    filters.exceptTagId ? notExists(tagAssignment(db, filters.exceptTagId)) : undefined,
+    filters.risky ? inArray(customers.id, riskyCustomers(db)) : undefined,
+  );
+}
 
-  if (filters?.wilayaId) {
-    conditions.push(eq(customers.wilayaId, filters.wilayaId));
-  }
+const SORTED_BY = {
+  created: customers.createdAt,
+  name: sql`${customers.name} collate nocase`,
+  orders: customerTotals.totalOrders,
+  spent: customerTotals.totalSpent,
+} as const;
 
-  if (filters?.search) {
-    const term = `%${safeLikeTerm(filters.search)}%`;
-    conditions.push(
-      or(
-        like(customers.name, term),
-        like(customers.phone, term),
-        like(customers.email, term),
-      ),
-    );
-  }
+/** Newest first unless asked otherwise; the id settles a tie, so a page never repeats or skips a customer. */
+function inOrder({ sort = "created", direction = "desc" }: CustomerPage) {
+  const by = direction === "asc" ? asc : desc;
+  return [by(SORTED_BY[sort]), by(customers.id)];
+}
 
-  if (filters?.groupId) conditions.push(exists(groupMembership(db, filters.groupId)));
-  if (filters?.exceptGroupId) conditions.push(notExists(groupMembership(db, filters.exceptGroupId)));
-  if (filters?.tagId) conditions.push(exists(tagAssignment(db, filters.tagId)));
-  if (filters?.exceptTagId) conditions.push(notExists(tagAssignment(db, filters.exceptTagId)));
-
-  const limit = filters?.limit || 50;
-  const offset = filters?.offset || 0;
-
-  return await db
-    .select(customerColumns)
+/**
+ * One page of the customers, each with their totals and how their deliveries
+ * went. The page is found first, by its ids alone: the totals are then read
+ * for its customers only, never for the whole store.
+ */
+export async function getAllCustomers(db: AppDb, filters: CustomerFilters & CustomerPage = {}) {
+  const page = await db
+    .select({ id: customers.id })
     .from(customers)
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .limit(limit)
-    .offset(offset)
+    .where(matching(db, filters))
+    .orderBy(...inOrder(filters))
+    .limit(filters.limit || 50)
+    .offset(filters.offset || 0)
     .all();
+  if (page.length === 0) return [];
+
+  const ids = page.map((row) => row.id);
+  const [rows, stages] = await db.batch([
+    db.select(customerColumns).from(customers).where(sql`${customers.id} in (select value from json_each(${JSON.stringify(ids)}))`),
+    customersStageCounts(db, ids),
+  ]);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const records = deliveryRecordsOf(stages);
+  return ids.flatMap((id) => {
+    const customer = byId.get(id);
+    return customer ? [{ ...customer, deliveryRecord: records.get(id) ?? deliveryRecordOf([]) }] : [];
+  });
+}
+
+/** How many customers the filters leave, on every page together. */
+export async function countCustomers(db: AppDb, filters: CustomerFilters = {}): Promise<number> {
+  const row = await db.select({ total: count() }).from(customers).where(matching(db, filters)).get();
+  return row?.total ?? 0;
 }
 
 export async function getCustomerById(db: AppDb, customerId: string) {

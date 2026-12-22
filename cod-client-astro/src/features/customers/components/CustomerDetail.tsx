@@ -24,8 +24,6 @@ import {
   getCustomerGroups,
   getCustomerOrders,
   getCustomerTags,
-  listCustomerGroups,
-  listCustomerTags,
 } from "@/features/customers/api";
 import { customerErrorMessage } from "@/features/customers/model";
 import type {
@@ -39,6 +37,9 @@ import type {
 import { CustomerContactCard } from "@/features/customers/components/CustomerContactCard";
 import { CustomerOrdersCard } from "@/features/customers/components/CustomerOrdersCard";
 import { CustomerSegmentsCard } from "@/features/customers/components/CustomerSegmentsCard";
+import { listAllCustomerGroups } from "@/features/customer-groups/api";
+import { listAllCustomerTags } from "@/features/customer-tags/api";
+import { OftenReturns } from "@/features/customers/components/OftenReturns";
 import { CustomerFigures } from "@/features/customers/components/CustomerFigures";
 
 type Tab = "orders" | "segments";
@@ -84,8 +85,8 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         getCustomerOrders(customerId),
         readGroups ? getCustomerGroups(customerId) : Promise.resolve([]),
         readTags ? getCustomerTags(customerId) : Promise.resolve([]),
-        readGroups ? listCustomerGroups() : Promise.resolve([]),
-        readTags ? listCustomerTags() : Promise.resolve([]),
+        readGroups ? listAllCustomerGroups() : Promise.resolve([]),
+        readTags ? listAllCustomerTags() : Promise.resolve([]),
       ]);
       if (customerResult.status === "rejected") throw customerResult.reason;
       setCustomer(customerResult.value);
@@ -144,6 +145,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
     <div className="space-y-5 pb-20 lg:pb-0">
       <PageHeader
         title={customer.name}
+        badges={<OftenReturns record={customer.deliveryRecord} />}
         subtitle={
           <>
             <span className="inline-flex items-center gap-1.5 tabular-nums" dir="ltr">
