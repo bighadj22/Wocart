@@ -200,7 +200,9 @@ export async function fillEveryTable(db: D1Database): Promise<Array<{ table: str
     if (done.has(table.name)) return !failed.some((f) => f.table === table.name);
     done.add(table.name);
     const fks = parents.get(table.name)!;
-    const columns = (await columnsOf(db, table.name)).filter((column) => !(column.pk === 1 && /^INTEGER$/i.test(column.type)));
+    const checks = checksOf(table.sql);
+    const numbersItself = (column: Column) => column.pk === 1 && /^INTEGER$/i.test(column.type) && !checks.some((check) => new RegExp(`\\b${column.name}\\b`).test(check));
+    const columns = (await columnsOf(db, table.name)).filter((column) => !numbersItself(column));
     const required = (from: string) => columns.find((column) => column.name === from)?.notnull === 1;
     for (const fk of fks) {
       if (fk.table === table.name || trail.includes(fk.table)) continue;
@@ -225,7 +227,6 @@ export async function fillEveryTable(db: D1Database): Promise<Array<{ table: str
     }
     const names = columns.map((column) => column.name);
     const values = (choice: ReadonlyMap<string, number>) => names.map((name) => options.get(name)![choice.get(name)!]!);
-    const checks = checksOf(table.sql);
     const row = names.map((name, i) => `?${i + 1} AS ${quote(name)}`).join(", ") || "NULL AS _";
     const fails = async (choice: ReadonlyMap<string, number>, picked: readonly number[]) =>
       db
