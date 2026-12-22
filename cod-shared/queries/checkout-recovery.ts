@@ -135,6 +135,11 @@ export async function recoveryStats(db: AppDb, now = new Date()) {
   return { views: views[0]!, recoveredLately: { days: RECOVERED_DAYS, ...lately[0]! } };
 }
 
+/** The abandoned checkouts nobody has contacted yet, but for those whose shopper ordered since. */
+export function countToContact(db: AppDb): Promise<number> {
+  return db.$count(abandonedOrders, VIEW.to_contact);
+}
+
 /** The members a checkout can be given to: active, and allowed to follow the abandoned orders up. */
 const canFollowUp = and(
   eq(users.status, "active"),

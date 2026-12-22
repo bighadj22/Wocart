@@ -8,6 +8,10 @@ import type { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
 import { ownOrdersOf } from "@/lib/order-visibility";
+import { storeMoney } from "../../../../cod-shared/finance/store-money";
+import { hasPermission } from "../../../../cod-shared/rbac/utils";
+import { SCOPES } from "../../../../cod-shared/rbac/scopes";
+import { toDo } from "../../../../cod-shared/queries/to-do";
 import { getOrderActivity, getOrderStageStats, type ActivityWindow } from "../../../../cod-shared/queries/analytics";
 
 /**
@@ -28,4 +32,24 @@ export async function getOrderActivityStats(c: Context<AppContext>) {
   const { days } = (c.req as unknown as { valid: (target: "query") => { days: ActivityWindow } }).valid("query");
   const db = getDb(c.env.DB);
   return c.json({ success: true, data: await getOrderActivity(db, days) }, 200);
+}
+
+/**
+ * GET /api/analytics/money
+ * What came in and what it cost over a window, and the parcels of the one before.
+ */
+export async function getMoney(c: Context<AppContext>) {
+  const { days } = (c.req as unknown as { valid: (target: "query") => { days: ActivityWindow } }).valid("query");
+  return c.json({ success: true, data: await storeMoney(getDb(c.env.DB), days) }, 200);
+}
+
+/**
+ * GET /api/analytics/to-do
+ * What waits besides the orders, for the pages the member may open.
+ */
+export async function getToDo(c: Context<AppContext>) {
+  const { role, scopes } = c.get("user");
+  const may = (scope: string) => role === "admin" || hasPermission(scopes, scope);
+  const data = await toDo(getDb(c.env.DB), { stock: may(SCOPES.PRODUCTS_READ), checkouts: may(SCOPES.ABANDONED_ORDERS_READ), reviews: may(SCOPES.REVIEWS_READ) });
+  return c.json({ success: true, data }, 200);
 }

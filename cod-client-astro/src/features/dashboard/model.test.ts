@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { queueBreakdown, stageCount, summarizeActivity } from "./model";
+import { percentChange, queueBreakdown, spendingOf, stageCount, summarizeActivity, tasksOf, type StoreMoney } from "./model";
 
 const counts = {
   stages: [
@@ -58,5 +58,48 @@ describe("the overview", () => {
   it("gives no change against an empty window, and no average without orders", () => {
     const summary = summarizeActivity({ from: "2026-10-16", to: "2026-10-16", days: [], previous: { orders: 0, orderValue: 0 } });
     expect(summary).toMatchObject({ days: [{ date: "2026-10-16", orders: 0, orderValue: 0 }], orders: 0, average: null, change: { orders: null, orderValue: null, average: null } });
+  });
+});
+
+describe("what waits", () => {
+  const nothing = { stock: { low: 0, out: 0 }, checkouts: 0, reviews: 0 };
+  const orders = { ...counts, stages: [{ stage: "new" as const, count: 2 }, { stage: "preparing" as const, count: 4 }, { stage: "ready_to_ship" as const, count: 5 }, { stage: "delivered" as const, count: 9 }], needsAttention: 1, callbacks: 8, callbacksDue: 3 };
+
+  it("goes from the most pressing to the least, each with the list that holds it", () => {
+    expect(tasksOf(orders, { stock: { low: 7, out: 6 }, checkouts: 10, reviews: 11 })).toEqual([
+      { key: "attention", count: 1, href: "/orders?view=attention" },
+      { key: "callbacks", count: 3, href: "/orders?view=callbacks" },
+      { key: "to_confirm", count: 2, href: "/orders?view=to_confirm" },
+      { key: "to_prepare", count: 4, href: "/orders?view=to_prepare" },
+      { key: "to_ship", count: 5, href: "/orders?view=to_ship" },
+      { key: "stock_out", count: 6, href: "/products/stock?level=out" },
+      { key: "stock_low", count: 7, href: "/products/stock?level=low" },
+      { key: "checkouts", count: 10, href: "/orders/abandoned" },
+      { key: "reviews", count: 11, href: "/reviews?status=pending" },
+    ]);
+  });
+
+  it("leaves out what holds nothing, and what the member may not open", () => {
+    expect(tasksOf({ ...counts, stages: [], needsAttention: 0 }, nothing)).toEqual([]);
+    expect(tasksOf(null, { stock: null, checkouts: null, reviews: null })).toEqual([]);
+    expect(tasksOf(null, { ...nothing, reviews: 2 }).map((task) => task.key)).toEqual(["reviews"]);
+  });
+});
+
+describe("the money", () => {
+  const money: StoreMoney = { from: "2026-12-09", to: "2026-12-15", collected: 30_000, delivered: 9, returned: 2, previous: { collected: 0, delivered: 0, returned: 0 }, goodsCost: 9950, unknownCostUnits: 3, deliveryCost: 5000, unpricedParcels: 1, ads: 45_000, costs: 0, missingRates: [] };
+
+  it("says what it went to, its share of the cash, and what nothing prices", () => {
+    expect(spendingOf(money)).toEqual([
+      { key: "goods", amount: 9950, share: 33, unpriced: 3, href: null },
+      { key: "delivery", amount: 5000, share: 17, unpriced: 1, href: null },
+      { key: "ads", amount: 45_000, share: 150, unpriced: 0, href: "/marketing/ads" },
+      { key: "costs", amount: 0, share: 0, unpriced: 0, href: "/finance/costs" },
+    ]);
+  });
+
+  it("has no share when no cash came in, and no change when there was nothing before", () => {
+    expect(spendingOf({ ...money, collected: 0 }).map((line) => line.share)).toEqual([null, null, null, null]);
+    expect([percentChange(5, 0), percentChange(5, 4), percentChange(0, 4)]).toEqual([null, 25, -100]);
   });
 });

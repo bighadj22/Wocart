@@ -65,6 +65,12 @@ export async function listStock(db: AppDb, delivery: MediaDelivery, { limit, off
   };
 }
 
+/** How many items are low, and how many are out. */
+export async function stockLevels(db: AppDb): Promise<{ low: number; out: number }> {
+  const [levels] = await db.all<{ low: number; out: number }>(sql`with ${stock} select total(${LOW}) as low, total(${OUT}) as out from stock`);
+  return levels!;
+}
+
 /** Every row the filters leave, in one reading, so a sale made meanwhile never repeats or skips one: what a file of the stock holds. */
 export async function exportStock(db: AppDb, filters: StockListFilters): Promise<StockAlertItem[]> {
   const rows = await db.all<TrackedSkuRow>(sql`with ${stock} select * from stock where ${matching(filters)} order by ${inOrder(filters)}`);

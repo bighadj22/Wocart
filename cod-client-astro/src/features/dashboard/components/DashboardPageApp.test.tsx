@@ -4,10 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const identity = vi.hoisted(() => ({ scopes: [] as string[] }));
-const api = vi.hoisted(() => ({ getOrderStageCounts: vi.fn(), listOrders: vi.fn(), getOrderActivity: vi.fn() }));
+const api = vi.hoisted(() => ({ getOrderStageCounts: vi.fn(), listOrders: vi.fn(), getOrderActivity: vi.fn(), getStoreMoney: vi.fn(), getToDo: vi.fn(async () => ({ stock: null, checkouts: null, reviews: null })) }));
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), ApiError: class ApiError extends Error {} }));
 vi.mock("@/features/orders/api", () => ({ getOrderStageCounts: api.getOrderStageCounts, listOrders: api.listOrders }));
-vi.mock("@/features/dashboard/api", () => ({ getOrderActivity: api.getOrderActivity }));
+vi.mock("@/features/dashboard/api", () => ({ getOrderActivity: api.getOrderActivity, getStoreMoney: api.getStoreMoney, getToDo: api.getToDo }));
 vi.mock("@/features/auth/components/RequireAuth", () => ({
   RequireAuth: ({ children }: { children: ReactNode }) => children,
   useIdentity: () => ({ role: "staff", scopes: identity.scopes, user: { id: "u-lina", email: "lina@shop.dz" } }),
@@ -68,5 +68,6 @@ describe("home's recent orders", () => {
     await open(["dashboard:view", "orders:read"]);
     for (let i = 0; i < 3; i++) await act(async () => {});
     expect(host.textContent).toContain("No answer · Call 3");
+    expect(replace).not.toHaveBeenCalled();
   });
 });

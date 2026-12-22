@@ -101,6 +101,13 @@ function withMedia<R extends { id: string }>(rows: R[], media: Array<ReviewMedia
   return rows.map((row) => ({ ...row, media: byReview.get(row.id) ?? [] }));
 }
 
+const pending = eq(reviews.status, "pending");
+
+/** The reviews waiting to be approved or refused. */
+export function countPendingReviews(db: AppDb): Promise<number> {
+  return db.$count(reviews, pending);
+}
+
 /** One page of reviews, newest first, with their media — one round trip. `pendingCount` ignores the filters (the badge). */
 export async function getAllReviews(db: AppDb, filters: ReviewFilters): Promise<{ rows: MerchantReview[]; total: number; pendingCount: number }> {
   const conditions: SQL[] = [landed];
@@ -121,7 +128,7 @@ export async function getAllReviews(db: AppDb, filters: ReviewFilters): Promise<
       .limit(filters.limit)
       .offset(filters.offset),
     db.select({ count: sql<number>`count(*)` }).from(reviews).where(where),
-    db.select({ count: sql<number>`count(*)` }).from(reviews).where(eq(reviews.status, "pending")),
+    db.select({ count: sql<number>`count(*)` }).from(reviews).where(pending),
     db.select(mediaFields).from(reviewMedia).where(inArray(reviewMedia.reviewId, page)).orderBy(asc(reviewMedia.reviewId), asc(reviewMedia.position)),
   ]);
   return {

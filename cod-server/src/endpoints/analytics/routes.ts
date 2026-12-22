@@ -10,7 +10,8 @@ import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
-import { getOrderActivityStats, getOrderStages } from "./handlers";
+import { SuccessResponseSchema } from "@/openapi/schemas";
+import { getMoney, getOrderActivityStats, getOrderStages, getToDo } from "./handlers";
 import { ACTIVITY_WINDOWS } from "../../../../cod-shared/queries/analytics";
 import { ORDER_STAGES } from "../../../../cod-shared/orders/stage";
 
@@ -62,6 +63,14 @@ const orderStagesRoute = defineRoute({
   handler: getOrderStages,
 });
 
+const windowQuery = z.object({
+  days: z
+    .enum(ACTIVITY_WINDOWS.map(String) as ["7", "30", "90"])
+    .default("30")
+    .transform(Number)
+    .openapi({ description: "How many days the window spans", example: "30" }),
+});
+
 const activityDay = z.object({
   date: z.string().openapi({ example: "2026-10-16" }),
   orders: z.number().int().openapi({ example: 14 }),
@@ -77,13 +86,7 @@ const orderActivityRoute = defineRoute({
   description:
     "Orders placed per store day (Algeria, UTC+1) over the last `days` days, today included, and what they are worth (price plus delivery fee), with the totals of the same number of days just before for comparison. Cancelled orders are left out. Only days with orders appear.",
   operationId: "getOrderActivity",
-  query: z.object({
-    days: z
-      .enum(ACTIVITY_WINDOWS.map(String) as ["7", "30", "90"])
-      .default("30")
-      .transform(Number)
-      .openapi({ description: "How many days the window spans", example: "30" }),
-  }),
+  query: windowQuery,
   responses: {
     200: {
       description: "Orders and their value per day, and the previous window's totals",
@@ -105,9 +108,84 @@ const orderActivityRoute = defineRoute({
   handler: getOrderActivityStats,
 });
 
+const endedParcels = {
+  collected: z.number().openapi({ description: "Cash of the parcels delivered (DZD), delivery fees included", example: 214000 }),
+  delivered: z.number().int().openapi({ description: "Parcels delivered, and not brought back since", example: 52 }),
+  returned: z.number().int().openapi({ description: "Parcels brought back", example: 9 }),
+};
+
+const moneyRoute = defineRoute({
+  method: "get",
+  path: "/money",
+  auth: { scope: SCOPES.FINANCE_READ },
+  tags: ["Analytics"],
+  summary: "The store's money over its last days",
+  description:
+    "In dinars, over the last `days` store days (Algeria, UTC+1), today included, each part on the day it happened: the cash of the parcels delivered, what the products and their delivery cost, the ads and the other costs, with the parcels of the same number of days just before for comparison. It is not a profit: a unit or a parcel nothing prices is counted apart, never at zero, a currency without a rate is named in `missingRates`, and the team's pay is not in it.",
+  operationId: "getStoreMoney",
+  query: windowQuery,
+  responses: {
+    200: {
+      description: "The money of the window, and the parcels of the one before",
+      content: {
+        "application/json": {
+          schema: SuccessResponseSchema(
+            z.object({
+              from: z.string().openapi({ example: "2026-09-17" }),
+              to: z.string().openapi({ example: "2026-10-16" }),
+              ...endedParcels,
+              previous: z.object(endedParcels),
+              goodsCost: z.number().openapi({ description: "What the units kept by customers cost the store", example: 88000 }),
+              unknownCostUnits: z.number().int().openapi({ description: "Units kept whose cost is not known, left out of `goodsCost`", example: 3 }),
+              deliveryCost: z.number().openapi({ description: "What delivering and bringing back cost: the carrier's price, a driver's fee, else the fee the customer paid", example: 31200 }),
+              unpricedParcels: z.number().int().openapi({ description: "Parcels nothing prices, left out of `deliveryCost`", example: 2 }),
+              ads: z.number().openapi({ description: "Meta's spend on the followed accounts, and the ads entered as costs", example: 40500 }),
+              costs: z.number().openapi({ description: "The store's other costs", example: 30000 }),
+              missingRates: z.array(z.string()).openapi({ description: "Currencies with days left out of `ads` or `costs`, as no exchange rate was set", example: ["USD"] }),
+            }),
+          ),
+        },
+      },
+    },
+  },
+  handler: getMoney,
+});
+
+const count = z.number().int().nullable();
+
+const toDoRoute = defineRoute({
+  method: "get",
+  path: "/to-do",
+  auth: { scope: SCOPES.DASHBOARD_VIEW },
+  tags: ["Analytics"],
+  summary: "What waits besides the orders",
+  description:
+    "Items low or out of stock, abandoned checkouts nobody has contacted, and reviews to approve. Each is null for who may not open its page (`products:read`, `abandoned_orders:read`, `reviews:read`). The orders that wait are in `GET /api/analytics/order-stages`.",
+  operationId: "getToDo",
+  responses: {
+    200: {
+      description: "How many wait, page by page",
+      content: {
+        "application/json": {
+          schema: SuccessResponseSchema(
+            z.object({
+              stock: z.object({ low: z.number().int().openapi({ example: 4 }), out: z.number().int().openapi({ example: 1 }) }).nullable(),
+              checkouts: count.openapi({ example: 6 }),
+              reviews: count.openapi({ example: 2 }),
+            }),
+          ),
+        },
+      },
+    },
+  },
+  handler: getToDo,
+});
+
 const router = new OpenAPIHono<AppContext>();
 
 router.openapi(orderStagesRoute.route, orderStagesRoute.handler);
 router.openapi(orderActivityRoute.route, orderActivityRoute.handler);
+router.openapi(moneyRoute.route, moneyRoute.handler);
+router.openapi(toDoRoute.route, toDoRoute.handler);
 
 export default router;

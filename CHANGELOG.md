@@ -50,6 +50,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   low stock alert now opens it on the product. Members who may not change stock
   no longer see the button for it. New: `GET /api/stock`,
   `GET /api/stock/export` and `POST /api/stock/counts`.
+- **Home says what to do and what came in.** It opens on what waits today:
+  deliveries that need the merchant, customers to call back now, orders to
+  call, prepare and ship, items out of stock or running low, abandoned orders
+  to follow up and reviews to approve, each one press from its list and only
+  for who may open it. Under the orders, a member who may read the store's
+  money sees the cash of the parcels delivered and the parcels returned over
+  the last 7, 30 or 90 days, against the days before, and where that cash went:
+  products, delivery and returns, ads, other costs. Each amount counts on the
+  day it happened. It is not called a profit: what has no price is named, never
+  counted at zero, and the team's pay is not in it. Each part of the page loads
+  on its own, so one that cannot be read no longer hides the others. New:
+  `GET /api/analytics/money` (`finance:read`) and `GET /api/analytics/to-do`.
 - **An activity log of the whole store** (migration 0104: one index). Admins
   have a new page, Activity: who did what, to which order, product or member,
   what it changed (the old and new price, the status, the member an order was

@@ -2,9 +2,38 @@
   "header": {
     "title": "Accueil"
   },
+  "to_do": {
+    "title": "À faire aujourd’hui",
+    "attention_one": "{count} commande a besoin de vous",
+    "attention_many": "{count} commandes ont besoin de vous",
+    "attention_other": "{count} commandes ont besoin de vous",
+    "callbacks_one": "{count} client à rappeler maintenant",
+    "callbacks_many": "{count} clients à rappeler maintenant",
+    "callbacks_other": "{count} clients à rappeler maintenant",
+    "to_confirm_one": "{count} commande attend un appel",
+    "to_confirm_many": "{count} commandes attendent un appel",
+    "to_confirm_other": "{count} commandes attendent un appel",
+    "to_prepare_one": "{count} commande à préparer",
+    "to_prepare_many": "{count} commandes à préparer",
+    "to_prepare_other": "{count} commandes à préparer",
+    "to_ship_one": "{count} commande est prête à expédier",
+    "to_ship_many": "{count} commandes sont prêtes à expédier",
+    "to_ship_other": "{count} commandes sont prêtes à expédier",
+    "stock_out_one": "{count} article en rupture de stock",
+    "stock_out_many": "{count} articles en rupture de stock",
+    "stock_out_other": "{count} articles en rupture de stock",
+    "stock_low_one": "{count} article bientôt épuisé",
+    "stock_low_many": "{count} articles bientôt épuisés",
+    "stock_low_other": "{count} articles bientôt épuisés",
+    "checkouts_one": "{count} commande abandonnée à relancer",
+    "checkouts_many": "{count} commandes abandonnées à relancer",
+    "checkouts_other": "{count} commandes abandonnées à relancer",
+    "reviews_one": "{count} avis à approuver",
+    "reviews_many": "{count} avis à approuver",
+    "reviews_other": "{count} avis à approuver",
+    "clear": "Rien ne vous attend pour le moment"
+  },
   "stats": {
-    "needs_attention": "À traiter",
-    "needs_attention_hint": "Colis signalés, annulés ou non confirmés par un transporteur",
     "delivery_success": "Taux de livraison",
     "delivered_count_one": "{count} livrée",
     "delivered_count_many": "{count} livrées",
@@ -26,18 +55,6 @@
     "total_many": "{count} commandes",
     "total_other": "{count} commandes"
   },
-  "next": {
-    "attention_one": "{count} commande a besoin de vous",
-    "attention_many": "{count} commandes ont besoin de vous",
-    "attention_other": "{count} commandes ont besoin de vous",
-    "to_confirm_one": "{count} commande attend un appel",
-    "to_confirm_many": "{count} commandes attendent un appel",
-    "to_confirm_other": "{count} commandes attendent un appel",
-    "to_ship_one": "{count} commande est prête à expédier",
-    "to_ship_many": "{count} commandes sont prêtes à expédier",
-    "to_ship_other": "{count} commandes sont prêtes à expédier",
-    "clear": "Rien ne vous attend pour le moment"
-  },
   "performance": {
     "order_value": "Valeur des commandes",
     "orders": "Commandes",
@@ -54,5 +71,28 @@
     "flat": "Stable",
     "caption": "{metric}, {range}",
     "empty": "Aucune commande sur cette période"
+  },
+  "money": {
+    "title": "Argent",
+    "help": "Chaque montant compte le jour où il a eu lieu, quelle que soit la date de la commande. Ce n’est pas votre bénéfice : la paie de l’équipe n’est pas comptée, ni ce qui n’a pas de prix.",
+    "collected": "Encaissé sur les colis livrés",
+    "delivered_one": "{count} colis livré",
+    "delivered_many": "{count} colis livrés",
+    "delivered_other": "{count} colis livrés",
+    "returned": "Colis retournés",
+    "spending": "Où il est allé",
+    "share": "{value} % de l’encaissé",
+    "goods": "Produits vendus",
+    "goods_unpriced_one": "{count} unité sans prix d’achat",
+    "goods_unpriced_many": "{count} unités sans prix d’achat",
+    "goods_unpriced_other": "{count} unités sans prix d’achat",
+    "delivery": "Livraison et retours",
+    "delivery_unpriced_one": "{count} colis sans prix de livraison",
+    "delivery_unpriced_many": "{count} colis sans prix de livraison",
+    "delivery_unpriced_other": "{count} colis sans prix de livraison",
+    "ads": "Publicité",
+    "costs": "Autres dépenses",
+    "missing_rates": "Les dépenses en {currencies} ne sont pas comptées les jours sans taux de change.",
+    "set_rates": "Indiquer le taux"
   }
 }
