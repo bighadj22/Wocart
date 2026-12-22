@@ -76,6 +76,7 @@
   "account": {
     "label": "Votre compte",
     "profile": "Votre profil",
+    "notifications": "Notifications",
     "sign_out": "Se déconnecter"
   },
   "skip_to_content": "Aller au contenu",

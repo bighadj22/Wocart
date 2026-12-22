@@ -8,6 +8,7 @@ import { fetchIdentity } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { useT } from "@/i18n/react";
 import { AppearancePicker } from "@/components/layout/AppearancePicker";
+import { NotificationsCard } from "@/features/push/NotificationsCard";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -178,6 +179,8 @@ function ProfileContent() {
           </Button>
         </div>
       </form>
+
+      <NotificationsCard />
 
       <form onSubmit={changePassword} className="rounded-xl bg-card shadow-card" noValidate>
         <div className="flex items-start gap-3 border-b border-border px-5 py-4">

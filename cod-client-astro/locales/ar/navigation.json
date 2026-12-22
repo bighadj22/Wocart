@@ -76,6 +76,7 @@
   "account": {
     "label": "حسابك",
     "profile": "ملفك الشخصي",
+    "notifications": "الإشعارات",
     "sign_out": "تسجيل الخروج"
   },
   "skip_to_content": "الانتقال إلى المحتوى",

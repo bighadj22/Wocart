@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { ChevronDown, LogOut, Menu, Search, UserRound } from "lucide-react";
+import { BellRing, ChevronDown, LogOut, Menu, Search, UserRound } from "lucide-react";
 import { useIdentity } from "@/features/auth/components/RequireAuth";
+import { leaveThisBrowser } from "@/features/push/PushKeeper";
 import { authClient } from "@/lib/auth/client";
 import { notify } from "@/lib/notify";
 import { LOCALES, type Locale } from "@/i18n/config";
@@ -36,6 +37,7 @@ export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
     if (signingOut) return;
     setSigningOut(true);
     try {
+      await leaveThisBrowser().catch(() => undefined);
       const { error } = await authClient.signOut();
       if (error) {
         notify.error(tA("unexpected_error"));
@@ -73,6 +75,10 @@ export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
       <DropdownLink href="/profile">
         <UserRound aria-hidden="true" />
         {tN("account.profile")}
+      </DropdownLink>
+      <DropdownLink href="/profile#notifications">
+        <BellRing aria-hidden="true" />
+        {tN("account.notifications")}
       </DropdownLink>
       <DropdownSeparator />
       <p className="px-2 pb-1 pt-0.5 text-xs font-medium text-muted-foreground">{tN("language.label")}</p>
