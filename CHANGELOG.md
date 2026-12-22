@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `POST /api/abandoned-orders/{id}/contacts`,
   `GET /api/abandoned-orders/members`, and `abandonedOrderId` on
   `POST /api/orders`.
+- **A search bar that answers as you type.** It finds orders (by number,
+  tracking number, name or phone, typed with spaces or +213 too), customers,
+  products (by a variant's SKU too), and the dashboard's own pages and
+  settings. The arrows and Enter open a result, and "See all that match" opens
+  the list, searched the same way. A member finds only what they may read. On
+  a phone it is one press away in the top bar. New: `GET /api/search`.
 - **WhatsApp on orders and customers.** Beside the phone number, one press opens
   the chat with a message ready, which the member can change before sending. On
   an order it follows where the order stands: asking to confirm it, saying it

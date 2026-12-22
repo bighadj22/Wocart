@@ -86,7 +86,7 @@ export function ProductsList() {
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [filters, setFilters] = useState<ProductFilters>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<ProductFilters>(() => ({ ...EMPTY_FILTERS, query: new URLSearchParams(window.location.search).get("search") ?? "" }));
   const [sortKey, setSortKey] = useState<ProductSortKey>("createdAt");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);

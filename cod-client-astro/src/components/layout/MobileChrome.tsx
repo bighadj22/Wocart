@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useT } from "@/i18n/react";
-import { DashboardTopbar, GlobalSearch } from "@/components/layout/Topbar";
+import { DashboardTopbar } from "@/components/layout/Topbar";
 import { SidebarContent } from "@/components/layout/Sidebar";
 
 export function MobileChrome({ currentPath }: { currentPath: string }) {
@@ -70,8 +70,7 @@ export function MobileChrome({ currentPath }: { currentPath: string }) {
             aria-label={tN("sidebar.general")}
             className="cf-dock absolute inset-y-0 start-0 flex w-[min(300px,86vw)] animate-drawer flex-col shadow-2xl rtl:[--drawer-from:1]"
           >
-            <div className="flex items-center gap-2 p-3">
-              <GlobalSearch large />
+            <div className="flex justify-end p-3 pb-0">
               <button
                 ref={closeRef}
                 type="button"

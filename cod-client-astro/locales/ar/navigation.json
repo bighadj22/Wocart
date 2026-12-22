@@ -36,7 +36,7 @@
     "ads": "الإعلانات"
   },
   "navbar": {
-    "search_placeholder": "ابحث عن طلب، عميل أو رقم تتبع…"
+    "search_placeholder": "ابحث عن طلب أو عميل أو منتج…"
   },
   "theme": {
     "label": "المظهر",
@@ -110,5 +110,24 @@
   },
   "badge": {
     "new": "جديد"
+  },
+  "search": {
+    "open": "بحث",
+    "close": "إغلاق البحث",
+    "results": "نتائج البحث",
+    "pages": "الصفحات",
+    "see_all": "عرض كل النتائج",
+    "searching": "جارٍ البحث…",
+    "failed": "لم يستجب البحث. اكتب من جديد لإعادة المحاولة.",
+    "nothing": "لا شيء يطابق «{typed}».",
+    "count_zero": "لا نتائج",
+    "count_one": "نتيجة واحدة",
+    "count_two": "نتيجتان",
+    "count_few": "{count} نتائج",
+    "count_many": "{count} نتيجة",
+    "count_other": "{count} نتيجة",
+    "new_order": "طلب جديد",
+    "new_product": "منتج جديد",
+    "new_customer": "عميل جديد"
   }
 }

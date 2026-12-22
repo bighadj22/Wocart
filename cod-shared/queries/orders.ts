@@ -29,7 +29,6 @@ import {
   desc,
   asc,
   and,
-  like,
   or,
   sql,
   getTableColumns,
@@ -42,7 +41,7 @@ import {
 
 const driversAlias = aliasedTable(drivers, "d");
 
-import { safeLikeTerm } from "./search";
+import { searchIn } from "./search";
 import { orderNeedsAttentionSql, orderStageSql } from "../orders/stage-sql";
 import type { OrderStage } from "../orders/stage";
 import type { ShipmentKind } from "../shipments/model";
@@ -220,17 +219,8 @@ export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
     conditions.push(parts.length === 1 ? parts[0]! : or(...parts)!);
   }
 
-  if (filters.search) {
-    const term = `%${safeLikeTerm(filters.search)}%`;
-    conditions.push(
-      or(
-        like(orders.orderNumber, term),
-        like(orders.customerName, term),
-        like(orders.phone, term),
-        like(shipments.trackingNumber, term),
-      ),
-    );
-  }
+  const searched = searchIn(filters.search, { text: [orders.orderNumber, orders.customerName, shipments.trackingNumber], phones: [orders.phone] });
+  if (searched) conditions.push(searched);
 
   let offset = filters.offset ?? 0;
   if (filters.cursor) {

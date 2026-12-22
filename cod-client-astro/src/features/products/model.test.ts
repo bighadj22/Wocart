@@ -85,6 +85,12 @@ describe("products model", () => {
     expect(filterProducts(rows, { query: "", category: "all", status: "DRAFT" }).map((item) => item.id)).toEqual(["2"]);
   });
 
+  it("finds a product by the SKU of one of its variants, as the search bar does", () => {
+    const rows = [product({ variants: [{ sku: null }, { sku: "TS-RED-XL" }] as never }), product({ id: "2", sku: null, variants: undefined as never })];
+    expect(filterProducts(rows, { query: "red-xl", category: "all", status: "all" }).map((item) => item.id)).toEqual(["prod-1"]);
+    expect(filterProducts(rows, { query: "null", category: "all", status: "all" })).toEqual([]);
+  });
+
   it("sorts and paginates product collections", () => {
     const rows = [product({ id: "1", name: "Zed", price: 500 }), product({ id: "2", name: "Amel", price: 3000 }), product({ id: "3", name: "Meriem", price: 1000 })];
     expect(sortProducts(rows, "name", "asc").map((item) => item.id)).toEqual(["2", "3", "1"]);

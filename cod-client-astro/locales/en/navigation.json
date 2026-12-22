@@ -36,7 +36,7 @@
     "ads": "Ads"
   },
   "navbar": {
-    "search_placeholder": "Search orders, customers, tracking…"
+    "search_placeholder": "Search orders, customers, products…"
   },
   "theme": {
     "label": "Appearance",
@@ -110,5 +110,20 @@
   },
   "badge": {
     "new": "New"
+  },
+  "search": {
+    "open": "Search",
+    "close": "Close the search",
+    "results": "Search results",
+    "pages": "Pages",
+    "see_all": "See all that match",
+    "searching": "Searching…",
+    "failed": "The search did not answer. Type again to retry.",
+    "nothing": "Nothing matches “{typed}”.",
+    "count_one": "{count} result",
+    "count_other": "{count} results",
+    "new_order": "New order",
+    "new_product": "New product",
+    "new_customer": "New customer"
   }
 }

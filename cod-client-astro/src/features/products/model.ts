@@ -60,7 +60,8 @@ export function filterProducts(products: Product[], filters: ProductFilters) {
   return products.filter((product) => {
     if (filters.category !== "all" && product.categoryId !== filters.category) return false;
     if (filters.status !== "all" && product.status !== filters.status) return false;
-    if (q && `${product.name} ${product.sku ?? ""} ${product.handle}`.toLocaleLowerCase().indexOf(q) === -1) return false;
+    const skus = [product.sku, ...(product.variants ?? []).map((variant) => variant.sku)].filter(Boolean).join(" ");
+    if (q && `${product.name} ${product.handle} ${skus}`.toLocaleLowerCase().indexOf(q) === -1) return false;
     return true;
   });
 }

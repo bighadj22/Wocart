@@ -10,7 +10,7 @@
  * longer needs a call: it leaves the ones to contact, and says which order.
  */
 
-import { and, asc, desc, eq, inArray, isNotNull, isNull, like, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { capturedAttributionRow } from "../attribution/resolve";
 import { parseCapturedTouches } from "../attribution/touch";
@@ -18,7 +18,7 @@ import type { AppDb } from "../db/client";
 import { abandonedOrders, orders, userScopes, users } from "../db/schema";
 import { SCOPES } from "../rbac/scopes";
 import { orderedSinceFrom, parseAbandonedItems } from "./abandoned-orders";
-import { safeLikeTerm } from "./search";
+import { safeLikeTerm, searchIn } from "./search";
 
 export const RECOVERY_VIEWS = ["to_contact", "contacted", "recovered", "lost", "all"] as const;
 export type RecoveryView = (typeof RECOVERY_VIEWS)[number];
@@ -56,12 +56,17 @@ export interface RecoveryFilters {
 }
 
 function matching({ view = "all", status, search, assigneeId }: RecoveryFilters): SQL {
-  const term = search?.trim() ? `%${safeLikeTerm(search.trim())}%` : null;
+  const typed = search?.trim();
   return and(
     status === "pending" ? eq(abandonedOrders.status, "pending") : VIEW[view],
     status && status !== "pending" ? eq(abandonedOrders.status, status) : undefined,
     assigneeId === undefined ? undefined : assigneeId === null ? isNull(abandonedOrders.assigneeId) : eq(abandonedOrders.assigneeId, assigneeId),
-    term ? or(like(abandonedOrders.customerName, term), like(abandonedOrders.phone, term), like(abandonedOrders.productName, term), sql`exists (select 1 from json_each(${abandonedOrders.itemsJson}) line where json_extract(line.value, '$.productName') like ${term})`) : undefined,
+    typed
+      ? or(
+          searchIn(typed, { text: [abandonedOrders.customerName, abandonedOrders.productName], phones: [abandonedOrders.phone] }),
+          sql`exists (select 1 from json_each(${abandonedOrders.itemsJson}) line where json_extract(line.value, '$.productName') like ${`%${safeLikeTerm(typed)}%`})`,
+        )
+      : undefined,
   )!;
 }
 

@@ -36,7 +36,7 @@
     "ads": "Publicités"
   },
   "navbar": {
-    "search_placeholder": "Rechercher commandes, clients, suivi…"
+    "search_placeholder": "Rechercher commandes, clients, produits…"
   },
   "theme": {
     "label": "Apparence",
@@ -110,5 +110,21 @@
   },
   "badge": {
     "new": "Nouveau"
+  },
+  "search": {
+    "open": "Rechercher",
+    "close": "Fermer la recherche",
+    "results": "Résultats de la recherche",
+    "pages": "Pages",
+    "see_all": "Voir tous les résultats",
+    "searching": "Recherche…",
+    "failed": "La recherche n'a pas répondu. Tapez à nouveau pour réessayer.",
+    "nothing": "Rien ne correspond à « {typed} ».",
+    "count_one": "{count} résultat",
+    "count_many": "{count} résultats",
+    "count_other": "{count} résultats",
+    "new_order": "Nouvelle commande",
+    "new_product": "Nouveau produit",
+    "new_customer": "Nouveau client"
   }
 }

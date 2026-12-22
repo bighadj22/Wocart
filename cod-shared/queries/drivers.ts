@@ -9,10 +9,10 @@
  * deleteDriver stays in cod-server because it raises ConflictError.
  */
 
-import { eq, and, like, or, count, sql, desc, exists, getTableColumns, inArray, isNotNull, notExists } from "drizzle-orm";
+import { eq, and, count, sql, desc, exists, getTableColumns, inArray, isNotNull, notExists } from "drizzle-orm";
 import { drivers, driverCompensations, driverPaymentLines, wilayas, orders, shipments } from "../db/schema";
 import type { AppDb } from "../db/client";
-import { safeLikeTerm } from "./search";
+import { searchIn } from "./search";
 import { orderStageSql } from "../orders/stage-sql";
 
 export interface DriverFilters {
@@ -57,16 +57,8 @@ export async function getAllDrivers(db: AppDb, filters?: DriverFilters) {
     conditions.push(eq(drivers.vehicleType, filters.vehicleType));
   }
 
-  if (filters?.search) {
-    const term = `%${safeLikeTerm(filters.search)}%`;
-    conditions.push(
-      or(
-        like(drivers.firstName, term),
-        like(drivers.lastName, term),
-        like(drivers.phone, term),
-      ),
-    );
-  }
+  const searched = searchIn(filters?.search, { text: [drivers.firstName, drivers.lastName], phones: [drivers.phone] });
+  if (searched) conditions.push(searched);
 
   if (filters?.wilayaId) {
     conditions.push(
