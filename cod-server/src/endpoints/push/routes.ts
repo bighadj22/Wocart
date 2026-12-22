@@ -35,7 +35,7 @@ const RecentNoticeSchema = z
   .discriminatedUnion("type", [
     z.object({ ...notice, type: z.enum(PUSH_EVENTS.filter(isOrderPushEvent)), order: z.object({ id: z.string(), number: z.string(), total: money }) }),
     z.object({ ...notice, type: z.literal("review.submitted"), review: z.object({ id: z.string(), product: z.string(), rating: z.number().int() }) }),
-    z.object({ ...notice, type: z.literal("stock.low"), stock: z.object({ productId: z.string(), name: z.string(), variantLabel: z.string().nullable(), inventory: z.number().int() }) }),
+    z.object({ ...notice, type: z.literal("stock.low"), stock: z.object({ productId: z.string(), name: z.string(), variantLabel: z.string().nullable(), sku: z.string().nullable(), inventory: z.number().int() }) }),
     z.object({ ...notice, type: z.literal("checkout.abandoned"), checkout: z.object({ id: z.string(), product: z.string().nullable(), products: z.number().int(), subtotal: money.nullable() }) }),
   ])
   .openapi("RecentNotice") satisfies z.ZodType<RecentNotice>;

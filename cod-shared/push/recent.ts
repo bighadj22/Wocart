@@ -19,7 +19,7 @@ const RECENT_READ = 200;
 export type NoticeSubject =
   | { type: OrderPushEvent; order: { id: string; number: string; total: Money } }
   | { type: "review.submitted"; review: { id: string; product: string; rating: number } }
-  | { type: "stock.low"; stock: { productId: string; name: string; variantLabel: string | null; inventory: number } }
+  | { type: "stock.low"; stock: { productId: string; name: string; variantLabel: string | null; sku: string | null; inventory: number } }
   | { type: "checkout.abandoned"; checkout: { id: string; product: string | null; products: number; subtotal: Money | null } };
 
 export type RecentNotice = { id: string; sequence: number; occurredAt: string } & NoticeSubject;
@@ -36,7 +36,7 @@ const data = (path: string) => sql`json_extract(${businessEvents.data}, ${path})
 /** The facts a notification says, by what its event is about; the rest of the event stays in the log. */
 const FACTS = sql<string>`case ${businessEvents.subjectType}
   when 'review' then json_object('review', json_object('id', ${data("$.review.id")}, 'product', ${data("$.review.product.name")}, 'rating', ${data("$.review.rating")}))
-  when 'stock' then json_object('stock', json_object('productId', ${data("$.stock.productId")}, 'name', ${data("$.stock.name")}, 'variantLabel', ${data("$.stock.variantLabel")}, 'inventory', ${data("$.stock.inventory")}))
+  when 'stock' then json_object('stock', json_object('productId', ${data("$.stock.productId")}, 'name', ${data("$.stock.name")}, 'variantLabel', ${data("$.stock.variantLabel")}, 'sku', ${data("$.stock.sku")}, 'inventory', ${data("$.stock.inventory")}))
   when 'checkout' then json_object('checkout', json_object('id', ${data("$.checkout.id")}, 'product', ${data("$.checkout.lines[0].name")}, 'products', json_array_length(${businessEvents.data}, '$.checkout.lines'), 'subtotal', json(${data("$.checkout.subtotal")})))
   else json_object('order', json_object('id', ${businessEvents.orderId}, 'number', ${data("$.order.number")}, 'total', json(${data("$.order.total")})))
 end`;

@@ -256,6 +256,7 @@ export const StockMovementSchema = z
       "ORDER_CANCELLED",
       "ORDER_RETURNED",
       "OFFLINE_SALE",
+      "COUNT",
     ]),
     delta: z.number().int().openapi({
       description: "Positive = stock in, negative = stock out. Never zero.",
@@ -304,6 +305,10 @@ export const StockAlertItemSchema = z
   })
   .openapi("StockAlertItem");
 
+export const StockListItemSchema = StockAlertItemSchema.extend({
+  image: MediaImageSchema.nullable().openapi({ description: "The variant's own picture, else the product's first one" }),
+}).openapi("StockListItem");
+
 export const StockOverviewSchema = z
   .object({
     totalSkus: z.number().int().openapi({
@@ -327,6 +332,8 @@ export const StockOverviewSchema = z
     }),
   })
   .openapi("StockOverview");
+
+export const StockSummarySchema = StockOverviewSchema.pick({ totalSkus: true, outOfStockCount: true, lowStockCount: true, totalInventoryValue: true }).openapi("StockSummary");
 
 export const OfferSchema = z
   .object({

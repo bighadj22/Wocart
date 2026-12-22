@@ -127,8 +127,8 @@ describe("the bell", () => {
     ["shipment.delivery_failed", { type: "shipment.delivery_failed", order: { id: "o9", number: "109", total: { amount: "4500.00", currency: "DZD" } } }, "/orders/o9", /Delivery failed.*109 · 4,500 DA/],
     ["shipment.returned", { type: "shipment.returned", order: { id: "o9", number: "109", total: { amount: "4500.00", currency: "DZD" } } }, "/orders/o9", /Parcel back at the store.*109/],
     ["a review", { type: "review.submitted", review: { id: "r1", product: "Robe", rating: 4 } }, "/reviews", /New review.*4\/5 · Robe/],
-    ["low stock", { type: "stock.low", stock: { productId: "p/1", name: "Robe", variantLabel: "Rouge", inventory: 3 } }, "/products/p%2F1", /Low stock.*Robe \(Rouge\) · 3 left/],
-    ["a product sold out", { type: "stock.low", stock: { productId: "p1", name: "Robe", variantLabel: null, inventory: 0 } }, "/products/p1", /Out of stock.*Robe$/],
+    ["low stock", { type: "stock.low", stock: { productId: "p/1", name: "Robe", variantLabel: "Rouge", sku: "ROBE&1", inventory: 3 } }, "/products/stock?search=ROBE%261", /Low stock.*Robe \(Rouge\) · 3 left/],
+    ["a product sold out", { type: "stock.low", stock: { productId: "p1", name: "Robe d'été", variantLabel: null, sku: null, inventory: 0 } }, "/products/stock?search=Robe+d%27%C3%A9t%C3%A9", /Out of stock.*Robe d'été$/],
     ["a checkout left", { type: "checkout.abandoned", checkout: { id: "a1", product: "Robe", products: 3, subtotal: { amount: "9000.00", currency: "DZD" } } }, "/orders/abandoned", /Abandoned order.*Robe \+2 · 9,000 DA/],
     ["a checkout left empty", { type: "checkout.abandoned", checkout: { id: "a1", product: null, products: 0, subtotal: null } }, "/orders/abandoned", /Abandoned order[^·+]*$/],
   ] satisfies [string, NoticeSubject, string, RegExp][])("%s says what it is about and opens it", async (_, subject, href, words) => {

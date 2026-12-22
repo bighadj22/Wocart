@@ -38,7 +38,7 @@ describe("what a notification says", () => {
 
   it("low stock: which one and how many are left; sold out says so; both open the product", () => {
     const low = exampleEvent("stock.low");
-    const path = `/products/${low.data.stock.productId}`;
+    const path = `/products/stock?search=${low.data.stock.sku}`;
     expect(said(low)).toMatchObject({ title: "📉 Low stock", body: "Robe kabyle (Rouge / M): 3 left", path });
     expect(said(low, "ar")).toMatchObject({ title: "📉 مخزون منخفض", body: "Robe kabyle (Rouge / M): المتبقي 3" });
     const out = { ...low, data: { ...low.data, stock: { ...low.data.stock, variantLabel: null, inventory: 0 } } };

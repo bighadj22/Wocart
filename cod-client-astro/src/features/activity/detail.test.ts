@@ -64,6 +64,7 @@ describe("what an action changed", () => {
     ["product.status_changed", { status: "DRAFT" }, "Draft"],
     ["collection.products_saved", { count: 1 }, "1 product"],
     ["stock.adjusted", { stockType: "PURCHASE", delta: 25, reason: "Arrivage" }, "+25 · Received from supplier · Arrivage"],
+    ["stock.adjusted", { variantId: "v", variant: "Rouge / M", stockType: "COUNT", delta: -2 }, "Rouge / M · -2 · Counted"],
     ["stock.adjusted", { stockType: "ADJUSTMENT_REMOVE", delta: -3, reason: null }, "-3 · Remove — damage / loss"],
     ["media.deleted", { count: 3 }, "3 files"],
     ["media.folder_deleted", { name: "Été" }, "Été"],

@@ -38,6 +38,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exported orders or customers, and how many, is in the activity log. New:
   `GET /api/orders/export` and `GET /api/customers/export` (200 rows a page),
   and `price` on each stock row.
+- **Stock counted in the list.** The Stock page shows each product's picture
+  and lets quantities be typed over in the list, on as many rows and pages as
+  needed, then saved together; Enter goes to the next row and Escape takes a
+  number back. A quantity is written only over the one that was shown: when an
+  order took some meanwhile, nothing is overwritten and the page shows the
+  stock now, to be checked and saved again. Leaving with quantities not saved
+  asks first. Each count is in the product's stock history, as a new kind of
+  movement, `COUNT`, and in the activity log. The list is searched, ordered
+  and paged by the server, its tab, search and order stay in its address, and a
+  low stock alert now opens it on the product. Members who may not change stock
+  no longer see the button for it. New: `GET /api/stock`,
+  `GET /api/stock/export` and `POST /api/stock/counts`.
 - **An activity log of the whole store** (migration 0104: one index). Admins
   have a new page, Activity: who did what, to which order, product or member,
   what it changed (the old and new price, the status, the member an order was

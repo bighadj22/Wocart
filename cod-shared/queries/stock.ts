@@ -19,6 +19,8 @@ export const STOCK_MOVEMENT_TYPES = [
   "ORDER_CANCELLED",
   "ORDER_RETURNED",
   "OFFLINE_SALE",
+  /** The stock was counted: what is there replaces what was written, up or down. */
+  "COUNT",
 ] as const;
 
 export type StockMovementType = (typeof STOCK_MOVEMENT_TYPES)[number];
@@ -117,7 +119,7 @@ export async function getStockHistory(
 
 // ─── Stock Overview ───────────────────────────────────────────────────────────
 
-interface TrackedSkuRow {
+export interface TrackedSkuRow {
   product_id: string;
   variant_id: string | null;
   product_name: string;
@@ -128,6 +130,10 @@ interface TrackedSkuRow {
   low_stock_threshold: number;
   is_out_of_stock: number;
   updated_at: string;
+  /** Its place among its product's variants. */
+  position: number;
+  /** The picture chosen for the variant. */
+  image_id: string | null;
 }
 
 /**
@@ -136,7 +142,7 @@ interface TrackedSkuRow {
  * (untracked, soft-deleted, inactive variants, and variants of
  * non-variant products are excluded).
  */
-function trackedSkuSql(alertsOnly: boolean) {
+export function trackedSkuSql(alertsOnly: boolean) {
   const simpleAlertFilter = alertsOnly
     ? sql` AND (products.inventory <= 0 OR (products.inventory > 0 AND products.inventory <= products.low_stock_threshold))`
     : sql``;
@@ -149,7 +155,7 @@ function trackedSkuSql(alertsOnly: boolean) {
            NULL AS variations, products.sku AS sku, products.price AS price, products.inventory AS inventory,
            products.low_stock_threshold AS low_stock_threshold,
            products.inventory <= 0 AS is_out_of_stock,
-           products.updated_at AS updated_at
+           products.updated_at AS updated_at, 0 AS position, NULL AS image_id
     FROM products
     WHERE products.has_variants = 0 AND products.track_inventory = 1${simpleAlertFilter}
     UNION ALL
@@ -157,7 +163,7 @@ function trackedSkuSql(alertsOnly: boolean) {
            product_variants.variations, product_variants.sku, product_variants.price, product_variants.inventory,
            product_variants.low_stock_threshold,
            product_variants.inventory <= 0,
-           product_variants.updated_at
+           product_variants.updated_at, product_variants.position, product_variants.image_id
     FROM product_variants
     INNER JOIN products ON products.id = product_variants.product_id
     WHERE products.has_variants = 1 AND products.track_inventory = 1
@@ -165,14 +171,15 @@ function trackedSkuSql(alertsOnly: boolean) {
   `;
 }
 
-function toAlertItem(row: TrackedSkuRow): StockAlertItem {
+/** A variant's options as one text, "Red / M"; null for a product without variants. */
+export const variantLabelOf = (variations: string | null): string | null => (variations ? Object.values(JSON.parse(variations) as Record<string, string>).join(" / ") : null);
+
+export function toAlertItem(row: TrackedSkuRow): StockAlertItem {
   return {
     productId: row.product_id,
     variantId: row.variant_id,
     productName: row.product_name,
-    variantLabel: row.variations
-      ? Object.values(JSON.parse(row.variations) as Record<string, string>).join(" / ")
-      : null,
+    variantLabel: variantLabelOf(row.variations),
     sku: row.sku ?? null,
     price: row.price,
     inventory: row.inventory,

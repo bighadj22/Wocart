@@ -127,7 +127,7 @@ describe("the bell's list", () => {
     const { notices } = await read(ADMIN, 0, ALL_TYPES);
     const { id: _, sequence: __, ...checkout } = notices[0];
     expect(checkout).toEqual({ type: "checkout.abandoned", occurredAt: T, checkout: { id: exampleEvent("checkout.abandoned").data.checkout.id, product: "Robe kabyle", products: 1, subtotal: { amount: "4500.00", currency: "DZD" } } });
-    expect(notices[1]).toMatchObject({ type: "stock.low", stock: { productId: expect.any(String), name: "Robe kabyle", variantLabel: "Rouge / M", inventory: 3 } });
+    expect(notices[1]).toMatchObject({ type: "stock.low", stock: { productId: expect.any(String), name: "Robe kabyle", variantLabel: "Rouge / M", sku: expect.any(String), inventory: 3 } });
     expect(notices[2]).toMatchObject({ type: "review.submitted", review: { id: expect.any(String), product: "Robe kabyle", rating: 4 } });
     expect(JSON.stringify(notices)).not.toMatch(/Amina|Yasmine|0551|0661/);
     expect((await read(STOCK, 0, ALL_TYPES)).notices.map((notice: { type: string }) => notice.type)).toEqual(["stock.low"]);

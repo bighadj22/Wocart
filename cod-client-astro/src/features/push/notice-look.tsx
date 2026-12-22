@@ -4,6 +4,7 @@ import { formatMoney } from "@/features/orders/model";
 import type { Locale } from "@/i18n/config";
 import type { useT } from "@/i18n/react";
 import type { Money } from "../../../../cod-shared/events/snapshots";
+import { stockPageOf } from "../../../../cod-shared/inventory/list-view";
 import type { OrderPushEvent } from "../../../../cod-shared/push/model";
 import type { RecentNotice } from "../../../../cod-shared/push/recent";
 
@@ -50,7 +51,7 @@ export function noticeLook(notice: Notice, t: ReturnType<typeof useT>, locale: L
         href: "/reviews",
       };
     case "stock.low": {
-      const { productId, name, variantLabel, inventory } = notice.stock;
+      const { name, variantLabel, sku, inventory } = notice.stock;
       const left = inventory > 0;
       return {
         icon: TrendingDown,
@@ -61,7 +62,7 @@ export function noticeLook(notice: Notice, t: ReturnType<typeof useT>, locale: L
             {left && <> · {t("bell.stock_left", { units: inventory })}</>}
           </>
         ),
-        href: `/products/${encodeURIComponent(productId)}`,
+        href: stockPageOf({ sku, name }),
       };
     }
     case "checkout.abandoned": {

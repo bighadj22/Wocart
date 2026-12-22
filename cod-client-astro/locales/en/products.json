@@ -216,7 +216,8 @@
       "ORDER_DEDUCTED": "Order — deducted",
       "ORDER_CANCELLED": "Order — cancelled",
       "ORDER_RETURNED": "Order — returned",
-      "OFFLINE_SALE": "Offline sale"
+      "OFFLINE_SALE": "Offline sale",
+      "COUNT": "Counted"
     }
   },
   "stock_overview": {
@@ -231,20 +232,37 @@
     "col_product": "Product",
     "col_stock": "Stock",
     "col_threshold": "Alert threshold",
-    "threshold_label": "Alert at",
-    "threshold_units": "units",
     "empty_out": "All items in stock",
     "empty_out_desc": "Excellent! All your products are currently available and in stock.",
     "empty_low": "No low stock alerts",
     "empty_low_desc": "Great job! None of your products are currently below their alert threshold.",
     "empty_all": "No inventory yet",
     "empty_all_desc": "Your inventory is empty. Start adding products to track and manage your stock levels.",
-    "empty_action": "Add first product",
     "search_placeholder": "Search by product, variant or SKU…",
-    "sort_updated": "Last updated",
-    "results_count": "SKUs",
     "updated_label": "Updated",
-    "empty_search_desc": "No SKU matches this search. Try a different product name, variant or SKU code."
+    "empty_search_desc": "No SKU matches this search. Try a different product name, variant or SKU code.",
+    "count_one": "{count} item",
+    "count_other": "{count} items",
+    "order": {
+      "label": "Sort by",
+      "inventory_asc": "Least left",
+      "inventory_desc": "Most left",
+      "name_asc": "Name, A to Z",
+      "updated_desc": "Changed last"
+    },
+    "before": "Before:",
+    "quantity_of": "Stock of {name}",
+    "unsaved_one": "{count} quantity not saved",
+    "unsaved_other": "{count} quantities not saved",
+    "discard": "Discard",
+    "save": "Save",
+    "saved_one": "Stock saved for {count} item.",
+    "saved_other": "Stock saved for {count} items.",
+    "save_failed": "The stock could not be saved. Check your connection and try again.",
+    "moved_title": "The stock of these items changed while you were typing",
+    "moved_hint": "Your numbers were not written over it. Check them against the stock now, then save again.",
+    "moved_now": "{name}: {inventory} now",
+    "moved_gone": "{name}: no longer in the stock"
   },
   "toolbar": {
     "characters": "Characters",

@@ -1,5 +1,6 @@
 import type { Locale } from "@/i18n/config";
 import type { Translate } from "@/i18n/core";
+import { apart } from "@/lib/apart";
 import { allowedTransitions } from "../../../../cod-shared/orders/lifecycle";
 import { ORDER_STAGES } from "../../../../cod-shared/orders/stage";
 import { SCOPE_FOR_KIND, scopeForShipmentAction } from "../../../../cod-shared/shipments/actions";
@@ -421,7 +422,7 @@ export function formatMoney(
 ): string {
   if (amount == null) return "-";
   const number = new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : `${locale}-DZ`, digits).format(amount);
-  return amount < 0 ? `\u2068${number}\u2069 ${currency}` : `${number} ${currency}`;
+  return amount < 0 ? `${apart(number)} ${currency}` : `${number} ${currency}`;
 }
 
 export function orderTotal(

@@ -6,20 +6,14 @@ import {
   generateCombinations,
   rowsForOptions,
   variantSaves,
-  filterStockItems,
   formatStockDate,
-  groupStockByProduct,
-  movementIsStockIn,
   paginateProducts,
   parseProductRoute,
   needsSku,
   productErrorMessage,
   productRemovalConsequences,
   sortProducts,
-  sortStockItems,
   stockAlertTone,
-  stockGroupInventory,
-  stockGroupUpdatedAt,
   toSlug,
   variantLabel,
   searchListing,
@@ -199,33 +193,8 @@ describe("products model", () => {
     expect(needsSku({ hasVariants: true, sku: null })).toBe(false);
   });
 
-  it("searches stock rows by product name, variant label and sku", () => {
-    const rows = [
-      alert({ productId: "p-1", productName: "Cotton T-Shirt", sku: "TS-001" }),
-      alert({ productId: "p-2", productName: "Hoodie", variantId: "v-1", variantLabel: "Red / M", sku: "HD-RED-M" }),
-      alert({ productId: "p-3", productName: "Cap", sku: null }),
-    ];
-    expect(filterStockItems(rows, "").length).toBe(3);
-    expect(filterStockItems(rows, "   ").length).toBe(3);
-    expect(filterStockItems(rows, "hoodie").map((item) => item.productId)).toEqual(["p-2"]);
-    expect(filterStockItems(rows, "red / m").map((item) => item.productId)).toEqual(["p-2"]);
-    expect(filterStockItems(rows, "ts-001").map((item) => item.productId)).toEqual(["p-1"]);
-    expect(filterStockItems(rows, "TS-001").map((item) => item.productId)).toEqual(["p-1"]);
-    expect(filterStockItems(rows, "cap").map((item) => item.productId)).toEqual(["p-3"]);
-    expect(filterStockItems(rows, "nothing")).toEqual([]);
-  });
-
-  it("sorts stock rows by quantity, name and last update in both directions", () => {
-    const rows = [
-      alert({ productId: "b", productName: "Banana", inventory: 7, updatedAt: "2026-02-01T00:00:00.000Z" }),
-      alert({ productId: "a", productName: "Apple", inventory: 2, updatedAt: "2026-03-01T00:00:00.000Z" }),
-      alert({ productId: "c", productName: "Cherry", inventory: 40, updatedAt: "2026-01-01T00:00:00.000Z" }),
-    ];
-    expect(sortStockItems(rows, "inventory", "asc").map((item) => item.inventory)).toEqual([2, 7, 40]);
-    expect(sortStockItems(rows, "inventory", "desc").map((item) => item.inventory)).toEqual([40, 7, 2]);
-    expect(sortStockItems(rows, "name", "asc").map((item) => item.productId)).toEqual(["a", "b", "c"]);
-    expect(sortStockItems(rows, "updatedAt", "desc").map((item) => item.productId)).toEqual(["a", "b", "c"]);
-    expect(rows.map((item) => item.productId)).toEqual(["b", "a", "c"]);
+  it("tells what is out, low, or enough", () => {
+    expect([alert(), alert({ isOutOfStock: false, inventory: 5 }), alert({ isOutOfStock: false, inventory: 6 })].map(stockAlertTone)).toEqual(["out", "low", "ok"]);
   });
 
   it("formats a stock row date and rejects unusable values", () => {

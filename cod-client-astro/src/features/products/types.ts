@@ -118,7 +118,8 @@ export type StockMovementType =
   | "ORDER_DEDUCTED"
   | "ORDER_CANCELLED"
   | "ORDER_RETURNED"
-  | "OFFLINE_SALE";
+  | "OFFLINE_SALE"
+  | "COUNT";
 
 export interface StockMovement {
   id: string;
@@ -149,15 +150,32 @@ export interface StockAlertItem {
   updatedAt: string;
 }
 
-export interface StockOverview {
+export interface StockListItem extends StockAlertItem {
+  /** The variant's own picture, else the product's first one. */
+  image: MediaImage | null;
+}
+
+/** What the whole stock comes to, whatever the list is narrowed to. */
+export interface StockSummary {
   totalSkus: number;
   outOfStockCount: number;
   lowStockCount: number;
   totalInventoryValue: number;
-  currency: string;
-  outOfStockItems: StockAlertItem[];
-  lowStockItems: StockAlertItem[];
-  allItems: StockAlertItem[];
+}
+
+export interface StockCount {
+  productId: string;
+  variantId: string | null;
+  /** The stock shown when it was counted. */
+  seen: number;
+  inventory: number;
+}
+
+/** A count that was not written, as the stock was no longer the one seen; `inventory` is null once it is gone. */
+export interface StockMoved {
+  productId: string;
+  variantId: string | null;
+  inventory: number | null;
 }
 
 export interface StockHistoryResponse {

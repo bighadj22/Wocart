@@ -1,9 +1,9 @@
 import { act } from "react";
 
 /** Lets React work until `look` finds something, and returns it: a test never guesses how long that takes. */
-export async function until<T>(look: () => T | null | undefined | false, tries = 400): Promise<T> {
+export async function until<T>(look: () => T | null | undefined | false | Promise<T | null | undefined | false>, tries = 400): Promise<T> {
   for (let n = 0; n < tries; n += 1) {
-    const found = look();
+    const found = await look();
     if (found) return found;
     await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 10))));
   }

@@ -8,6 +8,7 @@ import { MESSAGE_LANGUAGES, money } from "../events/messages";
 import { clip, itemName } from "../events/messages/text";
 import type { EventOf } from "../events/messages/language";
 import type { StoreLocale } from "../i18n/locales";
+import { stockPageOf } from "../inventory/list-view";
 import { isOrderPushEvent, type OrderPushEvent, type PushEvent } from "./model";
 
 const HOUR = 60 * 60;
@@ -113,7 +114,7 @@ function said(event: PushableEvent, locale: StoreLocale): Pick<Notice, "title" |
     case "stock.low": {
       const { stock } = event.data;
       const item = clip(itemName(stock), BODY_MAX);
-      return { title: stock.inventory > 0 ? words.stock.low : words.stock.out, body: stock.inventory > 0 ? `${item}: ${words.stock.left(stock.inventory)}` : item, path: `/products/${encodeURIComponent(stock.productId)}` };
+      return { title: stock.inventory > 0 ? words.stock.low : words.stock.out, body: stock.inventory > 0 ? `${item}: ${words.stock.left(stock.inventory)}` : item, path: stockPageOf(stock) };
     }
     case "checkout.abandoned": {
       const { lines, subtotal } = event.data.checkout;

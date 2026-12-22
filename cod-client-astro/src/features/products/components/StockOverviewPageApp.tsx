@@ -1,237 +1,337 @@
-import { useDeferredValue, useEffect, useState } from "react";
-import { AlertTriangle, History, Package, Pencil, SearchX, Wallet, X, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Package, SearchX, Wallet, XCircle } from "lucide-react";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
 import {
   Alert,
-  Badge,
+  Button,
   Card,
-  CellEmpty,
   EmptyState,
-  IconButton,
+  FilterPill,
+  ListToolbar,
   PageHeader,
   Pagination,
-  RowActions,
-  RowTitle,
   SearchInput,
   SortHeader,
   StatCard,
   StatGroup,
+  StickyFormActions,
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  TableSkeleton,
   Tabs,
-  openRowOnClick,
 } from "@/components/ui";
-import { useLocale, useT } from "@/i18n/react";
-import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
-import { getStockOverview } from "@/features/products/api";
-import { filterStockItems, formatMoneyValue, formatStockDate, sortStockItems, stockAlertTone, type StockSortKey } from "@/features/products/model";
-import type { StockAlertItem, StockOverview } from "@/features/products/types";
 import { ExportButton } from "@/components/ExportButton";
-import { stockSheets } from "@/features/products/export";
-import { StockHistoryDrawer } from "@/features/products/components/StockHistoryDrawer";
+import { useLeaveGuard } from "@/hooks/use-leave-guard";
+import { useOffsetPage } from "@/hooks/use-offset-page";
+import { useSettled } from "@/hooks/use-settled";
+import { useLocale, useT } from "@/i18n/react";
+import { apart } from "@/lib/apart";
+import { notify } from "@/lib/notify";
+import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
+import { COUNTED_AT_ONCE, type StockSort } from "../../../../../cod-shared/inventory/list-view";
+import { exportStock, listStock, saveStockCounts } from "@/features/products/api";
 import { StockAdjustmentDialog } from "@/features/products/components/StockAdjustmentDialog";
+import { StockHistoryDrawer } from "@/features/products/components/StockHistoryDrawer";
+import { StockDesktopRow, StockMobileRow } from "@/features/products/components/StockRow";
+import { stockSheets } from "@/features/products/export";
+import { formatMoneyValue } from "@/features/products/model";
+import { afterSave, countsOf, leftEmpty, NO_DRAFTS, stockKey, undone, withTyped, type StockDrafts } from "@/features/products/stock-drafts";
+import { orderOf, pressColumn, STOCK_ORDERS, stockViewFrom, stockViewSearch, WHOLE_STOCK, withOrder, type StockView } from "@/features/products/stock-view";
+import type { StockListItem, StockSummary } from "@/features/products/types";
 
-type TabKey = "out" | "low" | "all";
+const PAGE_SIZE = 25;
 
-const PAGE_SIZE = 20;
-
-function Loading() {
-  return (
-    <div role="status" aria-busy="true" className="space-y-4">
-      <div className="h-24 shimmer rounded-xl" />
-      <div className="overflow-hidden rounded-xl bg-card shadow-card">
-        {Array.from({ length: 7 }).map((_, index) => (
-          <div key={index} className="h-14 border-b border-border px-4 py-4 last:border-0"><div className="h-3 w-40 shimmer rounded" /></div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function StockStatus({ item }: { item: StockAlertItem }) {
+/** The four numbers of the whole stock, in place from the start so nothing jumps when they arrive. */
+function Totals({ summary }: { summary: StockSummary | null }) {
   const t = useT("products");
-  const tone = stockAlertTone(item);
-  if (tone === "out") return <Badge tone="critical">{t("stock_overview.out_of_stock")}</Badge>;
-  if (tone === "low") return <Badge tone="warning">{t("stock_overview.low_stock")}</Badge>;
-  return <Badge tone="success">{t("stock.in_stock")}</Badge>;
-}
-
-function productHref(item: StockAlertItem) {
-  return `/products/${encodeURIComponent(item.productId)}`;
-}
-
-interface RowProps {
-  item: StockAlertItem;
-  onAdjust: (item: StockAlertItem) => void;
-  onHistory: (item: StockAlertItem) => void;
-}
-
-function StockActions({ item, onAdjust, onHistory }: RowProps) {
-  const t = useT("products");
-  return (
-    <RowActions>
-      <IconButton type="button" aria-label={t("actions.stock_history")} title={t("actions.stock_history")} onClick={() => onHistory(item)}>
-        <History size={15} aria-hidden="true" />
-      </IconButton>
-      <IconButton type="button" aria-label={t("actions.adjust_stock")} title={t("actions.adjust_stock")} onClick={() => onAdjust(item)}>
-        <Pencil size={15} aria-hidden="true" />
-      </IconButton>
-    </RowActions>
-  );
-}
-
-function StockDesktopRow({ item, onAdjust, onHistory }: RowProps) {
   const locale = useLocale();
-  const updated = formatStockDate(item.updatedAt, locale);
+  const shown = (value: (of: StockSummary) => string) => (summary ? value(summary) : <span className="inline-block h-6 w-16 shimmer rounded align-bottom" />);
+  const number = (value: number) => value.toLocaleString(locale === "ar" ? "ar-DZ" : locale);
   return (
-    <TableRow onClick={openRowOnClick(productHref(item))} className="cursor-pointer">
-      <TableCell className="max-w-80">
-        <RowTitle href={productHref(item)}>{item.productName}</RowTitle>
-        {item.variantLabel && <span className="block truncate text-xs text-muted-foreground">{item.variantLabel}</span>}
-      </TableCell>
-      <TableCell className="font-mono text-xs text-muted-foreground" dir="ltr">{item.sku ?? <CellEmpty />}</TableCell>
-      <TableCell><StockStatus item={item} /></TableCell>
-      <TableCell numeric>{item.lowStockThreshold}</TableCell>
-      <TableCell numeric className="font-medium">{item.inventory}</TableCell>
-      <TableCell className="whitespace-nowrap text-muted-foreground">{updated ?? <CellEmpty />}</TableCell>
-      <TableCell className="w-px"><StockActions item={item} onAdjust={onAdjust} onHistory={onHistory} /></TableCell>
-    </TableRow>
+    <StatGroup columns={4}>
+      <StatCard label={t("stock_overview.total_skus")} value={shown((of) => number(of.totalSkus))} icon={<Package />} />
+      <StatCard label={t("stock_overview.out_of_stock")} value={shown((of) => number(of.outOfStockCount))} icon={<XCircle />} tone={summary?.outOfStockCount ? "critical" : "neutral"} />
+      <StatCard label={t("stock_overview.low_stock")} value={shown((of) => number(of.lowStockCount))} icon={<AlertTriangle />} tone={summary?.lowStockCount ? "warning" : "neutral"} />
+      <StatCard label={t("stock_overview.stock_value")} value={shown((of) => formatMoneyValue(of.totalInventoryValue, locale))} icon={<Wallet />} />
+    </StatGroup>
   );
 }
 
-function StockMobileRow({ item, onAdjust, onHistory }: RowProps) {
-  const detail = [item.variantLabel, item.sku].filter(Boolean).join(" · ");
-  return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <a href={productHref(item)} className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-foreground">{item.productName}</span>
-        {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
-        <span className="mt-1 block"><StockStatus item={item} /></span>
-      </a>
-      <span className="shrink-0 text-lg font-semibold tabular-nums text-foreground">{item.inventory}</span>
-      <StockActions item={item} onAdjust={onAdjust} onHistory={onHistory} />
-    </div>
-  );
-}
-
-function StockOverviewList() {
+function NothingHere({ level, searching }: { level: StockView["level"]; searching: boolean }) {
   const t = useT("products");
   const common = useT("common");
-  const auth = useT("auth");
+  if (searching) return <EmptyState icon={<SearchX />} title={common("no_results_found")} description={t("stock_overview.empty_search_desc")} />;
+  const Icon = { all: Package, low: AlertTriangle, out: XCircle }[level];
+  return <EmptyState icon={<Icon />} title={t(`stock_overview.empty_${level}`)} description={t(`stock_overview.empty_${level}_desc`)} />;
+}
+
+type Refused = { key: string; name: string; inventory: number | null };
+
+/** What a save did not write, as orders or a colleague changed it meanwhile. */
+function MovedMeanwhile({ refused, onDismiss }: { refused: Refused[]; onDismiss: () => void }) {
+  const t = useT("products");
+  return (
+    <Alert role="alert" tone="warning" onDismiss={onDismiss}>
+      <div className="space-y-1">
+        <p className="font-semibold">{t("stock_overview.moved_title")}</p>
+        <p>{t("stock_overview.moved_hint")}</p>
+        <ul className="list-inside list-disc">
+          {refused.map(({ key, name, inventory }) => (
+            <li key={key}>{inventory === null ? t("stock_overview.moved_gone", { name: apart(name) }) : t("stock_overview.moved_now", { name: apart(name), inventory })}</li>
+          ))}
+        </ul>
+      </div>
+    </Alert>
+  );
+}
+
+/** Quantities typed in the list, kept while the member searches or turns the page, and saved together. */
+function useCounts(onSaved: () => Promise<void>) {
+  const t = useT("products");
+  const [drafts, setDrafts] = useState<StockDrafts>(NO_DRAFTS);
+  const [saving, setSaving] = useState(false);
+  const [refused, setRefused] = useState<Refused[]>([]);
+  const counts = countsOf(drafts);
+  useLeaveGuard(counts.length > 0);
+
+  async function save() {
+    setSaving(true);
+    setRefused([]);
+    let written = 0;
+    try {
+      for (let from = 0; from < counts.length; from += COUNTED_AT_ONCE) {
+        const sent = counts.slice(from, from + COUNTED_AT_ONCE);
+        const result = await saveStockCounts(sent);
+        written += result.written;
+        setDrafts((current) => afterSave(current, sent, result.moved));
+        setRefused((current) => [...current, ...result.moved.map((row) => ({ key: stockKey(row), name: drafts.get(stockKey(row))!.name, inventory: row.inventory }))]);
+      }
+      if (written > 0) notify.success(t("stock_overview.saved", { count: written }));
+    } catch {
+      notify.error(t("stock_overview.save_failed"));
+    }
+    await onSaved();
+    setSaving(false);
+  }
+
+  return {
+    drafts,
+    saving,
+    refused,
+    changes: counts.length,
+    save,
+    discard: () => {
+      setDrafts(NO_DRAFTS);
+      setRefused([]);
+    },
+    closeRefused: () => setRefused([]),
+    onType: (item: StockListItem, text: string) => setDrafts((current) => withTyped(current, item, text)),
+    onLeave: (item: StockListItem) => setDrafts((current) => leftEmpty(current, item)),
+    onUndo: (item: StockListItem) => setDrafts((current) => undone(current, item)),
+  };
+}
+
+/**
+ * The store's stock: every counted product or variant with its picture, what
+ * is low or out, and its quantity to type over. The server searches, orders
+ * and pages it, so a large catalog opens as fast as a small one.
+ */
+function StockList() {
+  const t = useT("products");
+  const common = useT("common");
   const file = useT("export");
-  const locale = useLocale();
-  const identity = useIdentity();
-  const [overview, setOverview] = useState<StockOverview | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabKey>("all");
-  const [query, setQuery] = useState("");
-  const [sortKey, setSortKey] = useState<StockSortKey>("inventory");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-  const [page, setPage] = useState(1);
-  const [adjustItem, setAdjustItem] = useState<StockAlertItem | null>(null);
-  const [historyItem, setHistoryItem] = useState<StockAlertItem | null>(null);
-  const deferredQuery = useDeferredValue(query);
+  const manage = canScope(useIdentity(), SCOPES.PRODUCTS_MANAGE);
+  const [view, setView] = useState<StockView>(() => stockViewFrom(window.location.search));
+  const [summary, setSummary] = useState<StockSummary | null>(null);
+  const [adjusted, setAdjusted] = useState<StockListItem | null>(null);
+  const [history, setHistory] = useState<StockListItem | null>(null);
+  const search = useSettled(view.search);
+  const { level, sort, direction } = view;
 
-  async function load() {
-    setLoadError(null);
-    try { setOverview(await getStockOverview()); } catch (cause) { setLoadError(cause); }
-  }
-  useEffect(() => { if (canScope(identity, SCOPES.PRODUCTS_READ)) void load(); }, [identity?.role, identity?.scopes.join(",")]);
-  useEffect(() => { setPage(1); }, [tab, deferredQuery, sortKey, sortDirection]);
+  const filters = useMemo(() => ({ search: search.trim(), level: level === "all" ? undefined : level, sort, direction }), [search, level, sort, direction]);
+  const fetchPage = useCallback(
+    async (page: { limit: number; offset: number }) => {
+      const answer = await listStock({ ...filters, ...page });
+      setSummary(answer.summary);
+      return answer;
+    },
+    [filters],
+  );
+  const { rows, total, failed, page, setPage, pageCount, reload } = useOffsetPage(fetchPage, PAGE_SIZE);
+  const counts = useCounts(reload);
 
-  if (!canScope(identity, SCOPES.PRODUCTS_READ)) return <Alert role="alert" tone="critical">{auth("no_access")}</Alert>;
-  if (loadError) return <Alert role="alert" tone="critical"><div className="flex-1"><p className="font-semibold">{t("error_load")}</p><button type="button" onClick={() => void load()} className="mt-3 text-xs font-semibold underline underline-offset-4">{common("retry")}</button></div></Alert>;
-  if (overview === null) return <Loading />;
+  useEffect(() => {
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${stockViewSearch(view)}`);
+  }, [view]);
 
-  const number = (value: number) => value.toLocaleString(locale === "ar" ? "ar-DZ" : "en");
-  const tabs = [
-    { key: "all" as TabKey, label: t("stock_overview.tab_all"), count: undefined as number | undefined },
-    { key: "low" as TabKey, label: t("stock_overview.tab_low"), count: overview.lowStockCount },
-    { key: "out" as TabKey, label: t("stock_overview.tab_out"), count: overview.outOfStockCount },
-  ];
-  const rawRows = tab === "out" ? overview.outOfStockItems : tab === "low" ? overview.lowStockItems : overview.allItems ?? [];
-  const matched = filterStockItems(rawRows, deferredQuery);
-  const sorted = sortStockItems(matched, sortKey, sortDirection);
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const visible = sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const searching = deferredQuery.trim() !== "";
-  const emptyConfig = searching
-    ? { title: common("no_results_found"), desc: t("stock_overview.empty_search_desc"), icon: <SearchX size={22} /> }
-    : tab === "out"
-      ? { title: t("stock_overview.empty_out"), desc: t("stock_overview.empty_out_desc"), icon: <XCircle size={22} /> }
-      : tab === "low"
-        ? { title: t("stock_overview.empty_low"), desc: t("stock_overview.empty_low_desc"), icon: <AlertTriangle size={22} /> }
-        : { title: t("stock_overview.empty_all"), desc: t("stock_overview.empty_all_desc"), icon: <Package size={22} /> };
-
-  function onSort(key: string) {
-    const next = key as StockSortKey;
-    if (sortKey === next) setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
-    else { setSortKey(next); setSortDirection("asc"); }
-  }
+  const change = (next: Partial<StockView>) => setView((current) => ({ ...current, ...next }));
+  const sortBy = { activeKey: sort, direction, onSort: (key: string) => setView((current) => pressColumn(current, key as StockSort)) };
+  const searching = view.search.trim() !== "";
+  const rowOf = (item: StockListItem) => ({
+    item,
+    draft: counts.drafts.get(stockKey(item)),
+    manage,
+    saving: counts.saving,
+    onType: counts.onType,
+    onLeave: counts.onLeave,
+    onUndo: counts.onUndo,
+    onAdjust: setAdjusted,
+    onHistory: setHistory,
+  });
 
   return (
-    <div className="space-y-5">
-      {actionError && <Alert role="alert" tone="critical"><span className="flex-1">{actionError}</span><button type="button" onClick={() => setActionError(null)} aria-label={common("cancel")}><X size={16} /></button></Alert>}
-      <StatGroup columns={4}>
-        <StatCard label={t("stock_overview.total_skus")} value={number(overview.totalSkus)} icon={<Package size={20} />} />
-        <StatCard label={t("stock_overview.out_of_stock")} value={number(overview.outOfStockCount)} icon={<XCircle size={20} />} tone={overview.outOfStockCount > 0 ? "critical" : "neutral"} />
-        <StatCard label={t("stock_overview.low_stock")} value={number(overview.lowStockCount)} icon={<AlertTriangle size={20} />} tone={overview.lowStockCount > 0 ? "warning" : "neutral"} />
-        <StatCard label={t("stock_overview.stock_value")} value={formatMoneyValue(overview.totalInventoryValue, locale)} icon={<Wallet size={20} />} />
-      </StatGroup>
-      <Card flush>
-        <div className="space-y-2 p-2">
-          <Tabs label={t("stock_overview.page_title")} value={tab} onChange={setTab} items={tabs.map((item) => ({ key: item.key, label: item.label, count: item.count }))} />
-          <div className="flex flex-wrap items-center gap-2">
-            <SearchInput value={query} onChange={setQuery} placeholder={t("stock_overview.search_placeholder")} className="basis-full sm:basis-72" />
-            <span className="ms-auto shrink-0 px-1 text-xs tabular-nums text-muted-foreground" aria-live="polite">{number(matched.length)} {t("stock_overview.results_count")}</span>
-            <ExportButton source={{ of: "stock", read: async () => ({ rows: sorted, next: null, total: sorted.length }), sheets: (rows) => stockSheets(rows, { file, products: t }) }} narrowed={searching || tab !== "all"} disabled={sorted.length === 0} />
+    <div className="space-y-3">
+      <Totals summary={summary} />
+      {failed && (
+        <Alert role="alert" tone="critical">
+          <div className="flex-1">
+            <p className="font-semibold">{t("error_load")}</p>
+            <button type="button" onClick={() => void reload()} className="mt-3 text-xs font-semibold underline underline-offset-4">
+              {common("retry")}
+            </button>
           </div>
+        </Alert>
+      )}
+      {counts.refused.length > 0 && <MovedMeanwhile refused={counts.refused} onDismiss={counts.closeRefused} />}
+      <Card flush>
+        <div className="px-2 pt-2">
+          <Tabs
+            label={t("stock_overview.page_title")}
+            value={level}
+            onChange={(next) => change({ level: next })}
+            items={[
+              { key: "all", label: t("stock_overview.tab_all") },
+              { key: "low", label: t("stock_overview.tab_low"), count: summary?.lowStockCount },
+              { key: "out", label: t("stock_overview.tab_out"), count: summary?.outOfStockCount },
+            ]}
+          />
         </div>
-        {sorted.length === 0 ? (
-          <EmptyState icon={emptyConfig.icon} title={emptyConfig.title} description={emptyConfig.desc} />
+        <ListToolbar count={rows && t("stock_overview.count", { count: total })}>
+          <SearchInput value={view.search} onChange={(value) => change({ search: value })} placeholder={t("stock_overview.search_placeholder")} className="basis-full sm:basis-72" />
+          <div className="md:hidden">
+            <FilterPill label={t("stock_overview.order.label")} value={orderOf(view)} active={orderOf(view) !== orderOf(WHOLE_STOCK)} onChange={(order) => setView((current) => withOrder(current, order))}>
+              {STOCK_ORDERS.map((order) => (
+                <option key={order} value={order}>
+                  {t(`stock_overview.order.${order}`)}
+                </option>
+              ))}
+            </FilterPill>
+          </div>
+          <ExportButton
+            source={{
+              of: "stock",
+              read: async () => {
+                const all = await exportStock(filters);
+                return { rows: all, next: null, total: all.length };
+              },
+              sheets: (all) => stockSheets(all, { file, products: t }),
+            }}
+            narrowed={searching || level !== "all"}
+            disabled={!rows?.length}
+          />
+        </ListToolbar>
+        {rows === null ? (
+          !failed && <TableSkeleton columns={6} />
+        ) : rows.length === 0 ? (
+          <NothingHere level={level} searching={searching} />
         ) : (
           <>
-            <div className="divide-y divide-border border-t border-border md:hidden">
-              {visible.map((item) => <StockMobileRow key={`${item.productId}__${item.variantId ?? ""}`} item={item} onAdjust={setAdjustItem} onHistory={setHistoryItem} />)}
+            <div data-stock-rows className="divide-y divide-border border-t border-border md:hidden">
+              {rows.map((item) => (
+                <StockMobileRow key={stockKey(item)} {...rowOf(item)} />
+              ))}
             </div>
-            <div className="hidden overflow-x-auto md:block">
-              <Table className="min-w-[760px]">
+            <div data-stock-rows className="hidden overflow-x-auto md:block">
+              <Table className="min-w-[820px]">
                 <TableHeader>
                   <TableRow>
-                    <SortHeader label={t("stock_overview.col_product")} sortKey="name" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
+                    <SortHeader label={t("stock_overview.col_product")} sortKey="name" {...sortBy} />
                     <TableHead>{t("form.variant_sku")}</TableHead>
                     <TableHead>{t("table.status")}</TableHead>
                     <TableHead numeric>{t("stock_overview.col_threshold")}</TableHead>
-                    <SortHeader label={t("stock_overview.col_stock")} sortKey="inventory" activeKey={sortKey} direction={sortDirection} onSort={onSort} align="end" />
-                    <SortHeader label={t("stock_overview.updated_label")} sortKey="updatedAt" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
-                    <TableHead className="w-px"><span className="sr-only">{common("table.actions")}</span></TableHead>
+                    <SortHeader label={t("stock_overview.col_stock")} sortKey="inventory" align="end" {...sortBy} />
+                    <SortHeader label={t("stock_overview.updated_label")} sortKey="updated" {...sortBy} />
+                    <TableHead className="w-px">
+                      <span className="sr-only">{common("table.actions")}</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visible.map((item) => <StockDesktopRow key={`${item.productId}__${item.variantId ?? ""}`} item={item} onAdjust={setAdjustItem} onHistory={setHistoryItem} />)}
+                  {rows.map((item) => (
+                    <StockDesktopRow key={stockKey(item)} {...rowOf(item)} />
+                  ))}
                 </TableBody>
               </Table>
             </div>
-            <Pagination page={safePage} totalPages={totalPages} total={sorted.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
+            <Pagination page={page} totalPages={pageCount} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} />
           </>
         )}
       </Card>
-      {adjustItem && <StockAdjustmentDialog productId={adjustItem.productId} variantId={adjustItem.variantId} variantDisplayLabel={adjustItem.variantLabel} simpleInventory={adjustItem.inventory} onClose={() => setAdjustItem(null)} onSuccess={() => { setAdjustItem(null); void load(); }} />}
-      {historyItem && <StockHistoryDrawer productId={historyItem.productId} variantId={historyItem.variantId ?? undefined} productName={historyItem.productName} variantLabel={historyItem.variantLabel} open onClose={() => setHistoryItem(null)} />}
+      {counts.changes > 0 && (
+        <StickyFormActions info={<span className="text-sm font-medium text-foreground">{t("stock_overview.unsaved", { count: counts.changes })}</span>}>
+          <Button type="button" variant="secondary" onClick={counts.discard} disabled={counts.saving}>
+            {t("stock_overview.discard")}
+          </Button>
+          <Button type="button" onClick={() => void counts.save()} disabled={counts.saving}>
+            {counts.saving ? t("stock_dialog.saving") : t("stock_overview.save")}
+          </Button>
+        </StickyFormActions>
+      )}
+      {adjusted && (
+        <StockAdjustmentDialog
+          productId={adjusted.productId}
+          variantId={adjusted.variantId}
+          variantDisplayLabel={adjusted.variantLabel}
+          simpleInventory={adjusted.inventory}
+          onClose={() => setAdjusted(null)}
+          onSuccess={() => {
+            setAdjusted(null);
+            void reload();
+          }}
+        />
+      )}
+      {history && (
+        <StockHistoryDrawer
+          productId={history.productId}
+          variantId={history.variantId ?? undefined}
+          productName={history.productName}
+          variantLabel={history.variantLabel}
+          open
+          onClose={() => setHistory(null)}
+        />
+      )}
     </div>
+  );
+}
+
+export function StockScreen() {
+  const auth = useT("auth");
+  if (canScope(useIdentity(), SCOPES.PRODUCTS_READ)) return <StockList />;
+  return (
+    <Alert role="alert" tone="critical">
+      {auth("no_access")}
+    </Alert>
   );
 }
 
 function Gated() {
   const t = useT("products");
-  return <DashboardPage><PageHeader title={t("stock_overview.page_title")} /><StockOverviewList /></DashboardPage>;
+  return (
+    <DashboardPage>
+      <PageHeader title={t("stock_overview.page_title")} />
+      <StockScreen />
+    </DashboardPage>
+  );
 }
 
-export default function StockOverviewPageApp() { return <RequireAuth><Gated /></RequireAuth>; }
+export default function StockOverviewPageApp() {
+  return (
+    <RequireAuth>
+      <Gated />
+    </RequireAuth>
+  );
+}

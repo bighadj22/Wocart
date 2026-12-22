@@ -109,7 +109,9 @@ export {
   ProductRemovalSchema,
   StockMovementSchema,
   StockAlertItemSchema,
+  StockListItemSchema,
   StockOverviewSchema,
+  StockSummarySchema,
   OfferSchema,
 } from "./schemas/products";
 

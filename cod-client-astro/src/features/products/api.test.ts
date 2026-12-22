@@ -11,7 +11,9 @@ import {
   deleteVariant,
   getProduct,
   getStockHistory,
-  getStockOverview,
+  exportStock,
+  listStock,
+  saveStockCounts,
   listProducts,
   listVariants,
   updateProduct,
@@ -51,12 +53,22 @@ describe("product API adapters", () => {
     expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/products/prod%2F1/variants/var%2F1", { method: "DELETE" });
   });
 
-  it("fetches stock overview and history with explicit pagination", async () => {
+  it("lists, exports and counts the stock", async () => {
+    seam.apiFetch.mockResolvedValue({ data: ["row"], total: 1, summary: {} });
+    await expect(listStock({ search: "robe & co", level: undefined, sort: "name", direction: "asc", limit: 25, offset: 0 })).resolves.toEqual({ data: ["row"], total: 1, summary: {} });
+    expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/stock?search=robe+%26+co&sort=name&direction=asc&limit=25&offset=0");
+    await expect(exportStock({ search: "", level: "low" })).resolves.toEqual(["row"]);
+    expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/stock/export?level=low");
+    seam.apiFetch.mockResolvedValue({ data: { written: 1, moved: [] } });
+    const counts = [{ productId: "p", variantId: null, seen: 1, inventory: 2 }];
+    await expect(saveStockCounts(counts)).resolves.toEqual({ written: 1, moved: [] });
+    expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/stock/counts", expect.objectContaining({ method: "POST", body: JSON.stringify({ counts }) }));
+  });
+
+  it("fetches a product's stock history with explicit pagination", async () => {
     seam.apiFetch.mockResolvedValue({ success: true, data: { movements: [], total: 0 } });
     await getStockHistory("prod/1", { limit: 20, offset: 40 });
     expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/products/prod%2F1/stock/history?limit=20&offset=40");
-    seam.apiFetch.mockResolvedValue({ success: true, data: { totalSkus: 3 } });
-    await expect(getStockOverview()).resolves.toEqual({ totalSkus: 3 });
     seam.apiFetch.mockResolvedValue({ success: true, data: { movement: { id: "m1" }, currentInventory: 10 } });
     await adjustProductStock("prod/1", { type: "PURCHASE", delta: 5, reason: "restock" });
     expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/products/prod%2F1/stock/adjust", expect.objectContaining({ method: "POST", body: JSON.stringify({ type: "PURCHASE", delta: 5, reason: "restock" }) }));

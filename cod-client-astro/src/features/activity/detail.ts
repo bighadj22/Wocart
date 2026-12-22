@@ -3,6 +3,7 @@ import { formatMoney } from "@/features/orders/model";
 import { permissionGroups } from "@/features/team/model";
 import type { Locale } from "@/i18n/config";
 import type { Translate } from "@/i18n/core";
+import { apart } from "@/lib/apart";
 import { formatIn } from "@/lib/money";
 import { communeLabel, wilayaLabel } from "@/lib/places";
 import type { ActivityAction } from "../../../../cod-shared/activity/actions";
@@ -38,8 +39,6 @@ export function keptOf(log: Pick<ActivityLog, "metadata">): Kept {
   }
 }
 
-/** Keeps a value's own direction inside a sentence of the other one. */
-const apart = (value: string) => `\u2068${value}\u2069`;
 const joined = (parts: ReadonlyArray<string | null>, between = " · ") => parts.filter(Boolean).join(between) || null;
 export const listed = (parts: readonly string[], locale: Locale) => [...new Set(parts)].join(locale === "ar" ? "، " : ", ");
 
@@ -125,7 +124,7 @@ const DETAILS: Partial<Record<ActivityAction, Detail>> = {
   "stock.adjusted": (kept, { products, locale }) => {
     const delta = number(kept.delta);
     const amount = delta === null ? null : apart(new Intl.NumberFormat(locale, { signDisplay: "exceptZero", numberingSystem: "latn" }).format(delta));
-    return joined([amount, word(products, "stock_history.movement_types", kept.stockType), text(kept.reason)]);
+    return joined([text(kept.variant), amount, word(products, "stock_history.movement_types", kept.stockType), text(kept.reason)]);
   },
   "media.deleted": (kept, words) => counted("files", kept.count, words),
   "media.folder_deleted": (kept) => text(kept.name),

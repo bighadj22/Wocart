@@ -5,6 +5,7 @@
  */
 import type { Locale } from "@/i18n/config";
 import { formatMoney } from "@/features/orders/model";
+import { latinDigits } from "@/lib/digits";
 import { intlLocale } from "@/lib/store-time";
 import { isPerOrder, MAX_COST_AMOUNT, type RepeatingCharge } from "../../../../cod-shared/finance/model";
 import type { Cost, CostCategory, CostCharge, CostProduct, Currency, ExchangeRate, ForeignCurrency } from "./types";
@@ -37,17 +38,14 @@ export const PRESETS: readonly CostPreset[] = [
   { key: "influencer", category: "content", charge: "once", currency: "DZD" },
 ];
 
-const ARABIC_DIGITS = /[٠-٩۰-۹]/g;
-
 /**
  * An amount as a merchant types it — "30000", "30 000", "12,5", "٣٠٠٠" — as a
  * number with at most two decimals, above zero and at most `max`; null for
  * anything else ("30,000" is refused: a thousands mark or a decimal comma).
  */
 export function parseAmount(text: string, max = MAX_COST_AMOUNT): number | null {
-  const plain = text
+  const plain = latinDigits(text)
     .trim()
-    .replace(ARABIC_DIGITS, (digit) => String(digit.charCodeAt(0) - (digit.charCodeAt(0) >= 0x06f0 ? 0x06f0 : 0x0660)))
     .replace(/[\s  ٬]/g, "")
     .replace(/[,٫]/g, ".");
   if (!/^\d+(\.\d{1,2})?$/.test(plain)) return null;

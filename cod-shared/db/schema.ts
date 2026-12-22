@@ -1445,6 +1445,7 @@ export const stockMovements = sqliteTable("stock_movements", {
       "ORDER_CANCELLED",
       "ORDER_RETURNED",
       "OFFLINE_SALE",
+      "COUNT",
     ],
   }).notNull(),
   /** Signed quantity change. Positive = stock in, negative = stock out. Never zero. */
