@@ -10,7 +10,23 @@ install and no account to open: the store's own server sends each notification
 through the browser's push service (Google, Apple, Mozilla or Microsoft),
 encrypted so that only that browser can read it.
 
-It is off until a member turns it on, for each device they use.
+It is off until a member turns it on, for each device they use. The bell in the
+dashboard needs no turning on.
+
+## The bell
+
+While the dashboard is open, the bell at the top of every page counts what is
+new and lists the member's latest 20 notifications; pressing one opens its order.
+It is there for every member who sees orders, and is read again every minute, or
+at once when a notification reaches this browser.
+
+A new notification makes a short sound, once however many tabs are open.
+**Sound on** in the bell turns it off for this browser. Browsers let a page make
+a sound only after something was pressed on it, so a tab opened and never touched
+stays silent.
+
+What was looked at is remembered by each browser, not shared between a member's
+devices.
 
 ## Turn it on
 
@@ -41,8 +57,10 @@ A notification shows the order's number and total, and never the customer's
 name, phone or address: it can be read on a locked screen. Pressing it opens the
 order. It is written in the language the member uses the dashboard in.
 
-The sound is the browser's and the device's choice, never the store's. Chrome on
-a Mac shows notifications without one.
+With the dashboard open on a computer, its own sound is heard and the
+notification itself stays silent, so there is never a second one. With the
+dashboard closed, and on phones and tablets, the sound is the device's own.
+Chrome on a Mac shows notifications without any.
 
 An order is worth telling for 24 hours and a callback for two: a phone that was
 off for longer is not told of old ones.
@@ -80,7 +98,7 @@ turned on again when its member next opens the dashboard.
 ## Through the API
 
 Each call concerns only the devices of the member who makes it, and needs no
-permission: `GET` and `POST /api/push/devices`,
+permission: `GET /api/push/recent`, `GET` and `POST /api/push/devices`,
 `PUT /api/push/devices/{id}/events`, `DELETE /api/push/devices/{id}` and
 `POST /api/push/devices/{id}/test`. A device's address and keys are never
 returned.

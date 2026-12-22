@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A notification bell in the dashboard.** On every page it counts and lists
+  what concerns the member (new orders, orders given to them, customers to call
+  back), read from the event log, with or without notifications turned on. A new
+  one makes a short sound, once however many tabs are open, and never together
+  with the system's own. Menus near the edge of a phone's screen no longer open
+  a few pixels past it.
 - **Notifications on each member's own phone or computer** (migration 0101,
   additive: two tables, their indexes and a trigger). A member turns them on
   from their profile, chooses among new orders, orders given to them and
