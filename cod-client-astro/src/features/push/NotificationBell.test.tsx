@@ -7,8 +7,8 @@ import type { RecentNotice } from "../../../../cod-shared/push/recent";
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn(), ApiError: class extends Error {} }));
 vi.mock("@/lib/api", () => api);
-const sound = vi.hoisted(() => ({ on: true, ring: vi.fn(async () => true), playSound: vi.fn(async () => true) }));
-vi.mock("./sound", () => ({ ring: sound.ring, playSound: sound.playSound, readyOnFirstPress: () => () => undefined, soundIsOn: () => sound.on, setSound: (on: boolean) => (sound.on = on) }));
+const sound = vi.hoisted(() => ({ on: true, byDevice: false, ring: vi.fn(async () => true), playSound: vi.fn(async () => true) }));
+vi.mock("./sound", () => ({ deviceRings: () => sound.byDevice, ring: sound.ring, playSound: sound.playSound, readyOnFirstPress: () => () => undefined, soundIsOn: () => sound.on, setSound: (on: boolean) => (sound.on = on) }));
 const who = vi.hoisted(() => ({ identity: null as unknown }));
 vi.mock("@/features/auth/components/RequireAuth", () => ({ useIdentity: () => who.identity, canScope: (identity: { scopes: string[] } | null, scope: string) => identity?.scopes.includes(scope) ?? false }));
 
@@ -36,6 +36,7 @@ beforeEach(async () => {
   localStorage.setItem("locale", "en");
   log = [];
   sound.on = true;
+  sound.byDevice = false;
   hidden = false;
   focused = true;
   document.hasFocus = () => focused;
@@ -262,6 +263,19 @@ describe("over the page", () => {
     happens();
     await aMinute();
     expect(popups()).toHaveLength(1);
+  });
+
+  it("is left to a phone or Safari that shows its own, and still counted", async () => {
+    sound.byDevice = true;
+    await open();
+    happens();
+    expect(await arrives("e1", "order.created")).toEqual({ quiet: true, shown: false });
+    happens();
+    await aMinute();
+    expect(popups()).toHaveLength(0);
+    expect(label()).toBe("Notifications, new: 2");
+    await press();
+    expect(panel()!.querySelector('[role="menuitemcheckbox"]')).toBeNull();
   });
 
   it("lets the system show it too when the person is in another window", async () => {

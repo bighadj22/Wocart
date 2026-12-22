@@ -6,7 +6,7 @@
 import type { BusinessEvent } from "../events/log";
 import { MESSAGE_LANGUAGES, money } from "../events/messages";
 import type { StoreLocale } from "../i18n/locales";
-import { testTag, type PushEvent } from "./model";
+import type { PushEvent } from "./model";
 
 const HOUR = 60 * 60;
 
@@ -70,6 +70,6 @@ export function pushMessage(event: Extract<BusinessEvent, { type: PushEvent }>, 
   );
 }
 
-export function testPushMessage(locale: StoreLocale, dashboard: string): string {
-  return declarative({ ...TEST[locale], path: "/profile", tag: testTag() }, locale, dashboard);
+export function testPushMessage(locale: StoreLocale, dashboard: string, tag: string): string {
+  return declarative({ ...TEST[locale], path: "/profile", tag }, locale, dashboard);
 }

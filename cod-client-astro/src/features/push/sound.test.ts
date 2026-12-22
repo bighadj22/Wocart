@@ -192,7 +192,9 @@ describe("ringing", () => {
   it.each([
     ["an Android phone", "Mozilla/5.0 (Linux; Android 15) Mobile", 5],
     ["an iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X)", 5],
-    ["an iPad", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5],
+    ["an iPad", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15", 5],
+    ["Chrome on an iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 CriOS/143.0 Mobile Safari/604.1", 5],
+    ["Safari on a Mac", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15", 0],
   ])("%s that takes notifications rings by itself; one that does not, the page rings", async (_name, userAgent, touch) => {
     device(userAgent, touch);
     localStorage.setItem("push-device", "{}");
@@ -203,8 +205,12 @@ describe("ringing", () => {
     expect(played).toBe(1);
   });
 
-  it("a Mac that takes notifications rings from the page: Chrome shows them there without a sound", async () => {
-    device("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140", 0);
+  it.each([
+    ["Chrome on a Mac, which shows them without a sound", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36"],
+    ["Edge on Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0"],
+    ["Firefox", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:150.0) Gecko/20100101 Firefox/150.0"],
+  ])("a computer that takes notifications rings from the page: %s", async (_name, userAgent) => {
+    device(userAgent, 0);
     localStorage.setItem("push-device", "{}");
     expect(await sound.ring([{ id: "a" }])).toBe(true);
     expect(played).toBe(1);

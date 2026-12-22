@@ -8,7 +8,7 @@ import { apiFetch } from "@/lib/api";
 import { isPushEvent, isTestTag } from "../../../../cod-shared/push/model";
 import type { Notice, TestNotice } from "./notice-look";
 import { popUp } from "./NotificationPopup";
-import { ring } from "./sound";
+import { deviceRings, ring } from "./sound";
 
 const SHOWN = 20;
 const POLL_MS = 60_000;
@@ -90,7 +90,9 @@ function saveTests(tests: readonly TestNotice[]): void {
   }
   change({ tests });
 }
-function receiveTest(id: string): void {
+/** A test that came, or was sent to a device that shows it without telling the page. */
+export function receiveTest(id: string): void {
+  if (!member) return;
   const tests = savedTests();
   const test = tests.find((known) => known.id === id) ?? { id, type: "test", occurredAt: new Date().toISOString(), seen: false };
   saveTests([test, ...tests.filter((known) => known !== test)].slice(0, TESTS_KEPT));
@@ -128,7 +130,7 @@ async function ask(): Promise<void> {
   else if (seen !== bell.seen) change({ seen });
   if (first || fresh.length === 0) return;
   void ring(fresh);
-  if (!missed) showOverPage(fresh);
+  if (!missed && !deviceRings()) showOverPage(fresh);
 }
 
 /** Read what is new; asked for during a read, it reads once more after it. A failure is left for the next time: the bell never interrupts the work. */

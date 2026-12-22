@@ -26,4 +26,4 @@ export const chooseEvents = (id: string, events: PushEvent[]) => call<PushDevice
 
 export const removeDevice = (id: string) => call<void>(at(id), "DELETE");
 
-export const sendTest = (id: string) => call<{ sent: boolean; ended: boolean }>(`${at(id)}/test`, "POST");
+export const sendTest = (id: string) => call<{ sent: boolean; ended: boolean; tag: string }>(`${at(id)}/test`, "POST");

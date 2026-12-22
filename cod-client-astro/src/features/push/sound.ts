@@ -1,7 +1,7 @@
 /**
  * The dashboard's own sound for a notification, once however many tabs are
  * open. Browsers play it only after the person has pressed something on the
- * page; a phone that takes notifications rings by itself.
+ * page; a phone, and Safari, ring by themselves once they take notifications.
  */
 
 import { PUSH_EVENTS, type PushEvent } from "../../../../cod-shared/push/model";
@@ -49,10 +49,15 @@ function save(key: string, value: string): void {
 export const soundIsOn = () => saved(CHOICE) !== "off";
 export const setSound = (on: boolean) => save(CHOICE, on ? "on" : "off");
 
-/** Whether this device's own notifications make the sound: a phone or tablet that takes them. */
+/**
+ * Whether this device shows and rings every notification itself, so the page
+ * does neither: a phone or tablet that takes them, and Safari, which may show
+ * one without telling the page.
+ */
 export function deviceRings(): boolean {
-  const handheld = /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  return handheld && saved("push-device") !== null && "Notification" in window && Notification.permission === "granted";
+  const agent = navigator.userAgent;
+  const byItself = /Android|iPhone|iPad|iPod/.test(agent) || (/AppleWebKit/.test(agent) && !/Chrom/.test(agent));
+  return byItself && saved("push-device") !== null && "Notification" in window && Notification.permission === "granted";
 }
 
 async function started(): Promise<AudioContext | null> {

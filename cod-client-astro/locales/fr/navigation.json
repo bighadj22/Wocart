@@ -81,7 +81,7 @@
     "order_callback": "À rappeler maintenant",
     "close": "Fermer",
     "test": "Notification de test",
-    "test_detail": "Ce navigateur reçoit les notifications.",
+    "test_detail": "Voici à quoi ressemble une notification.",
     "empty": "Rien pour le moment. Les nouvelles commandes et les clients à rappeler s'afficheront ici.",
     "sound_on": "Son activé",
     "sound_off": "Son coupé",

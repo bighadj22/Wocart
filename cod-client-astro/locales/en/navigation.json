@@ -81,7 +81,7 @@
     "order_callback": "Time to call back",
     "close": "Close",
     "test": "Test notification",
-    "test_detail": "Notifications reach this browser.",
+    "test_detail": "This is how a notification looks.",
     "empty": "Nothing yet. New orders and customers to call back will show here.",
     "sound_on": "Sound on",
     "sound_off": "Sound off",

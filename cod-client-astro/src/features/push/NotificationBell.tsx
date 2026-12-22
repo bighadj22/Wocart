@@ -6,7 +6,7 @@ import { useLocale, useT } from "@/i18n/react";
 import { relativeTime } from "@/lib/relative-time";
 import { noticeLook } from "./notice-look";
 import { allOf, currentBell, isNew, keepBell, markSeen, unreadOf, watchBell } from "./notices";
-import { playSound, readyOnFirstPress, setSound, soundIsOn } from "./sound";
+import { deviceRings, playSound, readyOnFirstPress, setSound, soundIsOn } from "./sound";
 
 function useMemberWithOrders(): string | undefined {
   const identity = useIdentity();
@@ -81,16 +81,18 @@ function BellPanel() {
     <>
       <div className="flex items-center justify-between gap-2 ps-2.5">
         <p className="text-sm font-semibold text-foreground">{t("bell.label")}</p>
-        <button
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={sound}
-          onClick={toggleSound}
-          className="flex min-h-9 items-center gap-1.5 rounded-[11px] px-2.5 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:bg-foreground/[0.06] pointer-coarse:min-h-10"
-        >
-          {sound ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
-          {t(sound ? "bell.sound_on" : "bell.sound_off")}
-        </button>
+        {!deviceRings() && (
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={sound}
+            onClick={toggleSound}
+            className="flex min-h-9 items-center gap-1.5 rounded-[11px] px-2.5 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:bg-foreground/[0.06] pointer-coarse:min-h-10"
+          >
+            {sound ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
+            {t(sound ? "bell.sound_on" : "bell.sound_off")}
+          </button>
+        )}
       </div>
       <DropdownSeparator />
       {notices.length === 0 && <p className="px-2.5 py-6 text-center text-sm text-muted-foreground">{t("bell.empty")}</p>}

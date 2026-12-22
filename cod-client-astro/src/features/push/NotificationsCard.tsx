@@ -9,6 +9,8 @@ import { notify } from "@/lib/notify";
 import { PUSH_DEVICES_MAX, PUSH_EVENTS } from "../../../../cod-shared/push/model";
 import { chooseEvents, myDevices, removeDevice, sendTest, type MyDevices, type PushDeviceView, type PushEvent } from "./api";
 import { currentSubscription, pushSupport, type PushSupport } from "./browser";
+import { receiveTest } from "./notices";
+import { deviceRings } from "./sound";
 import { SoundChoices } from "./SoundChoices";
 import { turnOff, turnOn } from "./this-device";
 
@@ -38,6 +40,7 @@ export function NotificationsCard() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tested, setTested] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -69,7 +72,9 @@ export function NotificationsCard() {
   const start = () =>
     act(async () => {
       if (!userId || !loaded) return;
+      setAsking(Notification.permission === "default");
       const device = await turnOn(userId, locale, loaded.publicKey, held?.id);
+      setAsking(Notification.permission === "default");
       if (device) notify.success(t("notifications_on"));
       await load();
     });
@@ -90,8 +95,9 @@ export function NotificationsCard() {
 
   const test = (device: PushDeviceView) =>
     act(async () => {
-      const { sent, ended } = await sendTest(device.id);
+      const { sent, ended, tag } = await sendTest(device.id);
       setTested(sent);
+      if (sent && deviceRings()) receiveTest(tag);
       if (sent) notify.success(t("notifications_test_sent"));
       else notify.error(t(ended ? "notifications_test_ended" : "notifications_test_failed"));
     });
@@ -154,6 +160,11 @@ export function NotificationsCard() {
             <Button type="button" disabled={busy} onClick={() => void start()}>
               {t(busy ? "notifications_turning_on" : "notifications_turn_on")}
             </Button>
+            {asking && (
+              <Alert role="status" tone="info">
+                {t("notifications_asking")}
+              </Alert>
+            )}
           </div>
         ) : (
           <Alert tone="info">{t(SUPPORT_KEYS[loaded.support])}</Alert>

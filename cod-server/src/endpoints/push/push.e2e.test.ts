@@ -168,11 +168,11 @@ describe("a test notification", () => {
     await list(admin);
     const browser = await browserAt(1);
     const { id } = (await admin.post("/api/push/devices", draft(browser))).body.data;
-    expect((await admin.post(`/api/push/devices/${id}/test`)).body.data).toEqual({ sent: true, ended: false });
+    expect((await admin.post(`/api/push/devices/${id}/test`)).body.data).toEqual({ sent: true, ended: false, tag: expect.stringMatching(/^test-/) });
     expect(JSON.parse(await openMessage(browser, sent[0]!.init.body as Uint8Array))).toMatchObject({ web_push: 8030, notification: { title: "🔔 Les notifications fonctionnent", navigate: "https://app.acme.dz/profile" } });
     answer = async () => new Response(null, { status: 410 });
-    expect((await admin.post(`/api/push/devices/${id}/test`)).body.data).toEqual({ sent: false, ended: true });
+    expect((await admin.post(`/api/push/devices/${id}/test`)).body.data).toEqual({ sent: false, ended: true, tag: expect.any(String) });
     answer = async () => Promise.reject(new Error("no connection"));
-    expect((await admin.post(`/api/push/devices/${id}/test`)).body.data).toEqual({ sent: false, ended: false });
+    expect((await admin.post(`/api/push/devices/${id}/test`)).body.data).toEqual({ sent: false, ended: false, tag: expect.any(String) });
   });
 });

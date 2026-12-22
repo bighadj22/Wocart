@@ -16,8 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the system's own. Each kind has its sound, which the member changes in
   their profile, in each browser: one of four, a file of their own, or none. It
   also shows for a few seconds at the top corner of the page, and to a person
-  using the dashboard the device does not show it a second time (Safari
-  excepted). A test shows in all of them. Menus near the edge of a phone's screen no longer open
+  using the dashboard on a computer the system does not show it a second time;
+  phones and Safari show and ring each one themselves. A test shows in all of them. Menus near the edge of a phone's screen no longer open
   a few pixels past it.
 - **Notifications on each member's own phone or computer** (migration 0101,
   additive: two tables, their indexes and a trigger). A member turns them on

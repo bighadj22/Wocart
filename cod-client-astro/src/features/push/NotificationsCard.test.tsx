@@ -16,8 +16,10 @@ const browser = vi.hoisted(() => ({ currentSubscription: vi.fn(), pushSupport: v
 vi.mock("./browser", () => browser);
 const device = vi.hoisted(() => ({ turnOn: vi.fn(), turnOff: vi.fn() }));
 vi.mock("./this-device", () => device);
-const sound = vi.hoisted(() => ({ on: true, playSound: vi.fn(async () => true) }));
-vi.mock("./sound", () => ({ playSound: sound.playSound, soundIsOn: () => sound.on, setSound: (on: boolean) => (sound.on = on) }));
+const bell = vi.hoisted(() => ({ receiveTest: vi.fn() }));
+vi.mock("./notices", () => bell);
+const sound = vi.hoisted(() => ({ on: true, byDevice: false, playSound: vi.fn(async () => true) }));
+vi.mock("./sound", () => ({ deviceRings: () => sound.byDevice, playSound: sound.playSound, soundIsOn: () => sound.on, setSound: (on: boolean) => (sound.on = on) }));
 const library = vi.hoisted(() => ({ choices: {} as Record<string, { sound: string; own?: { name: string } }>, keepOwnSound: vi.fn() }));
 vi.mock("./sounds", () => ({
   SOUNDS: ["money", "pop", "phone", "bell"],
@@ -44,6 +46,8 @@ const laptop = { ...phone, id: "d2", name: "Edge · Windows", fingerprint: "othe
 beforeEach(() => {
   vi.resetAllMocks();
   sound.on = true;
+  sound.byDevice = false;
+  vi.stubGlobal("Notification", { permission: "default" });
   sound.playSound.mockResolvedValue(true);
   library.choices = {};
   window.localStorage.setItem("locale", "en");
@@ -57,6 +61,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  vi.unstubAllGlobals();
 });
 
 const mount = () => act(async () => root.render(<NotificationsCard />));
@@ -204,5 +209,46 @@ describe("the dashboard's sounds", () => {
     await act(async () => everySwitch().at(-1)!.click());
     expect(sound.on).toBe(false);
     expect(listen()).toHaveLength(0);
+  });
+});
+
+describe("a phone, or Safari, that shows and rings by itself", () => {
+  beforeEach(() => {
+    sound.byDevice = true;
+    on();
+  });
+
+  it("offers no sound that would change nothing", async () => {
+    await mount();
+    expect(host.textContent).toContain("This device makes its own sound");
+    expect(everySwitch()).toHaveLength(3);
+    expect(button(/^Listen/)).toBeUndefined();
+  });
+
+  it("puts a test in the bell itself, since the page may never hear of it", async () => {
+    await mount();
+    api.sendTest.mockResolvedValueOnce({ sent: false, ended: false, tag: "test-0" });
+    await press(/^Send a test/);
+    expect(bell.receiveTest).not.toHaveBeenCalled();
+    api.sendTest.mockResolvedValue({ sent: true, ended: false, tag: "test-1" });
+    await press(/^Send a test/);
+    expect(bell.receiveTest).toHaveBeenCalledExactlyOnceWith("test-1");
+    sound.byDevice = false;
+    await press(/^Send a test/);
+    expect(bell.receiveTest).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a browser that hides its question, as Edge does", () => {
+  it("says where to find it while it waits, and no more once answered", async () => {
+    let answer = (_device: unknown) => {};
+    device.turnOn.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await mount();
+    expect(host.textContent).not.toContain("Do you see no question?");
+    await press(/^Turn on notifications/);
+    expect(host.textContent).toContain("Do you see no question?");
+    vi.stubGlobal("Notification", { permission: "granted" });
+    await act(async () => answer(null));
+    expect(host.textContent).not.toContain("Do you see no question?");
   });
 });

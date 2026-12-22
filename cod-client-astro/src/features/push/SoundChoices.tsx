@@ -6,7 +6,7 @@ import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { PUSH_EVENTS, type PushEvent } from "../../../../cod-shared/push/model";
 import { OWN_MAX_SECONDS, SOUNDS, choiceOf, chooseSound, keepOwnSound, type Sound } from "./sounds";
-import { playSound, setSound, soundIsOn } from "./sound";
+import { deviceRings, playSound, setSound, soundIsOn } from "./sound";
 
 const EVENT_KEYS = {
   "order.created": "notifications_event_created",
@@ -22,6 +22,7 @@ const FROM_FILE = "file";
 export function SoundChoices() {
   const t = useT("profile");
   const [on, setOn] = useState(soundIsOn);
+  if (deviceRings()) return <p className="border-t border-border pt-5 text-sm text-muted-foreground">{t("sounds_device")}</p>;
   return (
     <div className="space-y-4 border-t border-border pt-5">
       <SwitchField

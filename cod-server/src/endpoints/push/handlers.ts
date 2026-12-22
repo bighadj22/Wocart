@@ -7,7 +7,7 @@ import { tellDevice } from "@/events/consumers/push";
 import { ERROR_CATEGORIES, ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { deviceToSend, listDevices, registerDevice, removeDevice, setDeviceEvents, storePushKeys } from "../../../../cod-shared/push/devices";
 import { testPushMessage } from "../../../../cod-shared/push/messages";
-import { PUSH_DEVICES_MAX, isUsableSubscription, type PushEvent } from "../../../../cod-shared/push/model";
+import { PUSH_DEVICES_MAX, isUsableSubscription, testTag, type PushEvent } from "../../../../cod-shared/push/model";
 import { pushMemberOf, recentNotices } from "../../../../cod-shared/push/recent";
 import type { StoreLocale } from "../../../../cod-shared/i18n/locales";
 
@@ -53,9 +53,10 @@ export async function remove(c: Context<AppContext>) {
 export async function sendTest(c: Context<AppContext>) {
   const device = await deviceToSend(getDb(c.env.DB), deviceId(c));
   if (!device || device.userId !== memberId(c)) throw new NotFoundError("Device", deviceId(c));
-  const outcome = await tellDevice(device, { body: testPushMessage(device.writesIn, c.env.BETTER_AUTH_URL), ttlSeconds: TEST_TTL_SECONDS }, { env: c.env, fetch: (input, init) => fetch(input, init), now: new Date() }).catch(
+  const tag = testTag();
+  const outcome = await tellDevice(device, { body: testPushMessage(device.writesIn, c.env.BETTER_AUTH_URL, tag), ttlSeconds: TEST_TTL_SECONDS }, { env: c.env, fetch: (input, init) => fetch(input, init), now: new Date() }).catch(
     () => ({ kind: "retry" as const, error: "The push service could not be reached" }),
   );
   const sent = outcome.kind === "delivered";
-  return c.json({ success: true, data: { sent, ended: outcome.kind === "reject" && outcome.stopsConsumer === "gone" } }, 200);
+  return c.json({ success: true, data: { sent, ended: outcome.kind === "reject" && outcome.stopsConsumer === "gone", tag } }, 200);
 }

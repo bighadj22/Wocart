@@ -112,8 +112,8 @@ const routes = [
     params: v.deviceIdParams,
     responses: {
       200: {
-        description: "`sent`: its push service took the message. `ended`: its browser ended the subscription, so it must be turned on again.",
-        content: json(SuccessResponseSchema(z.object({ sent: z.boolean(), ended: z.boolean() }))),
+        description: "`sent`: its push service took the message. `ended`: its browser ended the subscription, so it must be turned on again. `tag`: the test's own, as its notification carries it.",
+        content: json(SuccessResponseSchema(z.object({ sent: z.boolean(), ended: z.boolean(), tag: z.string() }))),
       },
       ...notFound,
     },
