@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The Media library** (migration 0100, additive: a table, two nullable
+  columns and two indexes). One page lists the store's images, and every
+  image field can choose from it instead of uploading again. Images are
+  filed in the merchant's own folders, named, searched by name, and each
+  shows where it is used. A folder is a row, never part of an image's key,
+  so moving or renaming changes no address; deleting a folder keeps its
+  images. An image filed in a folder is deleted only by the merchant, and
+  one still in use is never deleted.
 - **E-com Delivery, a fifth carrier platform** (`ecom_delivery`, E-com's API
   v2 with its KEY and Token). Home and stop-desk parcels are created in
   batches of up to 100, edited while in preparation, confirmed, deleted
