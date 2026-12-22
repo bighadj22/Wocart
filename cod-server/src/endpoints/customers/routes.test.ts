@@ -98,7 +98,7 @@ describe("Customers routes (OpenAPIHono)", () => {
       vi.mocked(queries.getAllCustomers).mockResolvedValue([]);
 
       const res = await app.request(
-        "/api/customers?search=fatima&groupId=grp_1&tagId=tag_1&wilayaId=16&limit=10&offset=5"
+        "/api/customers?search=fatima&groupId=grp_1&tagId=tag_1&exceptGroupId=grp_2&exceptTagId=tag_2&wilayaId=16&limit=10&offset=5"
       );
 
       expect(res.status).toBe(200);
@@ -106,6 +106,8 @@ describe("Customers routes (OpenAPIHono)", () => {
         search: "fatima",
         groupId: "grp_1",
         tagId: "tag_1",
+        exceptGroupId: "grp_2",
+        exceptTagId: "tag_2",
         wilayaId: 16,
         limit: 10,
         offset: 5,

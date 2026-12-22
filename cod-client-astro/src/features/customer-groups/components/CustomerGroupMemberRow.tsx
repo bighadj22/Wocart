@@ -16,6 +16,7 @@ export function CustomerGroupMemberRow({
   onRemove: () => void;
 }) {
   const t = useT("customer-groups");
+  const customers = useT("customers");
   const locale = useLocale();
   return (
     <div className="flex items-center justify-between gap-3 p-3">
@@ -42,7 +43,7 @@ export function CustomerGroupMemberRow({
             {formatMoney(member.totalSpent, locale)}
           </p>
           <p className="text-xs text-muted-foreground">
-            {member.totalOrders} {t("detail.orders_label")}
+            {customers("orders_count", { count: member.totalOrders })}
           </p>
         </div>
         {canManage && (

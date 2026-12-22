@@ -39,6 +39,8 @@ export const customerFiltersSchema = z.object({
   search: z.string().optional().describe("Search term for name, phone number or email"),
   groupId: z.string().optional().describe("Filter by customer group UUID"),
   tagId: z.string().optional().describe("Filter by customer tag UUID"),
+  exceptGroupId: z.string().optional().describe("Leave out the customers of this customer group (UUID)"),
+  exceptTagId: z.string().optional().describe("Leave out the customers with this customer tag (UUID)"),
   limit: z.coerce.number().int().positive().max(100).default(50).describe("Maximum number of results to return (max 100)"),
   offset: z.coerce.number().int().min(0).default(0).describe("Number of results to skip for pagination"),
 });

@@ -135,7 +135,7 @@ export const getCustomerTools = (db: ReturnType<typeof getDb>) => ({
           .join('; ');
         return {
           success: false,
-          error: `Invalid filter arguments: ${errorDetails}. Expected: wilayaId (1–${LAST_WILAYA_ID}), search (string), groupId (ID), tagId (ID), limit (1-100), offset (number)`,
+          error: `Invalid filter arguments: ${errorDetails}. Expected: wilayaId (1–${LAST_WILAYA_ID}), search (string), groupId (ID), tagId (ID), exceptGroupId (ID), exceptTagId (ID), limit (1-100), offset (number)`,
         };
       }
 

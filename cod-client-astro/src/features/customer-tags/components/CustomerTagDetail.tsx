@@ -13,7 +13,6 @@ import {
   Alert,
   Button,
   Card,
-  IconButton,
   LinkButton,
   PageHeader,
   StatCard, StatGroup,
@@ -26,13 +25,11 @@ import {
   assignCustomerTag,
   deleteCustomerTag,
   getCustomerTag,
-  listCustomers,
   unassignCustomerTag,
 } from "@/features/customer-tags/api";
 import {
   customerTagErrorMessage,
   filterAssigned,
-  filterAvailableCustomers,
   formatTagDate,
 } from "@/features/customer-tags/model";
 import type {
@@ -40,6 +37,7 @@ import type {
   CustomerTagWithCustomers,
 } from "@/features/customer-tags/types";
 import { CustomerTagAssignedRow } from "@/features/customer-tags/components/CustomerTagAssignedRow";
+import { AddCustomerPicker } from "@/features/customers/components/AddCustomerPicker";
 
 function Loading() {
   return (
@@ -58,11 +56,7 @@ export function CustomerTagDetail({ tagId }: { tagId: string }) {
   const identity = useIdentity();
   const confirm = useConfirmDialog();
   const [tag, setTag] = useState<CustomerTagWithCustomers | null>(null);
-  const [customers, setCustomers] = useState<
-    Array<{ id: string; name: string; phone: string }>
-  >([]);
   const [search, setSearch] = useState("");
-  const [addSearch, setAddSearch] = useState("");
   const [showAddPanel, setShowAddPanel] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,12 +66,7 @@ export function CustomerTagDetail({ tagId }: { tagId: string }) {
   async function load() {
     setError(null);
     try {
-      const [nextTag, nextCustomers] = await Promise.all([
-        getCustomerTag(tagId),
-        canManage ? listCustomers() : Promise.resolve([]),
-      ]);
-      setTag(nextTag);
-      setCustomers(nextCustomers);
+      setTag(await getCustomerTag(tagId));
     } catch (cause) {
       setError(customerTagErrorMessage(cause, t));
     }
@@ -104,11 +93,6 @@ export function CustomerTagDetail({ tagId }: { tagId: string }) {
   if (!tag) return <Loading />;
 
   const filteredCustomers = filterAssigned(tag.customers, search);
-  const availableCustomers = filterAvailableCustomers(
-    tag.customers,
-    customers,
-    addSearch,
-  );
 
   async function run(
     key: string,
@@ -237,57 +221,13 @@ export function CustomerTagDetail({ tagId }: { tagId: string }) {
       >
         {showAddPanel && (
           <div className="mb-5 border-b border-border pb-4">
-            <label className="relative block">
-              <Search
-                size={15}
-                className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <input
-                value={addSearch}
-                onChange={(event) => setAddSearch(event.currentTarget.value)}
-                placeholder={t("detail.search_add")}
-                className="h-10 w-full rounded-lg border border-input bg-card ps-9 pe-3 text-sm outline-none focus:ring-2 focus:ring-ring/20"
-              />
-            </label>
-            <div className="mt-2 max-h-48 divide-y divide-border overflow-y-auto rounded-lg border border-border">
-              {availableCustomers.length === 0 ? (
-                <p className="p-4 text-center text-sm text-muted-foreground">
-                  {t("detail.no_available")}
-                </p>
-              ) : (
-                availableCustomers.slice(0, 20).map((customer) => (
-                  <div
-                    key={customer.id}
-                    className="flex items-center justify-between gap-3 p-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground">
-                        {customer.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground" dir="ltr">
-                        {customer.phone}
-                      </p>
-                    </div>
-                    <IconButton
-                      type="button"
-                      variant="solid"
-                      aria-label={t("detail.add_customer")}
-                      title={t("detail.add_customer")}
-                      disabled={busy === `add-${customer.id}`}
-                      onClick={() =>
-                        void run(
-                          `add-${customer.id}`,
-                          () => assignCustomerTag(tag.id, customer.id),
-                          t("detail.customer_added"),
-                        )
-                      }
-                    >
-                      <UserPlus size={15} />
-                    </IconButton>
-                  </div>
-                ))
-              )}
-            </div>
+            <AddCustomerPicker
+              outside={{ exceptTagId: tag.id }}
+              label={t("detail.search_add")}
+              emptyLabel={t("detail.no_available")}
+              disabled={busy !== null}
+              onAdd={(customerId) => void run(`add-${customerId}`, () => assignCustomerTag(tag.id, customerId), t("detail.customer_added"))}
+            />
           </div>
         )}
         <div className="space-y-3">

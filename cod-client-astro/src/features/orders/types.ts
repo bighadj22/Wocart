@@ -8,6 +8,7 @@ import type { InterpretationKind, Milestone } from "../../../../cod-shared/shipm
 import type { MediaImage } from "../../../../cod-shared/media/model";
 import type { DeliveryRecord } from "../../../../cod-shared/orders/delivery-record";
 import type { OrderMargin } from "../../../../cod-shared/orders/margin";
+import type { CheckoutStatus, ContactChannel, RecoveryView } from "../../../../cod-shared/queries/checkout-recovery";
 
 export type { OrderStatus, OrderStage, ShipmentAction, ShipmentKind, HandoffState, Milestone };
 export type DeliveryType = "home" | "stop_desk";
@@ -366,6 +367,7 @@ export interface ProductVariant {
 export interface Product {
   id: string;
   name: string;
+  status: "DRAFT" | "ACTIVE" | "ARCHIVED";
   price: number;
   hasVariants: boolean;
   variants: ProductVariant[];
@@ -389,14 +391,7 @@ export interface ShippingRule {
 
 export type { Commune, Wilaya } from "@/features/geography/types";
 
-export const ABANDONED_STATUSES = [
-  "pending",
-  "abandoned",
-  "contacted",
-  "converted",
-] as const;
-
-export type AbandonedOrderStatus = (typeof ABANDONED_STATUSES)[number];
+export type { CheckoutStatus, ContactChannel, RecoveryView };
 
 /** One line of an abandoned basket, as the storefront captured it. */
 export interface AbandonedOrderItem {
@@ -429,15 +424,32 @@ export interface AbandonedOrder {
   /** Distinct lines in the basket. Null for a single-product checkout. */
   itemCount: number | null;
   deliveryType: DeliveryType | null;
-  status: AbandonedOrderStatus;
+  status: CheckoutStatus;
+  /** The order it became; the number alone once that order was deleted. */
   convertedOrderId: string | null;
   convertedOrderNumber: string | null;
+  /** How many times the store called or wrote, and the last time. */
   recoveryAttempts: number;
+  lastRecoveryAt: string | null;
+  lastRecoveryChannel: ContactChannel | null;
+  lastRecoveryByName: string | null;
+  abandonedAt: string | null;
+  /** The member following it up. */
+  assigneeId: string | null;
+  assigneeName: string | null;
+  note: string | null;
+  /** An order the same phone placed since, another way. */
+  orderedSince: { id: string; orderNumber: string } | null;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface AbandonedStats {
-  totalAbandoned: number;
-  totalConverted: number;
+  views: Record<RecoveryView, number>;
+  recoveredLately: { days: number; orders: number; value: number };
+}
+
+export interface FollowUpMember {
+  userId: string;
+  name: string;
 }

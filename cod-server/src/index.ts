@@ -248,9 +248,9 @@ export default {
   ): Promise<void> {
     if (event.cron === INBOUND_CRON) {
       ctx.waitUntil(runInboundCron(env));
+      ctx.waitUntil(sweepAbandonedOrders(env));
       return;
     }
-    ctx.waitUntil(sweepAbandonedOrders(env));
     ctx.waitUntil(getOAuthProvider(env).purgeExpiredData(env, { batchSize: 50 }));
     ctx.waitUntil(pruneEventLog(getDb(env.DB), new Date()));
     ctx.waitUntil(pruneGoneDevices(getDb(env.DB), new Date()));

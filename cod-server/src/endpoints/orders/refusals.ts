@@ -6,6 +6,7 @@
 import { BusinessLogicError, ConflictError, NotFoundError, ValidationError } from "@/lib/errors/classes";
 import type { LineReturn } from "../../../../cod-shared/queries/orders";
 import type { LinesEdit, LinesQuoting } from "../../../../cod-shared/queries/order-lines";
+import type { OrderStockError } from "../../../../cod-shared/queries/order-stock";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 
 /** The order has a shipment: its delivery is the shipment's, and its processing is finished. */
@@ -72,6 +73,9 @@ export function lineReturnRefusal(outcome: Extract<LineReturn, { ok: false }>, o
       return new ConflictError("The line changed meanwhile; reload the order and try again", ERROR_CODES.ORDER_CHANGED, context);
   }
 }
+
+/** A new order asks for more than the stock holds. */
+export const stockRefusal = (error: OrderStockError) => new BusinessLogicError(error.message, ERROR_CODES.INSUFFICIENT_STOCK, { shortfalls: error.shortfalls });
 
 /** Why an order's lines could not be edited (or quoted). */
 export function linesEditRefusal(outcome: Extract<LinesEdit | LinesQuoting, { ok: false }>, orderId: string) {

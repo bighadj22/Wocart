@@ -6,7 +6,7 @@ import { INTERPRETATION_KIND_VALUES, MILESTONES } from "../shipments/interpretat
 import { CARRIER_PROVIDERS } from "../carriers/providers";
 import { REVIEW_AUTO_PUBLISH, REVIEW_MEDIA_KINDS, REVIEW_SOURCES, REVIEW_STATUSES } from "../reviews/model";
 import { MEDIA_HOSTS, MEDIA_KINDS, MEDIA_STATUSES } from "../media/model";
-import { sql } from "drizzle-orm";
+import { desc, sql } from "drizzle-orm";
 import { STORE_LOCALES } from "../i18n/locales";
 import { COST_CATEGORIES, COST_CHARGES, CURRENCIES, FOREIGN_CURRENCIES } from "../finance/model";
 import { DISTRIBUTIONS, PAY_KINDS } from "../team/model";
@@ -2262,7 +2262,7 @@ export const abandonedOrders = sqliteTable("abandoned_orders", {
   userAgent:             text("user_agent"),
 
   status: text("status", {
-    enum: ["pending", "abandoned", "contacted", "converted"],
+    enum: ["pending", "abandoned", "contacted", "converted", "lost"],
   }).notNull().default("pending"),
 
   convertedOrderId:      text("converted_order_id"),
@@ -2276,10 +2276,22 @@ export const abandonedOrders = sqliteTable("abandoned_orders", {
 
   /** The visit's touches as captured (`cod-shared/attribution`), for the order a recovery creates (migration 0083). */
   attributionJson:       text("attribution_json"),
+
+  // ── Recovery (appended by migration 0102 — keep last) ─────────────────────
+  /** When the shopper left; null while they are still typing, and for a checkout that went straight to its order. */
+  abandonedAt:           text("abandoned_at"),
+  /** The member following it up; null while it is with nobody. */
+  assigneeId:            text("assignee_id").references((): AnySQLiteColumn => users.id, { onDelete: "set null" }),
+  /** The member behind `lastRecoveryAt`, and how they reached out. */
+  lastRecoveryBy:        text("last_recovery_by").references((): AnySQLiteColumn => users.id, { onDelete: "set null" }),
+  lastRecoveryChannel:   text("last_recovery_channel", { enum: ["call", "whatsapp"] }),
+  note:                  text("note"),
 }, (t) => ({
   statusIdx:    index("abandoned_orders_status_idx").on(t.status),
   phoneIdx:     index("abandoned_orders_phone_idx").on(t.phone),
   createdAtIdx: index("abandoned_orders_created_at_idx").on(t.createdAt),
+  abandonedIdx: index("abandoned_orders_abandoned").on(desc(t.abandonedAt), desc(t.id)).where(sql`abandoned_at IS NOT NULL`),
+  statusAbandonedIdx: index("abandoned_orders_status_abandoned").on(t.status, desc(t.abandonedAt), desc(t.id)).where(sql`abandoned_at IS NOT NULL`),
 }));
 
 // ─── Business Events (ADR 0016; migration 0059) ───────────────────────────────

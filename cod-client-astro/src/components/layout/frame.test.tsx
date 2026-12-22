@@ -162,7 +162,7 @@ describe("the dashboard frame", () => {
 
   it("shows a store saved in Settings without reading it again", async () => {
     await mount(<FrameSidebar />, "/settings");
-    await act(async () => storeSummaryChanged({ name: "Maysa Shop", domain: "maysa.shop", logo: null }));
+    await act(async () => storeSummaryChanged({ name: "Maysa Shop", domain: "maysa.shop", logo: null, lang: "ar" }));
 
     expect(host.textContent).toContain("Maysa Shop");
     expect(host.textContent).toContain("maysa.shop");

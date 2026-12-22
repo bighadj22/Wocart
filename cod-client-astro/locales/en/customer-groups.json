@@ -35,8 +35,7 @@
     "member_removed": "Customer removed from group",
     "search_add": "Search customer...",
     "no_available": "No customers available to add",
-    "search_members": "Search members...",
-    "orders_label": "orders"
+    "search_members": "Search members..."
   },
   "form": {
     "title_add": "Add group",

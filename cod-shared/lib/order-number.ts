@@ -25,9 +25,13 @@ export function drawOrderNumber(now: string | Date = new Date()): string {
   return `ORD-${dateStr}-${random}`;
 }
 
-/** The unique order-number column refused the insert, so another number is needed. */
-export function isOrderNumberCollision(error: unknown): boolean {
+function refusalText(error: unknown): string {
   const cause = error instanceof Error ? (error as { cause?: unknown }).cause : undefined;
-  const text = `${error instanceof Error ? error.message : String(error)} ${cause ?? ""}`;
-  return /UNIQUE constraint failed: orders\.order_number/.test(text);
+  return `${error instanceof Error ? error.message : String(error)} ${cause ?? ""}`;
 }
+
+/** The unique order-number column refused the insert, so another number is needed. */
+export const isOrderNumberCollision = (error: unknown): boolean => /UNIQUE constraint failed: orders\.order_number/.test(refusalText(error));
+
+/** The unique checkout-key column refused the insert: that checkout already placed its order. */
+export const isCheckoutKeyCollision = (error: unknown): boolean => /UNIQUE constraint failed: orders\.checkout_key/.test(refusalText(error));

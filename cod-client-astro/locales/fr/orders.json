@@ -159,6 +159,7 @@
     "free": "Gratuit",
     "success_add": "Commande ajoutée avec succès",
     "error_no_products": "Au moins un produit doit être ajouté",
+    "error_not_enough_stock": "Le stock ne suffit pas pour cette commande. Baissez la quantité ou retirez le produit.",
     "error_invalid_phone": "Numéro de téléphone invalide",
     "error_customer_name": "Le nom du client est requis",
     "error_phone": "Le numéro de téléphone est requis",
@@ -179,32 +180,95 @@
   },
   "abandoned": {
     "title": "Commandes abandonnées",
-    "subtitle": "Les clients qui ont saisi leurs coordonnées sans passer commande — contactez-les pour les récupérer.",
+    "subtitle": "Les clients qui ont laissé leur nom et leur téléphone sans commander. Appelez-les ou écrivez-leur, et créez la commande pour eux.",
     "search_placeholder": "Rechercher par nom, téléphone ou produit...",
     "count_label_one": "{count} panier",
     "count_label_many": "{count} de paniers",
     "count_label_other": "{count} paniers",
     "load_error": "Impossible de charger les commandes abandonnées",
+    "views_label": "Commandes abandonnées par étape",
+    "view": {
+      "to_contact": "À contacter",
+      "contacted": "Contactés",
+      "recovered": "Récupérées",
+      "lost": "Pas intéressés",
+      "all": "Toutes"
+    },
     "status": {
-      "pending": "En attente",
-      "abandoned": "Abandonnée",
+      "pending": "En cours de saisie",
+      "abandoned": "À contacter",
       "contacted": "Contacté",
-      "converted": "Convertie"
+      "converted": "Récupérée",
+      "lost": "Pas intéressé"
     },
     "table": {
-      "product": "Produit",
+      "product": "Souhaité",
       "basket": "Valeur du panier"
     },
     "stats": {
-      "abandoned": "Abandonnées",
-      "recovered": "Récupérées"
+      "to_contact": "À contacter",
+      "value": "Récupéré (30 j)",
+      "value_hint_one": "{count} commande non annulée, hors livraison",
+      "value_hint_many": "{count} de commandes non annulées, hors livraison",
+      "value_hint_other": "{count} commandes non annulées, hors livraison",
+      "rate": "Taux global",
+      "rate_hint_one": "{recovered} sur {count} panier abandonné",
+      "rate_hint_many": "{recovered} sur {count} de paniers abandonnés",
+      "rate_hint_other": "{recovered} sur {count} paniers abandonnés"
     },
     "empty": {
-      "title": "Aucun panier abandonné",
-      "description": "Les clients qui commencent une commande sans la terminer apparaîtront ici comme des leads à récupérer."
+      "to_contact": "Personne à contacter",
+      "contacted": "Personne n'attend de réponse",
+      "recovered": "Rien de récupéré pour l'instant",
+      "lost": "Personne n'a dit non",
+      "all": "Aucun panier abandonné"
+    },
+    "empty_help": {
+      "to_contact": "Un client qui laisse son nom et son téléphone sans commander apparaît ici 30 minutes plus tard.",
+      "contacted": "Un client que vous appelez ou à qui vous écrivez d'ici passe dans cette liste.",
+      "recovered": "Les commandes créées depuis un panier abandonné, et les clients revenus au leur, apparaissent ici.",
+      "lost": "Les clients qui ne veulent plus de la commande apparaissent ici, pour que personne ne les rappelle.",
+      "all": "Un client qui laisse son nom et son téléphone sans commander apparaît ici 30 minutes plus tard."
     },
     "recovered_order": "Commande {number}",
-    "status_label": "Statut"
+    "ordered_since": "A commandé depuis : {number}",
+    "ordered_since_help": "Ce numéro a commandé depuis : {number}. L'appel n'est peut-être plus nécessaire.",
+    "contact": {
+      "call": "Appel",
+      "whatsapp": "WhatsApp",
+      "other": "Contacté"
+    },
+    "call": "Appeler",
+    "call_name": "Appeler {name}",
+    "write_name": "Écrire à {name} sur WhatsApp",
+    "create_order": "Créer la commande",
+    "create_order_name": "Créer la commande de {name}",
+    "open_order": "Ouvrir la commande",
+    "basket_title": "Ce qu'il voulait",
+    "basket_unknown": "Parti avant de choisir un produit.",
+    "left": "Parti",
+    "contacts": "Contacts",
+    "contact_count_one": "{count} fois",
+    "contact_count_many": "{count} de fois",
+    "contact_count_other": "{count} fois",
+    "last_contact": "Dernier contact",
+    "assignee": "Suivi par",
+    "nobody": "Personne",
+    "anyone": "Tout le monde",
+    "me": "{name} (moi)",
+    "note": "Note",
+    "note_placeholder": "Qu'a dit le client ? Quand rappeler ?",
+    "save_note": "Enregistrer la note",
+    "has_note": "A une note",
+    "note_was": "Note : {note}",
+    "mark_lost": "Pas intéressé",
+    "put_back": "Remettre à contacter",
+    "contact_moved": "C'est noté. Passé dans Contactés.",
+    "contact_saved": "Contact noté.",
+    "already_ordered": "Ce panier a déjà sa commande",
+    "from_checkout": "Depuis le panier abandonné de {name}",
+    "unavailable": "N'est plus vendu tel que choisi : {products}. Proposez autre chose.",
+    "check_quantity": "Vérifiez la quantité avec le client : la page de la boutique ne l'a pas enregistrée."
   },
   "stage": {
     "new": "Nouvelle",

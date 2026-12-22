@@ -1,0 +1,45 @@
+import { useLocale, useT } from "@/i18n/react";
+import { Badge, type BadgeTone } from "@/components/ui";
+import { relativeTime } from "@/lib/relative-time";
+import type { AbandonedOrder, CheckoutStatus } from "@/features/orders/types";
+
+const TONE: Record<CheckoutStatus, BadgeTone> = {
+  pending: "neutral",
+  abandoned: "warning",
+  contacted: "info",
+  converted: "success",
+  lost: "neutral",
+};
+
+/** The last time the store reached out: how, when, and by whom. */
+export function lastContact(checkout: AbandonedOrder, t: ReturnType<typeof useT>, locale: ReturnType<typeof useLocale>): string | null {
+  if (!checkout.lastRecoveryAt) return null;
+  const when = relativeTime(checkout.lastRecoveryAt, locale);
+  const how = checkout.lastRecoveryChannel ? t(`abandoned.contact.${checkout.lastRecoveryChannel}`) : t("abandoned.contact.other");
+  return [how, when, checkout.lastRecoveryByName].filter(Boolean).join(" · ");
+}
+
+/** Where a checkout stands, then the one fact that matters there: its order, the order placed since, or the last contact. */
+export function CheckoutState({ checkout, withContact = true }: { checkout: AbandonedOrder; withContact?: boolean }) {
+  const t = useT("orders");
+  const locale = useLocale();
+  const { status, convertedOrderId, convertedOrderNumber, orderedSince } = checkout;
+  const link = (id: string, label: string) => (
+    <a href={`/orders/${id}`} className="block max-w-full truncate text-xs font-medium text-link underline-offset-2 hover:underline">
+      {label}
+    </a>
+  );
+  const contact = withContact && status !== "abandoned" ? lastContact(checkout, t, locale) : null;
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      <Badge tone={TONE[status]}>{t(`abandoned.status.${status}`)}</Badge>
+      {convertedOrderId && convertedOrderNumber ? (
+        link(convertedOrderId, t("abandoned.recovered_order", { number: convertedOrderNumber }))
+      ) : orderedSince ? (
+        link(orderedSince.id, t("abandoned.ordered_since", { number: orderedSince.orderNumber }))
+      ) : contact ? (
+        <span className="block max-w-full truncate text-xs text-muted-foreground">{contact}</span>
+      ) : null}
+    </span>
+  );
+}

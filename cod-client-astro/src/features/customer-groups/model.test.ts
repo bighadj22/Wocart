@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   customerGroupErrorMessage,
-  filterAvailableCustomers,
   filterGroups,
   filterMembers,
   formatGroupDate,
@@ -56,15 +55,9 @@ describe("customer-groups model", () => {
     expect(groupCanDelete(group({ memberCount: 1 }))).toBe(false);
   });
 
-  it("filters members and available customers", () => {
+  it("filters members", () => {
     const rows = [member(), member({ id: "2", name: "Salima", phone: "0771234567" })];
     expect(filterMembers(rows, "0551").map((item) => item.id)).toEqual(["customer-1"]);
-    const candidates = [
-      { id: "customer-1", name: "Ahmed", phone: "0551" },
-      { id: "customer-2", name: "Meriem", phone: "0777" },
-    ];
-    expect(filterAvailableCustomers(rows, candidates, "")).toEqual([candidates[1]]);
-    expect(filterAvailableCustomers(rows, candidates, "meriem").map((item) => item.id)).toEqual(["customer-2"]);
   });
 
   it("parses only valid customer-group routes", () => {

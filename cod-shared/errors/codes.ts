@@ -101,6 +101,11 @@ export const ERROR_CODES = {
   VARIANT_REQUIRED: "VARIANT_REQUIRED",
   /** A checkout key already placed an order for another phone: it is never merged into it. */
   CHECKOUT_KEY_IN_USE: "CHECKOUT_KEY_IN_USE",
+  ABANDONED_ORDER_NOT_FOUND: "ABANDONED_ORDER_NOT_FOUND",
+  /** The abandoned checkout already became an order; the context names it when it is known. */
+  CHECKOUT_ALREADY_ORDERED: "CHECKOUT_ALREADY_ORDERED",
+  /** An abandoned checkout is followed up by an active member who holds `abandoned_orders:manage`. */
+  CANNOT_FOLLOW_UP: "CANNOT_FOLLOW_UP",
   MISSING_WILAYA_COMMUNE: "MISSING_WILAYA_COMMUNE",
   MISSING_STATION_CODE: "MISSING_STATION_CODE",
   MISSING_ADDRESS: "MISSING_ADDRESS",

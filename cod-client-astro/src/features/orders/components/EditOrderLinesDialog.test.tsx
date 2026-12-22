@@ -44,7 +44,7 @@ const robe: OrderProduct = {
 
 const order = { id: "o1", orderNumber: "ORD-1", stage: "confirmed", updatedAt: "2026-11-20T08:00:00.000Z", products: [robe], price: 2000, deliveryFee: 400, couponCode: null, couponDiscount: 0, deliveryOfferId: null, deliveryOfferName: null } as unknown as OrderDetail;
 
-const products: Product[] = [{ id: "p1", name: "Robe", price: 2000, hasVariants: false, variants: [], inventory: 5, totalInventory: 5, trackInventory: true, shippingProfileId: null }];
+const products: Product[] = [{ id: "p1", name: "Robe", status: "ACTIVE", price: 2000, hasVariants: false, variants: [], inventory: 5, totalInventory: 5, trackInventory: true, shippingProfileId: null }];
 
 function quoteFor(quantity: number, over: Partial<LinesQuote> = {}): LinesQuote {
   const price = 2000 * quantity;

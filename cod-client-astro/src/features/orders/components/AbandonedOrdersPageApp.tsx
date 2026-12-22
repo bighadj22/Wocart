@@ -1,296 +1,202 @@
-import { useEffect, useState } from "react";
-import {
-  CheckCircle2,
-  Inbox,
-  PackageX,
-  RefreshCw,
-  Trash2,
-  X,
-} from "lucide-react";
-import {
-  canScope,
-  RequireAuth,
-  useIdentity,
-} from "@/features/auth/components/RequireAuth";
+import { useEffect, useRef, useState } from "react";
+import { Banknote, Inbox, MessageCircle, Percent, Phone, PhoneCall, RefreshCw, ShoppingBag, StickyNote } from "lucide-react";
+import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
 import {
   deleteAbandonedOrder,
   getAbandonedStats,
   listAbandonedOrders,
-  updateAbandonedStatus,
+  listFollowUpMembers,
+  recordAbandonedContact,
+  updateAbandonedOrder,
 } from "@/features/orders/api";
-import {
-  abandonedBasketView,
-  abandonedStatusOptions,
-  filterAbandonedOrders,
-  formatMoney,
-} from "@/features/orders/model";
-import type {
-  AbandonedOrder,
-  AbandonedOrderStatus,
-  AbandonedStats,
-} from "@/features/orders/types";
+import { abandonedBasketView, formatMoney } from "@/features/orders/model";
+import { canBecomeOrder, orderFromCheckout, RECOVERY_TABS, recoveryChat, recoveryViewFrom } from "@/features/orders/recovery";
+import type { AbandonedOrder, AbandonedStats, ContactChannel, FollowUpMember, RecoveryView } from "@/features/orders/types";
 import {
   Alert,
-  Badge,
   Button,
   Card,
   CellEmpty,
   EmptyState,
-  IconButton,
+  FilterPill,
+  IconLink,
+  ListToolbar,
   PageHeader,
-  RowActions,
   Pagination,
   SearchInput,
-  FilterPill,
-  ListToolbar,
-  Select,
-  StatCard,
-  StatGroup,
+  showRowOnClick,
+  StatStrip,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  TableSkeleton,
+  Tabs,
   useConfirmDialog,
 } from "@/components/ui";
+import { CheckoutPanel } from "@/features/orders/components/CheckoutPanel";
+import { CheckoutState } from "@/features/orders/components/CheckoutState";
+import { MemberAvatar } from "@/features/team/components/MemberAvatar";
+import { useStoreSummary } from "@/features/settings/useStoreSummary";
+import type { StoreSummary } from "@/features/settings/store-summary";
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
+import { relativeTime } from "@/lib/relative-time";
 
-const STATUS_TONE: Record<
-  AbandonedOrderStatus,
-  "neutral" | "warning" | "info" | "success"
-> = {
-  pending: "neutral",
-  abandoned: "warning",
-  contacted: "info",
-  converted: "success",
-};
+const PAGE_SIZE = 25;
+const TYPING_PAUSE_MS = 250;
 
-const STATUS_PILL: Record<AbandonedOrderStatus, string> = {
-  pending:
-    "bg-[var(--tone-neutral-bg)] text-[var(--tone-neutral-text)] border-[var(--tone-neutral-border)]",
-  abandoned:
-    "bg-[var(--tone-warning-bg)] text-[var(--tone-warning-text)] border-[var(--tone-warning-border)]",
-  contacted:
-    "bg-[var(--tone-info-bg)] text-[var(--tone-info-text)] border-[var(--tone-info-border)]",
-  converted:
-    "bg-[var(--tone-success-bg)] text-[var(--tone-success-text)] border-[var(--tone-success-border)]",
-};
-
-function formatDate(value: string, locale: "ar" | "en" | "fr"): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(
-    new Date(value),
-  );
-}
-
-function StatusControl({
-  row,
-  busy,
-  onChange,
-}: {
-  row: AbandonedOrder;
-  busy: boolean;
-  onChange: (status: AbandonedOrderStatus) => void;
-}) {
-  const t = useT("orders");
-  const identity = useIdentity();
-  const canManage = canScope(identity, "abandoned_orders:manage");
-  const options = abandonedStatusOptions(row.status);
-
-  if (!canManage || options.length === 1) {
-    const badge = <Badge tone={STATUS_TONE[row.status]}>{t(`abandoned.status.${row.status}`)}</Badge>;
-    if (!row.convertedOrderId || !row.convertedOrderNumber) return badge;
-    const label = t("abandoned.recovered_order", { number: row.convertedOrderNumber });
-    return (
-      <a href={`/orders/${row.convertedOrderId}`} aria-label={label} title={label} className="rounded-full hover:opacity-80">
-        {badge}
-      </a>
-    );
-  }
-
-  return (
-    <Select
-      aria-label={t(`abandoned.status.${row.status}`)}
-      value={row.status}
-      disabled={busy}
-      onChange={(event) =>
-        onChange(event.currentTarget.value as AbandonedOrderStatus)
-      }
-      variant="pill"
-      wrapperClassName="inline-flex"
-      triggerClassName={`max-w-40 ${STATUS_PILL[row.status]}`}
-    >
-      {options.map((status) => (
-        <option key={status} value={status}>
-          {t(`abandoned.status.${status}`)}
-        </option>
-      ))}
-    </Select>
-  );
-}
-
-/**
- * What the shopper was buying.
- *
- * The whole basket is listed, not a summary: this list exists so a merchant
- * can pick up the phone and say what the customer had, and "Hoodie and 2 more"
- * makes them open a row before they can have that conversation.
- *
- * A single-product record has no basket and renders exactly as it always did —
- * the flat product columns are still filled for basket rows too, so nothing
- * here depends on which shape a record is.
- */
-function AbandonedBasket({ row }: { row: AbandonedOrder }) {
-  const view = abandonedBasketView(row);
-  if (view.kind === "unknown") return <CellEmpty />;
-  const lines =
-    view.kind === "product"
-      ? [{ key: "product", quantity: null, productName: view.productName, variantLabel: view.variantLabel }]
-      : view.lines;
+/** What the shopper was buying: every line, so a member can pick up the phone and say it. */
+function Basket({ checkout }: { checkout: AbandonedOrder }) {
+  const basket = abandonedBasketView(checkout);
+  if (basket.kind === "unknown") return <CellEmpty />;
+  const lines = basket.kind === "product" ? [{ key: "product", quantity: null, productName: basket.productName, variantLabel: basket.variantLabel }] : basket.lines;
   return (
     <ul className="min-w-0 space-y-0.5">
       {lines.map((line) => (
         <li key={line.key} className="flex min-w-0 items-baseline gap-1.5 text-sm">
-          {line.quantity !== null && (
-            <span className="shrink-0 tabular-nums text-muted-foreground">{line.quantity}×</span>
+          {line.quantity !== null && <span className="shrink-0 tabular-nums text-muted-foreground">{line.quantity}×</span>}
+          <bdi className="truncate text-foreground">{line.productName}</bdi>
+          {line.variantLabel && (
+            <span className="shrink-0 text-muted-foreground">
+              · <bdi>{line.variantLabel}</bdi>
+            </span>
           )}
-          <span className="truncate text-foreground">{line.productName}</span>
-          {line.variantLabel && <span className="shrink-0 text-muted-foreground">· {line.variantLabel}</span>}
         </li>
       ))}
     </ul>
   );
 }
 
-function AbandonedDesktopRow({
-  row,
-  busy,
-  onStatusChange,
-  onDelete,
-}: {
-  row: AbandonedOrder;
-  busy: boolean;
-  onStatusChange: (row: AbandonedOrder, status: AbandonedOrderStatus) => void;
-  onDelete: (row: AbandonedOrder) => void;
-}) {
-  const common = useT("common");
-  const locale = useLocale();
-  const identity = useIdentity();
-  const canManage = canScope(identity, "abandoned_orders:manage");
+interface RowProps {
+  checkout: AbandonedOrder;
+  store: StoreSummary | null;
+  canManage: boolean;
+  canOrder: boolean;
+  showAssignee: boolean;
+  onOpen: () => void;
+  onContact: (channel: ContactChannel) => void;
+}
 
+/** Call, write, or make the order: one press each. */
+function QuickActions({ checkout, store, canManage, canOrder, onContact }: Omit<RowProps, "onOpen" | "showAssignee">) {
+  const t = useT("orders");
+  const chat = recoveryChat(checkout, store);
+  if (!canBecomeOrder(checkout)) return null;
+  const name = checkout.customerName;
   return (
-    <TableRow>
-      <TableCell className="max-w-56 truncate font-medium">{row.customerName}</TableCell>
-      <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
-        <span dir="ltr">{row.phone}</span>
+    <div className="flex items-center justify-end gap-1">
+      <IconLink href={`tel:${checkout.phone}`} onClick={() => canManage && onContact("call")} aria-label={t("abandoned.call_name", { name })} title={t("abandoned.call")}>
+        <Phone size={16} aria-hidden="true" />
+      </IconLink>
+      {chat && (
+        <IconLink href={chat} target="_blank" rel="noopener noreferrer" onClick={() => canManage && onContact("whatsapp")} aria-label={t("abandoned.write_name", { name })} title={t("abandoned.contact.whatsapp")}>
+          <MessageCircle size={16} aria-hidden="true" />
+        </IconLink>
+      )}
+      {canManage && canOrder && (
+        <IconLink href={orderFromCheckout(checkout.id)} aria-label={t("abandoned.create_order_name", { name })} title={t("abandoned.create_order")}>
+          <ShoppingBag size={16} aria-hidden="true" />
+        </IconLink>
+      )}
+    </div>
+  );
+}
+
+function Name({ checkout, onOpen }: Pick<RowProps, "checkout" | "onOpen">) {
+  const t = useT("orders");
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <button type="button" dir="auto" onClick={onOpen} className="truncate font-medium text-foreground underline-offset-2 hover:underline">
+        {checkout.customerName}
+      </button>
+      {checkout.note && <StickyNote size={13} role="img" aria-label={t("abandoned.has_note")} className="shrink-0 text-muted-foreground" />}
+    </span>
+  );
+}
+
+function Assignee({ checkout }: { checkout: AbandonedOrder }) {
+  if (!checkout.assigneeName) return <CellEmpty />;
+  return (
+    <span className="flex min-w-0 items-center gap-2" title={checkout.assigneeName}>
+      <MemberAvatar userId={checkout.assigneeId} name={checkout.assigneeName} className="size-6 text-[11px]" />
+      <span className="truncate text-sm">{checkout.assigneeName}</span>
+    </span>
+  );
+}
+
+function Left({ checkout }: { checkout: AbandonedOrder }) {
+  const locale = useLocale();
+  const at = checkout.abandonedAt ?? checkout.createdAt;
+  return (
+    <time dateTime={at} title={new Date(at).toLocaleString(locale)}>
+      {relativeTime(at, locale)}
+    </time>
+  );
+}
+
+function DesktopRow(props: RowProps) {
+  const { checkout, showAssignee, onOpen } = props;
+  const locale = useLocale();
+  return (
+    <TableRow onClick={showRowOnClick(onOpen)} className="cursor-pointer">
+      <TableCell className="max-w-52">
+        <Name checkout={checkout} onOpen={onOpen} />
+        <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
+          <span dir="ltr">{checkout.phone}</span>
+        </span>
       </TableCell>
-      <TableCell className="max-w-[22rem]">
-        <AbandonedBasket row={row} />
+      <TableCell className="max-w-72">
+        <Basket checkout={checkout} />
       </TableCell>
-      <TableCell numeric>{formatMoney(row.price, locale)}</TableCell>
-      <TableCell>
-        <StatusControl row={row} busy={busy} onChange={(status) => onStatusChange(row, status)} />
+      <TableCell numeric>{checkout.price === null ? <CellEmpty /> : formatMoney(checkout.price, locale)}</TableCell>
+      <TableCell className="max-w-56">
+        <CheckoutState checkout={checkout} />
       </TableCell>
-      <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(row.createdAt, locale)}</TableCell>
+      {showAssignee && (
+        <TableCell className="max-w-40">
+          <Assignee checkout={checkout} />
+        </TableCell>
+      )}
+      <TableCell className="whitespace-nowrap text-muted-foreground">
+        <Left checkout={checkout} />
+      </TableCell>
       <TableCell className="w-px">
-        {canManage && (
-          <RowActions>
-            <IconButton
-              type="button"
-              variant="danger"
-              onClick={() => onDelete(row)}
-              disabled={busy}
-              aria-label={common("delete")}
-              title={common("delete")}
-            >
-              <Trash2 size={15} />
-            </IconButton>
-          </RowActions>
-        )}
+        <QuickActions {...props} />
       </TableCell>
     </TableRow>
   );
 }
 
-function AbandonedMobileCard({
-  row,
-  busy,
-  onStatusChange,
-  onDelete,
-}: {
-  row: AbandonedOrder;
-  busy: boolean;
-  onStatusChange: (row: AbandonedOrder, status: AbandonedOrderStatus) => void;
-  onDelete: (row: AbandonedOrder) => void;
-}) {
-  const common = useT("common");
+function MobileCard(props: RowProps) {
+  const { checkout, showAssignee, onOpen } = props;
   const locale = useLocale();
-  const identity = useIdentity();
-  const canManage = canScope(identity, "abandoned_orders:manage");
-
   return (
-    <article className="p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-foreground">
-            {row.customerName}
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground" dir="ltr">
-            {row.phone}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <StatusControl row={row} busy={busy} onChange={(status) => onStatusChange(row, status)} />
-          {canManage && (
-            <IconButton
-              type="button"
-              variant="danger"
-              onClick={() => onDelete(row)}
-              disabled={busy}
-              aria-label={common("delete")}
-              title={common("delete")}
-            >
-              <Trash2 size={16} />
-            </IconButton>
-          )}
-        </div>
+    <article onClick={showRowOnClick(onOpen)} className="cursor-pointer px-4 py-3 transition-colors active:bg-subtle">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <Name checkout={checkout} onOpen={onOpen} />
+        {checkout.price !== null && <span className="shrink-0 font-semibold tabular-nums">{formatMoney(checkout.price, locale)}</span>}
       </div>
-
-      <div className="mt-3 flex items-end justify-between gap-3">
-        <AbandonedBasket row={row} />
-        <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">
-          {formatMoney(row.price, locale)}
+      <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+        <span dir="ltr" className="tabular-nums">
+          {checkout.phone}
         </span>
+        <Left checkout={checkout} />
       </div>
-
-      <p className="mt-2 text-xs text-muted-foreground">{formatDate(row.createdAt, locale)}</p>
-    </article>
-  );
-}
-
-function AbandonedSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-busy="true"
-      className="overflow-hidden rounded-xl bg-card shadow-card"
-    >
-      <div className="h-14 border-b border-border bg-muted/35" />
-      {Array.from({ length: 6 }).map((_, index) => (
-        <div
-          key={index}
-          className="grid h-14 grid-cols-[1.2fr_1fr_1fr_0.6fr_0.8fr] items-center gap-4 border-b border-border px-4 last:border-0"
-        >
-          <div className="h-3 w-28 shimmer rounded" />
-          <div className="h-3 w-24 shimmer rounded" />
-          <div className="h-3 w-32 shimmer rounded" />
-          <div className="h-3 w-16 justify-self-end shimmer rounded" />
-          <span className="h-6 w-20 justify-self-end shimmer rounded-full" />
+      <div className="mt-2">
+        <Basket checkout={checkout} />
+      </div>
+      <div className="mt-2 flex min-w-0 items-end justify-between gap-3">
+        <div className="min-w-0 space-y-2">
+          <CheckoutState checkout={checkout} />
+          {showAssignee && checkout.assigneeName && <Assignee checkout={checkout} />}
         </div>
-      ))}
-    </div>
+        <QuickActions {...props} />
+      </div>
+    </article>
   );
 }
 
@@ -301,105 +207,96 @@ function AbandonedOrdersView() {
   const auth = useT("auth");
   const locale = useLocale();
   const confirm = useConfirmDialog();
-  const [stats, setStats] = useState<AbandonedStats | null>(null);
-  const [rows, setRows] = useState<AbandonedOrder[] | null>(null);
-  const [loadError, setLoadError] = useState<Error | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("all");
+  const store = useStoreSummary();
+  const [view, setView] = useState<RecoveryView>(() => recoveryViewFrom(window.location.search));
+  const [search, setSearch] = useState("");
+  const [assignee, setAssignee] = useState("");
   const [page, setPage] = useState(1);
-  const pageSize = 10;
+  const [stats, setStats] = useState<AbandonedStats | null>(null);
+  const [list, setList] = useState<{ rows: AbandonedOrder[]; total: number } | null>(null);
+  const [members, setMembers] = useState<FollowUpMember[]>([]);
+  const [open, setOpen] = useState<AbandonedOrder | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const request = useRef(0);
+  const typed = useRef(search);
+
+  const canRead = canScope(identity, "abandoned_orders:read");
+  const canManage = canScope(identity, "abandoned_orders:manage");
+  const canOrder = canScope(identity, "orders:create");
+  const showAssignee = members.length > 1;
 
   async function load() {
-    if (!canScope(identity, "abandoned_orders:read")) return;
-    setLoadError(null);
+    const ticket = ++request.current;
+    setError(null);
     try {
-      const [nextStats, listResponse] = await Promise.all([
+      const [nextStats, nextList] = await Promise.all([
         getAbandonedStats(),
-        listAbandonedOrders({ limit: 100, offset: 0 }),
+        listAbandonedOrders({ view, search: search.trim(), assignee, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
       ]);
+      if (ticket !== request.current) return;
+      const lastPage = Math.max(1, Math.ceil(nextList.total / PAGE_SIZE));
+      if (page > lastPage) return setPage(lastPage);
       setStats(nextStats);
-      setRows(listResponse.data ?? []);
+      setList(nextList);
     } catch (cause) {
-      setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+      if (ticket === request.current) setError(cause instanceof Error ? cause.message : String(cause));
     }
   }
 
   useEffect(() => {
-    void load();
-  }, [identity?.role, identity?.scopes.join(",")]);
+    if (!canRead) return;
+    const typing = typed.current !== search;
+    typed.current = search;
+    const timer = window.setTimeout(() => void load(), typing ? TYPING_PAUSE_MS : 0);
+    return () => window.clearTimeout(timer);
+  }, [view, search, assignee, page, canRead]);
 
   useEffect(() => {
+    if (canRead) listFollowUpMembers().then(setMembers).catch(() => setMembers([]));
+  }, [canRead]);
+
+  function choose(next: RecoveryView) {
+    setView(next);
     setPage(1);
-  }, [query, status]);
+    setList(null);
+    const url = new URL(window.location.href);
+    if (next === "to_contact") url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    window.history.replaceState(null, "", url);
+  }
 
-  async function changeStatus(row: AbandonedOrder, next: AbandonedOrderStatus) {
-    if (next === row.status) return;
-    setBusyId(row.id);
-    setActionError(null);
+  /** Runs one change, shows it in the open panel, then in the list. */
+  async function act(work: () => Promise<AbandonedOrder | null>, done: string) {
+    setBusy(true);
     try {
-      await updateAbandonedStatus(row.id, next);
-    } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : String(cause),
-      );
-      notify.error(common("feedback.action_failed"));
-      setBusyId(null);
-      return;
-    }
-    notify.success(common("feedback.updated"));
-    try {
+      const changed = await work();
+      setOpen((current) => (changed && current?.id === changed.id ? changed : changed ? current : null));
+      notify.success(done);
       await load();
-    } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : String(cause),
-      );
+    } catch {
+      notify.error(common("feedback.action_failed"));
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   }
 
-  async function remove(row: AbandonedOrder) {
+  const contact = (checkout: AbandonedOrder, channel: ContactChannel) =>
+    void act(() => recordAbandonedContact(checkout.id, channel), t(checkout.status === "abandoned" ? "abandoned.contact_moved" : "abandoned.contact_saved"));
+
+  async function remove(checkout: AbandonedOrder) {
     const accepted = await confirm({
       title: common("confirm_delete_title"),
       description: common("delete_description"),
       confirmLabel: common("delete"),
       tone: "danger",
     });
-    if (!accepted) return;
-    setBusyId(row.id);
-    setActionError(null);
-    try {
-      await deleteAbandonedOrder(row.id);
-    } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : String(cause),
-      );
-      notify.error(common("feedback.action_failed"));
-      setBusyId(null);
-      return;
-    }
-    notify.success(common("feedback.deleted"));
-    try {
-      await load();
-    } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : String(cause),
-      );
-    } finally {
-      setBusyId(null);
-    }
+    if (accepted) await act(() => deleteAbandonedOrder(checkout.id).then(() => null), common("feedback.deleted"));
   }
 
-  const header = (
-    <PageHeader
-      title={t("abandoned.title")}
-      subtitle={t("abandoned.subtitle")}
-    />
-  );
+  const header = <PageHeader title={t("abandoned.title")} subtitle={t("abandoned.subtitle")} />;
 
-  if (!canScope(identity, "abandoned_orders:read")) {
+  if (!canRead) {
     return (
       <div>
         {header}
@@ -410,104 +307,88 @@ function AbandonedOrdersView() {
     );
   }
 
-  if (loadError) {
-    return (
-      <div>
-        {header}
-        <Alert role="alert" tone="critical">
-          <div>
-            <p className="font-semibold">{t("abandoned.load_error")}</p>
-            <p className="mt-1 text-xs opacity-80">{loadError.message}</p>
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold underline underline-offset-4"
-            >
-              <RefreshCw size={13} />
-              {common("retry")}
-            </button>
-          </div>
-        </Alert>
-      </div>
-    );
-  }
-
-  if (stats === null || rows === null) {
-    return (
-      <div>
-        {header}
-        <div role="status" aria-busy="true" className="space-y-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div
-                key={index}
-                className="h-[88px] shimmer rounded-xl shadow-card"
-              />
-            ))}
-          </div>
-          <AbandonedSkeleton />
-        </div>
-      </div>
-    );
-  }
-
-  const filtered = filterAbandonedOrders(rows, { query, status });
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const visible = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const hasFilters = query.trim() !== "" || status !== "all";
+  const narrowed = search.trim() !== "" || assignee !== "";
+  const rowProps = (checkout: AbandonedOrder): RowProps => ({
+    checkout,
+    store,
+    canManage,
+    canOrder,
+    showAssignee,
+    onOpen: () => setOpen(checkout),
+    onContact: (channel) => contact(checkout, channel),
+  });
+  const lately = stats?.recoveredLately;
+  const rate = stats && stats.views.all > 0 ? Math.round((stats.views.recovered / stats.views.all) * 100) : null;
 
   return (
     <div className="space-y-5">
       {header}
 
-      {actionError && (
+      {error && (
         <Alert role="alert" tone="critical">
-          <div className="flex-1">{actionError}</div>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            aria-label={common("cancel")}
-          >
-            <X size={16} />
-          </button>
+          <div>
+            <p className="font-semibold">{t("abandoned.load_error")}</p>
+            <p className="mt-1 text-xs opacity-80">{error}</p>
+            <button type="button" onClick={() => void load()} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold underline underline-offset-4">
+              <RefreshCw size={13} aria-hidden="true" />
+              {common("retry")}
+            </button>
+          </div>
         </Alert>
       )}
 
-      <StatGroup columns={2}>
-        <StatCard
-          label={t("abandoned.stats.abandoned")}
-          value={stats.totalAbandoned.toLocaleString(locale)}
-          tone="warning"
-          icon={<PackageX size={20} />}
-        />
-        <StatCard
-          label={t("abandoned.stats.recovered")}
-          value={stats.totalConverted.toLocaleString(locale)}
-          tone="success"
-          icon={<CheckCircle2 size={20} />}
-        />
-      </StatGroup>
+      <StatStrip
+        items={[
+          { label: t("abandoned.stats.to_contact"), value: stats ? stats.views.to_contact.toLocaleString(locale) : "–", icon: PhoneCall, tone: stats && stats.views.to_contact > 0 ? "warning" : "neutral" },
+          { label: t("abandoned.stats.value"), value: lately ? formatMoney(lately.value, locale) : "–", hint: lately && t("abandoned.stats.value_hint", { count: lately.orders, days: lately.days }), icon: Banknote, tone: "success" },
+          { label: t("abandoned.stats.rate"), value: rate === null ? "–" : `${rate}%`, hint: stats && stats.views.all > 0 && t("abandoned.stats.rate_hint", { recovered: stats.views.recovered, count: stats.views.all }), icon: Percent },
+        ]}
+      />
+
+      <Tabs label={t("abandoned.views_label")} value={view} onChange={choose} items={RECOVERY_TABS.map((key) => ({ key, label: t(`abandoned.view.${key}`), count: stats?.views[key] }))} />
 
       <Card flush>
-        <ListToolbar count={t("abandoned.count_label", { count: filtered.length })}>
-          <SearchInput value={query} onChange={setQuery} placeholder={t("abandoned.search_placeholder")} className="basis-full sm:basis-72" />
-          <FilterPill label={t("abandoned.status_label")} value={status} onChange={setStatus}>
-            <option value="all">{t("abandoned.status_label")}</option>
-            {(["pending", "abandoned", "contacted", "converted"] as const).map((value) => (
-              <option key={value} value={value}>
-                {t(`abandoned.status.${value}`)}
-              </option>
-            ))}
-          </FilterPill>
-          {hasFilters && (
+        <ListToolbar count={list && t("abandoned.count_label", { count: list.total })}>
+          <SearchInput
+            value={search}
+            onChange={(next) => {
+              setSearch(next);
+              setPage(1);
+            }}
+            placeholder={t("abandoned.search_placeholder")}
+            className="basis-full sm:basis-72"
+          />
+          {showAssignee && (
+            <FilterPill
+              label={t("abandoned.assignee")}
+              value={assignee}
+              onChange={(next) => {
+                setAssignee(next);
+                setPage(1);
+              }}
+              mark={(userId) => {
+                const member = members.find((one) => one.userId === userId);
+                return member && <MemberAvatar userId={userId} name={member.name} className="size-5 text-[10px]" />;
+              }}
+            >
+              <option value="">{t("abandoned.anyone")}</option>
+              <option value="none">{t("abandoned.nobody")}</option>
+              {members.map((member) => (
+                <option key={member.userId} value={member.userId}>
+                  {member.userId === identity?.user?.id ? t("abandoned.me", { name: member.name }) : member.name}
+                </option>
+              ))}
+            </FilterPill>
+          )}
+          {narrowed && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => {
-                setQuery("");
-                setStatus("all");
+                setSearch("");
+                setAssignee("");
+                setPage(1);
               }}
             >
               {common("clear_filters")}
@@ -515,69 +396,58 @@ function AbandonedOrdersView() {
           )}
         </ListToolbar>
 
-        {filtered.length === 0 ? (
-          <EmptyState
-            icon={<Inbox size={22} />}
-            title={
-              hasFilters
-                ? common("no_results_found")
-                : t("abandoned.empty.title")
-            }
-            description={hasFilters ? undefined : t("abandoned.empty.description")}
-          />
+        {list === null ? (
+          !error && <TableSkeleton rows={6} columns={showAssignee ? 6 : 5} />
+        ) : list.rows.length === 0 ? (
+          <EmptyState icon={<Inbox size={22} />} title={narrowed ? common("no_results_found") : t(`abandoned.empty.${view}`)} description={narrowed ? undefined : t(`abandoned.empty_help.${view}`)} />
         ) : (
           <>
             <div className="divide-y divide-border md:hidden">
-              {visible.map((row) => (
-                <AbandonedMobileCard
-                  key={row.id}
-                  row={row}
-                  busy={busyId === row.id}
-                  onStatusChange={changeStatus}
-                  onDelete={remove}
-                />
+              {list.rows.map((checkout) => (
+                <MobileCard key={checkout.id} {...rowProps(checkout)} />
               ))}
             </div>
-
             <div className="hidden overflow-x-auto md:block">
-              <Table className="min-w-[880px]">
+              <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("table.customer")}</TableHead>
-                    <TableHead>{t("table.phone")}</TableHead>
                     <TableHead>{t("abandoned.table.product")}</TableHead>
                     <TableHead numeric>{t("abandoned.table.basket")}</TableHead>
                     <TableHead>{t("table.status")}</TableHead>
-                    <TableHead>{t("table.date")}</TableHead>
+                    {showAssignee && <TableHead>{t("abandoned.assignee")}</TableHead>}
+                    <TableHead>{t("abandoned.left")}</TableHead>
                     <TableHead className="w-px">
                       <span className="sr-only">{common("table.actions")}</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visible.map((row) => (
-                    <AbandonedDesktopRow
-                      key={row.id}
-                      row={row}
-                      busy={busyId === row.id}
-                      onStatusChange={changeStatus}
-                      onDelete={remove}
-                    />
+                  {list.rows.map((checkout) => (
+                    <DesktopRow key={checkout.id} {...rowProps(checkout)} />
                   ))}
                 </TableBody>
               </Table>
             </div>
-
-            <Pagination
-              page={safePage}
-              totalPages={totalPages}
-              total={filtered.length}
-              pageSize={pageSize}
-              onPageChange={setPage}
-            />
+            <Pagination page={page} totalPages={Math.max(1, Math.ceil(list.total / PAGE_SIZE))} total={list.total} pageSize={PAGE_SIZE} onPageChange={setPage} />
           </>
         )}
       </Card>
+
+      {open && (
+        <CheckoutPanel
+          key={open.id}
+          checkout={open}
+          members={members}
+          canManage={canManage}
+          canOrder={canOrder}
+          busy={busy}
+          onContact={(channel) => contact(open, channel)}
+          onChange={(changes) => void act(() => updateAbandonedOrder(open.id, changes), common("feedback.updated"))}
+          onDelete={() => void remove(open)}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </div>
   );
 }

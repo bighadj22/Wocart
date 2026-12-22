@@ -24,6 +24,7 @@ import type { CartLine } from "./cart";
 import { loadCatalogSnapshot } from "./catalog-snapshot";
 import { chunkIds } from "./d1-limits";
 import { quoteOrderDelivery, type OrderDeliveryQuote } from "./delivery-quote";
+import { isStockShortfall } from "./order-stock";
 
 type BatchStatement = Parameters<AppDb["batch"]>[0][number];
 
@@ -176,9 +177,6 @@ function linesStandAsRead(orderId: string, lines: readonly OrderLineRow[]): SQL 
       and not exists (select 1 from json_each(${read}) j
         where json_extract(j.value, '$[0]') = op.id and json_extract(j.value, '$[1]') = op.quantity and json_extract(j.value, '$[2]') is op.variant_id))`;
 }
-
-const isStockShortfall = (error: unknown) =>
-  /NOT NULL constraint failed: stock_movements\.qty_(before|after)/i.test(`${(error as Error)?.message ?? ""} ${String((error as { cause?: unknown })?.cause ?? "")}`);
 
 const EDIT_ATTEMPTS = 2;
 

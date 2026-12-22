@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   customerTagErrorMessage,
   filterAssigned,
-  filterAvailableCustomers,
   filterTags,
   formatTagDate,
   paginateTags,
@@ -57,12 +56,6 @@ describe("customer-tags model", () => {
   it("filters assigned customers and available candidates", () => {
     const rows = [assigned(), assigned({ id: "2", name: "Salima", phone: "0771234567" })];
     expect(filterAssigned(rows, "0551").map((item) => item.id)).toEqual(["customer-1"]);
-    const candidates = [
-      { id: "customer-1", name: "Ahmed", phone: "0551" },
-      { id: "customer-2", name: "Meriem", phone: "0777" },
-    ];
-    expect(filterAvailableCustomers(rows, candidates, "")).toEqual([candidates[1]]);
-    expect(filterAvailableCustomers(rows, candidates, "meriem").map((item) => item.id)).toEqual(["customer-2"]);
   });
 
   it("parses only valid customer-tag routes", () => {

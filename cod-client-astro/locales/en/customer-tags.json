@@ -34,8 +34,7 @@
     "customer_removed": "Tag removed from customer",
     "search_add": "Search customer...",
     "no_available": "No customers available to add",
-    "search_customers": "Search customers...",
-    "orders_label": "orders"
+    "search_customers": "Search customers..."
   },
   "form": {
     "title_add": "Add tag",

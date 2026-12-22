@@ -1,5 +1,6 @@
-import type { ReactNode, SelectHTMLAttributes } from "react";
+import { useRef, type ReactNode, type SelectHTMLAttributes } from "react";
 import type { LucideIcon } from "lucide-react";
+import { useChosenInSight } from "@/lib/use-chosen-in-sight";
 import { Select } from "./select";
 
 /** The row above a list: its search first, then its filters, and how many records match at the end. */
@@ -86,7 +87,7 @@ export interface TabItem<K extends string> {
   icon?: LucideIcon;
 }
 
-/** Views of one thing, side by side; the chosen one is filled. */
+/** Views of one thing, side by side; the chosen one is filled, and in sight when they are too many for the screen. */
 export function Tabs<K extends string>({
   items,
   value,
@@ -100,8 +101,11 @@ export function Tabs<K extends string>({
   label: string;
   className?: string;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useChosenInSight(strip, '[aria-selected="true"]', value);
+
   return (
-    <div role="tablist" aria-label={label} className={`no-scrollbar flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-foreground/[0.06] p-[3px] ${className}`}>
+    <div ref={strip} role="tablist" aria-label={label} className={`no-scrollbar flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-foreground/[0.06] p-[3px] ${className}`}>
       {items.map(({ key, label: text, count, icon: Icon }) => {
         const selected = key === value;
         return (

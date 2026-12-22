@@ -6,7 +6,7 @@
  */
 
 import { servedCurrencySymbol } from "../i18n/currency";
-import { MAX_ORDER_NUMBER_DRAWS, drawOrderNumber, isOrderNumberCollision } from "../lib/order-number";
+import { MAX_ORDER_NUMBER_DRAWS, drawOrderNumber, isCheckoutKeyCollision, isOrderNumberCollision } from "../lib/order-number";
 import { safeLikeTerm } from "./search";
 import {
   eq,
@@ -159,9 +159,6 @@ export class CheckoutAlreadyPlacedError extends Error {
     this.name = "CheckoutAlreadyPlacedError";
   }
 }
-
-const isCheckoutKeyCollision = (error: unknown) =>
-  /UNIQUE constraint failed: orders\.checkout_key/.test(`${error instanceof Error ? error.message : String(error)} ${error instanceof Error ? String((error as { cause?: unknown }).cause ?? "") : ""}`);
 
 /** What a checkout attempt placed, as its answer reported it, or null when nothing was. */
 export async function orderPlacedWith(db: AppDb, checkoutKey: string) {

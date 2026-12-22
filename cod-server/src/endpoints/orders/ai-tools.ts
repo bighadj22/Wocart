@@ -10,7 +10,7 @@ import { getOrderShipment } from "../../../../cod-shared/shipments/queries";
 import { loadOrderDetail } from "./detail";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import {
-  createOrderSchema,
+  createOrderByToolSchema,
   updateOrderStatusSchema,
   returnOrderProductSchema,
   orderFiltersSchema,
@@ -36,7 +36,7 @@ export const listOrdersSchema = orderFiltersSchema;
 export const getOrderDetailsSchema = z.object({
   orderId: toolId().describe("ID of the order"),
 });
-export const createOrderToolSchema = createOrderSchema;
+export const createOrderToolSchema = createOrderByToolSchema;
 export const updateOrderStatusToolSchema = z.object({
   orderId: toolId().describe("ID of the order"),
   status: updateOrderStatusSchema.shape.status,
@@ -307,7 +307,7 @@ const orderTools = (db: AppDb, env: Env, props: McpProps) => ({
       "Stock is deducted automatically on creation for tracked products.",
     inputSchema: z.object({}).passthrough(), // Layer 1: Permissive input
     execute: async (args) => {
-      const parsed = createOrderSchema.safeParse(args);
+      const parsed = createOrderToolSchema.safeParse(args);
       if (!parsed.success) {
         const errorDetails = parsed.error.issues
           .map((e: any) => `${e.path.join(".")}: ${e.message}`)
@@ -336,6 +336,9 @@ const orderTools = (db: AppDb, env: Env, props: McpProps) => ({
         const { orderDelivery } = await import("./delivery");
         const delivery = await orderDelivery(db, parsed.data);
         const deliveryFee = delivery.deliveryFee;
+
+        const { assertStockCovers } = await import("../../../../cod-shared/queries/order-stock");
+        await assertStockCovers(db, parsed.data.products);
 
         const { orderCustomerId } = await import("../../../../cod-shared/queries/customers");
         const customerId = await orderCustomerId(db, {

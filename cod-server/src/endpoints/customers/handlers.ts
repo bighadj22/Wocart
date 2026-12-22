@@ -27,6 +27,8 @@ export async function listCustomers(c: Context<AppContext>) {
     search: c.req.query("search"),
     groupId: c.req.query("groupId"),
     tagId: c.req.query("tagId"),
+    exceptGroupId: c.req.query("exceptGroupId"),
+    exceptTagId: c.req.query("exceptTagId"),
     limit: c.req.query("limit"),
     offset: c.req.query("offset"),
   });

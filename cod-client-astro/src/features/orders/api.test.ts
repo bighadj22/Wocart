@@ -70,9 +70,36 @@ describe("the orders API seam", () => {
     await handOffToCarrier("yal", ["o1", "o2"]);
     expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/shipments/bulk", expect.objectContaining({ method: "POST" }));
     expect(body()).toEqual({ companyId: "yal", orderIds: ["o1", "o2"] });
+    seam.apiFetch.mockResolvedValueOnce({ data: { results: [], summary: { accepted: 1, unknown: 0, refused: 0 } } });
     await handOffToDriver("dr1", ["o3"]);
     expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/shipments/driver-bulk", expect.objectContaining({ method: "POST" }));
     expect(body()).toEqual({ driverId: "dr1", orderIds: ["o3"] });
+  });
+
+  it("gives a driver more than a hundred orders in several requests, as one result", async () => {
+    const ids = Array.from({ length: 230 }, (_, n) => `o${n}`);
+    const sent: string[][] = [];
+    seam.apiFetch.mockImplementation(async (_path: string, init: RequestInit) => {
+      const { orderIds } = JSON.parse(String(init.body));
+      sent.push(orderIds);
+      return { data: { results: orderIds.map((orderId: string) => ({ orderId, outcome: "accepted" })), summary: { accepted: orderIds.length - 1, unknown: 0, refused: 1 } } };
+    });
+    const outcome = await handOffToDriver("dr1", ids);
+    expect(sent.map((batch) => batch.length)).toEqual([100, 100, 30]);
+    expect(sent.flat()).toEqual(ids);
+    expect(outcome.results).toHaveLength(230);
+    expect(outcome.summary).toEqual({ accepted: 227, unknown: 0, refused: 3 });
+  });
+
+  it("tells which orders a driver did not get when a later request fails", async () => {
+    const ids = Array.from({ length: 101 }, (_, n) => `o${n}`);
+    seam.apiFetch.mockResolvedValueOnce({ data: { results: [], summary: { accepted: 100, unknown: 0, refused: 0 } } });
+    seam.apiFetch.mockRejectedValueOnce(Object.assign(new Error("Driver is off"), { code: "DRIVER_INACTIVE" }));
+    const outcome = await handOffToDriver("dr1", ids);
+    expect(outcome.summary).toEqual({ accepted: 100, unknown: 0, refused: 1 });
+    expect(outcome.results).toEqual([{ orderId: "o100", orderNumber: null, outcome: "refused", error: { code: "DRIVER_INACTIVE", message: "Driver is off" } }]);
+    seam.apiFetch.mockRejectedValueOnce(new Error("offline"));
+    await expect(handOffToDriver("dr1", ["o1"])).rejects.toThrow("offline");
   });
 
   it("acts on a shipment at its own address", async () => {

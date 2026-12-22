@@ -56,6 +56,12 @@ const listQuerySchema = z.object({
   tagId: z.string().optional().openapi({
     description: "Filter to customers with a specific tag",
   }),
+  exceptGroupId: z.string().optional().openapi({
+    description: "Leave out the customers of this customer group",
+  }),
+  exceptTagId: z.string().optional().openapi({
+    description: "Leave out the customers with this tag",
+  }),
   limit: z.coerce.number().int().positive().max(100).default(50).openapi({
     description: "Maximum number of results to return",
   }),

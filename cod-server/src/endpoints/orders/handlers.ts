@@ -12,15 +12,17 @@ import type { AppContext } from "@/types";
 import { getDb } from "@/db";
 import * as queries from "./queries";
 import * as validation from "./validation";
-import { lineReturnRefusal, linesEditRefusal, refusalFor } from "./refusals";
+import { lineReturnRefusal, linesEditRefusal, refusalFor, stockRefusal } from "./refusals";
 import { editOrderLines, quoteOrderLines } from "../../../../cod-shared/queries/order-lines";
+import { OrderStockError, assertStockCovers } from "../../../../cod-shared/queries/order-stock";
 import { loadOrderDetail } from "./detail";
 import { mediaDeliveryOf } from "@/lib/media";
 import { orderDelivery } from "./delivery";
 import { quoteOrderDelivery } from "../../../../cod-shared/queries/delivery-quote";
 import { orderCustomerId } from "../../../../cod-shared/queries/customers";
+import { CheckoutRecoveredError, checkoutRecovery, startRecovery } from "../../../../cod-shared/queries/checkout-recovery";
 import { logActivity, ACTIONS } from "@/lib/activity";
-import { NotFoundError, ValidationError, BusinessLogicError } from "@/lib/errors/classes";
+import { NotFoundError, ValidationError, BusinessLogicError, ConflictError, PermissionError } from "@/lib/errors/classes";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { ownOrdersOf } from "@/lib/order-visibility";
 import { hasPermission } from "../../../../cod-shared/rbac/utils";
@@ -70,6 +72,17 @@ export async function getOrder(c: Context<AppContext>) {
   return c.json({ success: true, data: order }, 200);
 }
 
+const alreadyOrdered = (abandonedOrderId: string, order?: { id: string; orderNumber: string }) =>
+  new ConflictError("This abandoned checkout already became an order", ERROR_CODES.CHECKOUT_ALREADY_ORDERED, { abandonedOrderId, orderId: order?.id, orderNumber: order?.orderNumber });
+
+/** The abandoned checkout an order is made from: one that exists, is not an order yet, and is the member's to follow up. */
+async function checkoutToRecover(c: Context<AppContext>, id: string) {
+  if (!hasPermission(c.get("user").scopes, SCOPES.ABANDONED_ORDERS_MANAGE)) throw new PermissionError("Following up abandoned orders is not allowed", SCOPES.ABANDONED_ORDERS_MANAGE);
+  const start = await startRecovery(getDb(c.env.DB), id);
+  if (start.ok) return start.checkout;
+  throw start.reason === "ordered" ? alreadyOrdered(id, start.order) : new NotFoundError("Abandoned Order", id);
+}
+
 /**
  * POST /orders
  * Create new order
@@ -82,6 +95,7 @@ export async function createOrder(c: Context<AppContext>) {
       bodyData ?? validation.createOrderSchema.parse(await c.req.json());
 
     await assertOrderAddress(db, { wilayaId: validated.wilayaId, communeId: validated.communeId ?? null });
+    const checkout = validated.abandonedOrderId ? await checkoutToRecover(c, validated.abandonedOrderId) : null;
 
     // ORD-YYYYMMDD-NNNN; createOrder draws again if this one is taken.
     const date = new Date();
@@ -93,6 +107,7 @@ export async function createOrder(c: Context<AppContext>) {
     const delivery = await orderDelivery(db, validated);
     const deliveryFee = delivery.deliveryFee;
 
+    await assertStockCovers(db, validated.products);
     const customerId = await orderCustomerId(db, {
       customerId: validated.customerId,
       name: validated.customerName,
@@ -143,7 +158,11 @@ export async function createOrder(c: Context<AppContext>) {
     }));
 
     const actor = c.get("user");
-    const { orderNumber } = await queries.createOrder(db, orderData, productsData, c.get("author"));
+    const { orderNumber } = await queries
+      .createOrder(db, orderData, productsData, c.get("author"), checkout ? checkoutRecovery(db, checkout, orderId, now) : undefined)
+      .catch((error: unknown) => {
+        throw error instanceof CheckoutRecoveredError ? alreadyOrdered(error.checkoutId) : error;
+      });
     await logActivity(db, actor, ACTIONS.ORDER_CREATED, {
       type: "order", id: orderId, label: orderNumber,
     });
@@ -171,7 +190,7 @@ export async function createOrder(c: Context<AppContext>) {
       201
     );
   } catch (error) {
-    throw error;
+    throw error instanceof OrderStockError ? stockRefusal(error) : error;
   }
 }
 

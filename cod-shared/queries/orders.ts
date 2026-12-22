@@ -4,7 +4,7 @@
  * Centralized database operations for orders management.
  */
 
-import { MAX_ORDER_NUMBER_DRAWS, drawOrderNumber, isOrderNumberCollision } from "../lib/order-number";
+import { MAX_ORDER_NUMBER_DRAWS, drawOrderNumber, isCheckoutKeyCollision, isOrderNumberCollision } from "../lib/order-number";
 import type { AppDb } from "../db/client";
 import {
   orders,
@@ -50,6 +50,8 @@ import type { RuleMatch } from "../order-screening/rules";
 
 type BatchStatement = Parameters<AppDb["batch"]>[0][number];
 import { linesToRestock, restockStatements } from "../inventory/restock";
+import { CheckoutRecoveredError, type CheckoutRecovery } from "./checkout-recovery";
+import { OrderStockError, isStockShortfall, stockShortfalls } from "./order-stock";
 import { getCustomerByPhone, updateCustomer, type UpdateCustomerData } from "./customers";
 import { creditOf, staffOf, type Author } from "../events/actor";
 import { assignedOnCreate, assignmentOnCreate } from "../team/assign";
@@ -407,6 +409,8 @@ export async function createOrder(
   orderData: Omit<typeof orders.$inferInsert, "locale" | "checkoutKey" | "status">,
   productsData: Array<NewOrderLine>,
   author: Author,
+  /** The abandoned checkout it is made from, when a member wins one back. */
+  recovery?: CheckoutRecovery,
 ) {
   const now = orderData.createdAt ?? new Date().toISOString();
   const credit = creditOf(author.actor);
@@ -414,15 +418,15 @@ export async function createOrder(
   const primaryLanguage = sql<StoreLocale>`(select ${stores.lang} from ${stores} limit 1)`;
   const assignment = assignmentOnCreate(author, now);
   const statements: BatchStatement[] = [
-    db.insert(orders).values({ ...orderData, status: "new", locale: primaryLanguage, ...assignment }),
+    db.insert(orders).values({ ...orderData, ...recovery?.order, status: "new", locale: primaryLanguage, ...assignment }),
   ];
 
   if (productsData.length > 0) {
     statements.push(db.insert(orderProducts).values(productsData));
   }
 
-  const entered = enteredAttributionRow(orderData.id!, author.origin, now);
-  if (entered) statements.push(db.insert(orderAttribution).values(entered));
+  const attribution = recovery?.attribution ?? enteredAttributionRow(orderData.id!, author.origin, now);
+  if (attribution) statements.push(db.insert(orderAttribution).values(attribution));
 
   for (const item of productsData) {
     const qty = item.quantity as number;
@@ -509,19 +513,27 @@ export async function createOrder(
     recordEvent(db, { type: "order.created", subjectId: orderData.id!, orderId: orderData.id!, occurredAt: now, ...author, data: { order: orderSnapshot(orderData.id!) } }),
     assignedOnCreate(db, orderData.id!, now, author),
   );
+  if (recovery) statements.push(recovery.close);
 
   // Atomic: order row, lines, history, customer stats, stock deduction,
   // ledger and the order.created event commit together or not at all. Guarded deductions make the batch
   // fail (and roll back entirely) when stock is insufficient — no silent
-  // floor-at-zero, no lost-update races. A taken order number rolls it back
+  // floor-at-zero, no lost-update races, and an OrderStockError naming what is
+  // short. A taken order number rolls it back
   // the same way, so the order row is drawn again and the batch retried.
   let orderNumber = orderData.orderNumber;
   for (let attempt = 1; ; attempt += 1) {
-    statements[0] = db.insert(orders).values({ ...orderData, orderNumber, locale: primaryLanguage, ...assignment });
+    statements[0] = db.insert(orders).values({ ...orderData, ...recovery?.order, orderNumber, locale: primaryLanguage, ...assignment });
     try {
       await db.batch(statements as [BatchStatement, ...BatchStatement[]]);
       break;
     } catch (error) {
+      if (recovery && isCheckoutKeyCollision(error)) throw new CheckoutRecoveredError(recovery.checkoutId);
+      if (isStockShortfall(error)) {
+        const shortfalls = await stockShortfalls(db, productsData);
+        if (shortfalls.length > 0 || attempt >= MAX_ORDER_NUMBER_DRAWS) throw new OrderStockError(shortfalls, productsData);
+        continue;
+      }
       if (attempt >= MAX_ORDER_NUMBER_DRAWS || !isOrderNumberCollision(error)) throw error;
       orderNumber = drawOrderNumber(now);
     }

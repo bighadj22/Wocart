@@ -53,6 +53,7 @@ Use this when the user wants to browse customers or find multiple matches.
 - `search`: Search in name or phone (partial match works)
 - `groupId`: Filter by customer group UUID
 - `tagId`: Filter by customer tag UUID
+- `exceptGroupId`, `exceptTagId`: Leave out the customers of that group, or with that tag
 - `limit`: Max results (default 50, max 100)
 - `offset`: For pagination
 

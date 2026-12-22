@@ -16,6 +16,7 @@ import { scryptAsync } from "@noble/hashes/scrypt.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import { sendInviteEmail } from "./invite-email";
 import { shareOutWaiting } from "../../../../cod-shared/team/assign";
+import { releaseCheckoutsOf } from "../../../../cod-shared/queries/checkout-recovery";
 import { photoUrls, receivePhoto, choosePhoto, removePhoto } from "@/lib/member-photo";
 
 /** Members as the API answers them: their photo by its URL. */
@@ -174,7 +175,10 @@ async function changeUser(c: Context<AppContext>, id: string, change: UserChange
   const entity = { type: "user", id, label: user.name ?? undefined };
   if (change.status && change.status !== before.status) {
     await logActivity(db, actor, change.status === "inactive" ? ACTIONS.USER_DEACTIVATED : ACTIONS.USER_REACTIVATED, entity);
-    if (change.status === "inactive") await shareOutWaiting(db, new Date(), { actor: { kind: "system", id: null, name: null }, origin: c.get("author").origin });
+    if (change.status === "inactive") {
+      await shareOutWaiting(db, new Date(), { actor: { kind: "system", id: null, name: null }, origin: c.get("author").origin });
+      await releaseCheckoutsOf(db, id);
+    }
   }
   if (change.role && change.role !== before.role) await logActivity(db, actor, ACTIONS.USER_ROLE_CHANGED, entity, { role: change.role });
   if ((change.name !== undefined && change.name !== before.name) || (change.email !== undefined && change.email !== before.email)) {

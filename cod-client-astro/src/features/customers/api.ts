@@ -34,6 +34,10 @@ export interface CustomerListParams {
   wilayaId?: number;
   groupId?: string;
   tagId?: string;
+  /** Leaves out the customers of this group. */
+  exceptGroupId?: string;
+  /** Leaves out the customers with this tag. */
+  exceptTagId?: string;
 }
 
 export async function listCustomers(params: CustomerListParams = {}) {
@@ -41,7 +45,7 @@ export async function listCustomers(params: CustomerListParams = {}) {
     limit: String(params.limit ?? 100),
     offset: String(params.offset ?? 0),
   });
-  for (const key of ["search", "wilayaId", "groupId", "tagId"] as const) {
+  for (const key of ["search", "wilayaId", "groupId", "tagId", "exceptGroupId", "exceptTagId"] as const) {
     const value = params[key];
     if (value !== undefined && value !== "") query.set(key, String(value));
   }

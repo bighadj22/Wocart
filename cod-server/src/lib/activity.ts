@@ -27,6 +27,12 @@ export const ACTIONS = {
   ORDER_UNARCHIVED:        "order.unarchived",
   ORDER_CALLBACK_SET:      "order.callback_set",
 
+  // Abandoned checkouts
+  CHECKOUT_CONTACTED:      "abandoned_order.contacted",
+  CHECKOUT_ASSIGNED:       "abandoned_order.assigned",
+  CHECKOUT_STATUS_CHANGED: "abandoned_order.status_changed",
+  CHECKOUT_DELETED:        "abandoned_order.deleted",
+
   // Confirmation team
   TEAM_MEMBER_ADDED:       "team.member_added",
   TEAM_MEMBER_REMOVED:     "team.member_removed",

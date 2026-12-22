@@ -44,6 +44,7 @@
     "quantity_price": "السعر حسب الكمية"
   },
   "form": {
+    "product_empty": "لا يوجد منتَج نشط مطابق",
     "title_add": "إنشاء عرض جديد",
     "title_edit": "تعديل العرض",
     "name_label": "اسم العرض",

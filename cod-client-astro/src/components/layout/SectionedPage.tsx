@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { useChosenInSight } from "@/lib/use-chosen-in-sight";
 
 export interface PageSection<Id extends string> {
   id: Id;
@@ -23,9 +24,7 @@ export function SectionedPage<Id extends string>({ label, sections, active, onOp
 }) {
   const row = sections.length <= ROW_MAX;
   const strip = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!row) strip.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [active, row]);
+  useChosenInSight(strip, '[aria-current="page"]', active);
 
   const button = ({ id, icon: Icon, label }: PageSection<Id>, look: string, on: string, off: string) => (
     <button key={id} type="button" onClick={() => onOpen(id)} aria-current={active === id ? "page" : undefined} className={`${look} ${active === id ? on : off}`}>

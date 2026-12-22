@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Winning back abandoned orders** (migration 0102, additive: five nullable
+  columns and two indexes). The page is now a work list: who to contact, who
+  was contacted, who was won back and who is not interested, each counted. A
+  member calls or writes on WhatsApp with a message ready in the store's
+  language, and the attempt is noted with who made it and when; they keep a
+  note, give the shopper to a member who may follow up, and make the order in
+  one press: its form opens filled in, at today's names and prices, saying what
+  is no longer sold. That order closes the checkout in the same write, keeps
+  the ad the shopper came from, and can be made only once. The page says what
+  was won back in 30 days. New: `PATCH /api/abandoned-orders/{id}`,
+  `POST /api/abandoned-orders/{id}/contacts`,
+  `GET /api/abandoned-orders/members`, and `abandonedOrderId` on
+  `POST /api/orders`.
 - **Photos for the team** (no migration). Every member adds, changes or removes
   their own photo from their profile, whatever their permissions; an admin does
   it for anyone, and can also choose an image of the Media library. The store
@@ -228,6 +241,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An order made by hand for more than the stock holds** answered "An
+  unexpected error occurred". It is now refused naming each product and what is
+  left (422 `INSUFFICIENT_STOCK`, `context.shortfalls`), before a customer is
+  created for it; the form shows it on the line, and again while the quantity
+  is typed. The AI agents' tool says the same.
+- **"Recovered" counted ordinary orders.** Every storefront order closes the
+  checkout it came from, and all of them were counted as won back. Only a
+  checkout that was abandoned first counts now, and `GET
+  /api/abandoned-orders/stats` answers a count per view and what the last 30
+  days won back.
+- **Lists that stopped at the first 100.** Adding a customer to a group or a
+  tag, the products of an offer, a new order or a new landing page, the ready
+  orders given to a driver and the abandoned orders page now search the whole
+  store and read on. An offer or a protection rule names its products wherever
+  they are in the catalog; before, editing an offer on a product past the first
+  100 lost it. More than 100 orders can be given to a driver at once: if a part
+  cannot be sent, its orders are listed with the reason. New on
+  `GET /api/customers`: `exceptGroupId` and `exceptTagId`.
+- Searching products finds their SKU and their variants' SKUs, as the search
+  box said it did.
+- A shopper still typing was called abandoned 30 minutes after their first key;
+  it is now 30 minutes after their last, checked every five minutes.
+- A form that refuses to save brings its first error into sight, and on a phone
+  the chosen tab of a long row is never out of it.
 - The team list read page by page could miss a member or show one twice: its
   pages now have a fixed order, and one query reads members with their
   permissions instead of one more per member.

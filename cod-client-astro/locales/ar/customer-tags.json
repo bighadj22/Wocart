@@ -34,8 +34,7 @@
     "customer_removed": "تمت إزالة الوسم من العميل",
     "search_add": "البحث عن عميل...",
     "no_available": "لا يوجد عملاء للإضافة",
-    "search_customers": "البحث في العملاء...",
-    "orders_label": "طلب"
+    "search_customers": "البحث في العملاء..."
   },
   "form": {
     "title_add": "إضافة وسم",

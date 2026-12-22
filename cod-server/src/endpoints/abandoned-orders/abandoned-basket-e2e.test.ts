@@ -24,9 +24,7 @@ import { openApiValidationHook } from "@/openapi/validation-hook";
 import * as schema from "@/db/schema";
 import type { AppDb } from "@/db";
 import storeAbandonedRouter from "./store-routes";
-import {
-  listAbandonedOrders,
-} from "../../../../cod-shared/queries/abandoned-orders";
+import { listCheckouts } from "../../../../cod-shared/queries/checkout-recovery";
 
 const registry: Miniflare[] = [];
 let db: AppDb;
@@ -166,7 +164,7 @@ describe("a basket checkout", () => {
 
     await track(shopper({ sessionId, items: [hoodie, tshirt] }));
 
-    const { rows } = await listAbandonedOrders(db, {});
+    const { rows } = await listCheckouts(db, { status: "pending" });
     expect(rows[0].items).toHaveLength(2);
     expect(rows[0].items?.[0]).toMatchObject({
       productName: "Hoodie Classic",
@@ -208,7 +206,7 @@ describe("a basket checkout", () => {
     await track(shopper({ sessionId, items: [hoodie, tshirt] }));
     await track(shopper({ sessionId, items: [tshirt] }));
 
-    const { rows, total } = await listAbandonedOrders(db, {});
+    const { rows, total } = await listCheckouts(db, { status: "pending" });
     expect(total).toBe(1);
     expect(rows[0].items).toHaveLength(1);
     expect(rows[0].itemCount).toBe(1);
@@ -278,7 +276,7 @@ describe("reading records back", () => {
   it("hands the dashboard a basket, not a string to decode", async () => {
     await track(shopper({ items: [hoodie] }));
 
-    const { rows } = await listAbandonedOrders(db, {});
+    const { rows } = await listCheckouts(db, { status: "pending" });
     expect(Array.isArray(rows[0].items)).toBe(true);
     expect(rows[0]).not.toHaveProperty("itemsJson");
   });
@@ -286,7 +284,7 @@ describe("reading records back", () => {
   it("reports no basket for a single-product record", async () => {
     await track(shopper({ productId: "p1", productName: "Hoodie", price: 2400 }));
 
-    const { rows } = await listAbandonedOrders(db, {});
+    const { rows } = await listCheckouts(db, { status: "pending" });
     expect(rows[0].items).toBeNull();
     expect(rows[0].productName).toBe("Hoodie");
   });
@@ -301,7 +299,7 @@ describe("reading records back", () => {
       .set({ itemsJson: "{not json" })
       .where(eq(schema.abandonedOrders.sessionId, sessionId));
 
-    const { rows } = await listAbandonedOrders(db, {});
+    const { rows } = await listCheckouts(db, { status: "pending" });
     expect(rows).toHaveLength(1);
     expect(rows[0].items).toBeNull();
     expect(rows[0].productName).toBe("Hoodie Classic");
@@ -310,7 +308,7 @@ describe("reading records back", () => {
   it("finds a basket record by the shopper's phone", async () => {
     await track(shopper({ items: [hoodie], phone: "0770001122" }));
 
-    const { rows } = await listAbandonedOrders(db, { search: "0770001122" });
+    const { rows } = await listCheckouts(db, { status: "pending", search: "0770001122" });
     expect(rows).toHaveLength(1);
     expect(rows[0].items).toHaveLength(1);
   });

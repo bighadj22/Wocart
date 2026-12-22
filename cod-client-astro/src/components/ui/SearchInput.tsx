@@ -33,7 +33,7 @@ export function SearchInput({
         <button
           type="button"
           onClick={() => onChange("")}
-          aria-label={common("cancel")}
+          aria-label={common("clear")}
           className="absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
         >
           <X size={13} />

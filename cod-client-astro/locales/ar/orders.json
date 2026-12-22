@@ -165,6 +165,7 @@
     "free": "مجاني",
     "success_add": "تمت إضافة الطلب",
     "error_no_products": "يجب إضافة منتج واحد على الأقل",
+    "error_not_enough_stock": "المخزون لا يكفي لهذا الطلب. قلّل الكمية أو احذف المنتج.",
     "error_invalid_phone": "رقم الهاتف غير صحيح",
     "error_customer_name": "اسم العميل مطلوب",
     "error_phone": "رقم الهاتف مطلوب",
@@ -185,7 +186,7 @@
   },
   "abandoned": {
     "title": "الطلبات المتروكة",
-    "subtitle": "المتسوقون الذين أدخلوا بياناتهم لكنهم لم يُكملوا الطلب — تواصل معهم واسترجعهم.",
+    "subtitle": "متسوقون تركوا أسماءهم وأرقامهم ولم يطلبوا. اتصل بهم أو راسلهم، وأنشئ الطلب نيابة عنهم.",
     "search_placeholder": "ابحث بالاسم أو الهاتف أو المنتج...",
     "count_label_zero": "لا عمليات",
     "count_label_one": "عملية واحدة",
@@ -194,26 +195,98 @@
     "count_label_many": "{count} عملية",
     "count_label_other": "{count} عملية",
     "load_error": "تعذر تحميل الطلبات المتروكة",
-    "status": {
-      "pending": "قيد الانتظار",
-      "abandoned": "متروك",
+    "views_label": "الطلبات المتروكة حسب المرحلة",
+    "view": {
+      "to_contact": "للتواصل",
       "contacted": "تم التواصل",
-      "converted": "تم التحويل"
+      "recovered": "مسترجعة",
+      "lost": "غير مهتمين",
+      "all": "الكل"
+    },
+    "status": {
+      "pending": "ما زال يكتب",
+      "abandoned": "للتواصل",
+      "contacted": "تم التواصل",
+      "converted": "مسترجع",
+      "lost": "غير مهتم"
     },
     "table": {
-      "product": "المنتج",
+      "product": "ما أراده",
       "basket": "قيمة السلة"
     },
     "stats": {
-      "abandoned": "متروكة",
-      "recovered": "مسترجعة"
+      "to_contact": "للتواصل",
+      "value": "المسترجع (30 يوماً)",
+      "value_hint_zero": "لا طلبات",
+      "value_hint_one": "طلب واحد غير ملغى، دون التوصيل",
+      "value_hint_two": "طلبان غير ملغيين، دون التوصيل",
+      "value_hint_few": "{count} طلبات غير ملغاة، دون التوصيل",
+      "value_hint_many": "{count} طلباً غير ملغى، دون التوصيل",
+      "value_hint_other": "{count} طلب غير ملغى، دون التوصيل",
+      "rate": "نسبة الاسترجاع",
+      "rate_hint_zero": "لا عمليات متروكة",
+      "rate_hint_one": "{recovered} من عملية متروكة واحدة",
+      "rate_hint_two": "{recovered} من عمليتين متروكتين",
+      "rate_hint_few": "{recovered} من {count} عمليات متروكة",
+      "rate_hint_many": "{recovered} من {count} عملية متروكة",
+      "rate_hint_other": "{recovered} من {count} عملية متروكة"
     },
     "empty": {
-      "title": "لا توجد عمليات متروكة",
-      "description": "المتسوقون الذين يبدأون طلباً ولا يُكملونه سيظهرون هنا كفرص استرجاع."
+      "to_contact": "لا أحد للتواصل معه",
+      "contacted": "لا أحد ينتظر رداً",
+      "recovered": "لم يُسترجع شيء بعد",
+      "lost": "لا أحد رفض",
+      "all": "لا توجد عمليات متروكة"
+    },
+    "empty_help": {
+      "to_contact": "المتسوق الذي يترك اسمه ورقمه دون أن يطلب يظهر هنا بعد 30 دقيقة.",
+      "contacted": "المتسوق الذي تتصل به أو تراسله من هنا ينتقل إلى هذه القائمة.",
+      "recovered": "الطلبات التي تنشئها من عملية متروكة، والمتسوقون الذين عادوا لإكمال طلبهم، يظهرون هنا.",
+      "lost": "من لم يعد يريد الطلب يظهر هنا، حتى لا يتصل به أحد مجدداً.",
+      "all": "المتسوق الذي يترك اسمه ورقمه دون أن يطلب يظهر هنا بعد 30 دقيقة."
     },
     "recovered_order": "الطلب {number}",
-    "status_label": "الحالة"
+    "ordered_since": "طلب بعدها: {number}",
+    "ordered_since_help": "هذا الرقم طلب بعد ذلك: {number}. قد لا تحتاج إلى الاتصال.",
+    "contact": {
+      "call": "مكالمة",
+      "whatsapp": "واتساب",
+      "other": "تم التواصل"
+    },
+    "call": "اتصال",
+    "call_name": "الاتصال بـ {name}",
+    "write_name": "مراسلة {name} على واتساب",
+    "create_order": "إنشاء الطلب",
+    "create_order_name": "إنشاء طلب {name}",
+    "open_order": "فتح الطلب",
+    "basket_title": "ما أراده الزبون",
+    "basket_unknown": "غادر قبل اختيار منتج.",
+    "left": "غادر",
+    "contacts": "مرات التواصل",
+    "contact_count_zero": "لم يتم التواصل بعد",
+    "contact_count_one": "مرة واحدة",
+    "contact_count_two": "مرتان",
+    "contact_count_few": "{count} مرات",
+    "contact_count_many": "{count} مرة",
+    "contact_count_other": "{count} مرة",
+    "last_contact": "آخر تواصل",
+    "assignee": "يتابعه",
+    "nobody": "لا أحد",
+    "anyone": "الجميع",
+    "me": "{name} (أنا)",
+    "note": "ملاحظة",
+    "note_placeholder": "ماذا قال؟ متى تعاود الاتصال؟",
+    "save_note": "حفظ الملاحظة",
+    "has_note": "توجد ملاحظة",
+    "note_was": "ملاحظة: {note}",
+    "mark_lost": "غير مهتم",
+    "put_back": "إعادته إلى قائمة التواصل",
+    "contact_moved": "سُجّل. انتقل إلى «تم التواصل».",
+    "contact_saved": "سُجّل التواصل.",
+    "already_ordered": "هذه العملية لها طلب بالفعل",
+    "from_checkout": "من العملية المتروكة لـ {name}",
+    "unavailable": "لم يعد يُباع كما اختاره: {products}. اقترح شيئاً آخر.",
+    "check_quantity": "تأكد من الكمية مع الزبون: صفحة المتجر لم تسجلها."
   },
   "stage": {
     "new": "جديدة",

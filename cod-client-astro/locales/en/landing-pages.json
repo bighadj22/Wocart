@@ -37,6 +37,7 @@
     "duplicated": "Landing page duplicated"
   },
   "new": {
+    "more": "Show more products",
     "title": "New landing page",
     "subtitle": "Choose the product this page will sell",
     "search_placeholder": "Search products…",

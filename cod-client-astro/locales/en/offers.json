@@ -44,6 +44,7 @@
     "quantity_price": "Quantity pricing"
   },
   "form": {
+    "product_empty": "No active product matches",
     "title_add": "Create new offer",
     "title_edit": "Edit offer",
     "name_label": "Offer name",

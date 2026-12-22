@@ -206,6 +206,15 @@ describe("getAllProducts — real D1", () => {
     expect(byDescriptionMarker).toEqual([]);
   });
 
+  it("search finds a product by its own SKU or one of its variants', each product once", async () => {
+    const found = async (search: string) => (await getAllProducts(db, TEST_DELIVERY, { search })).map((row) => row.id);
+    const [variant] = await db.select().from(schema.productVariants).limit(1);
+    expect(await found(variant!.sku.toLowerCase())).toEqual([variant!.productId]);
+    expect(await found(variant!.sku.slice(0, -1))).toEqual([variant!.productId]);
+    await db.update(schema.products).set({ sku: "MUG-BLUE" }).where(eq(schema.products.id, "prod-2"));
+    expect(await found("mug-b")).toEqual(["prod-2"]);
+  });
+
   it("chunks variant fetches for pages beyond the 90-id boundary", async () => {
     const rows = await getAllProducts(db, TEST_DELIVERY, { limit: 200 });
     expect(rows.length).toBeGreaterThan(91);

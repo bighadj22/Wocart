@@ -2,6 +2,10 @@ import { apiFetch, apiFetchBlob } from "@/lib/api";
 import type {
   AbandonedOrder,
   AbandonedStats,
+  CheckoutStatus,
+  ContactChannel,
+  FollowUpMember,
+  RecoveryView,
   BulkHandoff,
   Customer,
   DeliveryCompany,
@@ -167,8 +171,29 @@ export async function handOffToCarrier(companyId: string, orderIds: string[]) {
   return (await apiFetch<DataEnvelope<BulkHandoff>>("/api/shipments/bulk", json({ method: "POST", body: JSON.stringify({ companyId, orderIds }) }))).data;
 }
 
+/** As many orders as one request may give to a driver. */
+const HANDOFF_MAX = 100;
+
+/**
+ * Gives these orders to a driver, a hundred at a time, as one result. When a
+ * later hundred cannot be sent, its orders come back refused with the reason:
+ * the ones before it are already the driver's.
+ */
 export async function handOffToDriver(driverId: string, orderIds: string[]) {
-  return (await apiFetch<DataEnvelope<BulkHandoff>>("/api/shipments/driver-bulk", json({ method: "POST", body: JSON.stringify({ driverId, orderIds }) }))).data;
+  const outcome: BulkHandoff = { results: [], summary: { accepted: 0, unknown: 0, refused: 0 } };
+  for (let at = 0; at < orderIds.length; at += HANDOFF_MAX) {
+    const batch = orderIds.slice(at, at + HANDOFF_MAX);
+    const { results, summary } = await apiFetch<DataEnvelope<BulkHandoff>>("/api/shipments/driver-bulk", json({ method: "POST", body: JSON.stringify({ driverId, orderIds: batch }) }))
+      .then(({ data }) => data)
+      .catch((cause: Error & { code?: string }): BulkHandoff => {
+        if (at === 0) throw cause;
+        const error = { code: cause.code ?? "UNKNOWN", message: cause.message };
+        return { results: batch.map((orderId) => ({ orderId, orderNumber: null, outcome: "refused", error })), summary: { accepted: 0, unknown: 0, refused: batch.length } };
+      });
+    outcome.results.push(...results);
+    for (const key of ["accepted", "unknown", "refused"] as const) outcome.summary[key] += summary[key];
+  }
+  return outcome;
 }
 
 // ─── Acting on a shipment ───────────────────────────────────────────────────
@@ -256,10 +281,6 @@ export async function listCustomers(search = "") {
   const query = new URLSearchParams({ limit: "50", offset: "0" });
   if (search) query.set("search", search);
   return (await apiFetch<ListEnvelope<Customer>>(`/api/customers?${query}`)).data;
-}
-
-export async function listProducts() {
-  return (await apiFetch<ListEnvelope<Product>>("/api/products?status=ACTIVE&limit=100&offset=0")).data;
 }
 
 /** Active products matching what the merchant typed (by name or SKU), a short list. */
@@ -358,20 +379,46 @@ export async function createOrder(body: Record<string, unknown>) {
   return (await apiFetch<DataEnvelope<{ id: string; orderNumber: string }>>("/api/orders", json({ method: "POST", body: JSON.stringify(body) }))).data;
 }
 
-export async function listAbandonedOrders(params: { limit?: number; offset?: number; status?: string; search?: string } = {}) {
-  const query = new URLSearchParams({ limit: String(params.limit ?? 50), offset: String(params.offset ?? 0) });
-  for (const key of ["status", "search"] as const) if (params[key]) query.set(key, params[key]!);
-  return apiFetch<{ success: boolean; data: AbandonedOrder[]; total: number; limit: number; offset: number }>(`/api/abandoned-orders?${query}`);
+export interface AbandonedQuery {
+  view: RecoveryView;
+  search?: string;
+  /** A member's id, or "none". */
+  assignee?: string;
+  limit: number;
+  offset: number;
+}
+
+export async function listAbandonedOrders({ limit, offset, ...filters }: AbandonedQuery) {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
+  const { data, total } = await apiFetch<{ success: boolean; data: AbandonedOrder[]; total: number }>(`/api/abandoned-orders?${query}`);
+  return { rows: data, total };
 }
 
 export async function getAbandonedStats() {
   return (await apiFetch<DataEnvelope<AbandonedStats>>("/api/abandoned-orders/stats")).data;
 }
 
-export function updateAbandonedStatus(id: string, status: string) {
-  return apiFetch<DataEnvelope<null>>(`/api/abandoned-orders/${encodeURIComponent(id)}/status`, json({ method: "PATCH", body: JSON.stringify({ status }) }));
+/** The members an abandoned order can be given to. */
+export async function listFollowUpMembers() {
+  return (await apiFetch<DataEnvelope<FollowUpMember[]>>("/api/abandoned-orders/members")).data;
 }
 
-export function deleteAbandonedOrder(id: string) {
-  return apiFetch<DataEnvelope<null>>(`/api/abandoned-orders/${encodeURIComponent(id)}`, { method: "DELETE" });
+const abandonedPath = (id: string) => `/api/abandoned-orders/${encodeURIComponent(id)}`;
+
+export async function getAbandonedOrder(id: string) {
+  return (await apiFetch<DataEnvelope<AbandonedOrder>>(abandonedPath(id))).data;
+}
+
+export async function updateAbandonedOrder(id: string, changes: { status?: CheckoutStatus; note?: string; assigneeId?: string | null }) {
+  return (await apiFetch<DataEnvelope<AbandonedOrder>>(abandonedPath(id), json({ method: "PATCH", body: JSON.stringify(changes) }))).data;
+}
+
+/** The member called or wrote to the shopper. */
+export async function recordAbandonedContact(id: string, channel: ContactChannel) {
+  return (await apiFetch<DataEnvelope<AbandonedOrder>>(`${abandonedPath(id)}/contacts`, json({ method: "POST", body: JSON.stringify({ channel }) }))).data;
+}
+
+export async function deleteAbandonedOrder(id: string) {
+  await apiFetch(abandonedPath(id), { method: "DELETE" });
 }

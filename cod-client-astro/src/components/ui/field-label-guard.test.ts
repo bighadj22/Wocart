@@ -17,6 +17,8 @@ const COMPOSITE_WIDGETS = [
   "ImageUploader",
   "PRESET_COLORS.map",
   "SearchPickList",
+  "<SearchPicker",
+  "<RecordPicker",
 ];
 
 function sourceFiles(directory: string, acc: string[] = []): string[] {

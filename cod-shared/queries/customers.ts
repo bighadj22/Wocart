@@ -4,7 +4,7 @@
  * deleteCustomer stays in cod-server because it raises BusinessLogicError.
  */
 
-import { eq, and, like, or, desc, exists, isNull, sql, getTableColumns } from "drizzle-orm";
+import { eq, and, like, or, desc, exists, isNull, notExists, sql, getTableColumns } from "drizzle-orm";
 import {
   customers,
   orders,
@@ -47,7 +47,11 @@ export const customerColumns = { ...getTableColumns(customers), ...customerTotal
 export interface CustomerFilters {
   wilayaId?: number;
   groupId?: string;
+  /** Only customers outside this group. */
+  exceptGroupId?: string;
   tagId?: string;
+  /** Only customers without this tag. */
+  exceptTagId?: string;
   search?: string;
   limit?: number;
   offset?: number;
@@ -73,6 +77,20 @@ export interface UpdateCustomerData {
   address?: string | null;
 }
 
+/** The listed customer's place in this group, for `exists` and `notExists`. */
+const groupMembership = (db: AppDb, groupId: string) =>
+  db
+    .select({ one: sql`1` })
+    .from(customerGroupMembers)
+    .where(and(eq(customerGroupMembers.customerId, customers.id), eq(customerGroupMembers.groupId, groupId)));
+
+/** The listed customer's assignment of this tag, for `exists` and `notExists`. */
+const tagAssignment = (db: AppDb, tagId: string) =>
+  db
+    .select({ one: sql`1` })
+    .from(customerTagAssignments)
+    .where(and(eq(customerTagAssignments.customerId, customers.id), eq(customerTagAssignments.tagId, tagId)));
+
 export async function getAllCustomers(db: AppDb, filters?: CustomerFilters) {
   const conditions = [];
 
@@ -91,37 +109,10 @@ export async function getAllCustomers(db: AppDb, filters?: CustomerFilters) {
     );
   }
 
-  if (filters?.groupId) {
-    conditions.push(
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(customerGroupMembers)
-          .where(
-            and(
-              eq(customerGroupMembers.customerId, customers.id),
-              eq(customerGroupMembers.groupId, filters.groupId),
-            ),
-          ),
-      ),
-    );
-  }
-
-  if (filters?.tagId) {
-    conditions.push(
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(customerTagAssignments)
-          .where(
-            and(
-              eq(customerTagAssignments.customerId, customers.id),
-              eq(customerTagAssignments.tagId, filters.tagId),
-            ),
-          ),
-      ),
-    );
-  }
+  if (filters?.groupId) conditions.push(exists(groupMembership(db, filters.groupId)));
+  if (filters?.exceptGroupId) conditions.push(notExists(groupMembership(db, filters.exceptGroupId)));
+  if (filters?.tagId) conditions.push(exists(tagAssignment(db, filters.tagId)));
+  if (filters?.exceptTagId) conditions.push(notExists(tagAssignment(db, filters.exceptTagId)));
 
   const limit = filters?.limit || 50;
   const offset = filters?.offset || 0;

@@ -174,6 +174,8 @@ export async function getAllProducts(db: AppDb, delivery: MediaDelivery, filters
     conditions.push(or(
       like(products.name, term),
       like(products.handle, term),
+      like(products.sku, term),
+      sql`exists (select 1 from product_variants v where v.product_id = ${products.id} and v.sku like ${term})`,
     ) as any);
   }
 

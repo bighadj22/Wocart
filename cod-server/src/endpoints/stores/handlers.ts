@@ -25,7 +25,7 @@ export async function getMyStore(c: Context<AppContext>) {
 export async function getStoreSummary(c: Context<AppContext>) {
   const store = await queries.getStore(getDb(c.env.DB));
   if (!store) throw new NotFoundError("Store");
-  return c.json({ success: true, data: { name: store.name, domain: store.domain, logo: imageOf(store.logoKey, mediaDeliveryOf(c.env)) } }, 200);
+  return c.json({ success: true, data: { name: store.name, domain: store.domain, logo: imageOf(store.logoKey, mediaDeliveryOf(c.env)), lang: store.lang } }, 200);
 }
 
 /**

@@ -16,6 +16,7 @@ vi.mock("@/lib/session", () => session);
 const server = vi.hoisted(() => ({
   offer: null as null | Record<string, unknown>,
   refuseToggle: false,
+  product: "there" as "there" | "gone" | "unreachable",
   calls: [] as Array<{ method: string; path: string; body?: any }>,
 }));
 vi.mock("@/lib/api", () => {
@@ -43,7 +44,12 @@ vi.mock("@/lib/api", () => {
         server.offer = { ...server.offer, ...body, pausedReason: null, state: body.status === "active" ? "live" : "inactive" };
         return { success: true, data: server.offer };
       }
-      if (method === "GET" && path.startsWith("/api/products?")) return { success: true, data: [PRODUCT], total: 1 };
+      if (method === "GET" && path === "/api/products/prod-1") {
+        if (server.product === "gone") throw new ApiError("No such product", 404, "PRODUCT_NOT_FOUND");
+        if (server.product === "unreachable") throw new ApiError("Down", 500);
+        return { success: true, data: PRODUCT };
+      }
+      if (method === "GET" && path.startsWith("/api/products?")) return { success: true, data: [MUG], total: 1 };
       throw new Error(`unexpected ${method} ${path}`);
     }),
   };
@@ -51,6 +57,7 @@ vi.mock("@/lib/api", () => {
 const notifications = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), flashSuccess: vi.fn() }));
 vi.mock("@/lib/notify", () => ({ notify: notifications }));
 
+import { typeIn, until } from "@/test-utils/until";
 import OffersPageApp from "./components/OffersPageApp";
 import OfferFormPageApp from "./components/OfferFormPageApp";
 
@@ -65,6 +72,7 @@ const PRODUCT = {
   hasVariants: true,
   variants: [{ id: "var-red", variations: { Color: "Red" }, active: true, price: 2000, inventory: 5 }],
 };
+const MUG = { ...PRODUCT, id: "prod-250", name: "Mug", hasVariants: false, variants: [] };
 const PAUSED = {
   id: "offer-1",
   name: "Gift with a shirt",
@@ -93,6 +101,7 @@ beforeEach(() => {
   window.localStorage.setItem("locale", "en");
   server.offer = { ...PAUSED };
   server.refuseToggle = false;
+  server.product = "there";
   server.calls = [];
   notifications.success.mockClear();
   notifications.error.mockClear();
@@ -199,5 +208,48 @@ describe("an offer switched off because its variant was removed", () => {
     await act(async () => root.render(<OfferFormPageApp offerId="offer-1" />));
     await settle();
     expect(text()).not.toContain("was locked to was removed");
+  });
+});
+
+describe("the products an offer names", () => {
+  const open = async () => {
+    await act(async () => root.render(<OfferFormPageApp offerId="offer-1" />));
+    await settle();
+  };
+  const asked = () => server.calls.filter((call) => call.path.startsWith("/api/products")).map((call) => call.path);
+
+  it("are read by themselves, the same one once", async () => {
+    await open();
+    expect(asked()).toEqual(["/api/products/prod-1"]);
+    expect(text().match(/Shirt/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("any active product is found on the server and saved, without the old one's variant", async () => {
+    server.offer = { ...PAUSED, pausedReason: null, triggerVariant: { id: "var-red" }, rewardVariant: { id: "var-red" } };
+    await open();
+    await click(document.querySelector('button[aria-label="Clear"]'));
+    const field = document.querySelector<HTMLInputElement>('input[role="combobox"][aria-label="Trigger product"]')!;
+    await act(async () => field.focus());
+    await typeIn(field, "mug");
+    await until(() => asked().at(-1)?.includes("search=mug"));
+    expect(asked().at(-1)).toBe("/api/products?limit=20&offset=0&status=ACTIVE&search=mug");
+    await click(await until(() => document.querySelector('[role="option"] button')));
+    await save();
+    expect(server.calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ triggerProductId: "prod-250", triggerVariantId: null, rewardProductId: "prod-1", rewardVariantId: "var-red" });
+  });
+
+  it("one deleted since has to be chosen again", async () => {
+    server.product = "gone";
+    await open();
+    await save();
+    expect(text()).toContain("Please select a trigger product");
+    expect(server.calls.some((call) => call.method === "PATCH")).toBe(false);
+  });
+
+  it("one that could not be read stops the form instead of looking deleted", async () => {
+    server.product = "unreachable";
+    await open();
+    expect(document.querySelector('input[role="combobox"]')).toBeNull();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
   });
 });

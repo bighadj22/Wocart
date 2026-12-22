@@ -4,9 +4,10 @@ export {
   type ButtonVariant,
   type ButtonSize,
 } from "./button";
-export { LinkButton, IconButton } from "./link-button";
+export { LinkButton, IconButton, IconLink } from "./link-button";
 export { Input, Textarea, inputClass, textareaClass } from "./input";
 export { Field } from "./field";
+export { RecordPicker } from "./record-picker";
 export { InfoTip } from "./tooltip";
 export { Switch, SwitchField } from "./switch";
 export { Select, type SelectVariant, type SelectSize } from "./select";

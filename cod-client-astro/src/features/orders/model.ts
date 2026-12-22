@@ -10,7 +10,6 @@ import { androidAppName } from "../../../../cod-shared/attribution/channel";
 import type { CallList } from "../../../../cod-shared/orders/calls";
 import type {
   AbandonedOrder,
-  AbandonedOrderStatus,
   DeliveryCompany,
   DeliveryType,
   Driver,
@@ -431,22 +430,6 @@ export function orderTotal(
   return order.price + order.deliveryFee;
 }
 
-const ABANDONED_TRANSITIONS: Record<
-  AbandonedOrderStatus,
-  AbandonedOrderStatus[]
-> = {
-  pending: ["contacted", "abandoned"],
-  abandoned: ["contacted", "converted"],
-  contacted: ["converted", "abandoned"],
-  converted: [],
-};
-
-export function abandonedStatusOptions(
-  status: AbandonedOrderStatus,
-): AbandonedOrderStatus[] {
-  return [status, ...ABANDONED_TRANSITIONS[status]];
-}
-
 /** One row of the basket, ready to render. */
 export interface AbandonedBasketLine {
   key: string;
@@ -496,31 +479,6 @@ export function abandonedBasketView(
     productName: row.productName,
     variantLabel: row.variantLabel ?? null,
   };
-}
-
-export interface AbandonedFilters {
-  query: string;
-  status: string;
-}
-
-export function filterAbandonedOrders(
-  rows: AbandonedOrder[],
-  filters: AbandonedFilters,
-): AbandonedOrder[] {
-  const query = filters.query.trim().toLocaleLowerCase();
-  return rows.filter((row) => {
-    if (
-      query &&
-      !`${row.customerName} ${row.phone} ${row.productName ?? ""}`
-        .toLocaleLowerCase()
-        .includes(query)
-    ) {
-      return false;
-    }
-    if (filters.status !== "all" && row.status !== filters.status)
-      return false;
-    return true;
-  });
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Gift, Layers, Plus, Trash2, Truck } from "lucide-react";
 import {
   canScope,
@@ -14,9 +14,9 @@ import { createOffer, getOffer, updateOffer } from "@/features/offers/api";
 import { formTiers, formTiersProblem, offerBody, offerErrorMessage, tierSaving } from "@/features/offers/model";
 import { toLocalInput } from "@/lib/datetime-local";
 import type { Offer, OfferFormValues } from "@/features/offers/types";
-import { listProducts } from "@/features/products/api";
+import { getProduct, listProducts } from "@/features/products/api";
 import type { Product, ProductVariant } from "@/features/products/types";
-import { Alert, Button, Card, Field, FormPage, IconButton, InfoTip, Input, Select, Switch } from "@/components/ui";
+import { Alert, Button, Card, Field, FormPage, IconButton, InfoTip, Input, RecordPicker, Select, Switch } from "@/components/ui";
 import { formatMoney } from "@/features/orders/model";
 
 const EMPTY_FORM: OfferFormValues = {
@@ -41,6 +41,26 @@ function variantLabel(variant: ProductVariant) {
   return Object.values(variant.variations).join(" / ");
 }
 
+type Side = "trigger" | "reward";
+
+const searchActive = async (query: string) => (await listProducts({ status: "ACTIVE", search: query, limit: 20 })).data;
+
+/** The products an offer names, each once, with their variants. One deleted since is null: the offer has to choose again. */
+async function productsOf(offer: Offer): Promise<Record<Side, Product | null>> {
+  const read = async (id: string | undefined) => {
+    if (!id) return null;
+    return getProduct(id).catch((cause: { status?: number }) => {
+      if (cause.status === 404) return null;
+      throw cause;
+    });
+  };
+  const first = read(offer.triggerProduct?.id);
+  const [trigger, reward] = await Promise.all([first, offer.rewardProduct?.id === offer.triggerProduct?.id ? first : read(offer.rewardProduct?.id)]);
+  return { trigger, reward };
+}
+
+const variantsOf = (product: Product | null): ProductVariant[] => (product?.hasVariants ? (product.variants ?? []).filter((variant) => variant.active) : []);
+
 function OfferForm({ offerId }: { offerId?: string }) {
   const t = useT("offers");
   const auth = useT("auth");
@@ -48,7 +68,7 @@ function OfferForm({ offerId }: { offerId?: string }) {
   const identity = useIdentity();
   const editing = Boolean(offerId);
   const [form, setForm] = useState<OfferFormValues>(EMPTY_FORM);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [picked, setPicked] = useState<Record<Side, Product | null>>({ trigger: null, reward: null });
   const [loading, setLoading] = useState(editing);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -63,24 +83,20 @@ function OfferForm({ offerId }: { offerId?: string }) {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([
-      listProducts({ status: "ACTIVE" })
-        .then((envelope) => envelope.data)
-        .catch(() => []),
-      offerId ? getOffer(offerId) : Promise.resolve(null),
-    ])
-      .then(([nextProducts, offer]) => {
+    if (!offerId) return;
+    getOffer(offerId)
+      .then(async (offer) => {
+        const named = await productsOf(offer);
         if (!alive) return;
-        setProducts(nextProducts);
-        if (!offer) return;
+        setPicked(named);
         setPausedReason(offer.pausedReason);
         setForm({
           name: offer.name,
           discountType: offer.discountType,
-          triggerProductId: offer.triggerProduct?.id ?? "",
+          triggerProductId: named.trigger?.id ?? "",
           triggerVariantId: offer.triggerVariant?.id ?? "",
           triggerQuantity: String(offer.triggerQuantity),
-          rewardProductId: offer.rewardProduct?.id ?? "",
+          rewardProductId: named.reward?.id ?? "",
           rewardVariantId: offer.rewardVariant?.id ?? "",
           rewardQuantity: String(offer.rewardQuantity),
           tiers: offer.tiers.length
@@ -109,35 +125,14 @@ function OfferForm({ offerId }: { offerId?: string }) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  const triggerProduct = useMemo(
-    () =>
-      products.find((product) => product.id === form.triggerProductId) ?? null,
-    [products, form.triggerProductId],
-  );
-  const rewardProduct = useMemo(
-    () =>
-      products.find((product) => product.id === form.rewardProductId) ?? null,
-    [products, form.rewardProductId],
-  );
-  const triggerVariants: ProductVariant[] = useMemo(
-    () =>
-      triggerProduct?.hasVariants
-        ? (triggerProduct.variants ?? []).filter((variant) => variant.active)
-        : [],
-    [triggerProduct],
-  );
-  const rewardVariants: ProductVariant[] = useMemo(
-    () =>
-      rewardProduct?.hasVariants
-        ? (rewardProduct.variants ?? []).filter((variant) => variant.active)
-        : [],
-    [rewardProduct],
-  );
+  const triggerProduct = picked.trigger;
+  const triggerVariants = variantsOf(picked.trigger);
+  const rewardVariants = variantsOf(picked.reward);
   const rewardIsSameProduct = form.rewardProductId === form.triggerProductId;
   const mustChoose = pausedReason === "variant_removed";
   const triggerUnchosen = mustChoose && !chosen.trigger && triggerVariants.length > 0;
   const rewardUnchosen = mustChoose && !chosen.reward && form.discountType === "free" && rewardVariants.length > 0;
-  const choose = (side: "trigger" | "reward") => setChosen((current) => ({ ...current, [side]: true }));
+  const choose = (side: Side) => setChosen((current) => ({ ...current, [side]: true }));
 
   function validate() {
     const next: Record<string, string> = {};
@@ -197,27 +192,21 @@ function OfferForm({ offerId }: { offerId?: string }) {
       </div>
     );
 
-  const productSelect = (
-    key: "triggerProductId" | "rewardProductId",
-    variantKey: "triggerVariantId" | "rewardVariantId",
-    placeholder: string,
-  ) => (
-    <Select
-      value={form[key]}
-      onChange={(event) => {
-        update(key, event.currentTarget.value);
-        update(variantKey, "");
-        choose(key === "triggerProductId" ? "trigger" : "reward");
+  const productPicker = (side: Side, placeholder: string, label: string) => (
+    <RecordPicker
+      value={picked[side]}
+      onChange={(product) => {
+        setPicked((current) => ({ ...current, [side]: product }));
+        setForm((current) => ({ ...current, [`${side}ProductId`]: product?.id ?? "", [`${side}VariantId`]: "" }));
+        choose(side);
       }}
+      search={searchActive}
+      option={({ id, name, sku }) => ({ id, label: name, detail: sku ?? undefined })}
+      placeholder={placeholder}
+      emptyLabel={t("form.product_empty")}
+      aria-label={label}
       disabled={busy}
-    >
-      <option value="">{placeholder}</option>
-      {products.map((product) => (
-        <option key={product.id} value={product.id}>
-          {product.name}
-        </option>
-      ))}
-    </Select>
+    />
   );
   const quantity = (key: "triggerQuantity" | "rewardQuantity") => (
     <Input type="number" min={1} value={form[key]} onChange={(event) => update(key, event.currentTarget.value)} className="max-w-32 tabular-nums" disabled={busy} />
@@ -275,8 +264,8 @@ function OfferForm({ offerId }: { offerId?: string }) {
 
       <Card title={t("form.section_trigger")}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label={t("form.trigger_product_label")} error={errors.triggerProductId}>
-            {productSelect("triggerProductId", "triggerVariantId", t("form.trigger_product_placeholder"))}
+          <Field label={t("form.trigger_product_label")} error={errors.triggerProductId} as="div">
+            {productPicker("trigger", t("form.trigger_product_placeholder"), t("form.trigger_product_label"))}
           </Field>
           {triggerVariants.length > 0 && (
             <Field label={t("form.trigger_variant_label")} error={errors.triggerVariantId}>
@@ -309,8 +298,8 @@ function OfferForm({ offerId }: { offerId?: string }) {
       {form.discountType === "free" && (
         <Card title={t("form.section_reward")}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label={t("form.reward_product_label")} error={errors.rewardProductId}>
-              {productSelect("rewardProductId", "rewardVariantId", t("form.reward_product_placeholder"))}
+            <Field label={t("form.reward_product_label")} error={errors.rewardProductId} as="div">
+              {productPicker("reward", t("form.reward_product_placeholder"), t("form.reward_product_label"))}
             </Field>
             {rewardVariants.length > 0 && (
               <Field label={t("form.reward_variant_label")} error={errors.rewardVariantId}>
