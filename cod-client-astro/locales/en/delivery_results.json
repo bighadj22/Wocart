@@ -1,0 +1,49 @@
+{
+  "page_title": "Delivery results",
+  "page_subtitle": "What became of the parcels you sent, to compare your carriers and the places they go. Press a carrier or a wilaya to see only its parcels.",
+  "period": "Parcels sent in",
+  "range_one": "Sent in the last {count} day",
+  "range_other": "Sent in the last {count} days",
+  "carrier": "Carrier",
+  "all_carriers": "All carriers",
+  "wilaya": "Wilaya",
+  "all_wilayas": "All wilayas",
+  "no_wilaya": "No wilaya",
+  "driver": "Your driver",
+  "stats": {
+    "sent": "Parcels sent",
+    "on_the_way_one": "{count} still on the way",
+    "on_the_way_other": "{count} still on the way",
+    "success": "Delivery success",
+    "of_ended_one": "Of {count} parcel that ended",
+    "of_ended_other": "Of {count} parcels that ended",
+    "returned": "Returned",
+    "returned_share": "{rate}% of the parcels that ended",
+    "days": "Days to deliver",
+    "days_hint": "On average, once sent",
+    "none_ended": "No parcel ended yet"
+  },
+  "table": {
+    "carriers": "Carriers and drivers",
+    "wilayas": "Wilayas",
+    "name": "Name",
+    "sent": "Sent",
+    "success": "Success",
+    "success_help": "Of the parcels delivered or returned, how many were delivered. Shown once {count} parcels ended.",
+    "days": "Days",
+    "days_help": "How long a delivered parcel took on average, from sending it to the customer.",
+    "delivered": "{parcels} delivered",
+    "returned": "{parcels} returned",
+    "on_the_way": "{parcels} on the way",
+    "average_days": "{days} days on average",
+    "sort_by": "Sort by",
+    "sorts": {
+      "sent": "Most parcels",
+      "rate": "Best success",
+      "averageDays": "Fastest",
+      "name": "Name"
+    }
+  },
+  "empty_title": "No parcels sent in these days",
+  "empty_description": "Send orders with a carrier or a driver, and what becomes of them shows here."
+}

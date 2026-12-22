@@ -11,8 +11,10 @@ import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import { SuccessResponseSchema } from "@/openapi/schemas";
-import { getMoney, getOrderActivityStats, getOrderStages, getToDo } from "./handlers";
+import { getDeliveryResults, getMoney, getOrderActivityStats, getOrderStages, getToDo } from "./handlers";
 import { ACTIVITY_WINDOWS } from "../../../../cod-shared/queries/analytics";
+import { RESULT_WINDOWS } from "../../../../cod-shared/orders/delivery-record";
+import { SHIPMENT_KINDS } from "../../../../cod-shared/shipments/model";
 import { ORDER_STAGES } from "../../../../cod-shared/orders/stage";
 
 const orderStagesRoute = defineRoute({
@@ -181,11 +183,58 @@ const toDoRoute = defineRoute({
   handler: getToDo,
 });
 
+const deliveriesRoute = defineRoute({
+  method: "get",
+  path: "/deliveries",
+  auth: { scope: SCOPES.DELIVERY_READ },
+  tags: ["Analytics"],
+  summary: "How deliveries end, by carrier and wilaya",
+  description:
+    "The parcels sent over the last `days` store days (Algeria, UTC+1), today included, by who carries them (a carrier, or one of the store's drivers) and where they go, with what became of them since. A parcel coming back counts as returned; one its carrier cancelled is not counted as sent. Only the pairs with a parcel appear, the largest first; adding them up by carrier, by wilaya or in all is the caller's job. A delivery rate is the delivered parcels among those delivered or returned.",
+  operationId: "getDeliveryResults",
+  query: z.object({
+    days: z
+      .enum(RESULT_WINDOWS.map(String) as ["30", "90", "180"])
+      .default("90")
+      .transform(Number)
+      .openapi({ description: "How many days back the parcels were sent", example: "90" }),
+  }),
+  responses: {
+    200: {
+      description: "The parcels of each carrier in each wilaya",
+      content: {
+        "application/json": {
+          schema: SuccessResponseSchema(
+            z.object({
+              from: z.string().openapi({ example: "2026-07-19" }),
+              to: z.string().openapi({ example: "2026-10-16" }),
+              results: z.array(
+                z.object({
+                  kind: z.enum(SHIPMENT_KINDS),
+                  carrierId: z.string().openapi({ description: "The delivery company's id, or the driver's" }),
+                  carrierName: z.string().openapi({ example: "Yalidine" }),
+                  wilayaId: z.number().int().nullable().openapi({ example: 31 }),
+                  delivered: z.number().int().openapi({ example: 42 }),
+                  returned: z.number().int().openapi({ description: "Coming back, or back", example: 9 }),
+                  onTheWay: z.number().int().openapi({ example: 5 }),
+                  daysToDeliver: z.number().openapi({ description: "The days its delivered parcels took from the handoff to the customer, added up", example: 96.5 }),
+                }),
+              ),
+            }),
+          ),
+        },
+      },
+    },
+  },
+  handler: getDeliveryResults,
+});
+
 const router = new OpenAPIHono<AppContext>();
 
 router.openapi(orderStagesRoute.route, orderStagesRoute.handler);
 router.openapi(orderActivityRoute.route, orderActivityRoute.handler);
 router.openapi(moneyRoute.route, moneyRoute.handler);
 router.openapi(toDoRoute.route, toDoRoute.handler);
+router.openapi(deliveriesRoute.route, deliveriesRoute.handler);
 
 export default router;

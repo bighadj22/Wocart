@@ -1,0 +1,12 @@
+---
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { PageSkeleton } from "@/components/layout/PageSkeleton";
+import DeliveryResultsPageApp from "@/features/delivery/components/DeliveryResultsPageApp";
+---
+
+<DashboardLayout>
+  <PageSkeleton gate="required" />
+  <div data-auth-gate="required" hidden>
+    <DeliveryResultsPageApp client:only="react" />
+  </div>
+</DashboardLayout>

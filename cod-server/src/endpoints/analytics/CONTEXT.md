@@ -2,7 +2,8 @@
 
 Ready-computed answers for dashboards: the store's orders counted by the
 stage the merchant sees, the orders placed day by day, the store's money over
-its last days, and what waits for the member besides the orders.
+its last days, how the parcels sent end, and what waits for the member besides
+the orders.
 
 ## Language
 
@@ -28,6 +29,10 @@ _Avoid_: Sales, revenue, collected cash
 What came in and what it went to over the last 7, 30 or 90 days (`GET /analytics/money?days=`), each part on the store day it happened, whenever its order was placed: the cash of the parcels delivered, the parcels returned, what the units kept cost, what their delivery and the returns cost, the ads (followed Meta accounts, and the ads entered as costs) and the store's other costs. Each part follows its owner's rule: the order's page and the Ads report for a parcel's price (`orders/delivery-cost-sql.ts` says `deliveryCostFor` in SQL), the Costs page for the rest. What nothing prices is counted apart, never at zero, and the team's pay is not in it, so no line is called profit.
 _Avoid_: Profit, margin, revenue
 
+**Delivery Results**:
+What became of the parcels sent over the last 30, 90 or 180 days (`GET /analytics/deliveries?days=`), by who carries them — a carrier or one of the store's drivers — and by wilaya: delivered, returned, still on the way, and the days the delivered ones took. A parcel counts on the store day it was handed off, whenever its order was placed or its delivery ended, so a carrier is judged on everything it took. A handoff not accepted and a parcel the carrier cancelled never left, and are not counted. The two are compared on their Delivery Rate, from five ended parcels.
+_Avoid_: Carrier score, ranking
+
 **To Do**:
 What waits besides the orders (`GET /analytics/to-do`): items low or out of stock, abandoned checkouts nobody contacted, reviews to approve. Each is counted by its own page's rule, and is null for who may not open that page.
 _Avoid_: Notifications, alerts
@@ -49,7 +54,7 @@ Every count and sum is a grouped query — a metric never reads its orders or pa
 _Avoid_: Multi-pass computation
 
 **Who May Read**:
-`dashboard:view` or `orders:read` for the orders — counting orders is reading them; `finance:read` for the money; `dashboard:view` for what waits, each count only with its page's own permission.
+`dashboard:view` or `orders:read` for the orders — counting orders is reading them; `finance:read` for the money; `delivery:read` for the delivery results; `dashboard:view` for what waits, each count only with its page's own permission.
 
 ### Growth Rule
 

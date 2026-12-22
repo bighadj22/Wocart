@@ -5,7 +5,7 @@ import { useLocale, useT } from "@/i18n/react";
 import { communeLabel, wilayaLabel } from "@/lib/places";
 import { OftenReturns } from "@/features/customers/components/OftenReturns";
 import type { OrderDetail } from "@/features/orders/types";
-import { COMMUNE_RECORD_MIN_PARCELS, deliveredRateOf } from "../../../../../cod-shared/orders/delivery-record";
+import { COMPARED_FROM_PARCELS, deliveredRateOf } from "../../../../../cod-shared/orders/delivery-record";
 
 interface OrderCustomerCardProps {
   order: Pick<
@@ -61,7 +61,7 @@ function CustomerHistory({ record }: { record: NonNullable<OrderDetail["customer
 /** How deliveries to the commune went lately, once enough parcels finished to say. */
 function CommuneRecord({ record }: { record: NonNullable<OrderDetail["communeRecord"]> }) {
   const t = useT("orders");
-  const rate = deliveredRateOf(record, COMMUNE_RECORD_MIN_PARCELS);
+  const rate = deliveredRateOf(record, COMPARED_FROM_PARCELS);
   if (rate === null) return null;
   return (
     <span className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground" data-commune-rate={rate}>

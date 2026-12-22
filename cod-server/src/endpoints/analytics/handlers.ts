@@ -11,6 +11,8 @@ import { ownOrdersOf } from "@/lib/order-visibility";
 import { storeMoney } from "../../../../cod-shared/finance/store-money";
 import { hasPermission } from "../../../../cod-shared/rbac/utils";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
+import type { ResultWindow } from "../../../../cod-shared/orders/delivery-record";
+import { deliveryResults } from "../../../../cod-shared/queries/delivery-results";
 import { toDo } from "../../../../cod-shared/queries/to-do";
 import { getOrderActivity, getOrderStageStats, type ActivityWindow } from "../../../../cod-shared/queries/analytics";
 
@@ -52,4 +54,13 @@ export async function getToDo(c: Context<AppContext>) {
   const may = (scope: string) => role === "admin" || hasPermission(scopes, scope);
   const data = await toDo(getDb(c.env.DB), { stock: may(SCOPES.PRODUCTS_READ), checkouts: may(SCOPES.ABANDONED_ORDERS_READ), reviews: may(SCOPES.REVIEWS_READ) });
   return c.json({ success: true, data }, 200);
+}
+
+/**
+ * GET /api/analytics/deliveries
+ * What became of the parcels sent over a window, by carrier and wilaya.
+ */
+export async function getDeliveryResults(c: Context<AppContext>) {
+  const { days } = (c.req as unknown as { valid: (target: "query") => { days: ResultWindow } }).valid("query");
+  return c.json({ success: true, data: await deliveryResults(getDb(c.env.DB), days) }, 200);
 }

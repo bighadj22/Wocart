@@ -79,6 +79,17 @@ describe("to do today", () => {
   });
 });
 
+describe("where the orders are", () => {
+  it("opens the delivery results for who may read them", async () => {
+    await open([...EVERYTHING, "delivery:read"]);
+    expect(links()).toContainEqual(["Delivery success", "/delivery/results"]);
+    clear();
+    await open();
+    expect(words()).toContain("Delivery success75%");
+    expect(links().map(([, href]) => href)).not.toContain("/delivery/results");
+  });
+});
+
 describe("the money", () => {
   it("is the cash that came in, what came back, and where it went", async () => {
     await open();

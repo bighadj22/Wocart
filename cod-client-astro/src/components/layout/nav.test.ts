@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isCurrentPath } from "./nav";
 
@@ -21,5 +22,13 @@ describe("the current page in the navigation", () => {
     expect(isCurrentPath("/customer-groups", "/customers")).toBe(false);
     expect(isCurrentPath("/", "/")).toBe(true);
     expect(isCurrentPath("/dashboard/", "/")).toBe(false);
+  });
+});
+
+describe("the menu", () => {
+  it("leads only to pages that exist", () => {
+    const addresses = [...readFileSync("src/components/layout/nav.tsx", "utf8").matchAll(/href: "(\/[^"]*)"/g)].map(([, href]) => href!);
+    expect(addresses.length).toBeGreaterThan(20);
+    expect(addresses.filter((href) => !existsSync(`src/pages${href}.astro`) && !existsSync(`src/pages${href}/index.astro`))).toEqual([]);
   });
 });

@@ -191,6 +191,13 @@ export function useNavSections(): NavSection[] {
           children: [
             {
               kind: "leaf",
+              href: "/delivery/results",
+              label: tN("sidebar.delivery_results"),
+              icon: BarChart3,
+              scope: "delivery:read",
+            },
+            {
+              kind: "leaf",
               href: "/delivery/drivers",
               label: tN("sidebar.delivery_drivers"),
               icon: Building2,

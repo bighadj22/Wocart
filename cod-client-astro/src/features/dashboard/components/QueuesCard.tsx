@@ -5,7 +5,7 @@ import { queueBreakdown, stageCount } from "@/features/dashboard/model";
 import type { OrderStageCounts } from "@/features/orders/types";
 
 /** Every order by the step it is at, and how its deliveries end. */
-export function QueuesCard({ counts }: { counts: OrderStageCounts }) {
+export function QueuesCard({ counts, deliveryHref }: { counts: OrderStageCounts; deliveryHref?: string }) {
   const t = useT("dashboard");
   const ordersT = useT("orders");
   const locale = useLocale();
@@ -39,7 +39,13 @@ export function QueuesCard({ counts }: { counts: OrderStageCounts }) {
             ))}
           </ul>
           <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-border pt-3">
-            <span className="text-sm text-muted-foreground">{t("stats.delivery_success")}</span>
+            {deliveryHref ? (
+              <a href={deliveryHref} className="text-sm text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-current">
+                {t("stats.delivery_success")}
+              </a>
+            ) : (
+              <span className="text-sm text-muted-foreground">{t("stats.delivery_success")}</span>
+            )}
             <span className="text-end">
               <span className="block text-sm font-medium tabular-nums text-foreground">{counts.deliveryRate === null ? "—" : `${counts.deliveryRate}%`}</span>
               <span className="block text-xs text-muted-foreground">

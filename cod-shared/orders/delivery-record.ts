@@ -23,8 +23,12 @@ export const RETURNED_STAGES: readonly OrderStage[] = ["returning", "returned"];
 /** How far back a commune's deliveries are counted. */
 export const COMMUNE_RECORD_DAYS = 180;
 
-/** Below this many finished parcels a commune's rate says nothing yet. */
-export const COMMUNE_RECORD_MIN_PARCELS = 5;
+/** Below this many finished parcels a rate says nothing yet: of a commune, a carrier or a wilaya. */
+export const COMPARED_FROM_PARCELS = 5;
+
+/** How far back carriers and wilayas can be compared, in days: long enough for most of the parcels to have ended. */
+export const RESULT_WINDOWS = [30, 90, 180] as const;
+export type ResultWindow = (typeof RESULT_WINDOWS)[number];
 
 /** The record, from the number of orders at each stage. */
 export function deliveryRecordOf(counts: Iterable<{ stage: OrderStage; count: number }>): DeliveryRecord {

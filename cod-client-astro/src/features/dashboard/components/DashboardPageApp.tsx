@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { useNavSections } from "@/components/layout/nav";
+import { LoadedPart } from "@/components/LoadedPart";
 import { DashboardPage } from "@/components/layout/page";
 import { Alert, LinkButton, PageHeader, Select } from "@/components/ui";
-import { useLoaded, type Loaded } from "@/hooks/use-loaded";
+import { useLoaded } from "@/hooks/use-loaded";
 import { useT } from "@/i18n/react";
 import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 import { getOrderActivity, getStoreMoney, getToDo } from "@/features/dashboard/api";
@@ -15,37 +16,6 @@ import { RecentOrdersCard } from "@/features/dashboard/components/RecentOrdersCa
 import { ToDoCard } from "@/features/dashboard/components/ToDoCard";
 import { ACTIVITY_WINDOWS, tasksOf, type ActivityWindow } from "@/features/dashboard/model";
 import { getOrderStageCounts, listOrders } from "@/features/orders/api";
-
-/** One part of the page: its place while it loads, what it says, or why it cannot with a way to ask again. */
-function Part<T>({ of: { data, loading, failed, reload }, height, children }: { of: Loaded<T>; height: string; children: (data: T) => ReactNode }) {
-  const common = useT("common");
-  if (failed) {
-    return (
-      <Alert role="alert" tone="critical">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <span>{common("error_occurred")}</span>
-          <button type="button" onClick={reload} className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-4">
-            <RefreshCw size={12} aria-hidden="true" />
-            {common("retry")}
-          </button>
-        </div>
-      </Alert>
-    );
-  }
-  if (data === null) {
-    return (
-      <div role="status" aria-busy="true" className={`space-y-4 rounded-xl bg-card p-5 shadow-card ${height}`}>
-        <div className="h-4 w-32 shimmer rounded" />
-        <div className="h-7 w-48 shimmer rounded" />
-      </div>
-    );
-  }
-  return (
-    <div aria-busy={loading} className={`transition-opacity ${loading ? "opacity-60" : ""}`}>
-      {children(data)}
-    </div>
-  );
-}
 
 const orderCounts = () => getOrderStageCounts();
 const lastOrders = async () => (await listOrders({ limit: 5 })).orders;
@@ -80,9 +50,9 @@ function Home() {
         }
       />
 
-      <Part of={tasks} height="h-36">
+      <LoadedPart of={tasks} height="h-36">
         {(waiting) => <ToDoCard tasks={waiting} />}
-      </Part>
+      </LoadedPart>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Select aria-label={t("performance.period")} value={String(range)} onChange={(event) => setRange(Number(event.currentTarget.value) as ActivityWindow)} variant="pill" wrapperClassName="inline-flex">
@@ -95,24 +65,24 @@ function Home() {
         {comparable && <span className="text-xs text-muted-foreground">{t("performance.compared", { count: range })}</span>}
       </div>
 
-      <Part of={activity} height="h-[370px]">
+      <LoadedPart of={activity} height="h-[370px]">
         {(orders) => <Performance activity={orders} />}
-      </Part>
+      </LoadedPart>
 
       {seesMoney && (
-        <Part of={money} height="h-72">
+        <LoadedPart of={money} height="h-72">
           {(sums) => <MoneyCard money={sums} />}
-        </Part>
+        </LoadedPart>
       )}
 
       <div className={`grid grid-cols-1 items-start gap-4 ${seesOrders ? "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : ""}`}>
-        <Part of={counts} height="h-80">
-          {(stages) => <QueuesCard counts={stages} />}
-        </Part>
+        <LoadedPart of={counts} height="h-80">
+          {(stages) => <QueuesCard counts={stages} deliveryHref={canScope(identity, SCOPES.DELIVERY_READ) ? "/delivery/results" : undefined} />}
+        </LoadedPart>
         {seesOrders && (
-          <Part of={recent} height="h-80">
+          <LoadedPart of={recent} height="h-80">
             {(orders) => <RecentOrdersCard orders={orders} mayCreate={mayCreate} />}
-          </Part>
+          </LoadedPart>
         )}
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import type { InboxResult } from "../../../../cod-shared/inbound/results";
+import type { DeliveryResults, ResultWindow } from "./results";
 import type { CarrierCopyPreview } from "../../../../cod-shared/queries/profile-from-carrier";
 import type { Driver, DriverCompensation, DriverPayment, PendingSettlement, DriverPaymentType, DriverStatus, VehicleType, CarrierPlacesSummary, DeliveryCompany, StopDesk, ShippingProfile, ShippingProfileWithRules, CommuneOverride, WilayaRates } from "./types";
 
@@ -331,4 +332,8 @@ export async function previewCarrierCopy(profileId: string, body: CarrierPricing
 /** Copy the company's rates into the profile, replacing its prices. */
 export async function copyCarrierRates(profileId: string, body: CarrierPricingDraft) {
   return (await apiFetch<DataEnvelope<ShippingProfileWithRules>>(`/api/shipping-profiles/${encodeURIComponent(profileId)}/carrier-rates`, json({ method: "PUT", body: JSON.stringify(body) }))).data;
+}
+
+export async function getDeliveryResults(days: ResultWindow) {
+  return (await apiFetch<DataEnvelope<DeliveryResults>>(`/api/analytics/deliveries?days=${days}`)).data;
 }

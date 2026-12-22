@@ -11,6 +11,7 @@ import {
   deleteDriver,
   deleteDriverCompensation,
   deleteShippingProfile,
+  getDeliveryResults,
   getDriver,
   getShippingProfile,
   listDriverCompensations,
@@ -99,6 +100,15 @@ describe("shipping profile API adapters", () => {
 
     await deleteCommuneOverride("profile/1", 16, "c1");
     expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/shipping-profiles/profile%2F1/rules/16/communes/c1", { method: "DELETE" });
+  });
+});
+
+describe("delivery results", () => {
+  it("asks for the parcels sent in as many days as chosen", async () => {
+    const answer = { from: "2026-11-23", to: "2026-12-22", results: [] };
+    seam.apiFetch.mockResolvedValue({ success: true, data: answer });
+    await expect(getDeliveryResults(30)).resolves.toEqual(answer);
+    expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/analytics/deliveries?days=30");
   });
 });
 
