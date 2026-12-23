@@ -99,7 +99,7 @@ const comparePrice = getProductView(product).comparePrice;
     <div class:list={["waybill", schemeClass(scheme)]}>
       <div class="waybill-head">
         <h2 class="order-title">{content.formTitle}</h2>
-        <span class="cod-chip"><Icon name="heroicons:banknotes" aria-hidden="true" />{content.orderCtaSubtext}</span>
+        <span class="cod-chip" data-cash-only><Icon name="heroicons:banknotes" aria-hidden="true" />{content.orderCtaSubtext}</span>
       </div>
 
       {notice && (

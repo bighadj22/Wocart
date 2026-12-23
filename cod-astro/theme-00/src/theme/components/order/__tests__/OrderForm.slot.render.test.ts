@@ -132,3 +132,14 @@ describe("OrderForm — the secondary-action slot", () => {
     expect(html).not.toContain("Add to cart");
   });
 });
+describe("OrderForm — what is true only of cash on delivery", () => {
+  it("is marked, so it goes away when the shopper pays online", async () => {
+    const html = await render();
+    for (const words of [enContent.orderCtaSubtext, enContent.productAssureNoPrepay, enContent.productAssureCall, enContent.formConfirmNote]) {
+      const at = html.indexOf(words);
+      expect(at, words).toBeGreaterThan(-1);
+      const holder = html.slice(0, at).match(/<(?:span|li|p)\b[^>]*>(?=(?:(?!<(?:span|li|p)\b)[\s\S])*$)/)![0];
+      expect(holder, words).toContain("data-cash-only");
+    }
+  });
+});
