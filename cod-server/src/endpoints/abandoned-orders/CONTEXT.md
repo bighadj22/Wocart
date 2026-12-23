@@ -52,6 +52,14 @@ What the page lists: to contact, contacted, recovered, lost, all. Each holds onl
 The first order the same phone placed after the checkout, another way. It recovers nothing, but the shopper no longer needs a call: the checkout leaves "to contact" and names that order.
 _Avoid_: Converted, recovered
 
+**Left Again**:
+A checkout whose phone started a later one, other than one that became an order. The shopper is followed up once, from the latest: this one leaves "to contact" and stays in "all" as an older try.
+_Avoid_: Duplicate
+
+**Still Ordering**:
+A shopper whose checkout is not abandoned yet, counted by phone and never listed: they may finish by themselves.
+_Avoid_: Pending order
+
 **Follower**:
 The member a checkout is given to: an active one holding `abandoned_orders:manage`. Turning a member off releases theirs.
 _Avoid_: Owner, agent
