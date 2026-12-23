@@ -22,7 +22,7 @@ import {
   type OrderView,
   type SourceFilter,
 } from "@/features/orders/model";
-import type { DeliveryCompany, Driver, OrderListItem, Wilaya } from "@/features/orders/types";
+import type { DeliveryCompany, Driver, OrderListItem, PaymentMethod, Wilaya } from "@/features/orders/types";
 import {
   Alert,
   Button,
@@ -41,6 +41,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui";
+import { PAYMENT_METHODS } from "../../../../../cod-shared/payments/model";
+import { paymentLabel } from "@/features/orders/payment";
 import { ExportButton } from "@/components/ExportButton";
 import { orderSheets } from "@/features/orders/export";
 import { OrderDesktopRow, OrderMobileCard } from "@/features/orders/components/OrderRow";
@@ -56,6 +58,7 @@ interface Filters {
   search: string;
   kind: "" | "carrier" | "driver";
   orderType: "" | "online" | "offline";
+  paymentMethod: "" | PaymentMethod;
   wilayaId: string;
   flagged: "" | "true";
   /** Only open orders whose phone ordered again within 24 hours. */
@@ -71,7 +74,7 @@ interface Filters {
 
 type FilterField = { key: Exclude<keyof Filters, "search" | "queue">; label: string; options: Array<{ value: string; label: string }>; mark?: (value: string) => ReactNode };
 
-const NO_FILTERS: Filters = { search: "", kind: "", orderType: "", wilayaId: "", flagged: "", samePhone: "", metaHeldBack: "", source: "", assignee: "", queue: "" };
+const NO_FILTERS: Filters = { search: "", kind: "", orderType: "", paymentMethod: "", wilayaId: "", flagged: "", samePhone: "", metaHeldBack: "", source: "", assignee: "", queue: "" };
 
 function initialFilters(): Filters {
   const url = new URLSearchParams(window.location.search);
@@ -159,6 +162,7 @@ export function OrdersList() {
       search: deferredFilters.search,
       kind: deferredFilters.kind || undefined,
       orderType: deferredFilters.orderType || undefined,
+      paymentMethod: deferredFilters.paymentMethod || undefined,
       wilayaId: deferredFilters.wilayaId ? Number(deferredFilters.wilayaId) : undefined,
       flagged: deferredFilters.flagged === "true" || undefined,
       samePhone: deferredFilters.samePhone === "true" || undefined,
@@ -269,6 +273,11 @@ export function OrdersList() {
         { value: "online", label: t("type.online") },
         { value: "offline", label: t("type.offline") },
       ],
+    },
+    {
+      key: "paymentMethod",
+      label: t("payment.title"),
+      options: [{ value: "", label: t("payment.any") }, ...PAYMENT_METHODS.map((method) => ({ value: method, label: paymentLabel(method, t)! }))],
     },
     {
       key: "flagged",

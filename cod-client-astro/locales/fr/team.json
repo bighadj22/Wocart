@@ -122,7 +122,8 @@
     "manage": "Gérer",
     "dispatch": "Expédier",
     "team": "Équipe",
-    "read_assigned": "Les siennes seulement"
+    "read_assigned": "Les siennes seulement",
+    "refund": "Noter les remboursements"
   },
   "invite_dialog_extra": {
     "permissions_label": "Permissions",

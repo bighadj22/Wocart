@@ -23,7 +23,9 @@
       "unassigned": "Taken back from a member",
       "callback_scheduled": "Call back set",
       "callback_cleared": "Call back removed",
-      "callback_due": "Time to call back"
+      "callback_due": "Time to call back",
+      "paid": "Paid online",
+      "refunded": "Refund recorded"
     },
     "shipment": {
       "handed_off": "Handed to delivery",

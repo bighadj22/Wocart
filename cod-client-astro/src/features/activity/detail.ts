@@ -94,6 +94,7 @@ const toolCall: Detail = (kept, { activity }) => (kept.ok === false ? activity("
 const DETAILS: Partial<Record<ActivityAction, Detail>> = {
   "order.status_changed": (kept, words) => changed(word(words.orders, "status", kept.from), word(words.orders, "status", kept.to), words),
   "order.updated": fields,
+  "order.refund_recorded": (kept, words) => dinars(kept.amount, words),
   "order.assigned": follower,
   "order.driver_assigned": (kept) => text(kept.driver),
   "order.dispatched": (kept) => joined([text(kept.companyName), text(kept.trackingNumber)]),

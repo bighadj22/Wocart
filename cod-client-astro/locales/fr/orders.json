@@ -796,8 +796,8 @@
     "unknown_cost_many": "{count} articles sans prix de revient",
     "unknown_cost_other": "{count} articles sans prix de revient",
     "unknown_delivery": "Coût de livraison inconnu",
-    "collected": "Encaissé",
-    "to_collect": "À encaisser",
+    "collected": "Reçu",
+    "to_collect": "À recevoir",
     "goods": "Coût des produits",
     "delivery": "Livraison",
     "delivery_estimate": "Livraison (estimation)",
@@ -805,5 +805,53 @@
     "returned_note": "Le colis est revenu : ses produits sont de retour en stock.",
     "expected_note": "Si le colis est livré.",
     "details": "Comment la marge est calculée"
+  },
+  "payment": {
+    "title": "Paiement",
+    "any": "Tout paiement",
+    "cod": "À la livraison",
+    "standing": {
+      "test": "Test",
+      "partly_refunded": "Remboursé en partie",
+      "refunded": "Remboursé"
+    },
+    "tip": {
+      "paid": "Payée en ligne avec {provider}",
+      "partly_refunded": "Payée en ligne avec {provider}, remboursée en partie",
+      "refunded": "Payée en ligne avec {provider}, puis remboursée",
+      "test": "Payée avec une clé de test {provider} : aucun argent n'a circulé, le livreur encaisse le montant entier"
+    },
+    "state": {
+      "creating": "En cours",
+      "waiting": "En attente du paiement",
+      "paid": "Payé",
+      "failed": "Refusé",
+      "expired": "Non payé à temps"
+    },
+    "paid_with": "Payé avec {provider}",
+    "at_the_door": "Reste à encaisser",
+    "given_back": "Remboursé",
+    "fee": "Frais payés par la boutique",
+    "reference": "Numéro du paiement",
+    "test_help": "Fait avec une clé de test : aucun argent n'a circulé. Le livreur encaisse le montant entier.",
+    "to_refund": "{amount} à rembourser au client. Faites-le chez le prestataire de paiement, puis notez-le ici.",
+    "unpaid": "{provider}, non payé",
+    "unpaid_tip": "Le client a choisi de payer avec {provider} et n'a pas terminé.",
+    "problem": {
+      "no_stock": "Payée après la vente de son stock. Vérifiez que vous avez encore les produits avant d'expédier.",
+      "mismatch": "{provider} a répondu pour un autre paiement : rien n'a été noté comme payé. Vérifiez ce paiement dans votre compte {provider}."
+    },
+    "refund": {
+      "open": "Noter un remboursement",
+      "title": "Noter un remboursement",
+      "amount": "Montant remboursé (DA)",
+      "moves_nothing": "Ceci le note seulement. Remboursez d'abord le client, chez {provider} ou en main propre.",
+      "most": "Au plus {amount}, en dinars entiers.",
+      "save": "Noter",
+      "saved": "Remboursement noté",
+      "error": "Le remboursement n'a pas pu être noté. Réessayez.",
+      "error_changed": "Un autre remboursement a été noté entre-temps. Vérifiez le montant, puis réessayez.",
+      "error_too_much": "C'est plus que ce qui reste du paiement."
+    }
   }
 }

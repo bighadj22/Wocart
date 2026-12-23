@@ -228,7 +228,7 @@ describe("the orders list with a confirmation team", () => {
     const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(sheet.querySelector("h2")!.textContent).toBe("Filter orders");
     const fields = () => Array.from(sheet.querySelectorAll("label")).map((label) => ({ name: label.firstElementChild?.textContent?.trim(), trigger: label.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')! }));
-    expect(fields().map((field) => field.name)).toEqual(["Delivered by", "Type", "Protection", "Same phone", "Meta", "Source", "Assigned to"]);
+    expect(fields().map((field) => field.name)).toEqual(["Delivered by", "Type", "Payment", "Protection", "Same phone", "Meta", "Source", "Assigned to"]);
     await act(async () => fields().find((field) => field.name === "Assigned to")!.trigger.click());
     const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((item) => item.textContent?.trim() === "Not assigned")!;
     await act(async () => option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));

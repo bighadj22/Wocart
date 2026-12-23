@@ -23,7 +23,9 @@
       "unassigned": "Reprise à un membre de l'équipe",
       "callback_scheduled": "Rappel prévu",
       "callback_cleared": "Rappel retiré",
-      "callback_due": "Heure de rappeler"
+      "callback_due": "Heure de rappeler",
+      "paid": "Payée en ligne",
+      "refunded": "Remboursement noté"
     },
     "shipment": {
       "handed_off": "Remise à la livraison",

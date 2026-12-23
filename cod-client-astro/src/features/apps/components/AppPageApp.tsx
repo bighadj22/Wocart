@@ -4,9 +4,11 @@ import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/R
 import { DashboardPage } from "@/components/layout/page";
 import { Alert, Button, PageHeader, useConfirmDialog } from "@/components/ui";
 import { useT } from "@/i18n/react";
+import { ApiError } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { listApps, removeApp } from "@/features/apps/api";
 import { appAccess, canRemove } from "@/features/apps/model";
+import { paymentAppError } from "@/features/apps/payment-errors";
 import { AppBody } from "@/features/apps/registry";
 import { AppStatusBadge, AppTile } from "@/features/apps/components/AppMarks";
 import type { AppKey, AppStatus } from "@/features/apps/types";
@@ -45,8 +47,8 @@ function AppPage({ appKey }: { appKey: AppKey }) {
       else notify.error(t("remove.partly", { name }));
       setGeneration((current) => current + 1);
       await refresh();
-    } catch {
-      notify.error(t("remove.failed"));
+    } catch (error) {
+      notify.error(error instanceof ApiError && error.code === "PAYMENTS_WAITING" ? paymentAppError(error, t).message : t("remove.failed"));
     } finally {
       setRemoving(false);
     }

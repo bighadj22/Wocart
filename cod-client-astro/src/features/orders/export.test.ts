@@ -17,7 +17,7 @@ const read = (sheet: Sheet, row = 1): Record<string, Cell> => Object.fromEntries
 const order = (more: Partial<ExportedOrder> = {}) =>
   ({
     id: "o1", orderNumber: "ORD-1", createdAt: "2026-12-22T09:00:00.000Z", updatedAt: "", customerId: "c1", customerName: "Karim", phone: "0555123456", wilayaId: 16, wilaya: "الجزائر", communeId: "c-16-001", commune: "الجزائر الوسطى", city: null,
-    address: "12 rue Didouche", price: 9000, deliveryFee: 400, codAmount: null, status: "ready", orderType: "online", deliveryType: "home", stationCode: null, driverName: null, notes: "Call before", landingPageId: null, customerEmail: "k@example.com",
+    address: "12 rue Didouche", price: 9000, deliveryFee: 400, codAmount: 1400, paymentMethod: "chargily", paidOnline: 9000, refundedOnline: 1000, paymentTest: false, status: "ready", orderType: "online", deliveryType: "home", stationCode: null, driverName: null, notes: "Call before", landingPageId: null, customerEmail: "k@example.com",
     customFieldsJson: JSON.stringify([{ id: "q1", label: "Size", type: "text", value: "M" }, { id: "q2", label: "Gift", type: "text", value: "yes" }]), archivedAt: null, stage: "delivered", needsAttention: false, unansweredCalls: 0, assigneeName: "Lina",
     shipmentId: "s1", shipmentKind: "carrier", carrierName: "Yalidine", trackingNumber: "yal-1", source: { channel: "paid_social", platform: "meta", app: "ig", adName: "Winter", campaignName: "Sales" }, deliveredAt: "2026-12-24T10:00:00.000Z",
     lines: [
@@ -33,7 +33,7 @@ describe("the orders' file", () => {
     expect(orders!.name).toBe("Orders");
     expect(read(orders!)).toEqual({
       Order: "ORD-1", Date: new Date("2026-12-22T09:00:00.000Z"), Status: "Delivered", Customer: "Karim", Phone: "0555123456", Wilaya: "Alger", Commune: "Alger Centre", Address: "12 rue Didouche",
-      Products: "Robe (Rouge / M) × 3 + Sac × 1", Units: 4, "Products total": 9000, "Delivery fee": 400, Total: 9400, "Delivery type": "Home delivery", "Delivered by": "Yalidine", "Tracking number": "yal-1", "Delivered on": new Date("2026-12-24T10:00:00.000Z"),
+      Products: "Robe (Rouge / M) × 3 + Sac × 1", Units: 4, "Products total": 9000, "Delivery fee": 400, Total: 9400, Payment: "Chargily", "Paid online": 8000, "Left to collect": 1400, "Delivery type": "Home delivery", "Delivered by": "Yalidine", "Tracking number": "yal-1", "Delivered on": new Date("2026-12-24T10:00:00.000Z"),
       Source: "Instagram ad · Winter", "Followed by": "Lina", Email: "k@example.com", Answers: "Size: M · Gift: yes", Notes: "Call before",
     });
   });

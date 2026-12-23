@@ -1,10 +1,11 @@
 /** Writing to an order's customer on WhatsApp. */
 import { orderMessage, productWords, whatsAppUrl } from "@/lib/whatsapp";
 import type { StoreSummary } from "@/features/settings/store-summary";
-import { formatMoney, orderTotal } from "./model";
+import { formatMoney } from "./model";
+import { leftToCollect } from "./payment";
 import type { OrderDetail } from "./types";
 
-export type ChatOrder = Pick<OrderDetail, "phone" | "customerName" | "orderNumber" | "price" | "deliveryFee" | "stage" | "needsAttention"> & {
+export type ChatOrder = Pick<OrderDetail, "phone" | "customerName" | "orderNumber" | "price" | "deliveryFee" | "codAmount" | "stage" | "needsAttention"> & {
   locale?: OrderDetail["locale"];
   products: ReadonlyArray<Pick<OrderDetail["products"][number], "quantity" | "productName" | "variantLabel">>;
   shipment: Pick<NonNullable<OrderDetail["shipment"]>, "codAmount"> | null;
@@ -19,7 +20,7 @@ export type ChatOrder = Pick<OrderDetail, "phone" | "customerName" | "orderNumbe
 export function orderChat(order: ChatOrder, store: StoreSummary | null): string | null {
   if (!store) return whatsAppUrl(order.phone);
   const lang = order.locale ?? store.lang;
-  const due = order.shipment?.codAmount ?? orderTotal(order);
+  const due = order.shipment?.codAmount ?? leftToCollect(order);
   return whatsAppUrl(
     order.phone,
     orderMessage(lang, {

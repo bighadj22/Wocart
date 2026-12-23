@@ -78,7 +78,7 @@ describe("the invite dialog looks like Manage permissions", () => {
 
   it("offers every permission as a card, by the part of the store it opens, and a part ticked at once", () => {
     mount();
-    expect(dialog().querySelectorAll("form input[type='checkbox']")).toHaveLength(77);
+    expect(dialog().querySelectorAll("form input[type='checkbox']")).toHaveLength(80);
     expect(dialog().textContent).toContain("0 selected");
     const orders = Array.from(dialog().querySelectorAll("section")).find((section) => section.querySelector("h3")?.textContent === "Orders")!;
     act(() => Array.from(orders.querySelectorAll("button")).find((b) => b.textContent === "Select all")!.click());

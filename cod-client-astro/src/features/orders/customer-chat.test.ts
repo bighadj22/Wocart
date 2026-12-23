@@ -8,6 +8,7 @@ const ORDER: ChatOrder = {
   orderNumber: "ORD-7",
   price: 4_200,
   deliveryFee: 600,
+  codAmount: null,
   stage: "new",
   needsAttention: false,
   locale: "en",

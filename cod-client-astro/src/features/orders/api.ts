@@ -27,6 +27,7 @@ import type {
   ShippingRule,
   StopDesk,
   OrderRemoval,
+  PaymentMethod,
 } from "./types";
 import type { MerchantReport } from "../../../../cod-shared/shipments/merchant-reports";
 import type { CallList } from "../../../../cod-shared/orders/calls";
@@ -66,6 +67,8 @@ export interface OrderQuery {
   channels?: readonly string[];
   kind?: ShipmentKind;
   orderType?: "online" | "offline";
+  /** Cash on delivery, or one provider. */
+  paymentMethod?: PaymentMethod;
   wilayaId?: number;
   search?: string;
   /** The archived orders alone, instead of the working list. */
@@ -94,6 +97,7 @@ function searchOf(params: OrderQuery): URLSearchParams {
   if (params.channels?.length) query.set("channel", params.channels.join(","));
   if (params.kind) query.set("kind", params.kind);
   if (params.orderType) query.set("orderType", params.orderType);
+  if (params.paymentMethod) query.set("paymentMethod", params.paymentMethod);
   if (params.wilayaId) query.set("wilayaId", String(params.wilayaId));
   if (params.search?.trim()) query.set("search", params.search.trim());
   if (params.archived) query.set("archived", "only");
@@ -155,6 +159,11 @@ export function setLineReturn(orderId: string, lineId: string, returnedQuantity:
     `/api/orders/${encodeURIComponent(orderId)}/products/${encodeURIComponent(lineId)}/return`,
     json({ method: "PATCH", body: JSON.stringify({ returnedQuantity }) }),
   );
+}
+
+/** Writes down money given back; it moves none. `refunded`: what the payment showed as given back, so one press counts once. */
+export function recordRefund(orderId: string, paymentId: string, body: { amount: number; refunded: number }) {
+  return apiFetch<DataEnvelope<unknown>>(`/api/orders/${encodeURIComponent(orderId)}/payments/${encodeURIComponent(paymentId)}/refunds`, json({ method: "POST", body: JSON.stringify(body) }));
 }
 
 // ─── Handing orders to delivery ─────────────────────────────────────────────
