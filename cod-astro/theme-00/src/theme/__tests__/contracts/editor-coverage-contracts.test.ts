@@ -61,6 +61,8 @@ const SHARED_UI_LABELS = new Set([
   "totalAmountLabel",
   // Following an order: the form, its refusals, the order's step and facts.
   "trackNumberLabel",
+  "trackPaidLabel",
+  "trackStageOutForDeliveryPaidHint",
   "trackNumberHint",
   "trackPhoneLabel",
   "trackSubmit",

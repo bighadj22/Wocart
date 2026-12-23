@@ -7,11 +7,12 @@
 
 import { eq, inArray } from "drizzle-orm";
 import type { AppDb } from "../db/client";
-import { eventConsumers, landingPagePixelConfig, storeEmailConfig, storeOrderProtectionConfig, storeOtpConfig, storePixelConfig, stores, storeTelegramConfig, storeTurnstileConfig } from "../db/schema";
+import { eventConsumers, landingPagePixelConfig, storeEmailConfig, storeOrderProtectionConfig, storeOtpConfig, storeChargilyConfig, storePixelConfig, stores, storeTelegramConfig, storeTurnstileConfig } from "../db/schema";
 import { APP_CATALOG, consumerOwner, type AppKey, type RemovableAppKey } from "../apps/catalog";
 import { parseWhatsAppWidgetConfig, toWhatsAppHref } from "../whatsapp-widget/config";
 import { forgetWidgetTranslations } from "./whatsapp-widget";
 import { forgetTelegramBot } from "./telegram";
+import { removeChargilyConfig } from "./chargily-config";
 import { parseClaritySetup } from "../tags/clarity";
 import { parsePostHogSetup } from "../tags/posthog";
 
@@ -40,7 +41,7 @@ function whatsappButtonStatus(json: string | null | undefined): AppStatus {
 }
 
 export async function appStatuses(db: AppDb, storeId: string): Promise<Record<AppKey, AppStatus>> {
-  const [meta, dzverify, turnstile, orderProtection, sendili, store, consumers, telegramBots] = await Promise.all([
+  const [meta, dzverify, turnstile, orderProtection, sendili, store, consumers, telegramBots, chargily] = await Promise.all([
     db.select({ enabled: storePixelConfig.enabled }).from(storePixelConfig).where(eq(storePixelConfig.storeId, storeId)).get(),
     db.select({ enabled: storeOtpConfig.enabled }).from(storeOtpConfig).where(eq(storeOtpConfig.storeId, storeId)).get(),
     db.select({ enabled: storeTurnstileConfig.enabled }).from(storeTurnstileConfig).where(eq(storeTurnstileConfig.storeId, storeId)).get(),
@@ -54,6 +55,7 @@ export async function appStatuses(db: AppDb, storeId: string): Promise<Record<Ap
       .where(inArray(eventConsumers.kind, APP_CATALOG.flatMap((app) => app.consumerKinds)))
       .all(),
     db.select({ consumerId: storeTelegramConfig.consumerId }).from(storeTelegramConfig).all(),
+    db.select({ enabled: storeChargilyConfig.enabled }).from(storeChargilyConfig).where(eq(storeChargilyConfig.storeId, storeId)).get(),
   ]);
 
   const troubled = (key: AppKey) =>
@@ -75,6 +77,7 @@ export async function appStatuses(db: AppDb, storeId: string): Promise<Record<Ap
     telegram: statusOf(telegram && { enabled: telegram.enabled || telegram.disabledReason !== "merchant" }, troubled("telegram")),
     reviews: store?.reviewsEnabled ? "on" : "off",
     clarity: tagStatus(store?.clarityJson, parseClaritySetup),
+    chargily: statusOf(chargily, false),
     posthog: tagStatus(store?.posthogJson, parsePostHogSetup),
   };
 }
@@ -113,6 +116,9 @@ export async function removeApp(db: AppDb, storeId: string, key: RemovableAppKey
       return;
     case "posthog":
       await db.update(stores).set({ posthogJson: null, updatedAt: new Date().toISOString() }).where(eq(stores.id, storeId));
+      return;
+    case "chargily":
+      await removeChargilyConfig(db, storeId);
       return;
     default:
       throw new Error(`No removal for the App ${key satisfies never}`);

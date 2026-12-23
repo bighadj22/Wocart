@@ -17,7 +17,9 @@ const features = [
   { icon: feature3Icon, title: content.feature3Title, sub: content.feature3Sub },
   { icon: feature5Icon, title: content.feature5Title, sub: content.feature5Sub },
 ].filter((feature) => feature.title);
-const iconOf = (name: string) => FEATURE_ICONS[name as keyof typeof FEATURE_ICONS] ?? FEATURE_ICONS.badge;
+const { payments } = Astro.locals.store;
+// A banknote says cash on delivery: a store that takes none shows a card.
+const iconOf = (name: string) => name === "cash" && !payments.cash ? "heroicons:credit-card" : FEATURE_ICONS[name as keyof typeof FEATURE_ICONS] ?? FEATURE_ICONS.badge;
 ---
 
 {features.length > 0 && (

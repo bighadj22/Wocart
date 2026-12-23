@@ -26,6 +26,8 @@ export const SCOPES = {
   ORDERS_DELETE: "orders:delete",
   /** Assign orders to drivers */
   ORDERS_ASSIGN: "orders:assign",
+  /** Record money paid online as given back to the customer */
+  ORDERS_REFUND: "orders:refund",
   
   // Customers
   /** View customers list and customer profiles */
@@ -172,6 +174,10 @@ export const SCOPES = {
   POSTHOG_READ: "posthog:read",
   /** Set up, turn on or off and remove the PostHog App, and choose what it records */
   POSTHOG_MANAGE: "posthog:manage",
+  /** See the Chargily App: whether shoppers can pay with it, its masked key and who pays its fee */
+  CHARGILY_READ: "chargily:read",
+  /** Set up, test, turn on or off and remove the Chargily App, and choose who pays its fee */
+  CHARGILY_MANAGE: "chargily:manage",
 
   // Integrations (the merchant's own systems: webhooks and the API key)
   /** See the store's webhooks and how their deliveries went */
@@ -250,6 +256,7 @@ export const SCOPE_CATEGORIES = {
       SCOPES.ORDERS_UPDATE,
       SCOPES.ORDERS_DELETE,
       SCOPES.ORDERS_ASSIGN,
+      SCOPES.ORDERS_REFUND,
     ],
   },
   customers: {
@@ -360,6 +367,8 @@ export const SCOPE_CATEGORIES = {
       SCOPES.CLARITY_MANAGE,
       SCOPES.POSTHOG_READ,
       SCOPES.POSTHOG_MANAGE,
+      SCOPES.CHARGILY_READ,
+      SCOPES.CHARGILY_MANAGE,
     ],
   },
   integrations: {

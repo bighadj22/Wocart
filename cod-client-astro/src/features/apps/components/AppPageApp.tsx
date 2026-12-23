@@ -7,6 +7,7 @@ import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { listApps, removeApp } from "@/features/apps/api";
 import { appAccess, canRemove } from "@/features/apps/model";
+import { keepsPaymentApp, paymentAppError } from "@/features/apps/payment-errors";
 import { AppBody } from "@/features/apps/registry";
 import { AppStatusBadge, AppTile } from "@/features/apps/components/AppMarks";
 import type { AppKey, AppStatus } from "@/features/apps/types";
@@ -45,8 +46,8 @@ function AppPage({ appKey }: { appKey: AppKey }) {
       else notify.error(t("remove.partly", { name }));
       setGeneration((current) => current + 1);
       await refresh();
-    } catch {
-      notify.error(t("remove.failed"));
+    } catch (error) {
+      notify.error(keepsPaymentApp(error) ? paymentAppError(error, t).message : t("remove.failed"));
     } finally {
       setRemoving(false);
     }

@@ -14,6 +14,7 @@ Convention: one `CONTEXT.md` per endpoint folder; cross-folder terms live in the
 | ✅ written | Products | [./src/endpoints/products/CONTEXT.md](./src/endpoints/products/CONTEXT.md) | Product catalog, variants, inventory counting, lifecycle & storefront exposure |
 | ✅ written | Customers | [./src/endpoints/customers/CONTEXT.md](./src/endpoints/customers/CONTEXT.md) | Customer identity by phone, purchase ledger, groups & tags memberships |
 | ✅ written | Payments | [./src/endpoints/driver-payments/CONTEXT.md](./src/endpoints/driver-payments/CONTEXT.md) | Settling drivers' delivered shipments (cash, fees), payment lines, driver ledger |
+| ✅ written | Online Payment | [../cod-shared/payments/CONTEXT.md](../cod-shared/payments/CONTEXT.md) | An order paid online: waiting for its payment, the providers, what the courier still collects, refunds |
 | ✅ written | Drivers | [./src/endpoints/drivers/CONTEXT.md](./src/endpoints/drivers/CONTEXT.md) | In-house workforce: identity, availability, per-wilaya pay grid, deletion guards |
 | ✅ written | Shipping Profiles | [./src/endpoints/shipping-profiles/CONTEXT.md](./src/endpoints/shipping-profiles/CONTEXT.md) | Customer delivery pricing: rate cards, commune overrides, fee resolution |
 | ✅ written | Wilayas | [./src/endpoints/wilayas/CONTEXT.md](./src/endpoints/wilayas/CONTEXT.md) | Algeria's 69 wilayas and 1541 communes (law 26-06) as read-only reference geography: IDs, bilingual names, every carrier spelling |
@@ -45,6 +46,7 @@ All endpoint folders are now documented — no candidates remain. Future folders
 - **Shipments → Drivers**: A driver shipment freezes the driver's fee; its delivery credits the driver's ledger
 - **Drivers → Payments**: Settlements settle delivered shipments, each part (cash, fee) once; a driver who delivered is set inactive, never deleted
 - **Orders → Products**: Orders contain product lines; inventory is decremented on order creation
+- **Store → Online Payment → Orders**: A checkout paid online waits outside the orders; it becomes one once its payment is read as paid
 - **Orders → Customers**: Each order belongs to a customer; auto-creates customer if not found
 - **Offers → Coupons**: Offers price the basket first; a coupon covers only the lines no offer applied to
 - **Coupons → Orders**: A coupon's discount is carried by the order's lines; a cancelled order gives its use back
@@ -55,5 +57,5 @@ All endpoint folders are now documented — no candidates remain. Future folders
 ## Shared Concepts
 
 - **Wilaya/Commune**: Algerian administrative divisions (69 wilayas, 1541 communes; `cod-shared/places`)
-- **COD Amount**: Total to collect = product price + delivery fee
+- **COD Amount**: Total to collect = product price + delivery fee, less what was paid online
 - **Store**: One store per deployment — each merchant's store has its own Worker and its own D1, so its data is isolated by deployment, not by a `store_id` on every row

@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlarmClock, AlertTriangle, Archive, PackageOpen, Send, SlidersHorizontal, UserRoundPlus, X } from "lucide-react";
+import { Archive, PackageOpen, Send, SlidersHorizontal, UserRoundPlus, X } from "lucide-react";
 import { canScope, useIdentity } from "@/features/auth/components/RequireAuth";
 import { MemberAvatar } from "@/features/team/components/MemberAvatar";
 import { useLocale, useT } from "@/i18n/react";
@@ -22,7 +22,7 @@ import {
   type OrderView,
   type SourceFilter,
 } from "@/features/orders/model";
-import type { DeliveryCompany, Driver, OrderListItem, Wilaya } from "@/features/orders/types";
+import type { DeliveryCompany, Driver, OrderListItem, PaymentMethod, Wilaya } from "@/features/orders/types";
 import {
   Alert,
   Button,
@@ -41,9 +41,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui";
+import { PAYMENT_METHODS } from "../../../../../cod-shared/payments/model";
+import { paymentLabel } from "@/features/orders/payment";
 import { ExportButton } from "@/components/ExportButton";
 import { orderSheets } from "@/features/orders/export";
 import { OrderDesktopRow, OrderMobileCard } from "@/features/orders/components/OrderRow";
+import { OrderQueueCards } from "@/features/orders/components/OrderQueueCards";
 import { BulkHandoffDialog } from "@/features/orders/components/BulkHandoffDialog";
 import { GiveOrdersDialog } from "@/features/confirmation/components/GiveOrdersDialog";
 import { getTeam } from "@/features/confirmation/api";
@@ -56,6 +59,7 @@ interface Filters {
   search: string;
   kind: "" | "carrier" | "driver";
   orderType: "" | "online" | "offline";
+  paymentMethod: "" | PaymentMethod;
   wilayaId: string;
   flagged: "" | "true";
   /** Only open orders whose phone ordered again within 24 hours. */
@@ -71,7 +75,10 @@ interface Filters {
 
 type FilterField = { key: Exclude<keyof Filters, "search" | "queue">; label: string; options: Array<{ value: string; label: string }>; mark?: (value: string) => ReactNode };
 
-const NO_FILTERS: Filters = { search: "", kind: "", orderType: "", wilayaId: "", flagged: "", samePhone: "", metaHeldBack: "", source: "", assignee: "", queue: "" };
+/** The filters always beside the search; the others stand there only while they narrow the list. */
+const USUAL_FILTERS: ReadonlySet<FilterField["key"]> = new Set(["paymentMethod", "assignee", "wilayaId"]);
+
+const NO_FILTERS: Filters = { search: "", kind: "", orderType: "", paymentMethod: "", wilayaId: "", flagged: "", samePhone: "", metaHeldBack: "", source: "", assignee: "", queue: "" };
 
 function initialFilters(): Filters {
   const url = new URLSearchParams(window.location.search);
@@ -159,6 +166,7 @@ export function OrdersList() {
       search: deferredFilters.search,
       kind: deferredFilters.kind || undefined,
       orderType: deferredFilters.orderType || undefined,
+      paymentMethod: deferredFilters.paymentMethod || undefined,
       wilayaId: deferredFilters.wilayaId ? Number(deferredFilters.wilayaId) : undefined,
       flagged: deferredFilters.flagged === "true" || undefined,
       samePhone: deferredFilters.samePhone === "true" || undefined,
@@ -271,6 +279,11 @@ export function OrdersList() {
       ],
     },
     {
+      key: "paymentMethod",
+      label: t("payment.title"),
+      options: [{ value: "", label: t("payment.any") }, ...PAYMENT_METHODS.map((method) => ({ value: method, label: paymentLabel(method, t)! }))],
+    },
+    {
       key: "flagged",
       label: t("filters.protection"),
       options: [
@@ -333,13 +346,8 @@ export function OrdersList() {
   const showSteps = view === "to_confirm" && stepCounts !== null && (step !== null || stepCounts.call1 + stepCounts.call2 + stepCounts.call3 > 0);
   const stepLabel = (key: ConfirmStep | null) =>
     key === null ? t("calls.all") : key === "new" ? t("stage.new") : key === "call3" ? t("calls.call_or_more", { call: 3 }) : t("calls.call", { call: key === "call1" ? 1 : 2 });
-  const tabClass = (active: boolean) =>
-    `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors pointer-coarse:h-9 ${
-      active ? "cf-on-primary font-semibold" : "font-medium text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground"
-    }`;
-
   return (
-    <div className={`space-y-3 ${selectable && selected.size > 0 ? "pb-20" : ""}`}>
+    <div className={`space-y-4 ${selectable && selected.size > 0 ? "pb-20" : ""}`}>
       {error && (
         <Alert role="alert" tone="critical">
           <div className="flex-1">
@@ -352,61 +360,9 @@ export function OrdersList() {
         </Alert>
       )}
 
+      <OrderQueueCards view={view} counts={counts} callbacksDue={callbacksDue} onChoose={(next) => choose(next === "attention" && view === "attention" ? "all" : next)} />
+
       <Card flush className="overflow-hidden">
-        <div role="tablist" aria-label={t("queues.label")} className="no-scrollbar flex items-center gap-0.5 overflow-x-auto px-2 pt-2">
-          {VIEWS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={view === key}
-              onClick={() => choose(key)}
-              className={tabClass(view === key)}
-            >
-              {t(`queues.${key}`)}
-              {counts && <span className={`text-xs font-medium tabular-nums ${counts[key] === 0 ? "text-muted-foreground/50" : "text-muted-foreground"}`}>{counts[key]}</span>}
-            </button>
-          ))}
-          {counts && (counts.callbacks > 0 || view === "callbacks") && (
-            <button type="button" role="tab" aria-selected={view === "callbacks"} onClick={() => choose("callbacks")} className={tabClass(view === "callbacks")}>
-              <AlarmClock size={14} aria-hidden="true" />
-              {t("queues.callbacks")}
-              <span className="text-xs font-medium tabular-nums text-muted-foreground">{counts.callbacks}</span>
-              {callbacksDue > 0 && (
-                <span className="rounded-full bg-[var(--tone-critical-bg)] px-1.5 text-[11px] font-semibold tabular-nums text-[var(--tone-critical-text)]">
-                  {t("queues.callbacks_due", { count: callbacksDue })}
-                </span>
-              )}
-            </button>
-          )}
-          {counts && (counts.archived > 0 || view === "archived") && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "archived"}
-              onClick={() => choose("archived")}
-              className={tabClass(view === "archived")}
-            >
-              <Archive size={14} aria-hidden="true" />
-              {t("queues.archived")}
-              <span className="text-xs font-medium tabular-nums text-muted-foreground">{counts.archived}</span>
-            </button>
-          )}
-          {counts && counts.attention > 0 && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "attention"}
-              onClick={() => choose(view === "attention" ? "all" : "attention")}
-              className={`ms-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-[var(--tone-critical-text)] transition-colors pointer-coarse:h-9 ${
-                view === "attention" ? "bg-[var(--tone-critical-bg)] font-semibold" : "hover:bg-[var(--tone-critical-bg)]"
-              }`}
-            >
-              <AlertTriangle size={14} aria-hidden="true" />
-              {t("queues.attention_count", { count: counts.attention })}
-            </button>
-          )}
-        </div>
         {showSteps && (
           <div role="group" aria-label={t("calls.filter")} className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-2 pt-2">
             {([null, ...CONFIRM_STEPS] as const).map((key) => {
@@ -441,15 +397,15 @@ export function OrdersList() {
             </button>
           </div>
         )}
-        <div className="flex items-center gap-2 p-2 md:flex-wrap">
+        <div className="flex items-center gap-2 p-3 lg:flex-wrap">
           <SearchInput
             value={filters.search}
             onChange={(search) => setFilter("search", search)}
             placeholder={t("search_placeholder")}
-            className="min-w-0 flex-1 md:min-w-52 md:max-w-sm"
+            className="min-w-0 flex-1 lg:min-w-52 lg:max-w-sm"
           />
-          <div className="hidden md:contents">
-            {fields.map((field) => (
+          <div className="hidden lg:contents">
+            {fields.filter((field) => USUAL_FILTERS.has(field.key) || filters[field.key] !== "").map((field) => (
               <FilterPill key={field.key} label={field.label} value={filters[field.key]} onChange={(value) => setFilter(field.key, value as Filters[typeof field.key])} mark={field.mark}>
                 {field.options.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -458,13 +414,8 @@ export function OrdersList() {
                 ))}
               </FilterPill>
             ))}
-            {hasFilters && (
-              <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
-                {t("filters.clear")}
-              </Button>
-            )}
           </div>
-          <Button type="button" variant="secondary" className="shrink-0 md:hidden" onClick={() => setFiltersOpen(true)} aria-label={narrowing > 0 ? t("filters.button_on", { count: narrowing }) : undefined}>
+          <Button type="button" variant="secondary" className="shrink-0" onClick={() => setFiltersOpen(true)} aria-label={narrowing > 0 ? t("filters.button_on", { count: narrowing }) : undefined}>
             <SlidersHorizontal size={14} aria-hidden="true" />
             {t("filters.button")}
             {narrowing > 0 && (
@@ -473,8 +424,20 @@ export function OrdersList() {
               </span>
             )}
           </Button>
+          {hasFilters && (
+            <Button type="button" variant="ghost" size="sm" className="max-lg:hidden" onClick={clearFilters}>
+              {t("filters.clear")}
+            </Button>
+          )}
+          {counts && (counts.archived > 0 || view === "archived") && (
+            <Button type="button" variant={view === "archived" ? "primary" : "ghost"} className="ms-auto shrink-0 max-lg:hidden" aria-pressed={view === "archived"} title={t("queues.archived")} onClick={() => choose(view === "archived" ? "all" : "archived")}>
+              <Archive size={14} aria-hidden="true" />
+              <span className="sr-only 2xl:not-sr-only">{t("queues.archived")}</span>
+              <span className="text-xs font-medium tabular-nums opacity-70">{counts.archived.toLocaleString(locale)}</span>
+            </Button>
+          )}
           {may("orders:read") && (
-            <div className="shrink-0 md:ms-auto">
+            <div className={`shrink-0 ${counts && (counts.archived > 0 || view === "archived") ? "" : "lg:ms-auto"}`}>
               <ExportButton
                 source={{ of: "orders", read: (from) => exportOrders(query(from)), sheets: (rows) => orderSheets(rows, { locale, file, orders: t }) }}
                 narrowed={hasFilters || view !== "all"}
@@ -497,13 +460,13 @@ export function OrdersList() {
           />
         ) : (
           <>
-            <div className="divide-y divide-border border-t border-border md:hidden">
+            <div className="divide-y divide-border border-t border-border lg:hidden">
               {orders.map((order) => (
                 <OrderMobileCard key={order.id} order={order} selection={selection(order)} showAssignee={showTeam} />
               ))}
             </div>
-            <div className="relative hidden overflow-x-auto md:block">
-              <Table className="min-w-[680px]">
+            <div className="relative hidden overflow-x-auto lg:block">
+              <Table className="min-w-[680px] [&_td]:py-3">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     {selectable && (

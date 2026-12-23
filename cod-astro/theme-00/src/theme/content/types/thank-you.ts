@@ -10,6 +10,8 @@ export type ThankYouStrings = {
   orderNumberLabel: string;
   totalAmountLabel: string;
   codNote: string;
+  /** In its place for an order paid online. */
+  paidNote: string;
   step1Title: string;
   step1Sub: string;
   step2Title: string;

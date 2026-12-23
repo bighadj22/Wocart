@@ -15,7 +15,7 @@ import { COUPON_REFUSAL_REASONS } from "../../../../cod-shared/queries/checkout-
 import { STOREFRONT_PRODUCT_SORTS } from "../../../../cod-shared/queries/store";
 import { THEME_KEY_RE } from "../../../../cod-shared/i18n/content-overrides";
 import { PAGE_DOCUMENT_SURFACE_RE } from "../../../../cod-shared/queries/page-document-surface";
-import { storeOrderSchema, validateCartSchema } from "./validation";
+import { paymentReturnUrlField, storeOrderSchema, validateCartSchema } from "./validation";
 import reviewsRouter from "./reviews/routes";
 import { orderNumber as orderNumberSchema, phone as orderPhoneSchema } from "./reviews/validation";
 import { SHOPPER_ORDER_STAGES } from "../../../../cod-shared/orders/shopper-stage";
@@ -485,6 +485,8 @@ const createStoreOrderRoute = defineRoute({
 
 **One checkout, one order (\`checkoutKey\`):** a UUID the shopper's browser stamps on the checkout attempt. Sent again — a double click, a resubmitted form, a retried request — it answers with the order already placed, as it answered the first time, without placing another; for another phone it is refused with CHECKOUT_KEY_IN_USE. Without it, every request places an order.
 
+**Paid online (\`paymentMethod\`):** one of the methods \`/store/config\` lists in \`payments\`; absent or \`cod\`, the order is paid on delivery, or refused by a store that takes no cash (\`cashOnDelivery\` false). The answer then carries \`payment.payUrl\`: send the shopper there. The order is not made yet — it is made once the provider says it was paid, and nothing of it is shown to the merchant before, except in Abandoned orders. Its stock and its coupon's use are held for 30 minutes. The shopper comes back to \`paymentReturnUrl\` (default: the store's domain, \`/payment\`) with \`?order=<orderId>\`, paid or not: read \`GET /store/payments/{orderId}\` there. The whole order is paid online, delivery included. A phone has one order waiting at a time: checking out again gives the earlier one up. Sending the same checkout again answers with the same \`payUrl\`.
+
 **Multi-unit variant orders:** when different variants are selected per unit, send \`variantSelections\` — one entry per unit. Identical variants are grouped into a single line and inventory deducts per-variant.`,
   operationId: "createStoreOrder",
   query: orderLocaleQuerySchema,
@@ -502,13 +504,21 @@ const createStoreOrderRoute = defineRoute({
             deliveryFee: z.number(),
             total: z.number().openapi({ description: "price + deliveryFee, offers and coupon applied" }),
             couponDiscount: z.number().int().openapi({ description: "What the coupon took off; 0 without one" }),
+            payment: z
+              .object({ method: z.string().openapi({ example: "chargily" }), payUrl: z.string().openapi({ description: "Where the shopper pays" }) })
+              .optional()
+              .openapi({ description: "Only when the order is still to be paid online: it is made once it is paid" }),
           }),
         })
       ),
     },
     400: { description: "A product sold by variant ordered without one (VARIANT_REQUIRED)" },
     404: { description: "Referenced SKU/product record missing (REQUIRED_FIELD_MISSING)" },
-    409: { description: "The checkout key already placed an order for another phone (CHECKOUT_KEY_IN_USE)" },
+    409: {
+      description:
+        "The checkout key already placed an order for another phone (CHECKOUT_KEY_IN_USE); the payment method is off, does not take this total or cannot be used for this order, or the store takes no cash on delivery (PAYMENT_METHOD_UNAVAILABLE, with `reason`: `off`, `amount`, `cash_only` or `online_only`); an earlier payment of this phone could not be closed yet (PAYMENT_ALREADY_WAITING)",
+    },
+    502: { description: "The provider opened no payment; nothing was kept (PAYMENT_PROVIDER_FAILED)" },
     422: {
       description:
         "Insufficient stock (INSUFFICIENT_STOCK), missing SKU before accepting orders, a product or variant that can no longer be ordered (PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND), or a coupon that does not apply (COUPON_NOT_APPLICABLE)",
@@ -518,6 +528,74 @@ const createStoreOrderRoute = defineRoute({
 });
 
 // ─── Cart ─────────────────────────────────────────────────────────────────────
+
+const StorePaymentSchema = z
+  .object({
+    orderId: z.string(),
+    orderNumber: z.string(),
+    method: z.string().openapi({ example: "chargily" }),
+    price: z.number(),
+    deliveryFee: z.number(),
+    couponDiscount: z.number().int(),
+    total: z.number().openapi({ description: "What is paid online: price + deliveryFee" }),
+    state: z.enum(["waiting", "failed", "paid", "cash", "ended"]).openapi({
+      description:
+        "`waiting`: to be paid at `payUrl` until `endsAt`. `failed`: nothing was paid; it can be tried again, or paid on delivery in a store that takes cash, until `endsAt`. `paid`: the order is made. `cash`: the order is made, to be paid on delivery. `ended`: the time is up and there is no order.",
+    }),
+    payUrl: z.string().nullable().openapi({ description: "Where to pay, while `waiting`" }),
+    endsAt: z.string().openapi({ description: "Until when the order is kept (ISO 8601)" }),
+    test: z.boolean().openapi({ description: "Paid with a test key: no money moves" }),
+  })
+  .openapi("StorePayment");
+
+const paymentParams = z.object({ orderId: z.string().max(64).openapi({ description: "The `orderId` the checkout answered with, and the shopper comes back with (`?order=`)" }) });
+const paymentResponses = {
+  200: { description: "Where the payment stands", content: jsonContent(SuccessResponseSchema(StorePaymentSchema)) },
+  404: { description: "No order was to be paid online under this id (PAYMENT_NOT_FOUND)" },
+};
+
+const getStorePaymentRoute = defineRoute({
+  method: "get",
+  path: "/payments/{orderId}",
+  auth: "store",
+  tags: ["Store API"],
+  summary: "Get where an order's online payment stands",
+  description:
+    "For the page the shopper comes back to. While it waits, the provider itself is asked, so coming back is enough to see a payment made a second ago; coming back proves nothing by itself. The order's id, given only to its shopper, is what opens it. The answer holds no name, phone or address. Never cached.",
+  operationId: "getStorePayment",
+  params: paymentParams,
+  responses: paymentResponses,
+  handler: h.getStorePayment,
+});
+
+const retryStorePaymentRoute = defineRoute({
+  method: "post",
+  path: "/payments/{orderId}/retry",
+  auth: "store",
+  tags: ["Store API"],
+  summary: "Pay the same order again",
+  description:
+    "After a payment that failed: answers with a new `payUrl`, or the one still open. The order waits another 30 minutes, never more than an hour in all. An order already made is answered as it is.",
+  operationId: "retryStorePayment",
+  params: paymentParams,
+  query: localeQuerySchema,
+  body: z.object({ paymentReturnUrl: paymentReturnUrlField.optional() }),
+  responses: { ...paymentResponses, 409: { description: "The time is up (PAYMENT_NOT_WAITING), or the method was turned off (PAYMENT_METHOD_UNAVAILABLE)" }, 502: { description: "The provider opened no payment (PAYMENT_PROVIDER_FAILED)" } },
+  handler: h.retryStorePayment,
+});
+
+const payStoreOrderInCashRoute = defineRoute({
+  method: "post",
+  path: "/payments/{orderId}/cash",
+  auth: "store",
+  tags: ["Store API"],
+  summary: "Pay the order on delivery instead",
+  description: "Closes the open payment at the provider and makes the order, to be paid on delivery. One paid just before is answered as `paid`.",
+  operationId: "payStoreOrderInCash",
+  params: paymentParams,
+  responses: { ...paymentResponses, 409: { description: "The time is up (PAYMENT_NOT_WAITING), or the store takes no cash on delivery (PAYMENT_METHOD_UNAVAILABLE)" } },
+  handler: h.payStoreOrderInCash,
+});
 
 const ShopperOrderStatusSchema = z
   .object({
@@ -535,7 +613,8 @@ const ShopperOrderStatusSchema = z
         quantity: z.number().int(),
       }),
     ),
-    total: z.number().openapi({ description: "What the shopper pays on delivery" }),
+    total: z.number().openapi({ description: "What the shopper pays on delivery; 0 for an order paid online" }),
+    paidOnline: z.number().openapi({ description: "What the shopper paid online, less what was given back" }),
     tracking: z
       .object({ number: z.string(), carrier: z.string().nullable() })
       .nullable()
@@ -685,6 +764,9 @@ router.openapi(listStoreCategoriesRoute.route, listStoreCategoriesRoute.handler)
 router.openapi(getShippingRatesRoute.route, getShippingRatesRoute.handler);
 router.openapi(communesRoute.route, communesRoute.handler);
 router.openapi(createStoreOrderRoute.route, createStoreOrderRoute.handler);
+router.openapi(getStorePaymentRoute.route, getStorePaymentRoute.handler);
+router.openapi(retryStorePaymentRoute.route, retryStorePaymentRoute.handler);
+router.openapi(payStoreOrderInCashRoute.route, payStoreOrderInCashRoute.handler);
 router.openapi(validateCartRoute.route, validateCartRoute.handler);
 router.route("/reviews", reviewsRouter);
 

@@ -680,6 +680,11 @@ export function initProductPage(): () => void {
   form?.addEventListener("submit", () => {
     if (submitBtn) submitBtn.disabled = true;
   });
+  // Back from the payment page, the browser may show this page as it was left.
+  const onReturn = (event: PageTransitionEvent) => {
+    if (event.persisted) syncSubmit();
+  };
+  window.addEventListener("pageshow", onReturn);
 
   // The merchant's own questions, serialised into the one hidden JSON input the
   // platform action whitelists. No-op for a store with no custom fields.
@@ -776,6 +781,7 @@ export function initProductPage(): () => void {
   return () => {
     unbindCustomFields();
     unbindRequiredSelects();
+    window.removeEventListener("pageshow", onReturn);
   };
 }
 

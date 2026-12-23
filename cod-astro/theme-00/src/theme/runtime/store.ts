@@ -12,7 +12,7 @@
 import { getStoreClient, storeServerUrl, type StoreClient } from "@/theme/sdk";
 import { keepStoreMedia } from "@/theme/utils/image-service";
 import { resolveContent } from "@/theme/content";
-import { localizeHref, servedLanguage, unavailableStoreConfig, type LocaleRouting, type StoreConfig } from "@wocart/storefront";
+import { localizeHref, paymentChoices, servedLanguage, unavailableStoreConfig, type LocaleRouting, type PaymentChoices, type StoreConfig } from "@wocart/storefront";
 import type { ResolvedStore } from "@wocart/storefront/astro";
 import type { StoreFrontContent } from "@/theme/content";
 
@@ -23,6 +23,8 @@ export interface StoreContext {
   config: StoreConfig;
   /** The theme's pack for `locale`, with the store's overrides merged. */
   content: StoreFrontContent;
+  /** The ways to pay the store offers. Without `cash`, nothing on the page may speak of paying on delivery. */
+  payments: PaymentChoices;
   /** The language this request renders: the URL's (`/fr/…`), else the primary. */
   locale: string;
   /**
@@ -56,13 +58,15 @@ export const STORE = { client: getStoreClient, fallback: UNAVAILABLE_STORE };
 export function storeContext({ config, client, routing, locale, pathname }: ResolvedStore): StoreContext {
   if (config.id !== UNAVAILABLE_STORE.id) keepStoreMedia(config.media);
   // Only this language's overrides: another language's map would mix languages.
-  const content = resolveContent(locale, config.contentOverrides[locale]);
+  const payments = paymentChoices(config);
+  const content = resolveContent(locale, config.contentOverrides[locale], payments.cash);
   // The server describes every language it serves; a config that somehow
   // lacks this one renders left-to-right rather than failing the page.
   const isRTL = servedLanguage(config, locale)?.direction === "rtl";
   return {
     config,
     content,
+    payments,
     locale,
     fallbackLocales: locale === routing.primary ? [] : [routing.primary],
     isRTL,

@@ -38,6 +38,7 @@ Either way, the cause is in the client's `onError`.
 | Features | `reviewsEnabled`, `cartEnabled`, `otpEnabled`, `turnstileEnabled`, `turnstileSiteKey` | Whether to render a surface; the public widget key |
 | Cart | `freeShippingThreshold` | Copy and display only; the quote owns the fee |
 | Checkout | `checkoutForm` | Which fields to render and which are required |
+| Payment | `payments`, `cashOnDelivery` | The ways to pay online, and whether the store takes cash; both absent from an older platform. Read them through [`paymentChoices`](/sdk/storefront/checkout#paying-online) |
 | Tracking | `pixelId` | The pixel the store's pages report to; `trackingHead(config)` renders it |
 | Tags | `tags` | The storefront tags the store's Apps turn on (`clarity`, `posthog`, each `null` when off; absent from an older platform); `trackingHead(config)` writes them and `start()` loads them |
 | Pages | `pages` | Footer and consent links |

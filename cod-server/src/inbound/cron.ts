@@ -8,7 +8,9 @@
  *      not synced recently, oldest first, within each company's budget;
  *   4. the confirmation team: untouched orders taken back and shared out,
  *      and each time set to call a customer back that has come, told once;
- *   5. the drain (`src/events/drain.ts`): the webhook inbox's events due
+ *   5. online payments: those no webhook told of are read, and orders nobody
+ *      paid in time give their stock back;
+ *   6. the drain (`src/events/drain.ts`): the webhook inbox's events due
  *      again, and the Business Events the passes above recorded — within
  *      what the passes leave of this invocation; the queue drains the rest.
  *
@@ -31,6 +33,8 @@ import { connectedCarrier, resolveHandoff } from "@/endpoints/shipments/carrier-
 import { syncShipments } from "@/endpoints/shipments/sync";
 import { drainAndContinue } from "@/events/drain";
 import { SCHEDULED_DRAIN_BUDGET } from "@/events/meter";
+import { paymentContext, sweepPayments } from "@/payments/checkout";
+import { getStore } from "../../../cod-shared/queries/stores";
 
 export const INBOUND_CRON = "*/5 * * * *";
 
@@ -130,6 +134,12 @@ export async function syncPullCarriers(env: Env, now = new Date()): Promise<{ sy
 /** The schedule as the author of what the team's rule does on its own. */
 const SCHEDULE: Author = { actor: { kind: "system", id: null, name: null }, origin: "schedule" };
 
+async function payments(env: Env, now: Date): Promise<void> {
+  const db = getDb(env.DB);
+  const store = await getStore(db);
+  if (store) await sweepPayments(paymentContext(env, db, store.id, now));
+}
+
 /** One scheduled run of the inbound pipeline; a failing pass never stops the others. */
 export async function runInboundCron(env: Env, now = new Date()): Promise<void> {
   const db = getDb(env.DB);
@@ -142,6 +152,7 @@ export async function runInboundCron(env: Env, now = new Date()): Promise<void> 
     ["team share-out", () => shareOutWaiting(db, now, SCHEDULE)],
     // The customers whose time to be called back has come.
     ["callbacks due", () => announceDueCallbacks(db, now, SCHEDULE)],
+    ["payments", () => payments(env, now)],
     // Last, so what the passes above recorded is delivered in this run.
     ["drain", () => drainAndContinue(env, { budget: SCHEDULED_DRAIN_BUDGET })],
   ];

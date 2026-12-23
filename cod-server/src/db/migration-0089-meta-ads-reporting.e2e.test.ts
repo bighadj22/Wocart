@@ -15,7 +15,7 @@ const T = "2026-11-15T08:00:00.000Z";
 const all = async <R = Record<string, unknown>>(sql: string, ...binds: unknown[]) => (await d1.raw.prepare(sql).bind(...binds).all<R>()).results;
 const run = (sql: string, ...binds: unknown[]) => d1.raw.prepare(sql).bind(...binds).run();
 const plan = async (sql: string) => (await all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`)).map((row) => row.detail).join(" | ");
-let before: { orders: unknown[]; attribution: unknown[]; pixels: unknown[] };
+let before: { orders: Array<Record<string, unknown>>; attribution: unknown[]; pixels: unknown[] };
 
 const NEW_TABLES = ["marketing_connections", "marketing_accounts", "marketing_objects", "marketing_daily", "marketing_daily_regions", "marketing_sync_runs"];
 
@@ -49,9 +49,12 @@ afterAll(async () => {
   await d1?.dispose();
 });
 
+/** `rows` with only the columns of `like`: later migrations add their own. */
+const withColumnsOf = (like: Record<string, unknown>, rows: Record<string, unknown>[]) => rows.map((row) => Object.fromEntries(Object.keys(like).map((column) => [column, row[column]])));
+
 describe("migration 0089", () => {
   it("keeps every order, its attribution and the pixel setup as they were, and starts with no ads data", async () => {
-    expect(await all("SELECT * FROM orders")).toEqual(before.orders);
+    expect(withColumnsOf(before.orders[0]!, await all("SELECT * FROM orders"))).toEqual(before.orders);
     expect(await all("SELECT * FROM order_attribution")).toEqual(before.attribution);
     expect(await all("SELECT * FROM store_pixel_config")).toEqual(before.pixels);
     for (const table of NEW_TABLES) expect(await all(`SELECT count(*) AS n FROM ${table}`), table).toEqual([{ n: 0 }]);

@@ -8,6 +8,7 @@
  * it, or a member made the order from it (`checkoutRecovery`). An order the
  * same phone placed another way does not recover it, but the shopper no
  * longer needs a call: it leaves the ones to contact, and says which order.
+ * A shopper who left several is there to contact once, with the latest.
  */
 
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
@@ -17,7 +18,7 @@ import { parseCapturedTouches } from "../attribution/touch";
 import type { AppDb } from "../db/client";
 import { abandonedOrders, orders, userScopes, users } from "../db/schema";
 import { SCOPES } from "../rbac/scopes";
-import { orderedSinceFrom, parseAbandonedItems } from "./abandoned-orders";
+import { leftAgainFrom, orderedSinceFrom, parseAbandonedItems } from "./abandoned-orders";
 import { safeLikeTerm, searchIn } from "./search";
 
 export const RECOVERY_VIEWS = ["to_contact", "contacted", "recovered", "lost", "all"] as const;
@@ -36,7 +37,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const wasAbandoned = isNotNull(abandonedOrders.abandonedAt);
 
 const VIEW: Record<RecoveryView, SQL> = {
-  to_contact: and(wasAbandoned, eq(abandonedOrders.status, "abandoned"), sql`not exists (select 1 ${orderedSinceFrom})`)!,
+  to_contact: and(wasAbandoned, eq(abandonedOrders.status, "abandoned"), sql`not exists (select 1 ${orderedSinceFrom})`, sql`not exists (select 1 ${leftAgainFrom})`)!,
   contacted: and(wasAbandoned, eq(abandonedOrders.status, "contacted"))!,
   recovered: and(wasAbandoned, eq(abandonedOrders.status, "converted"))!,
   lost: and(wasAbandoned, eq(abandonedOrders.status, "lost"))!,
@@ -81,6 +82,7 @@ function checkouts(db: AppDb) {
       assigneeName: sql<string | null>`${assignee.name}`.as("assignee_name"),
       lastRecoveryByName: sql<string | null>`${contactedBy.name}`.as("last_recovery_by_name"),
       orderedSince: sql<string | null>`(select json_object('id', o.id, 'orderNumber', o.order_number) ${orderedSinceFrom} order by o.created_at limit 1)`.as("ordered_since"),
+      leftAgain: sql<number>`exists (select 1 ${leftAgainFrom})`.as("left_again"),
     })
     .from(abandonedOrders)
     .leftJoin(assignee, eq(assignee.id, abandonedOrders.assigneeId))
@@ -90,13 +92,14 @@ function checkouts(db: AppDb) {
 type Selected = Awaited<ReturnType<ReturnType<typeof checkouts>["all"]>>[number];
 
 /** A checkout as the API answers it: its basket read, its visit's raw touches left out. */
-function shown({ row: { itemsJson, attributionJson: _touches, ...row }, assigneeName, lastRecoveryByName, orderedSince }: Selected) {
+function shown({ row: { itemsJson, attributionJson: _touches, ...row }, assigneeName, lastRecoveryByName, orderedSince, leftAgain }: Selected) {
   return {
     ...row,
     items: parseAbandonedItems(itemsJson),
     assigneeName,
     lastRecoveryByName,
     orderedSince: orderedSince ? (JSON.parse(orderedSince) as { id: string; orderNumber: string }) : null,
+    leftAgain: Boolean(leftAgain),
   };
 }
 
@@ -117,11 +120,11 @@ export async function getCheckout(db: AppDb, id: string): Promise<RecoverableChe
   return row ? shown(row) : null;
 }
 
-/** How many checkouts each view holds, and what the ones recovered lately came to: the orders' own prices, cancelled ones left out. */
+/** How many checkouts each view holds, how many shoppers may still finish theirs, and what the ones recovered lately came to: the orders' own prices, cancelled ones left out. */
 export async function recoveryStats(db: AppDb, now = new Date()) {
   const held = (view: RecoveryView) => sql<number>`count(case when ${VIEW[view]} then 1 end)`.as(view);
   const since = new Date(now.getTime() - RECOVERED_DAYS * DAY_MS).toISOString();
-  const [views, lately] = await db.batch([
+  const [views, lately, ordering] = await db.batch([
     db
       .select({ to_contact: held("to_contact"), contacted: held("contacted"), recovered: held("recovered"), lost: held("lost"), all: held("all") })
       .from(abandonedOrders)
@@ -131,8 +134,12 @@ export async function recoveryStats(db: AppDb, now = new Date()) {
       .from(abandonedOrders)
       .innerJoin(orders, eq(orders.id, abandonedOrders.convertedOrderId))
       .where(and(VIEW.recovered, sql`${orders.createdAt} >= ${since}`, sql`${orders.status} <> 'cancelled'`)),
+    db
+      .select({ shoppers: sql<number>`count(distinct ${abandonedOrders.phone})`.as("shoppers") })
+      .from(abandonedOrders)
+      .where(and(eq(abandonedOrders.status, "pending"), sql`not exists (select 1 ${orderedSinceFrom})`)),
   ]);
-  return { views: views[0]!, recoveredLately: { days: RECOVERED_DAYS, ...lately[0]! } };
+  return { views: views[0]!, stillOrdering: Number(ordering[0]!.shoppers), recoveredLately: { days: RECOVERED_DAYS, ...lately[0]! } };
 }
 
 /** The abandoned checkouts nobody has contacted yet, but for those whose shopper ordered since. */

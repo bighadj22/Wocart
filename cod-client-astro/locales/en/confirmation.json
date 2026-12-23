@@ -255,7 +255,7 @@
   },
   "list": {
     "filter": "Assigned to",
-    "anyone": "Anyone",
+    "anyone": "Any member",
     "nobody": "Not assigned",
     "give_one": "Assign {count} order to…",
     "give_other": "Assign {count} orders to…",

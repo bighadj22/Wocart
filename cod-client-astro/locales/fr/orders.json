@@ -181,13 +181,16 @@
   },
   "abandoned": {
     "title": "Commandes abandonnées",
-    "subtitle": "Les clients qui ont laissé leur nom et leur téléphone sans commander. Appelez-les ou écrivez-leur, et créez la commande pour eux.",
+    "subtitle": "Les clients qui ont laissé leur nom et leur téléphone, et n'avaient pas commandé 30 minutes après. Appelez-les ou écrivez-leur, et créez la commande pour eux.",
     "search_placeholder": "Rechercher par nom, téléphone ou produit...",
     "count_label_one": "{count} panier",
     "count_label_many": "{count} de paniers",
     "count_label_other": "{count} paniers",
     "load_error": "Impossible de charger les commandes abandonnées",
     "views_label": "Commandes abandonnées par étape",
+    "still_ordering_one": "{count} client a commencé une commande et peut encore la terminer. S'il s'arrête, il apparaît ici 30 minutes plus tard.",
+    "still_ordering_many": "{count} de clients ont commencé une commande et peuvent encore la terminer. S'ils s'arrêtent, ils apparaissent ici 30 minutes plus tard.",
+    "still_ordering_other": "{count} clients ont commencé une commande et peuvent encore la terminer. S'ils s'arrêtent, ils apparaissent ici 30 minutes plus tard.",
     "view": {
       "to_contact": "À contacter",
       "contacted": "Contactés",
@@ -212,7 +215,7 @@
       "value_hint_one": "{count} commande non annulée, hors livraison",
       "value_hint_many": "{count} de commandes non annulées, hors livraison",
       "value_hint_other": "{count} commandes non annulées, hors livraison",
-      "rate": "Taux global",
+      "rate": "Taux de récupération",
       "rate_hint_one": "{recovered} sur {count} panier abandonné",
       "rate_hint_many": "{recovered} sur {count} de paniers abandonnés",
       "rate_hint_other": "{recovered} sur {count} paniers abandonnés"
@@ -234,6 +237,8 @@
     "recovered_order": "Commande {number}",
     "ordered_since": "A commandé depuis : {number}",
     "ordered_since_help": "Ce numéro a commandé depuis : {number}. L'appel n'est peut-être plus nécessaire.",
+    "older_try": "Essai précédent",
+    "older_try_help": "Ce client a laissé un panier plus récent. Suivez-le à partir de celui-là.",
     "contact": {
       "call": "Appel",
       "whatsapp": "WhatsApp",
@@ -247,7 +252,7 @@
     "open_order": "Ouvrir la commande",
     "basket_title": "Ce qu'il voulait",
     "basket_unknown": "Parti avant de choisir un produit.",
-    "left": "Parti",
+    "left": "A quitté",
     "contacts": "Contacts",
     "contact_count_one": "{count} fois",
     "contact_count_many": "{count} de fois",
@@ -796,8 +801,8 @@
     "unknown_cost_many": "{count} articles sans prix de revient",
     "unknown_cost_other": "{count} articles sans prix de revient",
     "unknown_delivery": "Coût de livraison inconnu",
-    "collected": "Encaissé",
-    "to_collect": "À encaisser",
+    "collected": "Reçu",
+    "to_collect": "À recevoir",
     "goods": "Coût des produits",
     "delivery": "Livraison",
     "delivery_estimate": "Livraison (estimation)",
@@ -805,5 +810,54 @@
     "returned_note": "Le colis est revenu : ses produits sont de retour en stock.",
     "expected_note": "Si le colis est livré.",
     "details": "Comment la marge est calculée"
+  },
+  "payment": {
+    "title": "Paiement",
+    "any": "Tout paiement",
+    "cod": "À la livraison",
+    "standing": {
+      "test": "Test",
+      "partly_refunded": "Remboursé en partie",
+      "refunded": "Remboursé"
+    },
+    "tip": {
+      "paid": "Payée en ligne avec {provider}",
+      "partly_refunded": "Payée en ligne avec {provider}, remboursée en partie",
+      "refunded": "Payée en ligne avec {provider}, puis remboursée",
+      "test": "Payée avec une clé de test {provider} : aucun argent n'a circulé, le livreur encaisse le montant entier"
+    },
+    "state": {
+      "creating": "En cours",
+      "waiting": "En attente du paiement",
+      "paid": "Payé",
+      "failed": "Refusé",
+      "expired": "Non payé à temps"
+    },
+    "paid_with": "Payé avec {provider}",
+    "paid_by": "Payé par",
+    "at_the_door": "Reste à encaisser",
+    "given_back": "Remboursé",
+    "fee": "Frais payés par la boutique",
+    "reference": "Numéro du paiement",
+    "test_help": "Fait avec une clé de test : aucun argent n'a circulé. Le livreur encaisse le montant entier.",
+    "to_refund": "{amount} à rembourser au client. Faites-le chez le prestataire de paiement, puis notez-le ici.",
+    "unpaid": "{provider}, non payé",
+    "unpaid_tip": "Le client a choisi de payer avec {provider} et n'a pas terminé.",
+    "problem": {
+      "no_stock": "Payée après la vente de son stock. Vérifiez que vous avez encore les produits avant d'expédier.",
+      "mismatch": "{provider} a répondu pour un autre paiement : rien n'a été noté comme payé. Vérifiez ce paiement dans votre compte {provider}."
+    },
+    "refund": {
+      "open": "Noter un remboursement",
+      "title": "Noter un remboursement",
+      "amount": "Montant remboursé (DA)",
+      "moves_nothing": "Ceci le note seulement. Remboursez d'abord le client, chez {provider} ou en main propre.",
+      "most": "Au plus {amount}, en dinars entiers.",
+      "save": "Noter",
+      "saved": "Remboursement noté",
+      "error": "Le remboursement n'a pas pu être noté. Réessayez.",
+      "error_changed": "Un autre remboursement a été noté entre-temps. Vérifiez le montant, puis réessayez.",
+      "error_too_much": "C'est plus que ce qui reste du paiement."
+    }
   }
 }

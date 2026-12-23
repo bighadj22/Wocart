@@ -33,6 +33,7 @@ export type TrackOrderStrings = Plural<"trackRateLimited"> & {
   trackDeliveryStopDesk: string;
   trackItemsTitle: string;
   trackTotalLabel: string;
+  trackPaidLabel: string;
   trackTrackingLabel: string;
   trackContact: string;
   /** The WhatsApp message the contact button starts: {store}, {order}. */
@@ -48,6 +49,8 @@ export type TrackOrderStrings = Plural<"trackRateLimited"> & {
   trackStageShippedHint: string;
   trackStageOutForDelivery: string;
   trackStageOutForDeliveryHint: string;
+  /** The same, when nothing is left to pay. */
+  trackStageOutForDeliveryPaidHint: string;
   trackStageDelivered: string;
   trackStageDeliveredHint: string;
   trackStageReturned: string;

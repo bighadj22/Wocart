@@ -89,6 +89,7 @@
     "metaDescription": "Search and sharing",
     "ogImageKey": "Search and sharing",
     "cartEnabled": "Cart",
+    "cashOnDelivery": "How shoppers pay",
     "freeShippingThreshold": "Free delivery",
     "cartShippingMode": "Delivery of a mixed basket"
   },
@@ -232,6 +233,7 @@
     "mcp.connection_revoked": "Disconnected an AI agent",
     "mcp.client_deleted": "Deleted an AI agent's access",
     "extension.tools_enabled": "Opened an extension's tools to AI agents",
-    "extension.tools_disabled": "Closed an extension's tools to AI agents"
+    "extension.tools_disabled": "Closed an extension's tools to AI agents",
+    "order.refund_recorded": "Recorded a refund"
   }
 }

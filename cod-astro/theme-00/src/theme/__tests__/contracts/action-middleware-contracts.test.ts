@@ -66,7 +66,7 @@ interface ActionBinding {
   input: unknown;
   handler: (
     input: Record<string, unknown>,
-    context: { request: Request },
+    context: ReturnType<typeof contextOf>,
   ) => Promise<unknown>;
 }
 
@@ -86,6 +86,9 @@ const parsedSingleProductOrder = {
   turnstileToken: "turnstile-proof-token",
 };
 
+/** What the middleware gives an action posted from a French page. */
+const contextOf = (request: Request) => ({ request, locals: { store: { client: { orders: { create: createOrder } }, href: (path: string) => `/fr${path}` } } });
+
 const orderRequest = (headers: Record<string, string> = {}) =>
   new Request("http://shop.example/checkout", { method: "POST", headers });
 
@@ -99,7 +102,7 @@ describe("placeOrder binding (src/actions/index.ts)", () => {
   });
 
   it("registers placeOrder as a form action — the name and acceptance the forms post to", () => {
-    expect(Object.keys(server)).toEqual(["placeOrder", "orderStatus"]);
+    expect(Object.keys(server)).toEqual(["placeOrder", "continuePayment", "orderStatus"]);
     expect(action.accept).toBe("form");
   });
 
@@ -111,7 +114,7 @@ describe("placeOrder binding (src/actions/index.ts)", () => {
     await expect(
       action.handler(
         { customerName: "Ahmed Benali", phone: "0551234567", wilayaId: 16, communeId: "c-16-001" },
-        { request: orderRequest() },
+        contextOf(orderRequest()),
       ),
     ).resolves.toEqual({ status: "failed", reference: null });
     expect(createOrder).not.toHaveBeenCalled();
@@ -121,7 +124,7 @@ describe("placeOrder binding (src/actions/index.ts)", () => {
     createOrder.mockResolvedValueOnce({ success: false, error: "المنتج غير متوفر", domainError: refusal("INSUFFICIENT_STOCK"), productId: "prod_1" });
 
     await expect(
-      action.handler(parsedSingleProductOrder, { request: orderRequest() }),
+      action.handler(parsedSingleProductOrder, contextOf(orderRequest())),
     ).resolves.toEqual({ status: "out-of-stock", productName: "Galaxy A54" });
   });
 
@@ -135,9 +138,16 @@ describe("placeOrder binding (src/actions/index.ts)", () => {
     });
 
     await expect(
-      action.handler({ ...parsedSingleProductOrder, couponCode: "TROIS" }, { request: orderRequest() }),
+      action.handler({ ...parsedSingleProductOrder, couponCode: "TROIS" }, contextOf(orderRequest())),
     ).resolves.toEqual({ status: "coupon-refused", couponRefusal: { reason: "below_minimum_quantity", shortBy: 1 } });
     expect(createOrder).toHaveBeenLastCalledWith(expect.objectContaining({ couponCode: "TROIS" }), expect.anything());
+  });
+
+  it("pays online through the provider, and comes back to this store's payment page in the shopper's language", async () => {
+    const order = { orderId: "o1", orderNumber: "ORD-1", total: 7500, payment: { method: "chargily", payUrl: "https://pay.example/1" } };
+    createOrder.mockResolvedValueOnce({ success: true, data: order });
+    await expect(action.handler({ ...parsedSingleProductOrder, paymentMethod: "chargily" }, contextOf(new Request("https://shop.example/fr/checkout", { method: "POST" })))).resolves.toEqual({ status: "pay", order, payUrl: "https://pay.example/1" });
+    expect(createOrder).toHaveBeenLastCalledWith(expect.objectContaining({ paymentMethod: "chargily", paymentReturnUrl: "https://shop.example/fr/payment" }), expect.anything());
   });
 
   it("submits the parsed order with its OTP and Turnstile proofs, forwarding attribution", async () => {
@@ -153,7 +163,7 @@ describe("placeOrder binding (src/actions/index.ts)", () => {
     });
 
     await expect(
-      action.handler(parsedSingleProductOrder, { request }),
+      action.handler(parsedSingleProductOrder, contextOf(request)),
     ).resolves.toEqual({ status: "placed", order: { orderNumber: "ORD-1", total: 7500 } });
 
     expect(createOrder).toHaveBeenCalledWith(

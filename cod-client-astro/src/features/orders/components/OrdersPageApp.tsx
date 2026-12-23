@@ -20,7 +20,7 @@ function Gated() {
     );
   }
   return (
-    <DashboardPage>
+    <DashboardPage wide>
       <PageHeader
         title={t("page_title")}
         actions={

@@ -1,0 +1,81 @@
+---
+// How the order is paid: on delivery, or online with a provider the store's
+// Apps offer (`store.payments`). A store that takes only cash has nothing to
+// choose, and its form shows and sends nothing about it; one that takes only
+// online payments shows it even alone, so the shopper knows. The cards come
+// first in an online choice: shoppers know theirs, not the provider's name.
+import { Icon } from "astro-icon/components";
+import { CASH_ON_DELIVERY } from "@wocart/storefront";
+import type { StoreFrontContent } from "@/theme/content";
+import { message } from "@/theme/content/messages";
+import type { FieldErrors } from "@/theme/types";
+
+interface Props {
+  content: StoreFrontContent;
+  fieldErrors: FieldErrors;
+  class?: string;
+}
+
+const { content, fieldErrors, class: className } = Astro.props;
+const { payments, locale } = Astro.locals.store;
+const online = payments.online.map((payment) => {
+  const provider = payment.name;
+  const fee = payment.feePayer === "shopper" ? message(content, "payFeeShopper", { provider }, locale) : payment.feePayer === "shared" ? message(content, "payFeeShared", { provider }, locale) : null;
+  return { ...payment, hint: [message(content, "payOnlineHint", { provider }, locale), fee].filter(Boolean).join(" ") };
+});
+const error = fieldErrors.paymentMethod?.[0];
+---
+
+{payments.shown && (
+  <fieldset class:list={["pay", className]} aria-describedby={error ? "f-payment-error" : undefined}>
+    <legend class="form-label">{content.payLabel}</legend>
+    <div class="pay-choices">
+      {payments.cash && (
+        <label class="pay-choice">
+          <input type="radio" name="paymentMethod" value={CASH_ON_DELIVERY} checked class="sr-only" />
+          <span class="pay-face choice">
+            <Icon name="heroicons:banknotes" aria-hidden="true" />
+            <span class="pay-words"><strong>{content.payCash}</strong><small>{content.payCashHint}</small></span>
+            <span class="pay-dot" aria-hidden="true"></span>
+          </span>
+        </label>
+      )}
+      {online.map((payment) => (
+        <label class="pay-choice">
+          <input type="radio" name="paymentMethod" value={payment.method} checked={payment.method === payments.preselected} class="sr-only" />
+          <span class="pay-face choice">
+            <Icon name="heroicons:credit-card" aria-hidden="true" />
+            <span class="pay-words">
+              <strong>{content.payOnline}{payment.accepts.length > 0 && <span class="pay-cards">{payment.accepts.map((card) => <bdi>{card}</bdi>)}</span>}</strong>
+              <small>{payment.hint}</small>
+              {payment.test && <small class="pay-test">{content.payTest}</small>}
+            </span>
+            <span class="pay-dot" aria-hidden="true"></span>
+          </span>
+        </label>
+      ))}
+    </div>
+    {error && <p id="f-payment-error" class="pay-error">{error}</p>}
+  </fieldset>
+)}
+
+<style>
+  .pay-choices { display: grid; gap: 0.625rem; }
+  .pay-choice { display: block; cursor: pointer; }
+  .pay-face { display: flex; align-items: center; gap: 0.75rem; min-height: 3.75rem; padding: 0.75rem 0.875rem; text-align: start; }
+  .pay-face :global(svg) { width: 1.375rem; height: 1.375rem; flex: none; }
+  .pay-words { display: grid; gap: 0.125rem; flex: 1; min-width: 0; }
+  .pay-words strong { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.375rem; color: var(--clr-ink); font-size: var(--text-sm); font-weight: 600; }
+  .pay-words small { color: var(--clr-text); font-size: var(--text-xs); line-height: 1.45; }
+  .pay-cards { display: inline-flex; gap: 0.375rem; }
+  .pay-cards bdi { padding: 0.0625rem 0.4375rem; border: 1px solid var(--clr-border-strong); border-radius: var(--radius-tag); color: var(--clr-ink); font-size: var(--text-xs); font-weight: 600; }
+  .pay-words .pay-test { color: var(--clr-error); font-weight: 600; }
+  .pay-dot { display: grid; flex: none; place-items: center; width: 1.25rem; height: 1.25rem; border: 2px solid var(--clr-border-strong); border-radius: var(--radius-round); }
+  .pay-choice input:checked + .pay-face { border-color: var(--clr-ink); box-shadow: inset 0 0 0 1px var(--clr-ink); }
+  .pay-choice input:checked + .pay-face .pay-dot { border-color: var(--clr-ink); }
+  .pay-choice input:checked + .pay-face .pay-dot::after { content: ""; width: 0.625rem; height: 0.625rem; border-radius: var(--radius-round); background: var(--clr-ink); }
+  .pay-choice input:focus-visible + .pay-face { outline: 2px solid var(--clr-ink); outline-offset: 2px; }
+  /* What the form promises of cash on delivery is left out while the shopper pays online. */
+  :global(form:has(input[name="paymentMethod"]:checked:not([value="cod"])) [data-cash-only]) { display: none; }
+  .pay-error { margin-top: 0.375rem; padding-inline-start: 0.25rem; color: var(--clr-error); font-size: var(--text-xs); font-weight: 600; }
+</style>

@@ -4,7 +4,8 @@
  * Public router — NO auth middleware anywhere in this file. A carrier delivery
  * is authenticated by its signature, which also tells which company it is for
  * (Svix HMAC-SHA256 for ZR Express, HMAC-SHA256 for Yalidine and E-com Delivery); a Telegram
- * update by the secret its bot was given (`./telegram.ts`).
+ * update by the secret its bot was given (`./telegram.ts`); a payment
+ * provider's by its own signature (`./payments.ts`).
  *
  * Mount order in index.ts:
  *   app.route("/webhooks", webhooksRouter)  ← BEFORE app.use("/api/*", authMiddleware)
@@ -27,6 +28,7 @@ import {
   handleZrWebhook,
   handleEcomWebhook,
 } from "./handlers";
+import { handlePaymentWebhook } from "./payments";
 import { handleTelegramUpdate, TELEGRAM_SECRET_HEADER } from "./telegram";
 
 const jsonContent = <T extends z.ZodType>(schema: T) => ({
@@ -200,6 +202,24 @@ const telegramUpdateRoute = defineRoute({
   handler: handleTelegramUpdate,
 });
 
+const paymentWebhookRoute = defineRoute({
+  method: "post",
+  path: "/payments/{provider}",
+  auth: "public",
+  tags: ["Webhooks"],
+  summary: "Payment provider event delivery",
+  description: `Receives a payment provider's webhook, at the address the store gives it with each payment: nothing to set up. Signed as the provider signs (Chargily: \`signature\`, HMAC-SHA256 of the raw body with the store's secret key, hex); unsigned, it is refused with **401**.
+
+What it says is never believed: the payment is read from the provider after the answer, and its order made if it was paid. A payment the store does not know is acknowledged and ignored — one account may serve several shops.`,
+  operationId: "paymentWebhook",
+  params: z.object({ provider: z.string().max(32).openapi({ example: "chargily" }) }),
+  responses: {
+    200: { description: "Acknowledged; the payment is read after this answer", content: jsonContent(z.object({ received: z.boolean().openapi({ example: true }) })) },
+    401: webhookErrorResponse("INVALID_WEBHOOK_PAYLOAD", "VALIDATION", "Not signed by the store's provider, or the store has none (INVALID_WEBHOOK_PAYLOAD)"),
+  },
+  handler: handlePaymentWebhook,
+});
+
 // ─── Router ───────────────────────────────────────────────────────────────────
 
 const webhooksRouter = new OpenAPIHono<AppContext>();
@@ -209,5 +229,6 @@ webhooksRouter.openapi(yalidineWebhookRoute.route, yalidineWebhookRoute.handler)
 webhooksRouter.openapi(zrWebhookRoute.route, zrWebhookRoute.handler);
 webhooksRouter.openapi(ecomWebhookRoute.route, ecomWebhookRoute.handler);
 webhooksRouter.openapi(telegramUpdateRoute.route, telegramUpdateRoute.handler);
+webhooksRouter.openapi(paymentWebhookRoute.route, paymentWebhookRoute.handler);
 
 export default webhooksRouter;

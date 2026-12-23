@@ -5,6 +5,7 @@ import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { setLineReturn } from "@/features/orders/api";
 import { deliveryLabel, formatMoney, lineBeforeCoupon, lineReturnError, lineReturnNote, offerLineLabel, orderTotal, subtotalBeforeCoupon } from "@/features/orders/model";
+import { leftToCollect, paymentLabel } from "@/features/orders/payment";
 import type { OrderDetail, OrderProduct } from "@/features/orders/types";
 import type { Locale } from "@/i18n/config";
 import { ProductThumbnail } from "@/features/products/components/ProductThumbnail";
@@ -62,7 +63,7 @@ export function OrderProductsCard({
   onChanged,
   onEdit,
 }: {
-  order: Pick<OrderDetail, "id" | "stage" | "products" | "price" | "deliveryFee" | "couponCode" | "couponDiscount" | "deliveryOfferId" | "deliveryOfferName" | "margin">;
+  order: Pick<OrderDetail, "id" | "stage" | "products" | "price" | "deliveryFee" | "couponCode" | "couponDiscount" | "deliveryOfferId" | "deliveryOfferName" | "margin" | "codAmount" | "paymentMethod" | "paidOnline" | "refundedOnline"> & { shipment?: Pick<NonNullable<OrderDetail["shipment"]>, "codAmount"> | null };
   locale: Locale;
   canRecordRefused: boolean;
   /** Whether a line's name opens its product. */
@@ -72,6 +73,8 @@ export function OrderProductsCard({
   onEdit?: () => void;
 }) {
   const t = useT("orders");
+  const paidOnline = order.paidOnline ?? 0;
+  const refunded = order.refundedOnline ?? 0;
 
   return (
     <Card
@@ -147,6 +150,24 @@ export function OrderProductsCard({
           <span>{t("detail.total_price")}</span>
           <span className="tabular-nums">{formatMoney(orderTotal(order), locale)}</span>
         </div>
+        {paidOnline > 0 && (
+          <>
+            <div className="flex justify-between text-success">
+              <span>{t("payment.paid_with", { provider: paymentLabel(order.paymentMethod, t)! })}</span>
+              <span className="tabular-nums">{formatMoney(-paidOnline, locale)}</span>
+            </div>
+            {refunded > 0 && (
+              <div className="flex justify-between text-muted-foreground">
+                <span>{t("payment.given_back")}</span>
+                <span className="tabular-nums">{formatMoney(refunded, locale)}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-semibold">
+              <span>{t("payment.at_the_door")}</span>
+              <span className="tabular-nums">{formatMoney(order.shipment?.codAmount ?? leftToCollect(order), locale)}</span>
+            </div>
+          </>
+        )}
         {order.margin && <OrderMarginRow margin={order.margin} locale={locale} />}
       </div>
     </Card>

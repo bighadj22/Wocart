@@ -23,6 +23,7 @@ export const thankYouMain = defineComponent({
     { key: "thankYouTitle", kind: "text", label: FIELD.title, contentKey: "thankYouTitle" },
     { key: "thankYouSubtitle", kind: "textarea", label: FIELD.subtitle, contentKey: "thankYouSubtitle" },
     { key: "codNote", kind: "textarea", label: FIELD.paymentNote, contentKey: "codNote" },
+    { key: "paidNote", kind: "textarea", label: FIELD.paidNote, contentKey: "paidNote" },
     { key: "showSteps", kind: "boolean", label: FIELD.showSteps, default: true },
     { key: "step1Title", kind: "text", label: FIELD.stepTitle(1), contentKey: "step1Title", visibleIf: { field: "showSteps", equals: true } },
     { key: "step1Sub", kind: "text", label: FIELD.stepText(1), contentKey: "step1Sub", visibleIf: { field: "showSteps", equals: true } },
@@ -40,7 +41,7 @@ export const thankYouMain = defineComponent({
     const total = params.total ? Number(params.total) : NaN;
     return {
       content: copyOverrides(context.content, props),
-      order: { number: params.orderNumber || EXAMPLE_ORDER, total: Number.isFinite(total) ? total : null },
+      order: { number: params.orderNumber || EXAMPLE_ORDER, total: Number.isFinite(total) ? total : null, paid: params.paid === "1" },
     };
   },
 });

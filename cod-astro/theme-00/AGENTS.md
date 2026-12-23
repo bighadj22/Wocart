@@ -321,6 +321,21 @@ expect(validateThemeDefinition(theme, { contentKeys: Object.keys(pack) })).toEqu
 - **A store that cannot be read renders the SDK's shell** —
   `UNAVAILABLE_STORE`, the SDK's `unavailableStoreConfig`: nothing to buy,
   and an empty `id`. Never write a fallback config by hand.
+- **Paying online is the store's Apps'.** `PaymentChoice.astro` shows
+  what `store.payments` holds in both order forms: cash, unless the merchant
+  turned it off, and each way online; nothing when there is only cash. A
+  paragraph that promises something of cash on delivery carries
+  `data-cash-only`, hidden while the shopper pays online. `orderOutcome`
+  redirects an order to be paid to the provider's page; `/payment` is where
+  the shopper comes back (`readOrderPayment`, `continuePayment`). It is
+  transactional: never cached, never a page a merchant composes.
+- **A store may take no cash at all** (`store.payments.cash` is false). Nothing
+  the theme wrote may then speak of paying on delivery: a word of the packs, a
+  default or a preset that does has its online wording in
+  `content/online-only.ts`, and a banknote is drawn as a card. The theme
+  declares it with `abilities: ["online-only"]`, which is what lets the
+  merchant turn cash off; `online-only.test.ts` reads every page in every
+  language for it. A merchant's own words are never changed.
 - **Listings, search and following an order are the platform's.** Listings read
   `products.page` (the rows, the next page and the total) with `?sort=` from
   the SDK's `PRODUCT_SORTS`; `/search` is `products.search`; `/track-order`

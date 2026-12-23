@@ -4,6 +4,7 @@ import { communeLabel, wilayaLabel } from "@/lib/places";
 import { sheetOf, type Column, type Sheet } from "@/lib/xlsx";
 import { parseCustomFieldAnswers } from "../../../../cod-shared/checkout-form/apply";
 import { deliveredBy, orderTotal, sourceLabel, stageLabel } from "./model";
+import { leftToCollect, paymentLabel } from "./payment";
 import type { ExportedOrder, SoldLine } from "./types";
 
 export interface OrderFileWords {
@@ -37,6 +38,9 @@ export function orderSheets(rows: readonly ExportedOrder[], { locale, file, orde
         column("products_total", (order) => order.price),
         column("delivery_fee", (order) => order.deliveryFee),
         column("total", (order) => orderTotal(order)),
+        column("payment", (order) => paymentLabel(order.paymentMethod, orders)),
+        column("paid_online", (order) => (order.paidOnline ?? 0) - (order.refundedOnline ?? 0)),
+        column("to_collect", (order) => leftToCollect(order)),
         column("delivery_type", (order) => orders(`delivery_type.${order.deliveryType}`)),
         column("delivered_by", (order) => deliveredBy(order)?.name ?? null),
         column("tracking", (order) => order.trackingNumber),

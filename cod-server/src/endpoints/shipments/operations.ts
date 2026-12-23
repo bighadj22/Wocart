@@ -8,6 +8,7 @@
 import { eq } from "drizzle-orm";
 import type { AppDb } from "@/db";
 import { orders } from "@/db/schema";
+import { worthOf } from "../../../../cod-shared/payments/money";
 import type { StaffActor } from "@/types";
 import { carrierAuthor, type Acting } from "@/lib/acting";
 import { ConflictError, NotFoundError, BusinessLogicError, ValidationError } from "@/lib/errors/classes";
@@ -123,7 +124,7 @@ export async function updateParcel(db: AppDb, shipmentId: string, changes: Parce
   }
 
   const order = await db
-    .select({ orderNumber: orders.orderNumber, customerName: orders.customerName, phone: orders.phone, address: orders.address, wilayaId: orders.wilayaId, communeId: orders.communeId })
+    .select({ orderNumber: orders.orderNumber, customerName: orders.customerName, phone: orders.phone, address: orders.address, wilayaId: orders.wilayaId, communeId: orders.communeId, price: orders.price, deliveryFee: orders.deliveryFee, paidOnline: orders.paidOnline })
     .from(orders)
     .where(eq(orders.id, t.row.orderId))
     .get();
@@ -149,6 +150,7 @@ export async function updateParcel(db: AppDb, shipmentId: string, changes: Parce
     address,
     destination: { wilaya: place!.wilaya, commune: place!.commune },
     amount: changes.amount ?? t.row.codAmount,
+    ...worthOf(order),
     ...(changes.remarks !== undefined ? { remarks: changes.remarks } : {}),
     ...(caps.parcelFields.weight && (changes.weight ?? t.row.weight) != null ? { weight: (changes.weight ?? t.row.weight)! } : {}),
     ...(caps.parcelFields.fragile && (changes.fragile ?? t.row.isFragile) != null ? { fragile: (changes.fragile ?? t.row.isFragile)! } : {}),

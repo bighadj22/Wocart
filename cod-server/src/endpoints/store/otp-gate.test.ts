@@ -23,6 +23,9 @@ import { signOtpToken } from "@/endpoints/store-otp/token";
 
 vi.mock("@/db", () => ({ getDb: vi.fn(() => ({})) }));
 vi.mock("./queries");
+// No online payment set up, and nothing waiting to be paid.
+vi.mock("@/payments/registry", () => ({ onlineMethods: vi.fn(async () => []), paymentSetup: vi.fn(async () => null) }));
+vi.mock("../../../../cod-shared/payments/pending", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../../../cod-shared/payments/pending")>()), waitingOf: vi.fn(async () => []) }));
 vi.mock("../../../../cod-shared/queries/otp-config");
 vi.mock("../../../../cod-shared/queries/turnstile-config");
 import { DEFAULT_CHECKOUT_FORM_POLICY } from "../../../../cod-shared/checkout-form/policy";
@@ -74,6 +77,7 @@ function stubSuccessfulOrderFlow() {
   // defaults here — these suites are about the gate they are named for, and the
   // defaults are the storefront's behaviour before that feature existed.
   vi.mocked(storeQueries.getCheckoutFormPolicy).mockResolvedValue({
+    cashOnDelivery: true,
     policy: DEFAULT_CHECKOUT_FORM_POLICY,
     lang: "ar",
   } as any);

@@ -14,6 +14,7 @@ import CustomerFields from "@/theme/components/order/CustomerFields.astro";
 import OtpStep from "@/theme/components/order/OtpStep.astro";
 import TurnstileField from "@/theme/components/order/TurnstileField.astro";
 import CouponField from "@/theme/components/order/CouponField.astro";
+import PaymentChoice from "@/theme/components/order/PaymentChoice.astro";
 import type { StoreFrontContent } from "@/theme/content";
 import { messageData } from "@/theme/content/messages";
 import type { checkoutMain } from "@/theme/catalog/checkout/checkout-main.def";
@@ -24,7 +25,7 @@ type Props = Pick<InferProps<typeof checkoutMain>, "scheme" | "style"> & {
 };
 
 const { content, scheme, style } = Astro.props;
-const { config, isRTL } = Astro.locals.store;
+const { config, isRTL, payments } = Astro.locals.store;
 const { fieldErrors, notice, couponRefusal } = orderOutcome(Astro.getActionResult(actions.placeOrder), content, Astro.locals.store.locale);
 const otpEnabled = config.otpEnabled === true;
 const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turnstileSiteKey);
@@ -126,6 +127,7 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
           <div class="mt-5">
             <CouponField content={content} cur={config.currencySymbol} couponRefusal={couponRefusal} />
           </div>
+          <PaymentChoice content={content} fieldErrors={fieldErrors} class="mt-5" />
         </div>
 
         <button
@@ -136,12 +138,15 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
           {content.formSubmit}
         </button>
 
-        <p
-          class="px-4 text-center text-[0.8125rem] font-bold"
-          style="color: var(--clr-text)"
-        >
-          {content.formConfirmNote}
-        </p>
+        {payments.cash && (
+          <p
+            class="px-4 text-center text-[0.8125rem] font-bold"
+            style="color: var(--clr-text)"
+            data-cash-only
+          >
+            {content.formConfirmNote}
+          </p>
+        )}
       </form>
     </div>
   </div>

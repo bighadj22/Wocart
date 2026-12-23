@@ -38,7 +38,7 @@ const FACTS = sql<string>`case ${businessEvents.subjectType}
   when 'review' then json_object('review', json_object('id', ${data("$.review.id")}, 'product', ${data("$.review.product.name")}, 'rating', ${data("$.review.rating")}))
   when 'stock' then json_object('stock', json_object('productId', ${data("$.stock.productId")}, 'name', ${data("$.stock.name")}, 'variantLabel', ${data("$.stock.variantLabel")}, 'sku', ${data("$.stock.sku")}, 'inventory', ${data("$.stock.inventory")}))
   when 'checkout' then json_object('checkout', json_object('id', ${data("$.checkout.id")}, 'product', ${data("$.checkout.lines[0].name")}, 'products', json_array_length(${businessEvents.data}, '$.checkout.lines'), 'subtotal', json(${data("$.checkout.subtotal")})))
-  else json_object('order', json_object('id', ${businessEvents.orderId}, 'number', ${data("$.order.number")}, 'total', json(${data("$.order.total")})))
+  else json_object('order', json_object('id', ${businessEvents.orderId}, 'number', ${data("$.order.number")}, 'total', json_object('amount', printf('%.2f', ${data("$.order.subtotal.amount")} + ${data("$.order.deliveryFee.amount")}), 'currency', 'DZD')))
 end`;
 
 /** What `member` is told of `after` a Sequence, of these `types`: about an order, only one they can still open. */

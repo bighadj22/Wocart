@@ -20,6 +20,7 @@ import { enProduct } from "./product";
 import { enListing } from "./listing";
 import { enTrackOrder } from "./track-order";
 import { enContact } from "./contact";
+import { enPayment } from "./payment";
 
 export const en: StoreFrontContent = {
   ...enHome,
@@ -39,4 +40,5 @@ export const en: StoreFrontContent = {
   ...enListing,
   ...enTrackOrder,
   ...enContact,
+  ...enPayment,
 };

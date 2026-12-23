@@ -31,6 +31,7 @@ import { conversionEventId, conversionSourceUrl, isLongHaulWilaya, resolveCapiDi
 import { resolveTrackingConfig } from "../../../../cod-shared/queries/tracking-config";
 import { repeatedPurchaseOf } from "../../../../cod-shared/orders/repeats";
 import type { BusinessEvent } from "../../../../cod-shared/events/log";
+import { orderValue } from "../../../../cod-shared/events/snapshots";
 import type { ConsumerKind } from "./kind";
 
 export const META_CAPI_KIND = "meta_capi";
@@ -129,7 +130,7 @@ export const metaCapi: ConsumerKind = {
           clientIpAddress: attribution.ipAddress,
           clientUserAgent: attribution.userAgent,
         },
-        value: decision.eventName === "Purchase" ? Number(order.total.amount) : undefined,
+        value: decision.eventName === "Purchase" ? Number(orderValue(order).amount) : undefined,
         currency: order.total.currency,
         contentIds: [...new Set(order.lines.flatMap((line) => (line.productId ? [line.productId] : [])))],
         testEventCode: dispatch.testEventCode,

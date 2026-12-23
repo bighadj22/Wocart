@@ -9,9 +9,10 @@ import type { InterpretationKind, Milestone } from "../../../../cod-shared/shipm
 import type { MediaImage } from "../../../../cod-shared/media/model";
 import type { DeliveryRecord } from "../../../../cod-shared/orders/delivery-record";
 import type { OrderMargin } from "../../../../cod-shared/orders/margin";
+import type { PaymentMethod, PaymentState } from "../../../../cod-shared/payments/model";
 import type { CheckoutStatus, ContactChannel, RecoveryView } from "../../../../cod-shared/queries/checkout-recovery";
 
-export type { OrderStatus, OrderStage, ShipmentAction, ShipmentKind, HandoffState, Milestone };
+export type { OrderStatus, OrderStage, PaymentMethod, ShipmentAction, ShipmentKind, HandoffState, Milestone };
 export type DeliveryType = "home" | "stop_desk";
 export type OrderType = "online" | "offline";
 
@@ -67,7 +68,16 @@ export interface OrderBase {
   address: string | null;
   price: number;
   deliveryFee: number;
+  /** Cash the courier collects: the total, less the online money the store keeps. */
   codAmount: number | null;
+  /** `cod`, cash on delivery, or the provider it was paid with online. */
+  paymentMethod?: string;
+  /** Dinars paid online; zero for a payment made with a test key. */
+  paidOnline?: number;
+  /** Dinars given back of `paidOnline`. */
+  refundedOnline?: number;
+  /** Paid with a test key: no money moved. */
+  paymentTest?: boolean;
   /** The order's processing; its delivery is its shipment's — see `stage`. */
   status: OrderStatus;
   orderType: OrderType;
@@ -219,8 +229,33 @@ export interface OrderDetail extends OrderBase {
   communeRecord?: (DeliveryRecord & { days: number }) | null;
   /** What the order earns; absent without finance:read, null for a cancelled order. */
   margin?: OrderMargin | null;
+  /** Its online payments, oldest first; empty for an order never paid online. */
+  payments?: OrderPayment[];
+  /** Dinars the store still has to give back to the customer. */
+  toRefund?: number;
   /** What Meta was told about the purchase; null when nothing was sent, tried or held back. */
   metaPurchase?: { state: "sent" | "failed" | "held_back"; at: string | null; stage: string | null; error: string | null; repeatOf: { id: string; orderNumber: string } | null } | null;
+}
+
+/** One online payment of an order. */
+export interface OrderPayment {
+  id: string;
+  provider: string;
+  live: boolean;
+  state: PaymentState;
+  amount: number;
+  reference: string | null;
+  /** The provider's fee the store paid; absent without finance:read. */
+  storeFee?: number | null;
+  /** `no_stock`: paid after its stock had gone back and was sold. `mismatch`: the provider answered another payment. */
+  problem: string | null;
+  /** Who paid, as they told the provider; null when it did not say. */
+  payer: { name: string | null; email: string | null; phone: string | null } | null;
+  createdAt: string;
+  paidAt: string | null;
+  refunded: number;
+  refundedAt: string | null;
+  refundedByName: string | null;
 }
 
 /** Another order of the same phone, from the day around an order. */
@@ -436,6 +471,8 @@ export interface AbandonedOrder {
   /** Distinct lines in the basket. Null for a single-product checkout. */
   itemCount: number | null;
   deliveryType: DeliveryType | null;
+  /** The provider the shopper went to pay with and did not; null when they left before choosing one. */
+  paymentMethod?: string | null;
   status: CheckoutStatus;
   /** The order it became; the number alone once that order was deleted. */
   convertedOrderId: string | null;
@@ -452,12 +489,16 @@ export interface AbandonedOrder {
   note: string | null;
   /** An order the same phone placed since, another way. */
   orderedSince: { id: string; orderNumber: string } | null;
+  /** The same phone started a later checkout: the shopper is followed up from that one. */
+  leftAgain?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface AbandonedStats {
   views: Record<RecoveryView, number>;
+  /** Shoppers who started a checkout and may still finish it. */
+  stillOrdering: number;
   recoveredLately: { days: number; orders: number; value: number };
 }
 

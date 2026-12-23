@@ -57,7 +57,7 @@ function storeRow(overrides: Record<string, any> = {}) {
     logoKey: null,
     ogImageKey: null,
     clarityJson: null,
-    posthogJson: null,
+    posthogJson: null, confirmPaidOrders: true, cashOnDelivery: true,
     ...overrides,
   };
 }

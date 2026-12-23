@@ -19,6 +19,7 @@ import { ShipmentSchema } from "./shipments";
 import { ORDER_STAGES } from "../../../../cod-shared/orders/stage";
 import { ORDER_STATUSES } from "../../../../cod-shared/orders/lifecycle";
 import { MediaImageSchema } from "./media";
+import { PAYMENT_STATES } from "../../../../cod-shared/payments/model";
 import { STORE_LOCALES } from "../../../../cod-shared/i18n/locales";
 import { ATTRIBUTION_METHODS, ATTRIBUTION_PLATFORMS, CLICK_ID_TYPES, ORDER_CHANNELS } from "../../../../cod-shared/attribution/model";
 import { LAST_WILAYA_ID } from "../../../../cod-shared/places";
@@ -138,9 +139,13 @@ const OrderBaseSchema = z.object({
   }),
   deliveryFee: z.number().openapi({ example: 400 }),
   codAmount: z.number().nullable().openapi({
-    description: "What the customer owes on delivery: price + deliveryFee",
+    description: "What the customer owes on delivery: price + deliveryFee, less what was paid online",
     example: 9400,
   }),
+  paymentMethod: z.string().openapi({ description: "`cod`, cash on delivery, or the provider the order was paid with online", example: "cod" }),
+  paidOnline: z.number().int().openapi({ description: "Dinars received online; 0 for cash on delivery, and for a payment made with a test key" }),
+  refundedOnline: z.number().int().openapi({ description: "Dinars given back of `paidOnline`" }),
+  paymentTest: z.boolean().openapi({ description: "The order was paid with a test key: no money was received, and the whole order is collected on delivery" }),
 
   // Status
   status: OrderStatusEnum.openapi({ description: "The order's processing; its delivery is its shipment's (see `stage`)" }),
@@ -323,7 +328,31 @@ export const OrderAttributionSchema = z
   })
   .openapi("OrderAttribution");
 
+export const OrderPaymentSchema = z
+  .object({
+    id: z.string(),
+    provider: z.string().openapi({ example: "chargily" }),
+    live: z.boolean().openapi({ description: "False for a payment made with a test key: no money moved" }),
+    state: z.enum(PAYMENT_STATES),
+    amount: z.number().int().openapi({ description: "Dinars", example: 9400 }),
+    reference: z.string().nullable().openapi({ description: "The payment's id at the provider" }),
+    storeFee: z.number().nullable().optional().openapi({ description: "The provider's fee the store paid, in dinars. Only for a member with finance:read" }),
+    problem: z.string().nullable().openapi({ description: "`no_stock`: paid after its stock had gone back and was sold; `mismatch`: the provider answered another payment, and nothing was recorded" }),
+    payer: z
+      .object({ name: z.string().nullable(), email: z.string().nullable(), phone: z.string().nullable() })
+      .nullable()
+      .openapi({ description: "Who paid, as they told the provider: maybe someone else than the customer. Null when it did not say" }),
+    createdAt: z.string(),
+    paidAt: z.string().nullable(),
+    refunded: z.number().int().openapi({ description: "Dinars given back" }),
+    refundedAt: z.string().nullable(),
+    refundedByName: z.string().nullable(),
+  })
+  .openapi("OrderPayment");
+
 export const OrderDetailSchema = OrderBaseSchema.extend({
+  payments: z.array(OrderPaymentSchema).optional().openapi({ description: "Every attempt to pay the order online, oldest first; empty for an order never paid online" }),
+  toRefund: z.number().int().optional().openapi({ description: "Dinars paid online that the store still has to give back: the order was cancelled or came back, costs less now, or was paid twice" }),
   products: z.array(OrderProductSchema).optional().openapi({
     description: "Order line items. Included in GET /api/orders/{id} (detail view only).",
   }),
@@ -607,10 +636,14 @@ export const AbandonedOrderSchema = z
     lastRecoveryBy: z.string().nullable(),
     lastRecoveryChannel: z.enum(["call", "whatsapp"]).nullable(),
     note: z.string().nullable(),
+    paymentMethod: z.string().nullable().openapi({ description: "The provider the shopper went to pay with and did not; null when they left before choosing one", example: "chargily" }),
     assigneeName: z.string().nullable(),
     lastRecoveryByName: z.string().nullable(),
     orderedSince: z.object({ id: z.string(), orderNumber: z.string() }).nullable().openapi({
       description: "The first order the same phone placed after this checkout, another way: the shopper needs no call",
+    }),
+    leftAgain: z.boolean().openapi({
+      description: "The same phone started a later checkout: the shopper is followed up from that one, and this one is not in `to_contact`",
     }),
   })
   .openapi("AbandonedOrder");
@@ -628,6 +661,10 @@ export const AbandonedOrderStatsSchema = z
     views: z
       .object({ to_contact: z.number().int(), contacted: z.number().int(), recovered: z.number().int(), lost: z.number().int(), all: z.number().int() })
       .openapi({ description: "How many checkouts each `view` of the list holds" }),
+    stillOrdering: z.number().int().openapi({
+      description: "Shoppers who started a checkout and may still finish it. One untouched for 30 minutes is abandoned",
+      example: 2,
+    }),
     recoveredLately: z
       .object({ days: z.number().int().openapi({ example: 30 }), orders: z.number().int(), value: z.number() })
       .openapi({ description: "The orders won back over the last `days`, cancelled ones left out, and their prices added up without delivery" }),

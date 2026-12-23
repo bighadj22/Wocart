@@ -25,9 +25,10 @@ import reviews from "./reviews";
 import orderProtection from "./order-protection";
 import clarity from "./clarity";
 import posthog from "./posthog";
+import chargily from "./chargily";
 
-/** Apps whose removal also tells an outside service, through their own route. */
-const REMOVED_BY_THEIR_OWN_ROUTE: readonly AppKey[] = ["telegram"];
+/** Apps whose removal tells an outside service, or may be refused, through their own route. */
+const REMOVED_BY_THEIR_OWN_ROUTE: readonly AppKey[] = ["telegram", "chargily"];
 
 const AppSchema = z
   .object({
@@ -104,6 +105,6 @@ const router = new OpenAPIHono<AppContext>();
 router.use("*", recordAppChange);
 router.openapi(listRoute.route, listRoute.handler);
 for (const remove of removeRoutes) router.openapi(remove.route, remove.handler);
-for (const app of [meta, dzverify, turnstile, sendili, whatsappButton, telegram, reviews, orderProtection, clarity, posthog]) router.route("/", app);
+for (const app of [meta, dzverify, turnstile, sendili, whatsappButton, telegram, reviews, orderProtection, clarity, posthog, chargily]) router.route("/", app);
 
 export default router;

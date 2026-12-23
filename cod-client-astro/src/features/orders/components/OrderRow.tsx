@@ -8,6 +8,7 @@ import { formatMoney, orderTotal } from "@/features/orders/model";
 import type { DeliveryCompany, Driver, OrderListItem } from "@/features/orders/types";
 import { OrderStatusCard } from "@/features/orders/components/OrderStatusCard";
 import { OrderRowActions } from "@/features/orders/components/OrderRowActions";
+import { PaymentMark } from "@/features/orders/components/PaymentMark";
 import { OrderSource } from "@/features/orders/components/OrderSourceCard";
 
 interface RowProps {
@@ -186,6 +187,9 @@ export function OrderDesktopRow({ order, selection, selectable = false, showAssi
       )}
       <TableCell numeric className="font-medium">
         {formatMoney(orderTotal(order), locale)}
+        <span className="mt-0.5 flex justify-end">
+          <PaymentMark order={order} />
+        </span>
       </TableCell>
       <TableCell className="w-px">
         <RowActions>
@@ -220,12 +224,15 @@ export function OrderMobileCard({ order, selection, showAssignee = false }: Pick
             {order.phone}
           </span>
         </div>
-        {((order.samePhoneCount ?? 0) > 0 || order.metaHeldBack) && (
-          <div className="mt-1 flex flex-wrap gap-1">
+        <div className="mt-1 flex items-start justify-between gap-3">
+          <span className="flex min-w-0 flex-wrap gap-1">
             <SamePhone order={order} />
             <MetaHeldBack order={order} />
-          </div>
-        )}
+          </span>
+          <span className="shrink-0">
+            <PaymentMark order={order} />
+          </span>
+        </div>
         <div className="mt-2 flex min-w-0 items-center justify-between gap-3">
           <OrderStatusCard order={order} />
           <span className="shrink-0 text-xs text-muted-foreground">

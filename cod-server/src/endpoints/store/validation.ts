@@ -124,6 +124,16 @@ const couponCodeField = z.preprocess(
   z.string().max(64).optional()
 );
 
+/** The storefront's own payment page: https, or a storefront running on the developer's machine. */
+export const paymentReturnUrlField = z
+  .string()
+  .max(500)
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const { protocol, hostname } = new URL(value);
+    return protocol === "https:" || (protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(hostname));
+  }, "An https address");
+
 export const storeOrderSchema = z.object({
   ...orderLineFields,
   customerName: z.string().min(2).max(100),
@@ -206,6 +216,10 @@ export const storeOrderSchema = z.object({
     (v) => (v === "" || v == null ? undefined : v),
     z.string().uuid().optional()
   ),
+  // How the shopper pays: absent or `cod`, on delivery; else one of the
+  // methods `/store/config` lists in `payments`.
+  paymentMethod: z.preprocess((v) => (v === "" || v == null || v === "cod" ? undefined : v), z.string().max(32).optional()),
+  paymentReturnUrl: paymentReturnUrlField.optional(),
   checkoutContext: z.preprocess(
     (v) => (typeof v === "string" && v.length > 0 && v.length <= 512 ? v : undefined),
     z.string().optional()

@@ -161,7 +161,7 @@ const ATTEMPT_COLUMNS = {
   matchesJson: orderAttempts.matchesJson,
   signalsJson: orderAttempts.signalsJson,
   customerName: sql<string | null>`COALESCE(${submitted("customerName")}, ${orders.customerName})`,
-  total: sql<number | null>`COALESCE(json_extract(${orderAttempts.answerJson}, '$.price') + json_extract(${orderAttempts.answerJson}, '$.deliveryFee'), ${orders.codAmount})`,
+  total: sql<number | null>`COALESCE(json_extract(${orderAttempts.answerJson}, '$.price') + json_extract(${orderAttempts.answerJson}, '$.deliveryFee'), ${orders.price} + ${orders.deliveryFee})`,
   wilayaId: sql<number | null>`COALESCE(${submitted("wilayaId")}, ${orders.wilayaId})`,
   communeId: sql<string | null>`COALESCE(${submitted("communeId")}, ${orders.communeId})`,
   deliveryType: sql<"home" | "stop_desk" | null>`COALESCE(json_extract(${orderAttempts.answerJson}, '$.deliveryType'), ${orders.deliveryType})`,

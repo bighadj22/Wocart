@@ -12,6 +12,7 @@ import { COST_CATEGORIES, COST_CHARGES, CURRENCIES, FOREIGN_CURRENCIES } from ".
 import { DISTRIBUTIONS, PAY_KINDS } from "../team/model";
 import { CONNECTION_STATUSES, MARKETING_PLATFORMS, OBJECT_LEVELS, SYNC_CAUSES, SYNC_OUTCOMES } from "../marketing/model";
 import { THEME_DRAFT_PART_KINDS } from "../themes/drafts";
+import { FEE_PAYERS, PAYMENT_STATES, PENDING_ORDER_STATES } from "../payments/model";
 import { ORDER_STATUSES } from "../orders/lifecycle";
 import { ATTRIBUTION_METHODS, ATTRIBUTION_PLATFORMS, CLICK_ID_TYPES, ORDER_CHANNELS } from "../attribution/model";
 import { RULE_ACTIONS, RULE_MODES } from "../order-screening/conditions";
@@ -560,7 +561,17 @@ export const orders = sqliteTable("orders", {
   // ── Calls without an answer (appended by migration 0088 — keep last) ─────
   /** How many calls had no answer — Call 1, Call 2, Call 3 while it waits — kept once it is confirmed or cancelled. Kept on the order: the Event Log is pruned. */
   unansweredCalls: integer("unanswered_calls").notNull().default(0),
+  // ── Online payment (appended by migration 0105 — keep last) ──────────────
+  /** How it is paid: `cod`, or the payment provider's key (cod-shared/payments). */
+  paymentMethod: text("payment_method").notNull().default("cod"),
+  /** Dinars received online; `codAmount` is what is left to collect. */
+  paidOnline: integer("paid_online").notNull().default(0),
+  /** Dinars of `paidOnline` the merchant sent back. */
+  refundedOnline: integer("refunded_online").notNull().default(0),
+  /** Paid with a provider's test key: no money arrived. */
+  paymentTest: integer("payment_test", { mode: "boolean" }).notNull().default(false),
 }, (t) => ({
+  paidOnlineIdx: index("orders_paid_online").on(t.createdAt).where(sql`payment_method <> 'cod'`),
   checkoutKeyUnique: uniqueIndex("orders_checkout_key").on(t.checkoutKey).where(sql`checkout_key IS NOT NULL`),
 }));
 
@@ -1080,6 +1091,12 @@ export const stores = sqliteTable("stores", {
   clarityJson: text("clarity_json"),
   /** The PostHog App's setup (cod-shared/tags/posthog.ts). NULL = not set up. */
   posthogJson: text("posthog_json"),
+
+  // ── Online payment (appended by migration 0105) ───────────────────────────
+  /** An order paid online is confirmed by itself; false leaves it to be confirmed like any other. */
+  confirmPaidOrders: integer("confirm_paid_orders", { mode: "boolean" }).notNull().default(true),
+  /** Off, shoppers pay online only (cod-shared/queries/cash-on-delivery.ts). */
+  cashOnDelivery: integer("cash_on_delivery", { mode: "boolean" }).notNull().default(true),
 });
 
 /**
@@ -1506,6 +1523,82 @@ export const webhookEvents = sqliteTable("webhook_events", {
   providerEventUnique: uniqueIndex("webhook_events_provider_event_unique").on(t.provider, t.eventId),
   due: index("webhook_events_due").on(t.nextAttemptAt).where(sql`result IN ('pending', 'error')`),
   byShipment: index("webhook_events_shipment").on(t.shipmentId).where(sql`shipment_id IS NOT NULL`),
+}));
+
+// ─── Online payments (migration 0105) ────────────────────────────────────────
+
+/** The Chargily App's setup. The secret key is write-only: never returned. */
+export const storeChargilyConfig = sqliteTable("store_chargily_config", {
+  storeId: text("store_id").primaryKey().references(() => stores.id, { onDelete: "cascade" }),
+  secretKey: text("secret_key").notNull(),
+  feePayer: text("fee_payer", { enum: FEE_PAYERS }).notNull(),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/**
+ * An order waiting to be paid online. Its stock is taken; its id and number
+ * are the ones the order will have. It is no order until it is `placed`.
+ */
+export const pendingOrders = sqliteTable("pending_orders", {
+  id: text("id").primaryKey(),
+  orderNumber: text("order_number").notNull(),
+  phone: text("phone").notNull(),
+  provider: text("provider").notNull(),
+  /** Dinars to pay, delivery included. */
+  total: integer("total").notNull(),
+  couponId: text("coupon_id"),
+  checkoutKey: text("checkout_key"),
+  /** The abandoned checkout's session, closed by the order or left to follow up. */
+  checkoutSession: text("checkout_session"),
+  /** The order's rows, priced and ready to write (cod-shared/payments/pending.ts). */
+  submissionJson: text("submission_json").notNull(),
+  state: text("state", { enum: PENDING_ORDER_STATES }).notNull().default("waiting"),
+  endsAt: text("ends_at").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => ({
+  number: uniqueIndex("pending_orders_number").on(t.orderNumber),
+  checkoutKeyUnique: uniqueIndex("pending_orders_checkout_key").on(t.checkoutKey).where(sql`checkout_key IS NOT NULL`),
+  onePerPhone: uniqueIndex("pending_orders_one_per_phone").on(t.phone).where(sql`state = 'waiting'`),
+  due: index("pending_orders_due").on(t.endsAt).where(sql`state = 'waiting'`),
+  session: index("pending_orders_session").on(t.checkoutSession).where(sql`state = 'waiting'`),
+  coupon: index("pending_orders_coupon").on(t.couponId).where(sql`state = 'waiting' AND coupon_id IS NOT NULL`),
+}));
+
+/** One attempt to pay an order online. Amounts are in the currency's smallest unit. */
+export const payments = sqliteTable("payments", {
+  id: text("id").primaryKey(),
+  /** The order's id, the same while it waits and once it is placed. */
+  orderId: text("order_id").notNull(),
+  provider: text("provider").notNull(),
+  live: integer("live", { mode: "boolean" }).notNull(),
+  state: text("state", { enum: PAYMENT_STATES }).notNull().default("creating"),
+  amountMinor: integer("amount_minor").notNull(),
+  currency: text("currency").notNull(),
+  /** The provider's id for the attempt; null until it answered. */
+  reference: text("reference"),
+  payUrl: text("pay_url"),
+  storeFeeMinor: integer("store_fee_minor"),
+  shopperFeeMinor: integer("shopper_fee_minor"),
+  /** Why it did not go through, for the merchant. */
+  problem: text("problem"),
+  /** Who paid, as they told the provider (`Payer`); null while it has not been read. */
+  payerJson: text("payer_json"),
+  /** When the provider was last asked. */
+  checkedAt: text("checked_at"),
+  paidAt: text("paid_at"),
+  refundedMinor: integer("refunded_minor").notNull().default(0),
+  refundedAt: text("refunded_at"),
+  refundedBy: text("refunded_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => ({
+  providerReference: uniqueIndex("payments_reference").on(t.provider, t.reference).where(sql`reference IS NOT NULL`),
+  byOrder: index("payments_order").on(t.orderId, t.createdAt),
+  open: index("payments_open").on(t.checkedAt).where(sql`state IN ('creating', 'waiting')`),
+  payerUnread: index("payments_payer_unread").on(t.paidAt).where(sql`state = 'paid' AND payer_json IS NULL`),
 }));
 
 // ─── Offers ───────────────────────────────────────────────────────────────────
@@ -2291,6 +2384,8 @@ export const abandonedOrders = sqliteTable("abandoned_orders", {
   lastRecoveryBy:        text("last_recovery_by").references((): AnySQLiteColumn => users.id, { onDelete: "set null" }),
   lastRecoveryChannel:   text("last_recovery_channel", { enum: ["call", "whatsapp"] }),
   note:                  text("note"),
+  /** The payment provider the shopper tried to pay with; null when they did not (migration 0105). */
+  paymentMethod:         text("payment_method"),
 }, (t) => ({
   statusIdx:    index("abandoned_orders_status_idx").on(t.status),
   phoneIdx:     index("abandoned_orders_phone_idx").on(t.phone),

@@ -21,6 +21,7 @@ import {
   or,
   asc,
   inArray,
+  type SQL,
 } from "drizzle-orm";
 import { groupOverrides } from "../i18n/content-overrides";
 import {
@@ -207,6 +208,7 @@ export async function getStoreConfig(
         whatsappWidgetJson: stores.whatsappWidgetJson,
         clarityJson: stores.clarityJson,
         posthogJson: stores.posthogJson,
+        cashOnDelivery: stores.cashOnDelivery,
       })
       .from(stores)
       .where(eq(stores.id, storeId))
@@ -268,6 +270,7 @@ export async function getStoreConfig(
     media: delivery,
     reviewsEnabled: store.reviewsEnabled,
     cartEnabled: store.cartEnabled,
+    cashOnDelivery: store.cashOnDelivery,
     freeShippingThreshold: store.freeShippingThreshold,
     contentOverrides: groupOverrides(overrideRows, servedLocales(languages)),
     // The merchant's values for the requesting theme's settings, as saved:
@@ -964,7 +967,7 @@ export async function getShippingRates(db: AppDb) {
 
 // ─── Stock deduction + movement log ──────────────────────────────────────────
 
-interface DeductStockInput {
+export interface DeductStockInput {
   productId: string;
   variantId: string | null;
   quantity: number;
@@ -1041,48 +1044,42 @@ function buildDeductStatements(
 }
 
 /** Every storefront order is a shopper's, through the storefront. */
-const CHECKOUT: Author = { actor: { kind: "shopper", id: null, name: null }, origin: "storefront" };
+export const CHECKOUT: Author = { actor: { kind: "shopper", id: null, name: null }, origin: "storefront" };
 
-/** What an order would list: its priced lines, then the rewards offers placed. */
-export function orderLineNames(snapshot: CatalogSnapshot, basket: PricedBasket): { name: string; variantLabel: string | null; quantity: number }[] {
-  return [
-    ...basket.priced.map((entry) => ({ name: entry.productName, variantLabel: entry.variantLabel, quantity: entry.line.quantity })),
-    ...basket.rewards.map(({ offer, placement }) => {
-      const variant = placement.variantId ? snapshot.variants.get(placement.variantId) : undefined;
-      return { name: snapshot.products.get(placement.productId)!.name, variantLabel: variant ? variantLabel(variantSelection(variant)) : null, quantity: offer.rewardQuantity };
-    }),
-  ];
+type OrderRow = typeof orders.$inferInsert;
+type PlannedLine = Omit<typeof orderProducts.$inferInsert, "createdAt">;
+
+/**
+ * An order priced and ready to write: plain data, so it can be written at
+ * once (`createStoreOrder`) or kept until the shopper has paid
+ * (`payments/pending.ts`). Nothing in it is priced or checked again.
+ */
+export interface StoreOrderPlan {
+  id: string;
+  row: Omit<OrderRow, "id" | "orderNumber" | "createdAt" | "updatedAt">;
+  lines: PlannedLine[];
+  /** What the order takes out of the stock. */
+  stock: DeductStockInput[];
+  attribution: typeof orderAttribution.$inferInsert | null;
+  checkoutSession: string | null;
 }
 
-export async function createStoreOrder(
-  db: AppDb,
-  data: StoreOrderData & {
-    customerId: string;
-    customerName: string;
-    /** The store's delivery rate for the order; an offer or the coupon may make it free. */
-    deliveryFee: number;
-    /** The coupon the order's code named (`findCheckoutCoupon`); it must apply, or the order is refused. */
-    coupon?: CheckoutCoupon | null;
-    /** The number to try first, when the shopper already holds one. */
-    orderNumber?: string;
-  },
-  /**
-   * Catalog rows already loaded by the caller. The storefront handler loads
-   * them once for the SKU and stock checks and passes the same snapshot here,
-   * so a checkout reads each product row once rather than once per question.
-   * Omitted (tests, other callers) the engine loads its own.
-   */
-  preloaded?: CatalogSnapshot,
-) {
+export type StoreOrderToPlan = StoreOrderData & {
+  customerId: string;
+  customerName: string;
+  /** The store's delivery rate for the order; an offer or the coupon may make it free. */
+  deliveryFee: number;
+  /** The coupon the order's code named (`findCheckoutCoupon`); it must apply, or the order is refused. */
+  coupon?: CheckoutCoupon | null;
+};
+
+/** Prices the order from the catalog and builds every row it writes. Pure. */
+export function planStoreOrder(data: StoreOrderToPlan, snapshot: CatalogSnapshot, now: string): StoreOrderPlan {
   const id = crypto.randomUUID();
-  const now = new Date().toISOString();
 
   // Every accepted request shape becomes one list here. The engine below knows
   // nothing about legacy fields, variantSelections, or carts.
   const lines = normalizeOrderLines(data);
-
-  // ── Resolve phase (reads — one batched round trip, or none when shared) ───
-  const snapshot = preloaded ?? (await loadCatalogSnapshot(db, lines, now));
 
   // Server-authoritative pricing: the catalog row is the ONLY source of a unit
   // price. The client's pricePerUnit is display-only and NEVER trusted — it
@@ -1093,7 +1090,7 @@ export async function createStoreOrder(
   const coupon = delivery.coupon;
   if (coupon && !coupon.applied) throw new CouponNotApplicableError(coupon.refusal);
   const offerName = (offerId: string | null) => snapshot.offers.find((offer) => offer.id === offerId)?.name ?? null;
-  const lineRows: Array<typeof orderProducts.$inferInsert> = priced.map((p) => ({
+  const lineRows: PlannedLine[] = priced.map((p) => ({
     id: crypto.randomUUID(),
     orderId: id,
     productId: p.line.productId,
@@ -1109,7 +1106,6 @@ export async function createStoreOrder(
     lineTotal: p.lineTotal,
     offerId: p.offerId,
     offerName: offerName(p.offerId),
-    createdAt: now,
   }));
 
   const finalDeliveryFee = delivery.fee;
@@ -1120,7 +1116,7 @@ export async function createStoreOrder(
   // Pricing placed every reward it reports — product, variant, stock covered
   // once the paid units are counted — so each one is written as placed. An
   // offer whose reward the stock could not cover was never applied.
-  const rewardLines: Array<typeof orderProducts.$inferInsert> = [];
+  const rewardLines: PlannedLine[] = [];
   const rewardDeducts: DeductStockInput[] = [];
   for (const { offer, placement } of rewards) {
     const rewardProduct = snapshot.products.get(placement.productId)!;
@@ -1139,7 +1135,6 @@ export async function createStoreOrder(
       offerId: offer.id,
       offerName: offerName(offer.id),
       reward: true,
-      createdAt: now,
     });
     if (rewardProduct.trackInventory) {
       rewardDeducts.push({
@@ -1174,67 +1169,110 @@ export async function createStoreOrder(
   }
   deductions.push(...rewardDeducts);
 
-  // ── Commit phase (one atomic batch) ──────────────────────────────────────
+  return {
+    id,
+    row: {
+      customerId: data.customerId,
+      customerName: data.customerName,
+      phone: data.phone,
+      wilayaId: data.wilayaId,
+      communeId: data.communeId,
+      address: data.address ?? null,
+      price,
+      notes: data.notes ?? null,
+      status: "new",
+      orderType: "online",
+      deliveryType: data.deliveryType,
+      deliveryFee: finalDeliveryFee,
+      deliveryOfferId: freeShippingOfferId,
+      deliveryOfferName: offerName(freeShippingOfferId),
+      couponId: coupon?.couponId ?? null,
+      couponCode: coupon?.code ?? null,
+      couponDiscount: coupon?.discount ?? 0,
+      codAmount: price + finalDeliveryFee,
+      fbc: data.fbc ?? null,
+      fbp: data.fbp ?? null,
+      ipAddress: data.ipAddress ?? null,
+      userAgent: data.userAgent ?? null,
+      landingPageId: data.landingPageId ?? null,
+      customerEmail: data.customerEmail ?? null,
+      checkoutKey: data.checkoutKey ?? null,
+      locale: data.locale,
+      customFieldsJson: serializeCustomFieldAnswers(data.customFieldAnswers ?? []),
+    },
+    lines: [...lineRows, ...rewardLines],
+    stock: deductions,
+    attribution,
+    checkoutSession: data.checkoutSession ?? null,
+  };
+}
+
+/** The statements that take an order's goods out of the stock; short of one, the whole batch rolls back. */
+export const takeStockStatements = (db: AppDb, stock: readonly DeductStockInput[]): BatchStatement[] => stock.flatMap((input) => buildDeductStatements(db, input));
+
+/** A row whose values may also be read by D1 as it is written. */
+type Written<T> = { [K in keyof T]: T[K] | SQL };
+
+/**
+ * The statements that write a planned order and everything recorded with it,
+ * but for its stock: that goes before `order.created`, or was taken at
+ * `stockTakenAt`, when the order began to wait for its payment.
+ */
+export function writeOrderStatements(
+  db: AppDb,
+  plan: StoreOrderPlan,
+  input: { orderNumber: string; now: string; row?: Partial<Written<OrderRow>>; lines?: Array<Written<PlannedLine>>; stock?: BatchStatement[]; stockTakenAt?: string },
+): BatchStatement[] {
+  const { id } = plan;
+  const { orderNumber, now } = input;
+  const statements: BatchStatement[] = [
+    db.insert(orders).values({ id, orderNumber, ...plan.row, createdAt: now, updatedAt: now, ...assignmentOnCreate(CHECKOUT, now), ...input.row }),
+  ];
+  for (const line of input.lines ?? plan.lines) statements.push(db.insert(orderProducts).values({ ...line, createdAt: now }));
+  statements.push(...(input.stock ?? []));
+  if (plan.attribution) statements.push(db.insert(orderAttribution).values(plan.attribution));
+  statements.push(recordEvent(db, { type: "order.created", subjectId: id, orderId: id, occurredAt: now, ...CHECKOUT, data: { order: orderSnapshot(id) } }));
+  statements.push(assignedOnCreate(db, id, now, CHECKOUT));
+  if (plan.stock.length > 0) statements.push(recordLowStock(db, id, input.stockTakenAt ?? now, CHECKOUT));
+  if (plan.checkoutSession) statements.push(abandonedCheckoutConverted(db, plan.checkoutSession, { id, orderNumber }, now));
+  return statements;
+}
+
+/** What an order would list: its priced lines, then the rewards offers placed. */
+export function orderLineNames(snapshot: CatalogSnapshot, basket: PricedBasket): { name: string; variantLabel: string | null; quantity: number }[] {
+  return [
+    ...basket.priced.map((entry) => ({ name: entry.productName, variantLabel: entry.variantLabel, quantity: entry.line.quantity })),
+    ...basket.rewards.map(({ offer, placement }) => {
+      const variant = placement.variantId ? snapshot.variants.get(placement.variantId) : undefined;
+      return { name: snapshot.products.get(placement.productId)!.name, variantLabel: variant ? variantLabel(variantSelection(variant)) : null, quantity: offer.rewardQuantity };
+    }),
+  ];
+}
+
+export async function createStoreOrder(
+  db: AppDb,
+  data: StoreOrderToPlan & {
+    /** The number to try first, when the shopper already holds one. */
+    orderNumber?: string;
+  },
+  /**
+   * Catalog rows already loaded by the caller. The storefront handler loads
+   * them once for the SKU and stock checks and passes the same snapshot here,
+   * so a checkout reads each product row once rather than once per question.
+   * Omitted (tests, other callers) the engine loads its own.
+   */
+  preloaded?: CatalogSnapshot,
+) {
+  const now = new Date().toISOString();
+  const snapshot = preloaded ?? (await loadCatalogSnapshot(db, normalizeOrderLines(data), now));
+  const plan = planStoreOrder(data, snapshot, now);
 
   // The number is random, so two orders can draw the same one. The unique column
   // refuses the second and the batch rolls back whole, so the commit is built
   // again with a new number. Only that collision is retried.
   let orderNumber = data.orderNumber ?? drawOrderNumber(now);
   for (let attempt = 1; ; attempt += 1) {
-    const statements: BatchStatement[] = [
-      db.insert(orders).values({
-        id,
-        orderNumber,
-        customerId: data.customerId,
-        customerName: data.customerName,
-        phone: data.phone,
-        wilayaId: data.wilayaId,
-        communeId: data.communeId,
-        address: data.address ?? null,
-        price,
-        notes: data.notes ?? null,
-        status: "new",
-        orderType: "online",
-        deliveryType: data.deliveryType,
-        deliveryFee: finalDeliveryFee,
-        deliveryOfferId: freeShippingOfferId,
-        deliveryOfferName: offerName(freeShippingOfferId),
-        couponId: coupon?.couponId ?? null,
-        couponCode: coupon?.code ?? null,
-        couponDiscount: coupon?.discount ?? 0,
-        codAmount: price + finalDeliveryFee,
-        fbc: data.fbc ?? null,
-        fbp: data.fbp ?? null,
-        ipAddress: data.ipAddress ?? null,
-        userAgent: data.userAgent ?? null,
-        landingPageId: data.landingPageId ?? null,
-        createdAt: now,
-        updatedAt: now,
-        // Ride the existing insert rather than adding statements: the commit is
-        // one atomic batch and D1 caps how many statements it may carry.
-        customerEmail: data.customerEmail ?? null,
-        checkoutKey: data.checkoutKey ?? null,
-        locale: data.locale,
-        customFieldsJson: serializeCustomFieldAnswers(data.customFieldAnswers ?? []),
-        ...assignmentOnCreate(CHECKOUT, now),
-      }),
-    ];
-
-    for (const line of [...lineRows, ...rewardLines]) {
-      statements.push(db.insert(orderProducts).values(line));
-    }
-
-    for (const input of deductions) {
-      statements.push(...buildDeductStatements(db, input));
-    }
-
-    if (attribution) statements.push(db.insert(orderAttribution).values(attribution));
-
-    statements.push(recordEvent(db, { type: "order.created", subjectId: id, orderId: id, occurredAt: now, ...CHECKOUT, data: { order: orderSnapshot(id) } }));
-    statements.push(assignedOnCreate(db, id, now, CHECKOUT));
-    if (deductions.length > 0) statements.push(recordLowStock(db, id, now, CHECKOUT));
-    if (data.checkoutSession) statements.push(abandonedCheckoutConverted(db, data.checkoutSession, { id, orderNumber }, now));
-
+    const statements = writeOrderStatements(db, plan, { orderNumber, now, stock: takeStockStatements(db, plan.stock) });
     try {
       await db.batch(statements as [BatchStatement, ...BatchStatement[]]);
       break;
@@ -1248,13 +1286,13 @@ export async function createStoreOrder(
   }
 
   return {
-    id,
+    id: plan.id,
     orderNumber,
     customerId: data.customerId,
     customerName: data.customerName,
-    price,
-    deliveryFee: finalDeliveryFee,
-    couponDiscount: coupon?.discount ?? 0,
+    price: plan.row.price,
+    deliveryFee: plan.row.deliveryFee ?? 0,
+    couponDiscount: plan.row.couponDiscount ?? 0,
   };
 }
 

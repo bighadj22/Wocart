@@ -21,6 +21,9 @@ vi.mock("@/lib/order-address", () => ({ assertOrderAddress: vi.fn(async () => un
 
 vi.mock("@/db", () => ({ getDb: vi.fn(() => mockDb) }));
 vi.mock("./queries");
+// No online payment set up, and nothing waiting to be paid.
+vi.mock("@/payments/registry", () => ({ onlineMethods: vi.fn(async () => []), paymentSetup: vi.fn(async () => null) }));
+vi.mock("../../../../cod-shared/payments/pending", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../../../cod-shared/payments/pending")>()), waitingOf: vi.fn(async () => []) }));
 vi.mock("@/lib/capi", () => ({ sendCapiEvent: vi.fn(async () => ({ success: true })) }));
 // OTP verification defaults to disabled in these fixtures — the gate must be
 // inert (no config row), exactly like a store that never enabled the feature.
@@ -112,6 +115,7 @@ describe("Store API routes (OpenAPIHono)", () => {
     // are the storefront's behaviour before that feature existed, so these
     // route tests keep asserting exactly what they always asserted.
     vi.mocked(queries.getCheckoutFormPolicy).mockResolvedValue({
+    cashOnDelivery: true,
       policy: DEFAULT_CHECKOUT_FORM_POLICY,
       lang: "ar",
     } as any);

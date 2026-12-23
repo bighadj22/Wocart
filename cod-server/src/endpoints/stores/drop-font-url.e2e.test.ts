@@ -5,13 +5,16 @@
  */
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { errorHandler } from "@/middleware/error";
 import { openApiValidationHook } from "@/openapi/validation-hook";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
 import type { AppContext } from "@/types";
 import storeRoutes from "../store/routes";
 import { TEST_MEDIA_VARS } from "@/test-utils/media";
+
+// This database stops at the migration under test, before online payment has its tables.
+vi.mock("@/payments/registry", () => ({ onlineMethods: vi.fn(async () => []), paymentSetup: vi.fn(async () => null) }));
 
 const T = "2026-10-01T00:00:00.000Z";
 let d1: TestD1;

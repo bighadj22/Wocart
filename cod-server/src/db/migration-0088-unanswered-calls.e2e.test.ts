@@ -56,10 +56,13 @@ afterAll(async () => {
 
 const calls = async () => Object.fromEntries((await all<{ id: string; unanswered_calls: number }>("SELECT id, unanswered_calls FROM orders ORDER BY id")).map((row) => [row.id, row.unanswered_calls]));
 
+/** `rows` with only the columns of `like`: later migrations add their own. */
+const withColumnsOf = (like: Record<string, unknown>, rows: Record<string, unknown>[]) => rows.map((row) => Object.fromEntries(Object.keys(like).map((column) => [column, row[column]])));
+
 describe("migration 0088", () => {
   it("keeps every order as it was", async () => {
     const after = await all("SELECT * FROM orders ORDER BY id");
-    expect(after.map(({ unanswered_calls: _calls, ...row }) => row)).toEqual(before);
+    expect(withColumnsOf(before[0]!, after)).toEqual(before);
   });
 
   it("counts each order's own calls without an answer from the Event Log, and none for an order that had none", async () => {

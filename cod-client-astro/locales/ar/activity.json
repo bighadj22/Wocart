@@ -113,6 +113,7 @@
     "metaDescription": "البحث والمشاركة",
     "ogImageKey": "البحث والمشاركة",
     "cartEnabled": "السلة",
+    "cashOnDelivery": "طرق الدفع",
     "freeShippingThreshold": "التوصيل المجاني",
     "cartShippingMode": "توصيل السلة المختلطة"
   },
@@ -256,6 +257,7 @@
     "mcp.connection_revoked": "فصل وكيل ذكاء اصطناعي",
     "mcp.client_deleted": "حذف وصول وكيل ذكاء اصطناعي",
     "extension.tools_enabled": "فتح أدوات إضافة لوكلاء الذكاء الاصطناعي",
-    "extension.tools_disabled": "أغلق أدوات إضافة أمام وكلاء الذكاء الاصطناعي"
+    "extension.tools_disabled": "أغلق أدوات إضافة أمام وكلاء الذكاء الاصطناعي",
+    "order.refund_recorded": "سجّل إرجاع مال"
   }
 }

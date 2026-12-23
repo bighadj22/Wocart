@@ -9,6 +9,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Online payments, with Chargily first** (migration 0105, additive: three
+  tables, and columns whose default is what is true today). A new App,
+  Chargily: the store pastes its secret key, chooses who pays the fee, and
+  shoppers may then pay the whole order, delivery included, by Edahabia or CIB
+  card. There is no webhook to set up in Chargily. An order paid online is made
+  only once the server has read it as paid; until then its products are held,
+  and nobody can call or ship it. A payment that fails can be tried again or
+  turned into cash on delivery, and one that runs out gives its stock back and
+  stays in Abandoned orders. Every order says "Cash on delivery" or "Chargily",
+  in the list, its filter, its page and the exported file. The courier collects
+  only what is left to pay, and the money pages never count it twice. Payments
+  with a test key are marked, and never counted as money. A refund is made in
+  Chargily and recorded on the order. New: `/api/apps/chargily`,
+  `POST /api/orders/{id}/payments/{paymentId}/refunds`,
+  `/store/payments/{orderId}`, `payments` in `/store/config`, `payment` on
+  orders and in order events, the events `order.paid` and `order.refunded`, and
+  the permissions `chargily:read`, `chargily:manage` and `orders:refund`.
+- **Who paid an order online.** The name, email and phone the shopper gave
+  Chargily are on the order's Payment card, as "Paid by". The customer's own
+  name and phone never change; an order without an email takes the payer's.
+- **Online payments only, when the merchant wants it.** Settings, How shoppers
+  pay, has a switch: Accept cash on delivery, on by default. Off, the order
+  form offers online payment only and the server refuses a shopper's cash
+  order; members still make one by hand. It can go off only while a payment App
+  is on and the store's theme can show it, and the last payment App cannot be
+  turned off until cash is back. New: `GET` and
+  `PUT /api/stores/me/payment-choice`, and `cashOnDelivery` in `/store/config`.
+- **Paying online in themes.** Theme-00 offers the choice in its order forms and
+  has a `/payment` page for a payment that did not go through. It is on
+  `@wocart/storefront` 4.10.0 and `@wocart/theme` 4.6.0. A theme on an older
+  version keeps working, with cash on delivery only.
 - **Winning back abandoned orders** (migration 0102, additive: five nullable
   columns and two indexes). The page is now a work list: who to contact, who
   was contacted, who was won back and who is not interested, each counted. A
@@ -436,6 +467,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Orders has room.** The steps (All, To confirm, To prepare and the others)
+  are cards above the table, each with its icon and how many orders it holds,
+  and Callbacks says how many are due. The page is wider and its rows taller.
+  Payment, member and wilaya stay beside the search; the other filters are
+  behind Filters, and show beside the search while they narrow the list. A
+  tablet shows each order as a card, as a phone does.
+- **Abandoned orders says when a shopper is listed**: 30 minutes after they
+  stop, and how many may still finish. A shopper who left more than once is one
+  shopper to call: the older tries say so.
 - **Landing pages are designed in Studio only, and managed on one screen** (no
   migration). The list shows each page's product with its picture, whether it
   is published, and which pixel its orders reach. Choosing a product, shown

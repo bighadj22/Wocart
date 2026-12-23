@@ -19,6 +19,7 @@ export const ACTIONS = {
   ORDER_CALLBACK_SET:      "order.callback_set",
   ORDER_ASSIGNED:          "order.assigned",
   ORDER_EXPORTED:          "order.exported",
+  ORDER_REFUND_RECORDED:   "order.refund_recorded",
 
   // Abandoned checkouts
   CHECKOUT_CONTACTED:      "abandoned_order.contacted",

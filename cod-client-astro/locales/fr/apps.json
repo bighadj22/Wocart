@@ -76,7 +76,8 @@
     "marketing": "Marketing",
     "checkout_protection": "Protection de la commande",
     "messaging": "Messagerie",
-    "storefront": "Vitrine"
+    "storefront": "Vitrine",
+    "payments": "Paiements"
   },
   "status": {
     "not_set_up": "Non configurée",
@@ -94,7 +95,8 @@
     "reviews": "Avis",
     "order-protection": "Protection des commandes",
     "clarity": "Clarity",
-    "posthog": "PostHog"
+    "posthog": "PostHog",
+    "chargily": "Chargily"
   },
   "descriptions": {
     "meta": "Votre pixel Meta et les commandes envoyées à Meta, et le rapport de ce que vos publicités ont dépensé face aux commandes qu'elles ont vraiment apportées.",
@@ -106,7 +108,8 @@
     "reviews": "Vos clients notent les produits reçus sur vos pages produits, avec photos ou note vocale si vous le permettez.",
     "order-protection": "Vos propres règles pour les commandes reçues : envoyez les fausses en spam, signalez les douteuses et acceptez toujours les bons clients.",
     "clarity": "Microsoft Clarity enregistre comment les clients utilisent votre boutique, avec des cartes de chaleur des touchers et du défilement. Gratuit et sans limite.",
-    "posthog": "PostHog montre où les clients partent entre la page produit et la commande, avec les enregistrements de leurs visites."
+    "posthog": "PostHog montre où les clients partent entre la page produit et la commande, avec les enregistrements de leurs visites.",
+    "chargily": "Les clients paient en ligne avec leur carte Edahabia ou CIB avant que la commande vous parvienne."
   },
   "remove": {
     "title": "Retirer l'application",
@@ -687,5 +690,50 @@
     "clicks_hint": "PostHog enregistre chaque clic et changement de formulaire comme un événement. Désactivé, cela économise des événements du plan gratuit.",
     "free_note": "Le plan gratuit de PostHog couvre 1 million d'événements et 5 000 enregistrements par mois. Au-delà, PostHog arrête la collecte jusqu'au mois suivant, sauf si vous ajoutez un moyen de paiement.",
     "privacy_note": "Les événements PostHog ne portent jamais le nom, le téléphone ou l'adresse d'un client. Avec « Montrer ce que les clients saisissent » activé, les enregistrements montrent ce qu'ils saisissent dans le formulaire de commande : indiquez dans votre politique de confidentialité que vous utilisez PostHog."
+  },
+  "chargily": {
+    "title": "Paiement en ligne",
+    "subtitle": "Le client paie par carte avec Chargily Pay.",
+    "step_1": "Connectez-vous sur pay.chargily.com et ouvrez Developers Corner.",
+    "step_2": "Copiez la clé secrète, pas la clé publique. En mode test elle commence par test_sk_, en mode réel par live_sk_.",
+    "step_3": "Collez-la ci-dessous, choisissez qui paie les frais, puis enregistrez.",
+    "enabled_label": "Proposer le paiement en ligne",
+    "enabled_hint": "Désactivé, les nouveaux clients ne le voient plus. Ceux qui sont en train de payer peuvent terminer.",
+    "key_label": "Clé secrète",
+    "key_hint": "Dans Developers Corner de votre tableau de bord Chargily Pay. Elle reste sur votre serveur et ne s'affiche plus jamais.",
+    "key_required": "Collez votre clé secrète Chargily.",
+    "live_key": "Clé réelle : vrais paiements",
+    "test_key": "Clé de test : aucun argent ne circule",
+    "check": "Vérifier la clé",
+    "checking": "Vérification…",
+    "check_live": "La clé fonctionne. Elle encaisse de vrais paiements.",
+    "check_test": "La clé fonctionne. C'est une clé de test : aucun argent ne circule.",
+    "test_mode": "Votre boutique utilise une clé de test. Les clients peuvent passer par le paiement, mais aucun argent ne circule et le livreur encaisse toujours le montant entier. Collez votre clé réelle avant de vendre.",
+    "fee_label": "Qui paie les frais de Chargily ?",
+    "fee_hint": "Chargily prend des frais sur chaque paiement, selon votre formule chez eux.",
+    "fee_required": "Choisissez qui paie les frais de Chargily.",
+    "fee": {
+      "store": "Ma boutique",
+      "store_hint": "Retirés de ce que vous recevez.",
+      "shopper": "Le client",
+      "shopper_hint": "Ajoutés à son total sur la page de Chargily.",
+      "shared": "Moitié chacun",
+      "shared_hint": "Partagés entre vous et le client."
+    },
+    "confirm_label": "Confirmer automatiquement les commandes payées",
+    "confirm_hint": "Une commande payée en ligne arrive déjà confirmée, sans appel à passer. Désactivé, elle arrive comme une nouvelle commande.",
+    "note_whole": "Toute la commande est payée en ligne : produits et livraison. Le livreur n'encaisse alors rien.",
+    "note_unpaid": "Une commande apparaît dans Commandes une fois payée. Un client qui ne paie pas apparaît dans Commandes abandonnées.",
+    "note_webhook": "Aucun webhook à ajouter chez Chargily : votre boutique donne son adresse à chaque paiement, puis vérifie le paiement auprès de Chargily avant d'enregistrer la commande.",
+    "note_cash": "Le paiement à la livraison est proposé à côté, sauf si vous le désactivez dans Paramètres, Moyens de paiement.",
+    "note_email": "Chargily demande un e-mail au client, et il est enregistré avec la commande. Demandez l'e-mail dans votre formulaire de commande et il ne le saisit pas deux fois.",
+    "note_refund": "Pour rembourser, faites-le chez Chargily, puis notez-le sur la page de la commande.",
+    "note_theme": "Fonctionne avec les thèmes à jour. Si les clients ne voient pas le choix, mettez votre thème à jour.",
+    "errors": {
+      "PAYMENT_KEY_REFUSED": "Chargily n'accepte pas cette clé. Copiez à nouveau la clé secrète depuis Developers Corner.",
+      "PAYMENTS_WAITING": "Des clients paient avec cette clé en ce moment. Désactivez le paiement en ligne, puis réessayez dans une heure.",
+      "NO_WAY_TO_PAY": "Votre boutique n'accepte que le paiement en ligne. Réactivez d'abord le paiement à la livraison dans Paramètres, Moyens de paiement.",
+      "EXTERNAL_API_FAILURE": "Chargily n'a pas répondu. Réessayez dans un instant."
+    }
   }
 }

@@ -4,6 +4,7 @@
  * Zod schemas for request validation.
  */
 
+import { PAYMENT_METHODS } from "../../../../cod-shared/payments/model";
 import { TEAM_QUEUES } from "../../../../cod-shared/team/queue";
 import { z } from "zod";
 import { ORDER_CHANNELS, type OrderChannel } from "../../../../cod-shared/attribution/model";
@@ -126,6 +127,12 @@ export const returnOrderProductSchema = z.object({
   returnedQuantity: z.number().int().min(0),
 });
 
+/** POST /orders/:id/payments/:paymentId/refunds — money given back, in whole dinars. */
+export const recordRefundSchema = z.object({
+  amount: z.number().int().min(1).describe("What was given back now (DZD)"),
+  refunded: z.number().int().min(0).describe("What the payment showed as given back before: another refund recorded meanwhile is refused, so one press counts once"),
+});
+
 const lineQuantity = z.number().int().min(1).max(MAX_LINE_UNITS);
 
 /**
@@ -220,6 +227,7 @@ export const orderFiltersSchema = z.object({
     })
     .describe("Where the order came from: one channel, or several separated by commas (paid_social,paid_search). `unknown`: orders whose source is not known"),
   orderType: z.enum(["online", "offline"]).optional(),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional().describe("`cod`: cash on delivery; else the provider the order was paid with online"),
   assignee: z
     .string()
     .min(1)

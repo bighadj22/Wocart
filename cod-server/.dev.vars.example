@@ -36,6 +36,8 @@
 # TELEGRAM_UPDATES_ORIGIN=https://<name>.trycloudflare.com
 # The same for a carrier webhook Wocart registers itself (E-com Delivery):
 # CARRIER_WEBHOOKS_ORIGIN=https://<name>.trycloudflare.com
+# The same for the webhooks of online payments (Chargily):
+# PAYMENT_WEBHOOKS_ORIGIN=https://<name>.trycloudflare.com
 
 # ── Sign-in ───────────────────────────────────────────────────────────────────
 # The dashboard's sign-in runs on this server, reached through the dashboard's

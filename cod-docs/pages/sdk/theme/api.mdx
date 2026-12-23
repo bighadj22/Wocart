@@ -6,13 +6,13 @@ import { Callout } from "zudoku/ui/Callout";
 
 # Public API surface
 
-This page is the curated map of `@wocart/theme` 4.5.0: what each entry point
+This page is the curated map of `@wocart/theme` 4.7.0: what each entry point
 exports, what it is for, and what is not part of the contract. The
 [generated reference](/sdk/theme/reference/README) has every signature; this page
 tells you which ones to reach for.
 
 ```sh
-npm install --save-exact @wocart/theme@4.5.0 @wocart/storefront@4.9.1
+npm install --save-exact @wocart/theme@4.7.0 @wocart/storefront@4.11.0
 ```
 
 | Import | Runs in | Holds |
@@ -113,6 +113,7 @@ slot's required types or a block that must stay shown.
 | `resolveThemeSettings(theme, stored, scope?)` | Effective settings: `{ values, issues }`, typed by `InferSettings` |
 | `checkThemeSettings(theme, values)` | Writer check: every key declared, every value accepted, each `colorScheme` naming a real scheme |
 | `resolveThemeContent(theme, locale, overrides, options?)` | The theme's words for one page: its pack for the language (else the default's), with the merchant's text edits of the pack's own keys for that language only |
+| `textSwapper(swaps, { beside? })` | The theme's own texts in another situation, such as a [store without cash on delivery](/sdk/theme/settings-copy#a-store-without-cash-on-delivery); a merchant's text is never touched |
 | `localize(value, locales)` | A `LocalizedText` in the first language that has one |
 | `formatMessage(pack, key, values, { locale, formatNumber? })` | Placeholders and CLDR plurals from a content pack; `locale` is required |
 | `pluralMessageKeys(pack)` | The base keys of every plural message in a pack |

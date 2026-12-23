@@ -58,7 +58,7 @@ describe("the service worker", () => {
   });
 
   it("shows what the store wrote", async () => {
-    const event = { id: "evt-1", type: "order.created", data: { order: { id: "o/1", number: "1024", total: { amount: "4500.00", currency: "DZD" } } } } as unknown as Parameters<typeof pushMessage>[0];
+    const event = { id: "evt-1", type: "order.created", data: { order: { id: "o/1", number: "1024", subtotal: { amount: "4100.00", currency: "DZD" }, deliveryFee: { amount: "400.00", currency: "DZD" }, total: { amount: "4500.00", currency: "DZD" } } } } as unknown as Parameters<typeof pushMessage>[0];
     const text = pushMessage(event, "ar", ORIGIN);
     await push({ json: () => JSON.parse(text) });
     expect(shown).toEqual([["🛒 طلب جديد رقم 1024", expect.objectContaining({ lang: "ar", dir: "rtl", tag: "evt-1", icon: "/icons/icon-192.png", data: { navigate: `${ORIGIN}/orders/o%2F1` } })]]);
@@ -74,7 +74,7 @@ describe("the service worker", () => {
   it("tells an open page which sound it is for", async () => {
     const told = vi.fn();
     windows = [{ ...tab("/orders"), postMessage: (message, [port]) => (told(message), port!.postMessage({ quiet: true, shown: false })) }];
-    const event = { id: "evt-1", type: "order.callback_due", data: { order: { id: "o1", number: "1024", total: { amount: "4500.00", currency: "DZD" } } } } as unknown as Parameters<typeof pushMessage>[0];
+    const event = { id: "evt-1", type: "order.callback_due", data: { order: { id: "o1", number: "1024", subtotal: { amount: "4100.00", currency: "DZD" }, deliveryFee: { amount: "400.00", currency: "DZD" }, total: { amount: "4500.00", currency: "DZD" } } } } as unknown as Parameters<typeof pushMessage>[0];
     await push({ json: () => JSON.parse(pushMessage(event, "en", ORIGIN)) });
     expect(told).toHaveBeenCalledWith({ type: "store-notification", id: "evt-1", event: "order.callback_due" });
   });

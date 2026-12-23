@@ -118,6 +118,32 @@ export const ERROR_CODES = {
   INSUFFICIENT_STOCK: "INSUFFICIENT_STOCK",
 
   // ============================================================================
+  // BUSINESS LOGIC ERRORS - ONLINE PAYMENTS
+  // ============================================================================
+  /** The Payment Method is off, does not take this total, or is not for this order (`reason`: `off`, `amount`, `cash_only`; `online_only` for cash on delivery). */
+  PAYMENT_METHOD_UNAVAILABLE: "PAYMENT_METHOD_UNAVAILABLE",
+  /** The provider opened no payment: nothing was kept, and the shopper can pay in cash. */
+  PAYMENT_PROVIDER_FAILED: "PAYMENT_PROVIDER_FAILED",
+  /** The provider refuses the key. */
+  PAYMENT_KEY_REFUSED: "PAYMENT_KEY_REFUSED",
+  /** The order was made, or given up: there is nothing to pay any more. */
+  PAYMENT_NOT_WAITING: "PAYMENT_NOT_WAITING",
+  /** One order at a time waits for a phone's payment. */
+  PAYMENT_ALREADY_WAITING: "PAYMENT_ALREADY_WAITING",
+  /** Cash on delivery and online payment cannot both be off: nobody could order. */
+  NO_WAY_TO_PAY: "NO_WAY_TO_PAY",
+  /** The store's theme knows no way to order but cash on delivery. */
+  STOREFRONT_TAKES_CASH_ONLY: "STOREFRONT_TAKES_CASH_ONLY",
+  /** The store's site did not say whether its theme can take orders without cash on delivery. */
+  STOREFRONT_NOT_CHECKED: "STOREFRONT_NOT_CHECKED",
+  /** A provider's key cannot change, nor go, while shoppers are paying with it. */
+  PAYMENTS_WAITING: "PAYMENTS_WAITING",
+  /** Only money received can be recorded as given back. */
+  PAYMENT_NOT_REFUNDABLE: "PAYMENT_NOT_REFUNDABLE",
+  /** More than what is left of the payment. */
+  REFUND_TOO_MUCH: "REFUND_TOO_MUCH",
+
+  // ============================================================================
   // BUSINESS LOGIC ERRORS - LANDING PAGES
   // ============================================================================
   LANDING_PAGE_HAS_ORDERS: "LANDING_PAGE_HAS_ORDERS",

@@ -122,7 +122,8 @@
     "manage": "Manage",
     "dispatch": "Dispatch",
     "team": "Team",
-    "read_assigned": "Only their own"
+    "read_assigned": "Only their own",
+    "refund": "Record refunds"
   },
   "invite_dialog_extra": {
     "permissions_label": "Permissions",

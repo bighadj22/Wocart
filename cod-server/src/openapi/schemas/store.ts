@@ -8,6 +8,7 @@ import { z } from "@hono/zod-openapi";
 import { ProductCategoryRowSchema } from "./products";
 import { MediaDeliverySchema, MediaImageSchema } from "./media";
 import { STORE_LOCALES } from "../../../../cod-shared/i18n/locales";
+import { FEE_PAYERS } from "../../../../cod-shared/payments/model";
 import { POSTHOG_RECORD_SHARES, POSTHOG_REGIONS } from "../../../../cod-shared/tags/posthog";
 
 /** A store language (`cod-shared/i18n/locales.ts`). */
@@ -88,6 +89,22 @@ export const StoreSchema = z
     description:
       "Single-tenant store configuration: branding, theme, localization, SEO, and feature flags",
   });
+
+export const PaymentChoiceSchema = z
+  .object({
+    cashOnDelivery: z.boolean().openapi({ description: "False when shoppers pay online only" }),
+    online: z
+      .array(
+        z.object({
+          method: z.string().openapi({ example: "chargily" }),
+          name: z.string().openapi({ example: "Chargily" }),
+          minimum: z.number().openapi({ description: "The least total it takes (DZD)", example: 50 }),
+          test: z.boolean().openapi({ description: "Set up with a test key: no money moves" }),
+        }),
+      )
+      .openapi({ description: "The ways to pay online that are on" }),
+  })
+  .openapi("PaymentChoice");
 
 export const StoreSummarySchema = StoreSchema.pick({ name: true, domain: true, logo: true, lang: true }).openapi("StoreSummary", {
   description: "The store as the dashboard frame shows it to every signed-in member: its name, storefront domain, logo and primary language.",
@@ -535,6 +552,10 @@ export const StoreConfigSchema = z
         "Exposed so the storefront can show the promise and how far the shopper is from it.",
       example: 10000,
     }),
+    cashOnDelivery: z.boolean().openapi({
+      description: "False when the store takes no cash on delivery: every order names one of `payments` as its `paymentMethod`, and one that does not is refused.",
+      example: true,
+    }),
     otpEnabled: z.boolean().openapi({
       description:
         "When true, storefront checkout requires WhatsApp phone verification (dzverify). " +
@@ -554,6 +575,18 @@ export const StoreConfigSchema = z
         "null when Turnstile is disabled. The siteverify secret key is never exposed.",
       example: "0x4AAAAAAAxxxxxxxxxxxx",
     }),
+    payments: z
+      .array(
+        z.object({
+          method: z.string().openapi({ description: "Sent back as `paymentMethod` on the order", example: "chargily" }),
+          name: z.string().openapi({ example: "Chargily" }),
+          accepts: z.array(z.string()).openapi({ description: "The cards it takes, by the names shoppers know", example: ["Edahabia", "CIB"] }),
+          feePayer: z.enum(FEE_PAYERS).openapi({ description: "Who pays the provider's fee; `shopper` and `shared` are added on the provider's page, beside the order's total" }),
+          minimum: z.number().openapi({ description: "The least total it takes (DZD)", example: 50 }),
+          test: z.boolean().openapi({ description: "Set up with a test key: no money moves" }),
+        }),
+      )
+      .openapi({ description: "The ways to pay online the store offers, beside cash on delivery or, when `cashOnDelivery` is false, instead of it. Empty when there is none." }),
     pages: z
       .array(
         z.object({

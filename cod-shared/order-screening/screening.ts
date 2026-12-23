@@ -48,8 +48,8 @@ export async function screenOrderAttempt(db: AppDb, submission: OrderSubmission,
   }
 }
 
-/** Records an attempt that became an order. Never throws: the order is already placed. */
-export async function recordAttempt(db: AppDb, screening: Screening, order: { id: string; orderNumber: string }, now: string): Promise<void> {
+/** Records an attempt that became an order; one it would have held, but that was paid, is flagged. Never throws: the order is already placed. */
+export async function recordAttempt(db: AppDb, screening: Screening, order: { id: string | null; orderNumber: string }, now: string): Promise<void> {
   try {
     await db.insert(orderAttempts).values({
       id: crypto.randomUUID(),
@@ -58,7 +58,7 @@ export async function recordAttempt(db: AppDb, screening: Screening, order: { id
       ipKey: screening.ipKey,
       deviceKey: screening.deviceKey,
       signalsJson: JSON.stringify(screening.signals),
-      outcome: screening.verdict === "flag" ? "flagged" : "accepted",
+      outcome: screening.verdict === "accept" ? "accepted" : "flagged",
       orderId: order.id,
       orderNumber: order.orderNumber,
       matchesJson: JSON.stringify(screening.matches),

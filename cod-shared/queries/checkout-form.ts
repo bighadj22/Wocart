@@ -4,10 +4,11 @@
  * Two reads, deliberately different:
  *
  *   - `getCheckoutFormPolicy` runs on the storefront ORDER path, which is the
- *     busiest query path in the product. It selects two columns from one row by
- *     primary key and nothing else. `lang` rides along because a rejection has
- *     to be written in the store's own language, and fetching it separately
- *     would double the cost of the cheapest read in the checkout.
+ *     busiest query path in the product. It selects three columns from one row
+ *     by primary key and nothing else. `lang` rides along because a rejection
+ *     has to be written in the store's own language, `cashOnDelivery` because
+ *     every order is held to it, and fetching them separately would multiply
+ *     the cost of the cheapest read in the checkout.
  *   - the dashboard read returns the same policy plus the raw column, because
  *     the save path needs to know which custom-field ids the store already has
  *     before it will accept any.
@@ -33,6 +34,8 @@ export interface StoreCheckoutForm {
   policy: CheckoutFormPolicy;
   /** `stores.lang` — the language a policy rejection must be written in. */
   lang: StoreLocale;
+  /** Off, the order must be paid online. */
+  cashOnDelivery: boolean;
 }
 
 /**
@@ -46,7 +49,7 @@ export async function getCheckoutFormPolicy(
   storeId: string,
 ): Promise<StoreCheckoutForm> {
   const row = await db
-    .select({ checkoutFormJson: stores.checkoutFormJson, lang: stores.lang })
+    .select({ checkoutFormJson: stores.checkoutFormJson, lang: stores.lang, cashOnDelivery: stores.cashOnDelivery })
     .from(stores)
     .where(eq(stores.id, storeId))
     .get();
@@ -54,6 +57,7 @@ export async function getCheckoutFormPolicy(
   return {
     policy: parseCheckoutFormPolicy(row?.checkoutFormJson ?? null),
     lang: row?.lang ?? DEFAULT_STORE_LOCALE,
+    cashOnDelivery: row?.cashOnDelivery ?? true,
   };
 }
 

@@ -65,6 +65,7 @@ const order = z.object({
   subtotal: money,
   deliveryFee: money,
   total: money,
+  payment: z.object({ method: z.string(), paidOnline: money, refunded: money, test: z.boolean() }),
   coupon: z.object({ code: z.string(), discount: money }).nullable(),
   freeDeliveryOffer: named.nullable(),
   notes: z.string().nullable(),
@@ -129,6 +130,8 @@ const shipment = z.object({
   deliveryAttempts: z.number().int(),
 });
 
+const payment = z.object({ id: z.string(), provider: z.string(), amount: money, test: z.boolean() });
+
 const statusChange = z.object({ order, previousStatus: z.enum(ORDER_STATUSES) });
 const shipmentChange = z.object({ shipment, order });
 const shipmentReport = shipmentChange.extend({ reason: z.string().nullable() });
@@ -141,6 +144,8 @@ export const EVENT_DATA_SCHEMAS = {
   "order.preparing": statusChange,
   "order.ready": statusChange,
   "order.cancelled": statusChange,
+  "order.paid": z.object({ order, payment }),
+  "order.refunded": z.object({ order, payment }),
   "order.line_returned": z.object({ order, lineId: z.string(), previousReturnedQuantity: z.number().int() }),
   "order.deleted": z.object({ order }),
   "order.assigned": z.object({ order, assignee: teamMember, previousAssignee: teamMember.nullable(), way: z.enum(ASSIGNMENT_WAYS) }),

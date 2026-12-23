@@ -131,6 +131,18 @@ The body is the Business Event, exactly as the [Event Log API](/api) returns it:
         "amount": "9000.00",
         "currency": "DZD"
       },
+      "payment": {
+        "method": "cod",
+        "paidOnline": {
+          "amount": "0.00",
+          "currency": "DZD"
+        },
+        "refunded": {
+          "amount": "0.00",
+          "currency": "DZD"
+        },
+        "test": false
+      },
       "coupon": null,
       "freeDeliveryOffer": null,
       "notes": "Appeler avant de passer",
@@ -169,6 +181,8 @@ The body is the Business Event, exactly as the [Event Log API](/api) returns it:
 Money is a decimal string with its currency: `{ "amount": "9000.00", "currency": "DZD" }`. An event never exceeds 64 KB.
 
 Every order also says where its confirmation stands: `unansweredCalls` (calls to the customer without an answer, so an order on no answer is at Call 1, Call 2…), `callbackAt` (when to call the customer back, or `null`) and `assignee` (the confirmation team member who has it, or `null`). An event recorded before these fields existed does not carry them, so read each one as optional.
+
+Every order also says how it is paid, in `payment`: `method` is `cod` (cash on delivery) or the provider it was paid with online, `paidOnline` what was received, `refunded` what was given back of it, and `test` that it was paid with a test key, so no money was received. `total` is always what is left to collect on delivery: `0.00` for an order paid online. What the order costs is `subtotal` plus `deliveryFee`. An event recorded before online payment does not carry `payment`.
 
 ## Verify the signature
 
@@ -330,6 +344,8 @@ An event delivered again keeps its id, so your endpoint recognises it.
 | `order.preparing` | The order is being prepared. |
 | `order.ready` | The order is packed and ready to hand to delivery. |
 | `order.cancelled` | The order was cancelled. |
+| `order.paid` | The order was paid online: the payment was read as paid from its provider. It follows order.created for an order paid at the checkout. |
+| `order.refunded` | Money paid online was given back to the customer, as the store recorded it. |
 | `order.line_returned` | Units of an order line were refused at the door and came back. |
 | `order.deleted` | The order was deleted; the event carries it as it was. |
 | `order.assigned` | The order was given to a member of the confirmation team: by the store's rule, by a manager, or taken back from a member who did not act on it in time. |

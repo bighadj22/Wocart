@@ -77,7 +77,7 @@ const amel: AbandonedOrder = {
   updatedAt: "2026-12-20T10:00:00.000Z",
 };
 const contacted: AbandonedOrder = { ...amel, status: "contacted", recoveryAttempts: 1, lastRecoveryAt: "2026-12-22T10:00:00.000Z", lastRecoveryChannel: "call", lastRecoveryByName: "Nour" };
-const stats = { views: { to_contact: 30, contacted: 2, recovered: 5, lost: 1, all: 40 }, recoveredLately: { days: 30, orders: 3, value: 9000 } };
+const stats = { views: { to_contact: 30, contacted: 2, recovered: 5, lost: 1, all: 40 }, stillOrdering: 0, recoveredLately: { days: 30, orders: 3, value: 9000 } };
 const product = (id: string, price: number, status: Product["status"] = "ACTIVE"): Product => ({ id, name: id === "robe" ? "Robe" : "Sac", status, price, hasVariants: false, variants: [], inventory: 9, totalInventory: 9, trackInventory: true, shippingProfileId: null });
 
 /** A pressed link leaves the test's page where it is. */
@@ -145,6 +145,28 @@ describe("the abandoned orders page", () => {
     await press(button("Next page"));
     await settle(1);
     expect(lastQuery()).toMatchObject({ offset: 25 });
+  });
+
+  it("says who may still finish their order, where they would appear, and only when there is someone", async () => {
+    await show();
+    expect(words()).not.toContain("may still finish it");
+    act(() => root.unmount());
+    root = createRoot(host);
+    api.getAbandonedStats.mockResolvedValue({ ...stats, stillOrdering: 2 });
+    await show();
+    expect(words()).toContain("2 shoppers started an order and may still finish it. If they stop, they appear here 30 minutes later.");
+    await press(document.querySelectorAll<HTMLElement>('[role="tab"]')[1]!);
+    await settle(1);
+    expect(words()).not.toContain("may still finish it");
+  });
+
+  it("an earlier try of the same shopper is not one to contact", async () => {
+    api.listAbandonedOrders.mockResolvedValue({ rows: [amel, { ...amel, id: "c0", leftAgain: true }], total: 2 });
+    await show();
+    const badges = [...document.querySelectorAll("tbody tr")].map((row) => row.textContent);
+    expect(badges[0]).toContain("To contact");
+    expect(badges[1]).toContain("Older try");
+    expect(badges[1]).not.toContain("To contact");
   });
 
   it("another step starts at its first page, and the address remembers it", async () => {
@@ -298,6 +320,10 @@ describe("one checkout", () => {
     await openIt({ ...amel, orderedSince: { id: "o5", orderNumber: "ORD-5" } });
     expect(panel()!.textContent).toContain("This phone number has ordered since: ORD-5");
     expect(panel()!.querySelector('a[href="/orders/o5"]')).not.toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    await openIt({ ...amel, leftAgain: true });
+    expect(panel()!.textContent).toContain("This shopper left a newer checkout");
     act(() => root.unmount());
     root = createRoot(host);
     await openIt({ ...amel, status: "converted", convertedOrderId: "o7", convertedOrderNumber: "ORD-7" });

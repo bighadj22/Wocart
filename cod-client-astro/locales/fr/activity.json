@@ -95,6 +95,7 @@
     "metaDescription": "Recherche et partage",
     "ogImageKey": "Recherche et partage",
     "cartEnabled": "Panier",
+    "cashOnDelivery": "Moyens de paiement",
     "freeShippingThreshold": "Livraison gratuite",
     "cartShippingMode": "Livraison d'un panier mixte"
   },
@@ -238,6 +239,7 @@
     "mcp.connection_revoked": "A déconnecté un agent IA",
     "mcp.client_deleted": "A supprimé l'accès d'un agent IA",
     "extension.tools_enabled": "A ouvert les outils d'une extension aux agents IA",
-    "extension.tools_disabled": "A fermé les outils d'une extension aux agents IA"
+    "extension.tools_disabled": "A fermé les outils d'une extension aux agents IA",
+    "order.refund_recorded": "A noté un remboursement"
   }
 }

@@ -375,6 +375,60 @@
           ],
           "additionalProperties": false
         },
+        "payment": {
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string"
+            },
+            "paidOnline": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "string",
+                  "pattern": "^\\d+\\.\\d{2}$"
+                },
+                "currency": {
+                  "type": "string",
+                  "const": "DZD"
+                }
+              },
+              "required": [
+                "amount",
+                "currency"
+              ],
+              "additionalProperties": false
+            },
+            "refunded": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "string",
+                  "pattern": "^\\d+\\.\\d{2}$"
+                },
+                "currency": {
+                  "type": "string",
+                  "const": "DZD"
+                }
+              },
+              "required": [
+                "amount",
+                "currency"
+              ],
+              "additionalProperties": false
+            },
+            "test": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "method",
+            "paidOnline",
+            "refunded",
+            "test"
+          ],
+          "additionalProperties": false
+        },
         "coupon": {
           "anyOf": [
             {
@@ -535,6 +589,7 @@
         "subtotal",
         "deliveryFee",
         "total",
+        "payment",
         "coupon",
         "freeDeliveryOffer",
         "notes",

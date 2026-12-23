@@ -59,6 +59,9 @@
     "stock": "Stock",
     "alert_at": "Alert at",
     "stock_value": "Stock value",
-    "updated": "Last change"
+    "updated": "Last change",
+    "payment": "Payment",
+    "paid_online": "Paid online",
+    "to_collect": "Left to collect"
   }
 }

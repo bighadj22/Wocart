@@ -11,6 +11,7 @@ describe("settings model", () => {
       "languages",
       "seo",
       "cart",
+      "payments",
       "delivery",
     ]);
 
@@ -23,6 +24,7 @@ describe("settings model", () => {
     expect(labelById).toMatchObject({
       general: "general_title",
       cart: "cart_title",
+      payments: "payments_title",
       delivery: "delivery_pricing_title",
     });
   });

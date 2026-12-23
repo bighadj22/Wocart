@@ -95,6 +95,12 @@ export function CheckoutPanel({ checkout, members, canManage, canOrder, busy, on
           </Alert>
         )}
 
+        {open && !checkout.orderedSince && checkout.leftAgain && (
+          <Alert tone="info">
+            <span>{t("abandoned.older_try_help")}</span>
+          </Alert>
+        )}
+
         <section>
           <h3 className="text-sm font-semibold">{t("abandoned.basket_title")}</h3>
           {lines.length === 0 ? (

@@ -3,11 +3,12 @@ import { AlertTriangle, Building2, Check, MapPin, Search, Send, Truck } from "lu
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { handOffOrder, listStopDesks, type CarrierHandoff, type DriverHandoff } from "@/features/orders/api";
-import { carrierRefusalMessage, carriersFor, driversFor, formatMoney, orderTotal } from "@/features/orders/model";
+import { carrierRefusalMessage, carriersFor, driversFor, formatMoney } from "@/features/orders/model";
+import { leftToCollect } from "@/features/orders/payment";
 import type { DeliveryCompany, DeliveryType, Driver, HandoffItem, OrderBase, StopDesk } from "@/features/orders/types";
 import { Button, Dialog, Field, Input, LinkButton, Select, Textarea } from "@/components/ui";
 
-type HandoffOrder = Pick<OrderBase, "id" | "orderNumber" | "wilaya" | "wilayaId" | "commune" | "address" | "deliveryType" | "price" | "deliveryFee">;
+type HandoffOrder = Pick<OrderBase, "id" | "orderNumber" | "wilaya" | "wilayaId" | "commune" | "address" | "deliveryType" | "price" | "deliveryFee" | "codAmount">;
 
 export function Choice({ selected, onSelect, children }: { selected: boolean; onSelect: () => void; children: React.ReactNode }) {
   return (
@@ -205,7 +206,7 @@ export function HandoffDialog({
   return (
     <Dialog title={t("ship.title", { order: order.orderNumber })} onClose={onClose}>
       <p className="mb-4 text-sm text-muted-foreground">
-        <span className="font-medium text-foreground tabular-nums">{t("ship.to_collect", { amount: formatMoney(orderTotal(order), locale) })}</span>
+        <span className="font-medium text-foreground tabular-nums">{t("ship.to_collect", { amount: formatMoney(leftToCollect(order), locale) })}</span>
         {" · "}
         <bdi>{order.wilaya ?? "—"}</bdi>
         {order.commune && (

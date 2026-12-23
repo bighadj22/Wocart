@@ -10,6 +10,8 @@
 import type { StoreLocale } from "../../i18n/locales";
 import type { Money, OrderSnapshot, ShipmentSnapshot } from "../snapshots";
 import type { BusinessEvent } from "../log";
+import { CASH_ON_DELIVERY, paymentProviderName } from "../../payments/model";
+import { orderValue } from "../snapshots";
 import type { EventType } from "../catalogue";
 import type { MessageLanguage } from "./language";
 import { storeTime } from "./time";
@@ -62,6 +64,13 @@ function assignee(language: MessageLanguage, order: OrderSnapshot): string[] {
   return order.assignee ? [`🎧 ${language.words.assignee}: ${fact(order.assignee.name)}`] : [];
 }
 
+/** An event kept from before online payment says nothing of it. */
+function paidOnline(language: MessageLanguage, order: Pick<OrderSnapshot, "payment"> | { payment?: undefined }): string[] {
+  if (!order.payment || order.payment.method === CASH_ON_DELIVERY) return [];
+  const provider = paymentProviderName(order.payment.method);
+  return [`💳 ${order.payment.test ? language.words.testPayment : language.words.paidOnline}: ${fact(provider)}`];
+}
+
 function review(language: MessageLanguage, event: Extract<BusinessEvent, { type: "review.submitted" }>): string[] {
   const { review: given } = event.data;
   const stars = "★".repeat(given.rating) + "☆".repeat(Math.max(0, 5 - given.rating));
@@ -91,7 +100,7 @@ function facts(language: MessageLanguage, event: BusinessEvent): string[] {
   if (event.type === "checkout.abandoned") return checkout(language, event.data);
   const { words } = language;
   const order = event.data.order;
-  const total = `💰 ${words.total}: ${money(language, order.total)}`;
+  const total = [`💰 ${words.total}: ${money(language, orderValue(order))}`, ...paidOnline(language, order)].join("\n");
   switch (event.type) {
     case "order.created":
       return [customer(order), destination(language, order), ...lines(order), total].filter((line): line is string => line !== null);
@@ -106,6 +115,10 @@ function facts(language: MessageLanguage, event: BusinessEvent): string[] {
       const line = order.lines.find((candidate) => candidate.id === event.data.lineId);
       return [customer(order), ...(line ? [`• ${words.refused}: ${line.returnedQuantity} × ${fact(line.name)}`] : [])];
     }
+    case "order.paid":
+      return [customer(order), total];
+    case "order.refunded":
+      return [customer(order), `💸 ${words.refund}: ${money(language, event.data.payment.amount)} · ${fact(paymentProviderName(event.data.payment.provider))}`];
     case "order.unreachable":
       return [customer(order), ...assignee(language, order), total];
     case "order.callback_scheduled":

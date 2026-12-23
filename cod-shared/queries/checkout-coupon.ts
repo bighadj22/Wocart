@@ -6,7 +6,7 @@
  * inserted (migration 0052).
  */
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
-import { collectionProducts, couponCollections, couponCustomerGroups, couponCustomers, couponProducts, coupons, customerGroupMembers, customers, orders } from "../db/schema";
+import { collectionProducts, couponCollections, couponCustomerGroups, couponCustomers, couponProducts, coupons, customerGroupMembers, customers, orders, pendingOrders } from "../db/schema";
 import type { AppDb } from "../db/client";
 import type { EngineCoupon } from "../coupons/engine";
 import { couponState, normalizeCouponCode } from "../coupons/model";
@@ -57,14 +57,21 @@ export type CouponLookup = { ok: true; coupon: CheckoutCoupon } | { ok: false; r
 
 const refuse = (refusal: CouponRefusal): CouponLookup => ({ ok: false, refusal });
 
-/** Orders that used the coupon and are not cancelled, for everyone or for one customer. */
-async function usesOf(db: AppDb, couponId: string, customerId?: string): Promise<number> {
-  const row = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(orders)
-    .where(and(eq(orders.couponId, couponId), ne(orders.status, "cancelled"), ...(customerId ? [eq(orders.customerId, customerId)] : [])))
-    .get();
-  return Number(row?.n ?? 0);
+/** Orders that used the coupon and are not cancelled, and those waiting for their payment, for everyone or for one customer. */
+async function usesOf(db: AppDb, couponId: string, customer?: { id: string; phone: string }): Promise<number> {
+  const [placed, waiting] = await Promise.all([
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(orders)
+      .where(and(eq(orders.couponId, couponId), ne(orders.status, "cancelled"), ...(customer ? [eq(orders.customerId, customer.id)] : [])))
+      .get(),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(pendingOrders)
+      .where(and(eq(pendingOrders.couponId, couponId), eq(pendingOrders.state, "waiting"), ...(customer ? [eq(pendingOrders.phone, customer.phone)] : [])))
+      .get(),
+  ]);
+  return Number(placed?.n ?? 0) + Number(waiting?.n ?? 0);
 }
 
 async function admits(db: AppDb, couponId: string, customerId: string): Promise<boolean> {
@@ -111,9 +118,9 @@ export async function findCheckoutCoupon(db: AppDb, input: { code: string; phone
 
   const phone = input.phone === null ? null : toLocalAlgerianMobile(input.phone);
   if (row.audience === "selected" && phone === null) return refuse({ reason: "identify_first" });
-  const customer = phone ? await db.select({ id: customers.id }).from(customers).where(eq(customers.phone, phone)).get() : undefined;
+  const customer = phone ? await db.select({ id: customers.id, phone: customers.phone }).from(customers).where(eq(customers.phone, phone)).get() : undefined;
   if (row.audience === "selected" && !(customer && (await admits(db, row.id, customer.id)))) return refuse({ reason: "not_eligible" });
-  if (row.oncePerCustomer && customer && (await usesOf(db, row.id, customer.id)) > 0) return refuse({ reason: "already_used" });
+  if (row.oncePerCustomer && customer && (await usesOf(db, row.id, customer)) > 0) return refuse({ reason: "already_used" });
 
   return {
     ok: true,

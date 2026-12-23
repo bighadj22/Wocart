@@ -6,12 +6,12 @@ import { Callout } from "zudoku/ui/Callout";
 
 # Public API surface
 
-The curated map of `@wocart/storefront` 4.9.1. The
+The curated map of `@wocart/storefront` 4.11.0. The
 [generated reference](/sdk/storefront/reference/README) has every signature; this
 page groups the surface by entry point and says what runs where.
 
 ```sh
-npm install --save-exact @wocart/storefront@4.9.1
+npm install --save-exact @wocart/storefront@4.11.0
 npm install zod
 ```
 
@@ -55,6 +55,7 @@ server, where data enters.
 
 | Export | What it does |
 | --- | --- |
+| `paymentChoices(config)` | The ways to pay an order form offers: `{ cash, online, preselected, shown }`; an older platform's config takes cash |
 | `unavailableStoreConfig({ serverUrl, locale? })` | The config a page renders when the store cannot be read: empty `id`, nothing to buy, one language |
 | `STOREFRONT_PAGE_PATHS` | Every page type's path: `home` `/`, `catalog` `/products`, `category` `/category/:slug`, `collection` `/collections/:handle`, `product` `/products/:handle`, `page` `/pages/:slug`, `landing` `/lp/:slug`, `checkout` `/checkout`, `thankYou` `/thank-you`, `trackOrder` `/track-order`, `search` `/search`, `contact` `/contact` |
 | `storefrontPath(type, params?)` | Build one; throws when a required parameter is missing |
@@ -204,6 +205,6 @@ deep import.
 
 ## Version
 
-This guide follows `@wocart/storefront` 4.9.1 with `zod` 4.x (a peer), which
+This guide follows `@wocart/storefront` 4.11.0 with `zod` 4.x (a peer), which
 reads platform v9.5.0 and later. Pin exact versions and read the package's `CHANGELOG.md`
 before upgrading; see [Testing a storefront](/sdk/storefront/testing#compatibility).

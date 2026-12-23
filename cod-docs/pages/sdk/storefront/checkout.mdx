@@ -100,6 +100,7 @@ the action runs, so use its names exactly.
 | `notes` | Up to 500 characters |
 | `email` | Optional unless the store's policy requires it |
 | `couponCode` | Up to 64 characters |
+| `paymentMethod` | `cod` or a `method` of `config.payments`; left out, the order is paid on delivery, and refused by a store that takes no cash |
 | `otpToken` | Set after phone verification |
 | `turnstileToken` | Set by the bot-protection widget |
 | `checkoutKey` | Added by `bindCheckoutForm`; places the checkout's order once |
@@ -192,6 +193,87 @@ order, whether or not the thank-you page ever loads.
 A form that orders one product is recorded as that product, even beside a full
 basket; the basket checkout passes its basket and is recorded as the basket.
 `bindCheckoutKey(form)`, the older door, binds the key alone.
+
+## Paying online
+
+A store may let shoppers pay the whole order online, beside cash on delivery or
+instead of it ([Online payments](/features/online-payments)).
+`config.payments` lists the ways it offers, each with its `method`, `name`, the
+cards it `accepts`, who pays the fee (`feePayer`), its `minimum` total and
+`test`. A provider added to the platform later is one more entry, with no theme
+change. `config.cashOnDelivery` is `false` when the store takes no cash.
+
+`paymentChoices(config)` reads both, and an older platform's config too:
+
+```ts
+import { paymentChoices } from "@wocart/storefront";
+
+const { cash, online, preselected, shown } = paymentChoices(config);
+```
+
+1. **The form** shows a radio group named `paymentMethod` when `shown`: `cod`
+   when `cash`, then each `method` of `online`, with `preselected` checked. A
+   single choice is still posted: without `paymentMethod`, a store that takes
+   no cash refuses the order.
+2. **The action** uses `placeOrder` and passes the payment page, in the
+   shopper's language:
+
+```ts
+const paymentPage = ({ locale, routing }: App.Locals["store"]) =>
+  localizeHref(storefrontPath("payment"), locale, routing);
+
+placeOrder: defineAction({
+  accept: "form",
+  input: placeOrderInput,
+  handler: (input, context) =>
+    placeOrder(input, context.request, context.locals.store.client, {
+      paymentPage: paymentPage(context.locals.store),
+    }),
+}),
+
+continuePayment: defineAction({
+  accept: "form",
+  input: continuePaymentInput,
+  handler: (input, context) =>
+    continuePayment(input, context.request, context.locals.store.client, {
+      paymentPage: paymentPage(context.locals.store),
+    }),
+}),
+```
+
+3. **The page** sends a placement whose `status` is `pay` to its `payUrl`. No
+   order exists yet, so report no sale. A refused way to pay is
+   `invalid-fields` on `paymentMethod`: `choose` when this order cannot be paid
+   that way, `invalid` when the provider did not answer.
+4. **`/payment`** is where the provider sends the shopper back, paid or not.
+   Never cache or index it:
+
+```ts
+const next = Astro.getActionResult(actions.continuePayment)?.data;
+if (next?.status === "pay") return Astro.redirect(next.payUrl, 303);
+if (next?.status === "placed") return Astro.redirect(thankYouHref(next.order, store), 303);
+
+const payment = await readOrderPayment(Astro.url, store.client);
+if (payment.status === "placed") return Astro.redirect(thankYouHref(payment.order, store), 303);
+```
+
+| `payment.status` | What the page shows |
+| --- | --- |
+| `waiting` | Not paid yet: a link to `payUrl`, and a button to pay on delivery |
+| `not-paid` | The payment failed: a button to try again, and one to pay on delivery |
+| `ended` | The time is up and there is no order: order again |
+| `not-found` | The address names no payment |
+| `unavailable` | The store did not answer: load the page again |
+
+Without `cash`, leave out the button to pay on delivery, and every word that
+promises it; see [A store without cash on
+delivery](/sdk/theme/settings-copy#a-store-without-cash-on-delivery).
+
+The buttons post `orderId` and `pay` (`online` or `cash`) to
+`continuePayment`. Coming back proves nothing: the server asks the provider
+each time the page is read. On the thank-you page, `readThankYou(url).paid`
+says there is nothing left to pay, and an order found by tracking carries
+`paidOnline`.
 
 ## Thank-you and tracking
 

@@ -23,7 +23,9 @@
       "unassigned": "استُرجع من عضو الفريق",
       "callback_scheduled": "حُدّد موعد إعادة الاتصال",
       "callback_cleared": "أُلغي موعد إعادة الاتصال",
-      "callback_due": "حان وقت إعادة الاتصال"
+      "callback_due": "حان وقت إعادة الاتصال",
+      "paid": "دُفع عبر الإنترنت",
+      "refunded": "سُجّل إرجاع المال"
     },
     "shipment": {
       "handed_off": "سُلّم للتوصيل",

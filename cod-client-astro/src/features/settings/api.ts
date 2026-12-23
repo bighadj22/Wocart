@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import type { StoreConfig, UpdateStoreData } from "./types";
+import type { PaymentChoice, StoreConfig, UpdateStoreData } from "./types";
 import type { StoreSummary } from "./store-summary";
 
 interface DataEnvelope<T> {
@@ -26,4 +26,13 @@ export async function getStoreSummary() {
 
 export async function updateMyStore(data: UpdateStoreData) {
   return (await apiFetch<DataEnvelope<StoreConfig>>("/api/stores/me", json({ method: "PATCH", body: JSON.stringify(data) }))).data;
+}
+
+export async function getPaymentChoice() {
+  return (await apiFetch<DataEnvelope<PaymentChoice>>("/api/stores/me/payment-choice")).data;
+}
+
+/** `uncheckedStorefront`: the merchant goes on although the store's site did not say what its theme can do. */
+export async function savePaymentChoice(input: { cashOnDelivery: boolean; uncheckedStorefront?: true }) {
+  return (await apiFetch<DataEnvelope<PaymentChoice>>("/api/stores/me/payment-choice", json({ method: "PUT", body: JSON.stringify(input) }))).data;
 }

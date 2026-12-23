@@ -21,6 +21,7 @@ import { recordEvent } from "../events/record";
 import { recordLowStock } from "../inventory/low-stock";
 import { orderSnapshot } from "../events/snapshots";
 import { planOrderLines, type LineRequest, type LinesPlan, type LinesRefusal, type OrderLineRow, type StockChange } from "../orders/line-edit";
+import { dueOnDeliverySql } from "../payments/money";
 import type { CartLine } from "./cart";
 import { loadCatalogSnapshot } from "./catalog-snapshot";
 import { chunkIds } from "./d1-limits";
@@ -225,7 +226,7 @@ async function attemptEdit(db: AppDb, orderId: string, input: LinesEditInput, au
         price: result.price,
         couponDiscount: result.couponDiscount,
         deliveryFee,
-        codAmount: result.price + deliveryFee,
+        codAmount: dueOnDeliverySql(sql`${result.price + deliveryFee}`),
         deliveryOfferId: freeDelivery ? order.deliveryOfferId : null,
         deliveryOfferName: freeDelivery ? order.deliveryOfferName : null,
         revision,

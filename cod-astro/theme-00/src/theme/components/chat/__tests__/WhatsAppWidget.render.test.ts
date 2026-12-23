@@ -10,6 +10,7 @@ import type { StoreContext } from "@/theme/runtime/store";
 import { en as enContent } from "@/theme/content/en";
 import { TEST_CONFIG } from "@/theme/__tests__/support/locals";
 import type { StoreWhatsAppWidget, StoreConfig } from "@wocart/storefront";
+import { paymentChoices } from "@wocart/storefront";
 import { storeWhatsApp } from "@/theme/utils/whatsapp";
 
 const BASE_WIDGET: StoreWhatsAppWidget = {
@@ -68,6 +69,7 @@ async function renderLayout(pathname: string, config: StoreConfig, props: Record
   const store: StoreContext = {
     config,
     content: enContent,
+    payments: paymentChoices(config),
     locale: "en",
     fallbackLocales: [],
     isRTL: false,

@@ -24,6 +24,7 @@ import {
   updateOrderSchema,
   updateOrderStatusSchema,
   returnOrderProductSchema,
+  recordRefundSchema,
   orderFiltersSchema,
   orderExportSchema,
   orderLinesSchema,
@@ -342,6 +343,26 @@ Refused (422) once the order is cancelled or its parcel came back — every rema
   handler: handlers.returnOrderProduct,
 });
 
+const recordRefundRoute = defineRoute({
+  method: "post",
+  path: "/{id}/payments/{paymentId}/refunds",
+  auth: { scope: SCOPES.ORDERS_REFUND },
+  tags: ["Orders"],
+  summary: "Record money given back",
+  description:
+    "Writes down that money paid online was given back to the customer, at the provider or by hand: **this moves no money**. What the order's delivery collects and what it brings in follow. Several refunds of one payment add up, never past what was paid.",
+  operationId: "recordOrderRefund",
+  params: IdParamSchema.extend({ paymentId: z.string().openapi({ description: "One of the order's `payments`" }) }),
+  body: recordRefundSchema,
+  responses: {
+    200: { description: "Refund recorded", content: jsonContent(MessageResponseSchema) },
+    404: { description: "Order or payment not found" },
+    409: { description: "Another refund was recorded meanwhile (ORDER_CHANGED)" },
+    422: { description: "The payment was not paid, or with a test key (PAYMENT_NOT_REFUNDABLE), or this is more than is left of it (REFUND_TOO_MUCH)" },
+  },
+  handler: handlers.recordOrderRefund,
+});
+
 
 
 
@@ -466,6 +487,7 @@ router.openapi(archiveOrderRoute.route, archiveOrderRoute.handler);
 router.openapi(unarchiveOrderRoute.route, unarchiveOrderRoute.handler);
 router.openapi(updateStatusRoute.route, updateStatusRoute.handler);
 router.openapi(returnOrderProductRoute.route, returnOrderProductRoute.handler);
+router.openapi(recordRefundRoute.route, recordRefundRoute.handler);
 router.openapi(quoteLinesRoute.route, quoteLinesRoute.handler);
 router.openapi(editLinesRoute.route, editLinesRoute.handler);
 router.openapi(handOffOrderRoute.route, handOffOrderRoute.handler);

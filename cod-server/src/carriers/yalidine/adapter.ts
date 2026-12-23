@@ -72,6 +72,8 @@ export type YalidinePlatform = keyof typeof YALIDINE_PLATFORMS;
 /** The documented price and declared-value ceiling. */
 const MAX_AMOUNT = 150_000;
 const PAGE = "page_size=1000";
+/** What Yalidine answers for if the parcel is lost: its worth, which is more than its cash when it was paid online. */
+const declaredValue = (amount: number, worth: number | undefined) => Math.min(Math.round(Math.max(amount, worth ?? 0)), Math.max(MAX_AMOUNT, Math.round(amount)));
 /** Between two fees calls: 46 a minute at most, under Yalidine's 50, with room for the two list calls. */
 export const FEES_CALL_SPACING_MS = 1_300;
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -187,7 +189,7 @@ export class YalidineCarrier implements CarrierAdapter {
       product_list: input.productDescription,
       price: amount,
       do_insurance: false,
-      declared_value: amount,
+      declared_value: declaredValue(input.amount, input.worth),
       length: 1,
       width: 1,
       height: 1,
@@ -259,7 +261,7 @@ export class YalidineCarrier implements CarrierAdapter {
     }
     if (patch.amount !== undefined) {
       body.price = Math.round(patch.amount);
-      body.declared_value = Math.round(patch.amount);
+      body.declared_value = declaredValue(patch.amount, patch.worth);
     }
     if (patch.weight !== undefined) body.weight = patch.weight;
     await this.http.write("PATCH", `/parcels/${encodeURIComponent(ref.carrierParcelId)}`, body);

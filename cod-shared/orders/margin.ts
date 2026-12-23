@@ -1,7 +1,7 @@
 /**
  * What one order earned the merchant, by the Ads report's rules
  * (marketing/report.ts), so the order's page and the report never disagree:
- * - delivered: the cash collected, less what the units kept cost and what
+ * - delivered: the cash collected and the online money kept, less what the units kept cost and what
  *   the delivery cost;
  * - returned: the goods come back, the return costs;
  * - not finished yet: what it will earn if it is delivered, at the price the
@@ -26,6 +26,8 @@ export type MarginFacts = Parameters<typeof outcomeOf>[0] &
     owed: number;
     /** The cash the parcel carries; null before it is handed over. */
     codAmount: number | null;
+    /** What it brings in online, the provider's fee taken off (`onlineMoney`). */
+    online: number;
     lines: readonly MarginLine[];
   };
 
@@ -56,7 +58,7 @@ export function orderMarginOf(order: MarginFacts): OrderMargin | null {
     else goodsCost += line.unitCost * kept;
   }
   const delivered = outcome === "delivered";
-  const collected = delivered ? (order.codAmount ?? 0) : (order.codAmount ?? order.owed);
+  const collected = delivered ? (order.codAmount ?? 0) + order.online : (order.codAmount ?? order.owed) + order.online;
   const delivery = deliveryCostFor("delivered", order);
   const margin = unknownCostUnits > 0 || delivery === null ? null : collected - goodsCost - delivery.amount;
   return { basis: delivered ? "delivered" : "expected", collected, goodsCost, unknownCostUnits, delivery, margin };

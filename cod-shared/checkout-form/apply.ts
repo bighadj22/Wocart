@@ -89,6 +89,8 @@ export type CheckoutPolicyResult =
  */
 const EMAIL_PATTERN = /^[^\s@,]+@[^\s@,]+\.[^\s@,]{2,}$/;
 
+export const isEmail = (value: string): boolean => value.length <= CHECKOUT_FORM_LIMITS.MAX_EMAIL_LENGTH && EMAIL_PATTERN.test(value);
+
 function trimmed(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -218,7 +220,7 @@ export function applyCheckoutPolicy(
       if (policy.email === "required") {
         return { ok: false, rejection: { code: "EMAIL_REQUIRED", field: "email" } };
       }
-    } else if (email.length > CHECKOUT_FORM_LIMITS.MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
+    } else if (!isEmail(email)) {
       // Rejected rather than dropped even when the field is optional: the
       // shopper typed an address, and silently discarding it loses the one
       // thing they meant to give.

@@ -179,12 +179,14 @@
   },
   "abandoned": {
     "title": "Abandoned orders",
-    "subtitle": "Shoppers who left their name and phone, then did not order. Call or write to them, and make the order for them.",
+    "subtitle": "Shoppers who left their name and phone, and had not ordered 30 minutes later. Call or write to them, and make the order for them.",
     "search_placeholder": "Search by name, phone, or product...",
     "count_label_one": "{count} checkout",
     "count_label_other": "{count} checkouts",
     "load_error": "Could not load abandoned orders",
     "views_label": "Abandoned orders by step",
+    "still_ordering_one": "{count} shopper started an order and may still finish it. If they stop, they appear here 30 minutes later.",
+    "still_ordering_other": "{count} shoppers started an order and may still finish it. If they stop, they appear here 30 minutes later.",
     "view": {
       "to_contact": "To contact",
       "contacted": "Contacted",
@@ -229,6 +231,8 @@
     "recovered_order": "Order {number}",
     "ordered_since": "Ordered since: {number}",
     "ordered_since_help": "This phone number has ordered since: {number}. You may not need to call.",
+    "older_try": "Older try",
+    "older_try_help": "This shopper left a newer checkout. Follow them up from that one.",
     "contact": {
       "call": "Call",
       "whatsapp": "WhatsApp",
@@ -242,7 +246,7 @@
     "open_order": "Open the order",
     "basket_title": "What they wanted",
     "basket_unknown": "They left before choosing a product.",
-    "left": "Left",
+    "left": "They left",
     "contacts": "Contacts",
     "contact_count_one": "{count} time",
     "contact_count_other": "{count} times",
@@ -760,8 +764,8 @@
     "unknown_cost_one": "{count} unit has no cost price",
     "unknown_cost_other": "{count} units have no cost price",
     "unknown_delivery": "Delivery cost unknown",
-    "collected": "Collected",
-    "to_collect": "To collect",
+    "collected": "Received",
+    "to_collect": "To receive",
     "goods": "Products cost",
     "delivery": "Delivery",
     "delivery_estimate": "Delivery (estimate)",
@@ -769,5 +773,54 @@
     "returned_note": "The parcel came back: its products are back in stock.",
     "expected_note": "If the parcel is delivered.",
     "details": "How the margin is counted"
+  },
+  "payment": {
+    "title": "Payment",
+    "any": "Any payment",
+    "cod": "Cash on delivery",
+    "standing": {
+      "test": "Test",
+      "partly_refunded": "Partly refunded",
+      "refunded": "Refunded"
+    },
+    "tip": {
+      "paid": "Paid online with {provider}",
+      "partly_refunded": "Paid online with {provider}; some of it was given back",
+      "refunded": "Paid online with {provider}, then given back",
+      "test": "Paid with a {provider} test key: no money moved, the courier collects the full amount"
+    },
+    "state": {
+      "creating": "Starting",
+      "waiting": "Waiting for payment",
+      "paid": "Paid",
+      "failed": "Refused",
+      "expired": "Not paid in time"
+    },
+    "paid_with": "Paid with {provider}",
+    "paid_by": "Paid by",
+    "at_the_door": "Left to collect",
+    "given_back": "Given back",
+    "fee": "Fee paid by the store",
+    "reference": "Payment number",
+    "test_help": "Made with a test key: no money moved. The courier collects the full amount.",
+    "to_refund": "{amount} to give back to the customer. Do it with the payment provider, then record it here.",
+    "unpaid": "{provider}, not paid",
+    "unpaid_tip": "They chose to pay with {provider}, and did not finish.",
+    "problem": {
+      "no_stock": "Paid after its stock had been sold. Check that you still have the products before you ship.",
+      "mismatch": "{provider} answered about another payment, so nothing was recorded as paid. Check this payment in your {provider} account."
+    },
+    "refund": {
+      "open": "Record a refund",
+      "title": "Record a refund",
+      "amount": "Amount given back (DA)",
+      "moves_nothing": "This only writes it down. Give the money back first, in {provider} or by hand.",
+      "most": "At most {amount}, in whole dinars.",
+      "save": "Record",
+      "saved": "Refund recorded",
+      "error": "The refund could not be recorded. Try again.",
+      "error_changed": "Another refund was recorded meanwhile. Check the amount, then try again.",
+      "error_too_much": "This is more than what is left of the payment."
+    }
   }
 }

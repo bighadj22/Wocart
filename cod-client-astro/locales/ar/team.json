@@ -122,7 +122,8 @@
     "manage": "إدارة",
     "dispatch": "إرسال",
     "team": "الفريق",
-    "read_assigned": "المسندة إليه فقط"
+    "read_assigned": "المسندة إليه فقط",
+    "refund": "تسجيل إرجاع المال"
   },
   "invite_dialog_extra": {
     "permissions_label": "الصلاحيات",

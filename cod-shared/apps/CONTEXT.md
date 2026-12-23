@@ -12,7 +12,7 @@ third-party apps stay outside.
 **App**:
 An optional product a store can have, named after what it brings — Meta,
 DZVerify, Turnstile, Sendili, the WhatsApp button, Telegram, Reviews,
-Clarity, PostHog. One App, one page, one on/off, however many things it does
+Clarity, PostHog, Chargily. One App, one page, one on/off, however many things it does
 inside the store.
 _Avoid_: Plugin, extension, add-on, integration, module
 
@@ -66,14 +66,21 @@ _Avoid_: External app, plugin
 ### How an App plugs in
 
 **Connection Point**:
-A place in the Core an App can plug into. There are five: the Checkout Check,
-the Storefront Add-on, the Consumer Kind, the Email Sender and the API.
+A place in the Core an App can plug into. There are six: the Checkout Check,
+the Payment Provider, the Storefront Add-on, the Consumer Kind, the Email
+Sender and the API.
 _Avoid_: Hook, extension point, capability
 
 **Checkout Check**:
 A Connection Point an order must pass before the store accepts it — Turnstile's
 bot check, DZVerify's phone check.
 _Avoid_: Guard, gate, middleware
+
+**Payment Provider**:
+A Connection Point an order can be paid through online — Chargily. What it
+means for the order is the Online Payment context's
+(`cod-shared/payments/CONTEXT.md`).
+_Avoid_: Gateway, PSP, payment method (that is the shopper's choice, cash too)
 
 **Storefront Add-on**:
 A Connection Point that puts something on the storefront — Meta's pixel,

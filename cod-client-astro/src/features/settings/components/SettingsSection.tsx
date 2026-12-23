@@ -19,7 +19,8 @@ export function SettingsSection({
   title: string;
   subtitle: string;
   children: ReactNode;
-  onSave: () => Promise<void>;
+  /** False when the member stepped back: nothing was saved, and nothing is said. */
+  onSave: () => Promise<void | false>;
   /** When this section was last saved, for settings stored on their own. */
   savedAt?: string | null;
   /** Shown to someone who may see these settings but not change them: no field can be edited, nothing saved. */
@@ -35,7 +36,7 @@ export function SettingsSection({
     setBusy(true);
     setStatus("idle");
     try {
-      await onSave();
+      if ((await onSave()) === false) return;
       setStatus("saved");
       notify.success(t("store.saved"));
       window.setTimeout(() => setStatus("idle"), 2500);

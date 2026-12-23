@@ -9,7 +9,7 @@
  * tracking number once it is on its way — never the address, the notes or the
  * merchant's own statuses.
  */
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { deliveryCompanies, orderProducts, orders, shipments } from "../db/schema";
 import type { AppDb } from "../db/client";
 import { samePhone } from "../lib/phone";
@@ -31,8 +31,10 @@ export interface ShopperOrderStatus {
   stage: ShopperOrderStage;
   deliveryType: "home" | "stop_desk";
   lines: ShopperOrderLine[];
-  /** What the shopper pays on delivery: the order and its delivery. */
+  /** What the order costs: the products and their delivery. */
   total: number;
+  /** Paid online already; the rest is paid on delivery. */
+  paidOnline: number;
   /** The carrier's tracking number once the parcel is with it; null before, or with the store's own driver. */
   tracking: { number: string; carrier: string | null } | null;
 }
@@ -47,6 +49,7 @@ async function heldOrderStatus(db: AppDb, orderNumber: string, phone: string): P
     deliveryType: held.answer.deliveryType,
     lines: [...held.answer.lines],
     total: held.answer.price + held.answer.deliveryFee,
+    paidOnline: 0,
     tracking: null,
   };
 }
@@ -60,7 +63,8 @@ export async function findShopperOrder(db: AppDb, proof: { orderNumber: string; 
       phone: orders.phone,
       status: orders.status,
       deliveryType: orders.deliveryType,
-      total: orders.codAmount,
+      total: sql<number>`${orders.price} + ${orders.deliveryFee}`,
+      paidOnline: sql<number>`${orders.paidOnline} - ${orders.refundedOnline}`,
       placedAt: orders.createdAt,
       kind: shipments.kind,
       handoffState: shipments.handoffState,
@@ -108,6 +112,7 @@ export async function findShopperOrder(db: AppDb, proof: { orderNumber: string; 
     deliveryType: found.deliveryType,
     lines,
     total: found.total,
+    paidOnline: found.paidOnline,
     tracking: withCarrier ? { number: found.trackingNumber!, carrier: found.carrier ?? null } : null,
   };
 }

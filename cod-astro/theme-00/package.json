@@ -2,7 +2,7 @@
   "name": "cod-astro-theme-00",
   "private": true,
   "type": "module",
-  "version": "5.11.0",
+  "version": "5.12.0",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -27,8 +27,8 @@
     "@astrojs/cloudflare": "^14.3.1",
     "@astrojs/vercel": "^11.0.10",
     "@iconify-json/heroicons": "^1.2.3",
-    "@wocart/storefront": "4.9.1",
-    "@wocart/theme": "4.5.0",
+    "@wocart/storefront": "4.11.0",
+    "@wocart/theme": "4.7.0",
     "astro": "^7.3.2",
     "astro-icon": "^1.1.5",
     "zod": "^4.4.3"

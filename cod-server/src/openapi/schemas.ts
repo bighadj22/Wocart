@@ -171,6 +171,7 @@ export {
   StorefrontLanguageSchema,
   StoreSchema,
   StoreSummarySchema,
+  PaymentChoiceSchema,
   StorePixelConfigSchema,
   StoreProductImageSchema,
   StoreReviewStatsSchema,

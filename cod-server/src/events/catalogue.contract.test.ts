@@ -93,6 +93,8 @@ const SAMPLE: EventDataMap = {
   "order.preparing": { order: { ...order, status: "preparing" }, previousStatus: "confirmed" },
   "order.ready": { order: { ...order, status: "ready" }, previousStatus: "preparing" },
   "order.cancelled": { order: { ...order, status: "cancelled" }, previousStatus: "confirmed" },
+  "order.paid": { order: { ...order, status: "new", payment: { ...order.payment, method: "chargily" } }, payment: { id: "pay-1", provider: "chargily", amount: order.total, test: true } },
+  "order.refunded": { order, payment: { id: "pay-1", provider: "chargily", amount: order.total, test: false } },
   "order.line_returned": { order, lineId: "l-1", previousReturnedQuantity: 0 },
   "order.deleted": { order },
   "order.assigned": { order: { ...order, status: "new" }, assignee: { id: "u2", name: "Karim" }, previousAssignee: { id: "u3", name: "Amina" }, way: "take_back" },

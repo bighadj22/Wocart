@@ -200,6 +200,7 @@ describe("the views", () => {
       totalAbandoned: 1,
       totalConverted: 1,
       views: { to_contact: 1, contacted: 1, recovered: 1, lost: 1, all: 5 },
+      stillOrdering: 1,
       recoveredLately: { days: 30, orders: 1, value: 2500 },
     });
   });
@@ -208,6 +209,39 @@ describe("the views", () => {
     const { body } = await admin().get("/api/abandoned-orders/ordered-elsewhere");
     expect(body.data.orderedSince).toEqual({ id: "o-later", orderNumber: "N-o-later" });
     expect((await admin().get("/api/abandoned-orders/waiting")).body.data.orderedSince).toBeNull();
+  });
+
+  it("a shopper who left several is there to contact once, with the latest, whatever becomes of it", async () => {
+    await checkout("waiting-too", { phone: "0660000001", createdAt: ago(40) });
+    const answers = async () => Object.fromEntries((await admin().get("/api/abandoned-orders?limit=50")).body.data.map((row: { id: string; leftAgain: boolean }) => [row.id, row.leftAgain]));
+    expect(await ids("view=to_contact")).toEqual(["waiting-too"]);
+    expect((await recoveryStats(d1.db, NOW)).views).toMatchObject({ to_contact: 1, all: 6 });
+    expect(await answers()).toMatchObject({ waiting: true, "waiting-too": false, called: false });
+    await admin().post("/api/abandoned-orders/waiting-too/contacts", { channel: "call" });
+    expect(await ids("view=to_contact")).toEqual([]);
+    expect(await ids("")).toContain("waiting");
+  });
+
+  it("nobody is called while they order again; a later checkout deleted, or whose order was deleted, gives the earlier one back", async () => {
+    await checkout("again", { phone: "0660000001", status: "pending", createdAt: ago(3) });
+    expect(await ids("view=to_contact")).toEqual([]);
+    await d1.db.update(schema.abandonedOrders).set({ status: "converted" }).where(eq(schema.abandonedOrders.id, "again"));
+    expect(await ids("view=to_contact")).toEqual(["waiting"]);
+    await d1.db.update(schema.abandonedOrders).set({ status: "pending" }).where(eq(schema.abandonedOrders.id, "again"));
+    await admin().delete("/api/abandoned-orders/again");
+    expect(await ids("view=to_contact")).toEqual(["waiting"]);
+  });
+
+  it("two checkouts of the very same moment leave one to contact", async () => {
+    await checkout("wa", { phone: "0660000001", createdAt: ago(100) });
+    expect(await ids("view=to_contact")).toEqual(["waiting"]);
+  });
+
+  it("counts who may still finish by shopper, and not one who ordered meanwhile", async () => {
+    await checkout("typing-twice", { status: "pending", phone: "0660000006", createdAt: ago(4) });
+    await checkout("typing-other", { status: "pending", phone: "0660000007", createdAt: ago(4) });
+    await checkout("typed-then-ordered", { status: "pending", createdAt: ago(20) });
+    expect((await recoveryStats(d1.db, NOW)).stillOrdering).toBe(2);
   });
 
   it("an order placed before the checkout says nothing about it", async () => {
@@ -226,7 +260,7 @@ describe("the views", () => {
 
 describe("the list", () => {
   it("answers counts and money of zero for a store with none", async () => {
-    expect((await admin().get("/api/abandoned-orders/stats")).body.data).toEqual({ totalAbandoned: 0, totalConverted: 0, views: { to_contact: 0, contacted: 0, recovered: 0, lost: 0, all: 0 }, recoveredLately: { days: 30, orders: 0, value: 0 } });
+    expect((await admin().get("/api/abandoned-orders/stats")).body.data).toEqual({ totalAbandoned: 0, totalConverted: 0, views: { to_contact: 0, contacted: 0, recovered: 0, lost: 0, all: 0 }, stillOrdering: 0, recoveredLately: { days: 30, orders: 0, value: 0 } });
     expect((await admin().get("/api/abandoned-orders")).body).toMatchObject({ data: [], total: 0 });
   });
 
@@ -485,7 +519,7 @@ describe("what each query reads", () => {
     }
     const every = await plansOf(d1, (db) => listCheckouts(db));
     expect(every[0]).toContain("abandoned_orders_abandoned");
-    for (const plan of [...every, ...(await plansOf(d1, (db) => recoveryStats(db)))]) expect(plan).not.toMatch(/SCAN (o|c|orders|customers|assignee|contacted_by)\b/);
+    for (const plan of [...every, ...(await plansOf(d1, (db) => recoveryStats(db)))]) expect(plan).not.toMatch(/SCAN (o|c|later|orders|customers|assignee|contacted_by)\b/);
   });
 
   it("the sweep reads only what is open", async () => {

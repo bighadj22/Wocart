@@ -68,8 +68,18 @@ export interface OrderSnapshot {
     /** The goods, net of the coupon. */
     subtotal: Money;
     deliveryFee: Money;
-    /** What the customer pays on delivery. */
+    /** What the customer pays on delivery: nothing for an order paid online. */
     total: Money;
+    payment: {
+        /** `cod`, cash on delivery, or the provider it was paid with online. */
+        method: string;
+        /** Received online. */
+        paidOnline: Money;
+        /** Given back of it. */
+        refunded: Money;
+        /** Paid with a test key: no money was received. */
+        test: boolean;
+    };
     coupon: {
         code: string;
         discount: Money;

@@ -71,3 +71,10 @@ export const updateStoreSchema = z.object({
 });
 
 export type UpdateStoreInput = z.infer<typeof updateStoreSchema>;
+
+/** How shoppers may pay. */
+export const paymentChoiceSchema = z.object({
+  cashOnDelivery: z.boolean(),
+  /** Turn cash off although the store's site did not say whether it can take such orders. */
+  uncheckedStorefront: z.boolean().default(false),
+});

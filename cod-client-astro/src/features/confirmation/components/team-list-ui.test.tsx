@@ -228,7 +228,7 @@ describe("the orders list with a confirmation team", () => {
     const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(sheet.querySelector("h2")!.textContent).toBe("Filter orders");
     const fields = () => Array.from(sheet.querySelectorAll("label")).map((label) => ({ name: label.firstElementChild?.textContent?.trim(), trigger: label.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')! }));
-    expect(fields().map((field) => field.name)).toEqual(["Delivered by", "Type", "Protection", "Same phone", "Meta", "Source", "Assigned to"]);
+    expect(fields().map((field) => field.name)).toEqual(["Delivered by", "Type", "Payment", "Protection", "Same phone", "Meta", "Source", "Assigned to"]);
     await act(async () => fields().find((field) => field.name === "Assigned to")!.trigger.click());
     const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((item) => item.textContent?.trim() === "Not assigned")!;
     await act(async () => option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
@@ -263,6 +263,19 @@ describe("the orders list with a confirmation team", () => {
     expect(lastQuery()).toMatchObject({ assignee: "none" });
   });
 
+  it("keeps the usual filters beside the search, and another one there only while it narrows the list", async () => {
+    const pills = () => Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="listbox"]')).map((pill) => pill.getAttribute("aria-label"));
+    await render();
+    expect(pills()).toEqual(["Payment", "Assigned to"]);
+    await act(async () => Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.startsWith("Filters"))!.click());
+    const field = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] label')).find((label) => label.firstElementChild?.textContent?.trim() === "Same phone")!;
+    await act(async () => field.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')!.click());
+    const options = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
+    await act(async () => options.at(-1)!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+    for (let i = 0; i < 4; i++) await act(async () => { await Promise.resolve(); });
+    expect(pills()).toEqual(["Payment", "Same phone", "Assigned to"]);
+  });
+
   it("gives each next step in a row's menu the icon of the stage it leads to", async () => {
     identity.scopes = [...MANAGER, "orders:update"];
     await render();
@@ -276,10 +289,10 @@ describe("the orders list with a confirmation team", () => {
     await render();
     expect(lastQuery()).toMatchObject({ assignee: "u-karim" });
     const options = Array.from(host.querySelectorAll("option")).map((option) => option.textContent);
-    expect(options).toEqual(expect.arrayContaining(["Anyone", "Not assigned", "Me (Samira)", "Karim"]));
+    expect(options).toEqual(expect.arrayContaining(["Any member", "Not assigned", "Me (Samira)", "Karim"]));
     const pill = Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="listbox"]')).find((b) => b.textContent!.endsWith("Karim"))!;
     await act(async () => pill.click());
-    expect(faces('[role="option"]')).toEqual([["Anyone", null], ["Not assigned", null], ["Me (Samira)", SAMIRA], ["Karim", null]]);
+    expect(faces('[role="option"]')).toEqual([["Any member", null], ["Not assigned", null], ["Me (Samira)", SAMIRA], ["Karim", null]]);
   });
 });
 
@@ -337,7 +350,7 @@ describe("the orders to confirm, call by call", () => {
     window.history.replaceState(null, "", "/orders/?view=to_confirm&step=call3");
     await render();
     expect(lastQuery()).toMatchObject({ calls: 3 });
-    const all = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((tab) => tab.textContent?.startsWith("All"))!;
+    const all = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((tab) => tab.textContent?.endsWith("All"))!;
     await act(async () => all.click());
     await settle();
     expect(lastQuery().calls).toBeUndefined();

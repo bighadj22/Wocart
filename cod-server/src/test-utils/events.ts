@@ -65,6 +65,7 @@ export const sampleOrder: OrderSnapshot = {
   subtotal: money(4800),
   deliveryFee: money(400),
   total: money(5200),
+  payment: { method: "cod", paidOnline: money(0), refunded: money(0), test: false },
   coupon: { code: "AID10", discount: money(200) },
   freeDeliveryOffer: null,
   notes: null,

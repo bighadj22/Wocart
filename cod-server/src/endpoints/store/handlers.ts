@@ -13,7 +13,11 @@ import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { landingDocumentSurface } from "../../../../cod-shared/queries/page-document-surface";
 import { assertOtpVerification } from "./otp-gate";
 import { assertTurnstile } from "./turnstile-gate";
-import { assertOrderable, commitOrder, orderLines, quoteOrder } from "./place-order";
+import { assertOrderable, commitOrder, couponNotApplicable, orderLines, planOnlineOrder, quoteOrder, requestOf } from "./place-order";
+import { assertPayable, giveUpEarlier, payInCash, paymentContext, paymentStatus, providerFailed, retryPayment, returnUrlOf, samePayment, startPayment, unavailable, type Asked, type PaymentContext, type PaymentView } from "@/payments/checkout";
+import { onlineMethods } from "@/payments/registry";
+import { onlineTotal } from "../../../../cod-shared/payments/pending";
+import { CASH_ON_DELIVERY } from "../../../../cod-shared/payments/model";
 import { holdOrder, recordAttempt, screenOrderAttempt } from "../../../../cod-shared/order-screening/screening";
 // Pure, like normalizeOrderLines: the whole Checkout Form Policy contract is a
 // function of (policy, submitted form), with nothing to stub.
@@ -66,7 +70,7 @@ export async function getStoreConfig(c: Context<AppContext>) {
     throw new NotFoundError("Store", storeId);
   }
   c.header("Content-Language", store.locale);
-  return c.json({ success: true, data: store }, 200);
+  return c.json({ success: true, data: { ...store, payments: await onlineMethods(db, storeId) } }, 200);
 }
 
 function storeProductsParams(c: Context<AppContext>): StoreProductsParams {
@@ -309,6 +313,13 @@ export async function createStoreOrder(c: Context<AppContext>) {
     const placed = await queries.orderPlacedWith(db, submitted.checkoutKey);
     if (placed) return checkoutReplay(c, placed, submitted.phone);
   }
+  const paying = payingIn(c, db);
+  const method = submitted.paymentMethod;
+  const asked: Asked = { phone: submitted.phone, checkoutKey: submitted.checkoutKey, request: method ? await requestOf(submitted) : null };
+  if (method) {
+    const same = await samePayment(paying, asked, await payingBack(c, paying, submitted.paymentReturnUrl));
+    if (same) return payAnswer(c, db, same, asked);
+  }
 
   // Turnstile bot gate — runs before the SKU/stock lookups so bot traffic is
   // rejected before spending D1 reads. No-op when the store has it disabled.
@@ -328,7 +339,8 @@ export async function createStoreOrder(c: Context<AppContext>) {
   // Position is load-bearing: after the bot gate, so bots never pay for the
   // read, and before the delivery fee is resolved, because a delivery type the
   // merchant turned off must never reach pricing.
-  const { policy, lang } = await queries.getCheckoutFormPolicy(db, c.get("storeId")!);
+  const { policy, lang, cashOnDelivery } = await queries.getCheckoutFormPolicy(db, c.get("storeId")!);
+  if (!method && !cashOnDelivery) throw unavailable(CASH_ON_DELIVERY, "online_only");
   const applied = applyCheckoutPolicy(policy, submitted);
   if (!applied.ok) {
     throw new ValidationError(
@@ -350,6 +362,14 @@ export async function createStoreOrder(c: Context<AppContext>) {
     email: applied.value.email,
   };
   const customFieldAnswers = applied.value.customFieldAnswers;
+
+  // An order this shopper left on the payment page is given up before the
+  // stock is read: what it held may be the last unit, wanted again here.
+  await giveUpEarlier(paying, asked);
+  if (data.checkoutKey) {
+    const paidMeanwhile = await queries.orderPlacedWith(db, data.checkoutKey);
+    if (paidMeanwhile) return checkoutReplay(c, paidMeanwhile, submitted.phone);
+  }
 
   const lines = orderLines(data);
 
@@ -395,6 +415,28 @@ export async function createStoreOrder(c: Context<AppContext>) {
     now,
   );
 
+  const toCommit = { data, customFieldAnswers, rate: quote.delivery.rate, coupon: quote.coupon, snapshot, locale, ipAddress, userAgent };
+
+  if (method) {
+    // An order to hold for a person to look at is not taken paid: in cash, it is screened again and held.
+    // A store that takes no cash has no such way around, and money in hand is no joke order: it is taken, and flagged.
+    if (screening?.verdict === "spam" && cashOnDelivery) throw unavailable(method, "cash_only");
+    const returnUrl = await returnUrlOf(db, storeId, data.paymentReturnUrl);
+    try {
+      const plan = await planOnlineOrder(db, toCommit, now);
+      const setup = await assertPayable(paying, method, onlineTotal(plan));
+      const held = await startPayment(paying, { plan, setup, locale, returnUrl, request: asked.request! });
+      if (screening) await recordAttempt(db, screening, { id: null, orderNumber: held.orderNumber }, now);
+      return payAnswer(c, db, held, asked);
+    } catch (error) {
+      if (error instanceof queries.CouponNotApplicableError) throw couponNotApplicable(error.refusal);
+      // The same request, a moment behind the first one.
+      const same = isTaken(error) ? await samePayment(paying, asked, { locale, returnUrl }) : null;
+      if (same) return payAnswer(c, db, same, asked);
+      throw error;
+    }
+  }
+
   if (screening?.verdict === "spam") {
     const { turnstileToken: _turnstile, otpToken: _otp, checkoutContext: _context, ...kept } = data;
     const held = await holdOrder(
@@ -416,16 +458,7 @@ export async function createStoreOrder(c: Context<AppContext>) {
     if (held) return c.json({ success: true, data: held }, 201);
   }
 
-  const order = await commitOrder(db, {
-    data,
-    customFieldAnswers,
-    rate: quote.delivery.rate,
-    coupon: quote.coupon,
-    snapshot,
-    locale,
-    ipAddress,
-    userAgent,
-  });
+  const order = await commitOrder(db, toCommit);
   if ("replay" in order) {
     if (!order.replay) throw new Error("The checkout's order was placed by another request, then removed before it could be read");
     return checkoutReplay(c, order.replay, submitted.phone);
@@ -447,6 +480,51 @@ export async function createStoreOrder(c: Context<AppContext>) {
     },
     201
   );
+}
+
+const payingIn = (c: Context<AppContext>, db: ReturnType<typeof getDb>): PaymentContext => paymentContext(c.env, db, c.get("storeId")!);
+
+/** The language of the provider's page, and where the shopper comes back to. */
+async function payingBack(c: Context<AppContext>, paying: PaymentContext, returnUrl: string | undefined) {
+  const [{ locale }, back] = await Promise.all([servedLanguage(c, paying.db), returnUrlOf(paying.db, paying.storeId, returnUrl)]);
+  return { locale, returnUrl: back };
+}
+
+const isTaken = (error: unknown) => error instanceof queries.CheckoutAlreadyPlacedError || (error instanceof ConflictError && error.code === ERROR_CODES.PAYMENT_ALREADY_WAITING);
+
+/** An order kept until it is paid, answered with where to pay; the order itself once somebody paid it. */
+async function payAnswer(c: Context<AppContext>, db: ReturnType<typeof getDb>, held: PaymentView, asked: Asked) {
+  const { orderId, orderNumber, price, deliveryFee, couponDiscount, total, payUrl } = held;
+  if (payUrl) return c.json({ success: true, data: { orderId, orderNumber, price, deliveryFee, total, couponDiscount, payment: { method: held.method, payUrl } } }, 201);
+  const placed = asked.checkoutKey ? await queries.orderPlacedWith(db, asked.checkoutKey) : null;
+  if (!placed) throw providerFailed(held.method);
+  return checkoutReplay(c, placed, asked.phone);
+}
+
+/** An order's payment as its shopper follows it; what they typed is never in it. */
+function paymentAnswer(c: Context<AppContext>, view: PaymentView | null) {
+  c.header("Cache-Control", "no-store");
+  if (!view) throw new NotFoundError("Payment", c.req.param("orderId"));
+  return c.json({ success: true, data: view }, 200);
+}
+
+export async function getStorePayment(c: Context<AppContext>) {
+  return paymentAnswer(c, await paymentStatus(payingIn(c, getDb(c.env.DB)), c.req.param("orderId")!));
+}
+
+export async function retryStorePayment(c: Context<AppContext>) {
+  const paying = payingIn(c, getDb(c.env.DB));
+  const { paymentReturnUrl } = (c.req as any).valid("json") as { paymentReturnUrl?: string };
+  return paymentAnswer(c, await retryPayment(paying, c.req.param("orderId")!, await payingBack(c, paying, paymentReturnUrl)));
+}
+
+export async function payStoreOrderInCash(c: Context<AppContext>) {
+  try {
+    return paymentAnswer(c, await payInCash(payingIn(c, getDb(c.env.DB)), c.req.param("orderId")!));
+  } catch (error) {
+    if (error instanceof queries.CouponNotApplicableError) throw couponNotApplicable(error.refusal);
+    throw error;
+  }
 }
 
 /** The order a checkout attempt already placed, answered as it was the first time — for the same phone only. */

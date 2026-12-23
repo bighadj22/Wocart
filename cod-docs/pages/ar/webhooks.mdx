@@ -131,6 +131,18 @@ curl -X POST http://localhost:8787/api/event-consumers \
         "amount": "9000.00",
         "currency": "DZD"
       },
+      "payment": {
+        "method": "cod",
+        "paidOnline": {
+          "amount": "0.00",
+          "currency": "DZD"
+        },
+        "refunded": {
+          "amount": "0.00",
+          "currency": "DZD"
+        },
+        "test": false
+      },
       "coupon": null,
       "freeDeliveryOffer": null,
       "notes": "Appeler avant de passer",
@@ -169,6 +181,8 @@ curl -X POST http://localhost:8787/api/event-consumers \
 المبالغ نصوص عشرية مع عملتها: `{ "amount": "9000.00", "currency": "DZD" }`. ولا يتجاوز أي حدث 64 كيلوبايت.
 
 ويذكر كل طلب أيضًا أين وصل تأكيده: `unansweredCalls` (الاتصالات بالزبون التي بقيت بلا رد، فالطلب الذي لم يرد زبونه يكون في الاتصال 1 أو 2…)، و`callbackAt` (موعد إعادة الاتصال بالزبون، أو `null`)، و`assignee` (عضو فريق التأكيد المسند إليه الطلب، أو `null`). الحدث المسجَّل قبل ظهور هذه الحقول لا يحملها، فاعتبر كلًّا منها اختياريًا.
+
+يذكر كل طلب أيضاً طريقة دفعه في `payment`: القيمة `method` هي `cod` (الدفع عند الاستلام) أو المزوّد الذي دُفع به عبر الإنترنت، و`paidOnline` ما وصل، و`refunded` ما أُعيد منه، و`test` أنه دُفع بمفتاح تجريبي فلم يصل أي مال. أما `total` فهو دائماً ما بقي للتحصيل عند التسليم: `0.00` للطلب المدفوع عبر الإنترنت. وتكلفة الطلب هي `subtotal` مع `deliveryFee`. الحدث المسجَّل قبل الدفع عبر الإنترنت لا يحمل `payment`.
 
 ## التحقق من التوقيع
 
@@ -330,6 +344,8 @@ def verify_webhook(secret: str, headers: dict, raw_body: bytes) -> bool:
 | `order.preparing` | الطلب قيد التحضير. |
 | `order.ready` | الطلب مغلَّف وجاهز للتسليم إلى التوصيل. |
 | `order.cancelled` | أُلغي الطلب. |
+| `order.paid` | دُفع الطلب عبر الإنترنت: قُرئ الدفع كمدفوع لدى مزوّده. يأتي بعد order.created للطلب المدفوع عند الشراء. |
+| `order.refunded` | أُعيد للعميل مال دفعه عبر الإنترنت، كما سجّله المتجر. |
 | `order.line_returned` | رُفضت وحدات من سطر في الطلب عند الباب وعادت. |
 | `order.deleted` | حُذف الطلب؛ ويحمله الحدث كما كان. |
 | `order.assigned` | أُسند الطلب إلى عضو في فريق التأكيد: بقاعدة المتجر، أو من قِبل مسؤول، أو استُرجع من عضو لم يعالجه في الوقت المحدد. |

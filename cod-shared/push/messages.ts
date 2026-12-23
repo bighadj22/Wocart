@@ -7,6 +7,7 @@ import type { BusinessEvent } from "../events/log";
 import { MESSAGE_LANGUAGES, money } from "../events/messages";
 import { clip, itemName } from "../events/messages/text";
 import type { EventOf } from "../events/messages/language";
+import { orderValue } from "../events/snapshots";
 import type { StoreLocale } from "../i18n/locales";
 import { stockPageOf } from "../inventory/list-view";
 import { isOrderPushEvent, type OrderPushEvent, type PushEvent } from "./model";
@@ -106,7 +107,7 @@ function said(event: PushableEvent, locale: StoreLocale): Pick<Notice, "title" |
   const language = MESSAGE_LANGUAGES[locale];
   if (isAboutAnOrder(event)) {
     const { order } = event.data;
-    return { title: words.order[event.type](order.number), body: `${language.words.total}: ${money(language, order.total)}`, path: `/orders/${encodeURIComponent(order.id)}` };
+    return { title: words.order[event.type](order.number), body: `${language.words.total}: ${money(language, orderValue(order))}`, path: `/orders/${encodeURIComponent(order.id)}` };
   }
   switch (event.type) {
     case "review.submitted":

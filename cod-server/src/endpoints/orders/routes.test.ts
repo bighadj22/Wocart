@@ -28,6 +28,7 @@ vi.mock("../../../../cod-shared/shipments/queries", async (importOriginal) => ({
   getOrderShipment: vi.fn(async () => undefined),
 }));
 vi.mock("./delivery");
+vi.mock("../../../../cod-shared/payments/order-payments", () => ({ orderPayments: vi.fn(async () => ({ payments: [], online: 0, toRefund: 0 })), recordRefund: vi.fn() }));
 vi.mock("../../../../cod-shared/queries/order-insights", () => ({
   getOrderInsights: vi.fn(async () => ({ linePictures: new Map(), customer: { orders: 1, delivered: 0, returned: 0, tags: [] }, commune: null })),
 }));

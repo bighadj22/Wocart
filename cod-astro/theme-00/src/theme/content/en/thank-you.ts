@@ -10,6 +10,7 @@ export const enThankYou: ThankYouStrings = {
   orderNumberLabel: "Order number",
   totalAmountLabel: "Total amount",
   codNote: "Cash on delivery — no prepayment required",
+  paidNote: "Paid online. Nothing to pay on delivery.",
   step1Title: "Order confirmation",
   step1Sub: "Within 24 hours",
   step2Title: "Preparation",

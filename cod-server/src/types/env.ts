@@ -69,6 +69,11 @@ export interface Env {
    */
   CARRIER_WEBHOOKS_ORIGIN?: string;
   /**
+   * Where payment providers send their webhooks, when it is not
+   * `WORKER_SELF_URL` — a tunnel to a local server. Optional; must be https.
+   */
+  PAYMENT_WEBHOOKS_ORIGIN?: string;
+  /**
    * A local fake of Meta's Graph API (`http://127.0.0.1:<port>`), for
    * developing ads reporting without a live token. Only a loopback address is
    * accepted; anything else is ignored and Meta itself is called.

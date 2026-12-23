@@ -76,7 +76,8 @@
     "marketing": "Marketing",
     "checkout_protection": "Checkout protection",
     "messaging": "Messaging",
-    "storefront": "Storefront"
+    "storefront": "Storefront",
+    "payments": "Payments"
   },
   "status": {
     "not_set_up": "Not set up",
@@ -94,7 +95,8 @@
     "reviews": "Reviews",
     "order-protection": "Order Protection",
     "clarity": "Clarity",
-    "posthog": "PostHog"
+    "posthog": "PostHog",
+    "chargily": "Chargily"
   },
   "descriptions": {
     "meta": "Your Meta pixel and the orders sent to Meta, and a report of what your ads spent beside the orders they really brought.",
@@ -106,7 +108,8 @@
     "reviews": "Customers rate the products they received on your product pages, with photos or a voice note if you allow them.",
     "order-protection": "Your own rules for incoming orders: send fake ones to Spam, flag doubtful ones and always accept good customers.",
     "clarity": "Microsoft Clarity records how shoppers use your store, with heatmaps of where they tap and scroll. Free, with no limit.",
-    "posthog": "PostHog shows where shoppers leave between your product page and the order, with recordings of their visits."
+    "posthog": "PostHog shows where shoppers leave between your product page and the order, with recordings of their visits.",
+    "chargily": "Shoppers pay online with their Edahabia or CIB card before the order reaches you."
   },
   "remove": {
     "title": "Remove the App",
@@ -675,5 +678,50 @@
     "clicks_hint": "PostHog records each click and form change as an event. Off saves events on the free plan.",
     "free_note": "PostHog's free plan covers 1 million events and 5,000 recordings a month. Past that, PostHog stops collecting until the next month unless you add a payment method.",
     "privacy_note": "PostHog's events never carry a shopper's name, phone or address. With “Show what shoppers type” on, recordings show what they type in the order form: say in your privacy policy that you use PostHog."
+  },
+  "chargily": {
+    "title": "Online payment",
+    "subtitle": "Shoppers pay by card through Chargily Pay.",
+    "step_1": "Sign in at pay.chargily.com and open Developers Corner.",
+    "step_2": "Copy the secret key, not the public one. In test mode it starts with test_sk_, in live mode with live_sk_.",
+    "step_3": "Paste it below, choose who pays the fee, and save.",
+    "enabled_label": "Offer online payment",
+    "enabled_hint": "Off, new shoppers no longer see it. Those already paying can finish.",
+    "key_label": "Secret key",
+    "key_hint": "From Developers Corner in your Chargily Pay dashboard. It stays on your server and is never shown again.",
+    "key_required": "Paste your Chargily secret key.",
+    "live_key": "Live key: real payments",
+    "test_key": "Test key: no money moves",
+    "check": "Check key",
+    "checking": "Checking…",
+    "check_live": "The key works. It takes real payments.",
+    "check_test": "The key works. It is a test key: no money moves.",
+    "test_mode": "Your store uses a test key. Shoppers can go through the payment, but no money moves, and the courier still collects the full amount. Paste your live key before you sell.",
+    "fee_label": "Who pays Chargily's fee?",
+    "fee_hint": "Chargily takes a fee on each payment, depending on your plan with them.",
+    "fee_required": "Choose who pays Chargily's fee.",
+    "fee": {
+      "store": "My store",
+      "store_hint": "Taken from what you receive.",
+      "shopper": "The shopper",
+      "shopper_hint": "Added to their total on Chargily's page.",
+      "shared": "Half each",
+      "shared_hint": "Split between you and the shopper."
+    },
+    "confirm_label": "Confirm paid orders automatically",
+    "confirm_hint": "An order paid online arrives already confirmed, with no call to make. Off, it arrives as a new order.",
+    "note_whole": "The whole order is paid online: products and delivery. The courier then collects nothing.",
+    "note_unpaid": "An order appears in Orders once it is paid. A shopper who does not pay appears in Abandoned orders.",
+    "note_webhook": "No webhook to add in Chargily: your store sends its address with each payment, then checks the payment with Chargily before it records the order.",
+    "note_cash": "Cash on delivery is offered beside it, unless you turn it off in Settings, How shoppers pay.",
+    "note_email": "Chargily asks the shopper for an email, and it is saved with the order. Ask for the email in your order form and they do not type it twice.",
+    "note_refund": "To give money back, do it with Chargily, then record it on the order's page.",
+    "note_theme": "Works with up-to-date themes. If shoppers do not see the choice, update your theme.",
+    "errors": {
+      "PAYMENT_KEY_REFUSED": "Chargily does not accept this key. Copy the secret key again from Developers Corner.",
+      "PAYMENTS_WAITING": "Shoppers are paying with this key right now. Turn online payment off, then try again in an hour.",
+      "NO_WAY_TO_PAY": "Your store takes online payments only. First turn cash on delivery back on in Settings, How shoppers pay.",
+      "EXTERNAL_API_FAILURE": "Chargily did not answer. Try again in a moment."
+    }
   }
 }

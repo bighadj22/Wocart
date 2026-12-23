@@ -20,6 +20,7 @@ import { arProduct } from "./product";
 import { arListing } from "./listing";
 import { arTrackOrder } from "./track-order";
 import { arContact } from "./contact";
+import { arPayment } from "./payment";
 
 export const ar: StoreFrontContent = {
   ...arHome,
@@ -39,4 +40,5 @@ export const ar: StoreFrontContent = {
   ...arListing,
   ...arTrackOrder,
   ...arContact,
+  ...arPayment,
 };

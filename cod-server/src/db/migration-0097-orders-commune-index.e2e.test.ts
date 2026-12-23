@@ -11,7 +11,7 @@ let d1: TestD1;
 const T = "2026-12-01T10:00:00.000Z";
 const all = async <R = Record<string, unknown>>(sql: string) => (await d1.raw.prepare(sql).all<R>()).results;
 const plan = async (sql: string) => (await all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`)).map((row) => row.detail).join(" | ");
-let before: unknown[];
+let before: Array<Record<string, unknown>>;
 
 beforeAll(async () => {
   d1 = await createTestD1({ before: "0097_orders_commune_index.sql" });
@@ -32,7 +32,7 @@ afterAll(async () => {
 
 describe("migration 0097", () => {
   it("keeps every order as it was", async () => {
-    expect(await all("select * from orders order by id")).toEqual(before);
+    expect((await all("select * from orders order by id")).map((row) => Object.fromEntries(Object.keys(before[0]!).map((column) => [column, row[column]])))).toEqual(before);
   });
 
   it("reads a commune's recent orders and their parcels through that commune's rows only", async () => {

@@ -29,6 +29,7 @@ import { ACTIONS, logActivity } from "@/lib/activity";
 import type { Acting } from "@/lib/acting";
 import { CarrierRequestError, callCarrier } from "@/carriers/app-errors";
 import { loggedCarrierCall } from "@/carriers/call-log";
+import { dueOnDelivery, worthOf } from "../../../../cod-shared/payments/money";
 import { CarrierError, type CarrierAdapter, type CarrierBulkItem, type CarrierParcel, type CarrierShipmentInput } from "@/carriers/contract";
 import { buildCarrier, carrierCapabilities } from "@/carriers/registry";
 import { getDeliveryCompanyRaw } from "../../../../cod-shared/queries/delivery-companies";
@@ -122,6 +123,8 @@ type OrderRow = Pick<
   | "stationCode"
   | "price"
   | "deliveryFee"
+  | "paidOnline"
+  | "refundedOnline"
   | "notes"
   | "updatedAt"
 >;
@@ -165,6 +168,8 @@ async function loadHandoffData(db: AppDb, company: DeliveryCompanyRow, orderIds:
         stationCode: orders.stationCode,
         price: orders.price,
         deliveryFee: orders.deliveryFee,
+        paidOnline: orders.paidOnline,
+        refundedOnline: orders.refundedOnline,
         notes: orders.notes,
         updatedAt: orders.updatedAt,
       })
@@ -270,7 +275,7 @@ function prepare(
     return new ValidationError(`Order ${order.orderNumber} is for home delivery and has no street address`, ERROR_CODES.MISSING_ADDRESS, context);
   }
 
-  const amount = order.price + (order.deliveryFee ?? 0);
+  const amount = dueOnDelivery(order);
   if (exceedsAmountCeiling(amount, caps.limits)) {
     return new BusinessLogicError(
       `Order ${order.orderNumber} is ${amount} DZD; ${company.name} accepts at most ${caps.limits.maxAmount} DZD per parcel. Split it into two parcels or use another carrier.`,
@@ -299,6 +304,7 @@ function prepare(
       address,
       destination: { wilaya: place!.wilaya, commune: place!.commune },
       amount,
+      ...worthOf(order),
       productDescription: buildProductDescription(
         lines.map((l) => l.productName),
         order.orderNumber,

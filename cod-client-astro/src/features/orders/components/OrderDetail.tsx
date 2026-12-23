@@ -18,6 +18,8 @@ import { OrderCustomAnswersCard } from "@/features/orders/components/OrderCustom
 import { OrderSourceCard } from "@/features/orders/components/OrderSourceCard";
 import { OrderMetaStatus } from "@/features/orders/components/OrderMetaCard";
 import { OrderProductsCard } from "@/features/orders/components/OrderProductsCard";
+import { OrderPaymentCard } from "@/features/orders/components/OrderPaymentCard";
+import { paymentLabel } from "@/features/orders/payment";
 import { OrderShipmentCard } from "@/features/orders/components/OrderShipmentCard";
 import { OrderNextStepCard } from "@/features/orders/components/OrderNextStepCard";
 import { OrderProgressCard } from "@/features/orders/components/OrderProgressCard";
@@ -155,6 +157,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
   const facts = { status: order.status, hasShipment: order.shipment !== null };
   const moves = may("orders:update") ? statusMoves(facts) : [];
+  const payment = paymentLabel(order.paymentMethod, t);
   const canShip = canHandOff(facts) && kinds.length > 0;
 
   return (
@@ -169,6 +172,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             {" · "}
             <span className="font-semibold tabular-nums text-foreground">{formatMoney(orderTotal(order), locale)}</span>
             {" · "}
+            {payment && (
+              <>
+                <span className="font-medium text-foreground">{payment}</span>
+                {" · "}
+              </>
+            )}
             {t("detail.units", { count: order.products.reduce((sum, line) => sum + line.quantity, 0) })}
           </>
         }
@@ -219,6 +228,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         <div className="min-w-0 space-y-5">
           <OrderCustomerCard order={order} chat={orderChat(order, store)} canOpenCustomer={may("customers:read")} />
           <OrderProductsCard order={order} locale={locale} canRecordRefused={may("orders:update") && canRecordRefusedUnits(order.stage)} canOpenProducts={may("products:read")} onChanged={load} onEdit={may("orders:update") && canEditOrder(facts) ? () => setEditingLines(true) : undefined} />
+          <OrderPaymentCard order={order} canRefund={may("orders:refund")} onChanged={load} />
           <OrderCustomAnswersCard customFieldsJson={order.customFieldsJson} />
           {order.notes && (
             <Card title={t("detail.notes")}>
