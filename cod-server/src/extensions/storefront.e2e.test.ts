@@ -255,10 +255,10 @@ describe("a form a shopper posts", () => {
   it("tells the shopper only that it failed", async () => {
     act = () => { throw new Error(`refused with ${SECRET}`); };
     const answer = await post("loyalty/points/check", { fields: PROOF });
-    expect(answer).toMatchObject({ status: 500, body: { code: "EXTENSION_FAILED" } });
+    expect(answer).toMatchObject({ status: 500, body: { error: "The extension failed", code: "EXTENSION_FAILED" } });
     expect(JSON.stringify(answer.body) + errors.join()).not.toContain(SECRET);
     act = () => [{ type: "html", html: "x" }];
-    expect((await post("loyalty/points/check", { fields: PROOF })).status).toBe(500);
+    expect(await post("loyalty/points/check", { fields: PROOF })).toMatchObject({ status: 500, body: { error: "The extension failed" } });
   });
 });
 
