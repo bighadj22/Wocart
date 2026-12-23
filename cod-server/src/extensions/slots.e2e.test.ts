@@ -194,7 +194,7 @@ describe("what is built into the store", () => {
           access: { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false, media: null },
           routes: [{ method: "GET", path: "/api/ext/sales-reports/summary", permission: "sales-reports:view" }],
           tools: [],
-          settings: [],
+          storefront: [], settings: [],
           events: [],
           schedules: [],
           mcp: null,

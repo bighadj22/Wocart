@@ -17,6 +17,7 @@ import { builtExtension } from "./gate";
 import { grantedScopes } from "../../../cod-shared/extensions/access";
 import { mayHoldDatabase, type ExtensionPackage } from "../../../cod-shared/extensions/verified";
 import { checkEventHandlers, type EventHandlers } from "../../../wocart-extension/src/events";
+import { checkStorefrontBlocks, type StorefrontBlocks } from "../../../wocart-extension/src/storefront";
 import { checkSchedules, type ExtensionSchedules } from "../../../wocart-extension/src/schedules";
 
 export interface ServerExtension {
@@ -31,6 +32,8 @@ export interface ServerExtension {
   readonly events?: EventHandlers;
   /** Run from the store's five-minute schedule. */
   readonly schedules?: ExtensionSchedules;
+  /** Shown to shoppers where the merchant places them; answered under `/store/extension-blocks`. */
+  readonly storefront?: StorefrontBlocks;
 }
 
 /** The permissions a member can be given: the platform's, then each extension's. */
@@ -70,10 +73,10 @@ export function checkExtensionRoutes(extensions: readonly ServerExtension[]): st
   return refusals;
 }
 
-/** Every reason these extensions' event handlers and schedules are refused. */
+/** Every reason these extensions' event handlers, schedules and storefront blocks are refused. */
 export const checkExtensionWork = (extensions: readonly ServerExtension[]): string[] =>
-  extensions.flatMap(({ passport, events, schedules }) =>
-    [...checkEventHandlers(events, grantedScopes(Array.isArray(passport.scopes) ? passport.scopes : [])), ...checkSchedules(schedules)].map((problem) => `Extension "${passport.key}": ${problem}`),
+  extensions.flatMap(({ passport, events, schedules, storefront }) =>
+    [...checkEventHandlers(events, grantedScopes(Array.isArray(passport.scopes) ? passport.scopes : [])), ...checkSchedules(schedules), ...checkStorefrontBlocks(storefront)].map((problem) => `Extension "${passport.key}": ${problem}`),
   );
 
 /** An extension holding the whole database that is neither verified nor trusted by name by whoever builds the store. */
@@ -82,7 +85,7 @@ export const checkTrust = (extensions: readonly ServerExtension[], packages: Rea
     .filter(({ passport }) => passport.storeDb === true && !mayHoldDatabase(packages.get(passport.key)))
     .map(({ passport }) => `Extension "${passport.key}": it asks for the whole store database, customers, members and keys included. Only a verified extension is given it; if you wrote this one or trust whoever did, run npm run extensions -- trust ${packages.get(passport.key)?.name ?? "<its package>"}`);
 
-/** Every reason the server refuses these extensions: their passports, routes, tools, event handlers and schedules. */
+/** Every reason the server refuses these extensions: their passports, routes, tools, event handlers, schedules and storefront blocks. */
 export const checkServerExtensions = (extensions: readonly ServerExtension[]): string[] => [
   ...checkExtensions(extensions.map((extension) => extension.passport)),
   ...checkExtensionRoutes(extensions),

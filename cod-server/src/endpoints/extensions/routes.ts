@@ -72,6 +72,18 @@ const SettingSchema = z
   })
   .openapi("ExtensionSetting");
 
+const BlockSchema = z
+  .object({
+    block: z.string().openapi({ description: "What a theme's block field keeps: `<extension>/<block>`", example: "loyalty/points" }),
+    label: LocalizedSchema,
+    about: LocalizedSchema.nullable(),
+    needsProduct: z.boolean().openapi({ description: "It shows only on a page with a product" }),
+  })
+  .openapi("ExtensionBlock");
+
+const blocksOf = ({ passport, storefront }: ServerExtension) =>
+  Object.entries(storefront ?? {}).map(([name, { label, about, needs }]) => ({ block: `${passport.key}/${name}`, label, about: about ?? null, needsProduct: needs === "product" }));
+
 const ExtensionSchema = z
   .object({
     state: StateSchema,
@@ -121,6 +133,7 @@ const ExtensionSchema = z
         risk: z.enum(["read", "write", "destructive"]),
       }),
     ),
+    storefront: z.array(BlockSchema).openapi({ description: "The blocks it can show shoppers; the merchant places them in Studio" }),
     settings: z.array(SettingSchema).openapi({ description: "The choices the owner makes, for the dashboard's form" }),
     events: z.array(z.string()).openapi({ description: "What it is told about when it happens in the store", example: ["order.created"] }),
     schedules: z
@@ -225,6 +238,7 @@ const describe = async ({ extension, built, env, prepared, setting, state, sched
     })),
   ],
   tools: (prepared?.tools ?? []).map((tool) => ({ name: tool.name, title: tool.title, route: `${tool.method} /api/ext/${extension.passport.key}${tool.path}`, permission: tool.permission, risk: tool.risk })),
+  storefront: blocksOf(extension),
   settings: settingsOf(built, state, admin),
   events: [...built.declaration.events],
   schedules: Object.entries(built.declaration.schedules).map(([name, timing]) => {
@@ -288,6 +302,28 @@ export function extensionsRouter(
   const record = (c: Context<AppContext>, action: (typeof ACTIONS)[keyof typeof ACTIONS], built: BuiltExtension, details: Record<string, unknown>) =>
     logActivity(getDb(c.env.DB), c.get("user")!, action, { type: "extension", id: built.passport.key, label: built.passport.name }, details);
 
+  const on = async (env: Env): Promise<BuiltExtension[]> => {
+    if (extensions.length === 0) return [];
+    const states = await readExtensionStates(env.DB);
+    return [...builtOf.values()].filter((built) => standingOf(states.get(built.passport.key) ?? NO_STATE, built.verified, built.grants) === "on");
+  };
+
+  const blocksRoute = defineRoute({
+    method: "get",
+    path: "/blocks",
+    auth: "api-key",
+    tags: ["Extensions"],
+    summary: "List the blocks a theme can show from extensions",
+    description: "The storefront blocks of the extensions that are on in this store: what an editor offers where a theme takes an extension's block. Experimental.",
+    operationId: "listExtensionBlocks",
+    responses: { 200: { description: "The blocks, by extension", content: { "application/json": { schema: z.object({ success: z.boolean(), data: z.array(BlockSchema.extend({ extension: z.string().openapi({ description: "The extension's name" }) })) }) } } } },
+    handler: async (c: Context<AppContext>) => {
+      const open = new Set((await on(c.env)).map((built) => built.passport.key));
+      const data = extensions.filter(({ passport }) => open.has(passport.key)).flatMap((extension) => blocksOf(extension).map((block) => ({ ...block, extension: extension.passport.name })));
+      return c.json({ success: true, data }, 200);
+    },
+  });
+
   const activeRoute = defineRoute({
     method: "get",
     path: "/active",
@@ -298,8 +334,7 @@ export function extensionsRouter(
     operationId: "listActiveExtensions",
     responses: { 200: { description: "Their keys", content: { "application/json": { schema: z.object({ success: z.boolean(), data: z.array(z.string()) }) } } } },
     handler: async (c: Context<AppContext>) => {
-      const states = extensions.length === 0 ? new Map<string, ExtensionState>() : await readExtensionStates(c.env.DB);
-      const data = [...builtOf.values()].filter((built) => standingOf(states.get(built.passport.key) ?? NO_STATE, built.verified, built.grants) === "on").map((built) => built.passport.key);
+      const data = (await on(c.env)).map((built) => built.passport.key);
       return c.json({ success: true, data }, 200);
     },
   });
@@ -449,6 +484,7 @@ export function extensionsRouter(
 
   const router = new OpenAPIHono<AppContext>();
   router.openapi(listRoute.route, listRoute.handler);
+  router.openapi(blocksRoute.route, blocksRoute.handler);
   router.openapi(activeRoute.route, activeRoute.handler);
   router.openapi(stateRoute.route, stateRoute.handler, stateRoute.validationHook);
   router.openapi(formRoute.route, formRoute.handler, formRoute.validationHook);

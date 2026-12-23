@@ -17,7 +17,7 @@ import { resolveSettings, type SettingValues } from "../../../wocart-extension/s
 import type { EventType } from "../../../wocart-extension/src/events";
 import type { ServerExtension } from "../../../wocart-extension/src/server";
 
-export type GatedExtension = Pick<ServerExtension, "passport" | "events" | "schedules">;
+export type GatedExtension = Pick<ServerExtension, "passport" | "events" | "schedules" | "storefront">;
 
 /** An extension as this store was built with it: what the owner is asked, and what the platform prepares. */
 export interface BuiltExtension {
@@ -48,7 +48,7 @@ export function builtExtension(extension: GatedExtension, pkg: ExtensionPackage 
     package: pkg,
     verified: verifiedBy(pkg) !== null,
     holdsDatabase: passport.storeDb === true && mayHoldDatabase(pkg),
-    grants: grantsOf(passport),
+    grants: grantsOf(passport, Object.keys(extension.storefront ?? {}).length > 0),
     declaration,
     fingerprint: () => (fingerprint ??= declarationFingerprint(declaration)),
   };

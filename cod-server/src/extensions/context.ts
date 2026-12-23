@@ -55,6 +55,8 @@ export interface ContextInput {
   readonly origin: Origin;
   /** The owner's settings and secrets, as the gate opened them. */
   readonly values: OwnerValues;
+  /** A shopper is waiting: only what reads the store is handed out, never what changes it. */
+  readonly shopper?: boolean;
   /** Whether a declared `storeDb` is honoured; the gate says. */
   readonly holdsDatabase?: boolean;
   /** Ends its calls outside when its time is up. */
@@ -126,11 +128,11 @@ export function redactSecrets(secrets: ReadonlyMap<string, string>, text: string
 
 const originOf = (value: string | undefined): string => (value && URL.canParse(value) ? new URL(value).origin : (value ?? ""));
 
-export async function extensionContext({ passport, env, member, origin, values, holdsDatabase = false, signal, fetch: send = fetch }: ContextInput): Promise<ExtensionContext> {
+export async function extensionContext({ passport, env, member, origin, values, shopper = false, holdsDatabase = false, signal, fetch: send = fetch }: ContextInput): Promise<ExtensionContext> {
   const store = await getStore(getDb(env.DB));
   if (!store) throw new Error(`Extension "${passport.key}": this store has no store row; run its setup first`);
-  const granted = grantedScopes(passport.scopes ?? []);
-  const scopes = new Set(member ? [...granted].filter((scope) => hasPermission([...member.scopes], scope)) : granted);
+  const granted = [...grantedScopes(passport.scopes ?? [])].filter((scope) => !shopper || scope.endsWith(":read"));
+  const scopes = new Set(member ? granted.filter((scope) => hasPermission([...member.scopes], scope)) : granted);
   const data = extensionData(getDb(env.DB), scopes, {
     author: {
       actor: member ? { kind: origin === "agent" ? "agent" : "staff", id: member.id, name: member.name } : { kind: "system", id: null, name: null },
@@ -152,8 +154,8 @@ export async function extensionContext({ passport, env, member, origin, values, 
     ...(passport.storage ? { storage: extensionStorage(env.DB, passport.key, passport.storage) } : {}),
     ...(passport.secrets && Object.keys(passport.secrets).length > 0 ? { secret: secretReader(passport, values.secrets) } : {}),
     ...(passport.hosts && passport.hosts.length > 0 ? { fetch: guardedFetch([...passport.hosts], passport.key, send, signal) } : {}),
-    ...(passport.storeDb === true && holdsDatabase ? { db: env.DB } : {}),
-    ...(passport.media ? { media: extensionMedia(env, passport.key) } : {}),
+    ...(passport.storeDb === true && holdsDatabase && !shopper ? { db: env.DB } : {}),
+    ...(passport.media && !shopper ? { media: extensionMedia(env, passport.key) } : {}),
   };
   return Object.freeze(context);
 }

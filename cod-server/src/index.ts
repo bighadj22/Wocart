@@ -13,6 +13,7 @@ import { errorHandler } from "@/middleware/error";
 
 // Import routes
 import storeRoutes from "@/endpoints/store/routes";
+import { extensionBlocksRouter } from "@/endpoints/store/extension-blocks";
 import webhooksRouter from "@/endpoints/webhooks/routes";
 import ordersRoutes from "@/endpoints/orders/routes";
 import shipmentsRoutes from "@/endpoints/shipments/routes";
@@ -108,6 +109,7 @@ app.use("/store/*", storeAuthMiddleware);
 app.route("/store", storeRoutes);
 app.route("/store", storeAbandonedRoutes);
 app.route("/store", storeOtpRoutes);
+app.route("/store/extension-blocks", extensionBlocksRouter(BUILT));
 
 // OAuth authorization endpoint — routed here by the OAuthProvider's
 // defaultHandler. Implements the Better Auth login-ticket bridge + consent.
