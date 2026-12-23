@@ -5,7 +5,7 @@ import { addOrder, emptyMetrics, type OrderFact } from "../marketing/report";
 
 const placed = (over: Partial<MarginFacts> = {}): MarginFacts => ({
   status: "confirmed", deliveryFee: 600, owed: 5_600, shipmentKind: null, handoffState: null, deliveredAt: null, returnedAt: null, cancelledAt: null,
-  codAmount: null, shippingCost: null, returnFee: null, driverFee: null, lines: [{ quantity: 2, returnedQuantity: 0, unitCost: 1_000 }], ...over,
+  codAmount: null, online: 0, shippingCost: null, returnFee: null, driverFee: null, lines: [{ quantity: 2, returnedQuantity: 0, unitCost: 1_000 }], ...over,
 });
 const shipped = (over: Partial<MarginFacts> = {}) => placed({ status: "ready", shipmentKind: "carrier", handoffState: "accepted", codAmount: 5_600, shippingCost: 450, returnFee: 200, ...over });
 const delivered = (over: Partial<MarginFacts> = {}) => shipped({ deliveredAt: "2026-12-10T10:00:00Z", ...over });

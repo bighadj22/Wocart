@@ -13,6 +13,8 @@ import { CouponNotApplicableError } from "../queries/checkout-coupon";
 import { loadCatalogSnapshot } from "../queries/catalog-snapshot";
 import { createStoreOrder, planStoreOrder, type StoreOrderToPlan } from "../queries/store";
 import { normalizeOrderLines } from "../queries/cart";
+import { staff } from "../../cod-server/src/test-utils/events";
+import { orderPayments, recordRefund } from "./order-payments";
 import type { ProviderPayment } from "./provider";
 import { AlreadyWaitingError, endPendingOrder, holdForPayment, onlineTotal, payAgain, paymentClosed, paymentOpened, paymentsOf, pendingOrder, placeInCash, settlePayment } from "./pending";
 
@@ -27,8 +29,9 @@ beforeAll(async () => {
 afterAll(async () => d1?.dispose());
 
 beforeEach(async () => {
-  for (const table of ["business_events", "order_attribution", "order_products", "stock_movements", "payments", "pending_orders", "abandoned_orders", "shipments", "orders", "coupons", "customers", "product_variants", "products", "stores"]) await d1.db.run(sql.raw(`DELETE FROM ${table}`));
+  for (const table of ["business_events", "order_attribution", "order_products", "stock_movements", "payments", "pending_orders", "abandoned_orders", "shipments", "orders", "coupons", "customers", "product_variants", "products", "stores", "users"]) await d1.db.run(sql.raw(`DELETE FROM ${table}`));
   await d1.db.insert(schema.stores).values({ id: "s1", name: "Boutique", lang: "fr", createdAt: T, updatedAt: T });
+  await d1.db.insert(schema.users).values({ id: "u1", name: "Samira", email: "samira@example.com", role: "admin", createdAt: new Date(T), updatedAt: new Date(T) } as never);
   await d1.db.insert(schema.products).values([
     { id: "robe", name: "Robe", handle: "robe", price: 3000, sku: "ROBE", status: "ACTIVE", trackInventory: true, inventory: 5, lowStockThreshold: 3, createdAt: T, updatedAt: T },
     { id: "carte", name: "Carte", handle: "carte", price: 200, sku: "CARTE", status: "ACTIVE", trackInventory: false, inventory: 0, createdAt: T, updatedAt: T },
@@ -61,6 +64,7 @@ const order = (id: string) => d1.db.select().from(schema.orders).where(eq(schema
 const count = async (table: string) => (await d1.db.get<{ n: number }>(sql.raw(`SELECT count(*) AS n FROM ${table}`)))!.n;
 const stock = async (id = "robe") => (await d1.db.select({ n: schema.products.inventory }).from(schema.products).where(eq(schema.products.id, id)).get())!.n;
 const events = async () => (await d1.db.select({ type: schema.businessEvents.type }).from(schema.businessEvents).orderBy(schema.businessEvents.seq).all()).map((row) => row.type);
+const told = async (type: string) => (await d1.db.select({ data: schema.businessEvents.data }).from(schema.businessEvents).where(eq(schema.businessEvents.type, type as never)).all()).map((row) => (typeof row.data === "string" ? JSON.parse(row.data) : row.data));
 const checkouts = () => d1.db.select().from(schema.abandonedOrders).all();
 const coupon = (change: Partial<typeof schema.coupons.$inferInsert> = {}) => d1.db.insert(schema.coupons).values({ id: "k", code: "DIX", kind: "percentage", value: 10, createdAt: T, updatedAt: T, ...change });
 const COUPON = { id: "k", code: "DIX", kind: "percentage" as const, value: 10, maxDiscount: null, minSubtotal: null, minQuantity: null, productIds: null };
@@ -102,7 +106,7 @@ describe("an order that is paid", () => {
     expect(await order(held.orderId)).toMatchObject({ orderNumber: held.orderNumber, price: 6200, deliveryFee: 600, codAmount: 0, paymentMethod: "chargily", paidOnline: 6800, refundedOnline: 0, paymentTest: false, status: "confirmed", confirmedAt: at(4), confirmedBy: null, createdAt: at(4), checkoutKey: "key-1", customerEmail: "amel@example.com" });
     expect(await d1.db.select({ name: schema.orderProducts.productName, quantity: schema.orderProducts.quantity, total: schema.orderProducts.lineTotal }).from(schema.orderProducts).all()).toEqual(expect.arrayContaining([{ name: "Robe", quantity: 2, total: 6000 }, { name: "Carte", quantity: 1, total: 200 }]));
     expect(await stock()).toBe(3);
-    expect(await events()).toEqual(["order.created", "stock.low", "order.confirmed"]);
+    expect(await events()).toEqual(["order.created", "stock.low", "order.paid", "order.confirmed"]);
     expect(await pendingOrder(d1.db, held.orderId)).toMatchObject({ state: "placed" });
     expect(await checkouts()).toMatchObject([{ status: "converted", convertedOrderId: held.orderId, paymentMethod: "chargily" }]);
   });
@@ -112,13 +116,14 @@ describe("an order that is paid", () => {
     const held = await hold();
     await settlePayment(d1.db, held.paymentId, read(held, "paid"), at(4));
     expect(await order(held.orderId)).toMatchObject({ status: "new", confirmedAt: null, paidOnline: 6800 });
-    expect(await events()).toEqual(["order.created", "stock.low"]);
+    expect(await events()).toEqual(["order.created", "stock.low", "order.paid"]);
   });
 
-  it("says when it was paid with a test key", async () => {
+  it("paid with a test key, received nothing: the courier collects everything", async () => {
     const held = await hold({}, T, { ...START, live: false });
     await settlePayment(d1.db, held.paymentId, read(held, "paid", { live: false }), at(1));
-    expect(await order(held.orderId)).toMatchObject({ paymentTest: true, paidOnline: 6800 });
+    expect(await order(held.orderId)).toMatchObject({ paymentMethod: "chargily", paymentTest: true, paidOnline: 0, codAmount: 6800 });
+    expect(await told("order.paid")).toMatchObject([{ order: { payment: { method: "chargily", test: true, paidOnline: { amount: "0.00" } }, total: { amount: "6800.00" } }, payment: { test: true } }]);
   });
 
   it("is made once, settled again and by several at once", async () => {
@@ -225,15 +230,46 @@ describe("cash on delivery after all", () => {
     expect([await stock(), await count("orders")]).toEqual([3, 1]);
   });
 
-  it("paid online all the same, has nothing left to collect; paid twice, both are kept and counted once", async () => {
+  it("paid online all the same, has nothing left to collect; paid twice, keeps both and owes one back", async () => {
     const held = await hold();
     await placeInCash(d1.db, held.orderId, at(5));
     await settlePayment(d1.db, held.paymentId, read(held, "paid"), at(6));
     expect(await order(held.orderId)).toMatchObject({ paymentMethod: "chargily", paidOnline: 6800, codAmount: 0 });
     await d1.db.insert(schema.payments).values({ id: "p2", orderId: held.orderId, provider: "chargily", live: true, state: "waiting", amountMinor: 680_000, currency: "DZD", reference: "ref-p2", createdAt: at(6), updatedAt: at(6) });
-    await settlePayment(d1.db, "p2", read({ paymentId: "p2", total: 6800 }, "paid"), at(7));
-    expect((await order(held.orderId))?.paidOnline).toBe(6800);
-    expect((await paymentsOf(d1.db, held.orderId)).map((payment) => payment.state)).toEqual(["paid", "paid"]);
+    await Promise.all([1, 2, 3].map(() => settlePayment(d1.db, "p2", read({ paymentId: "p2", total: 6800 }, "paid"), at(7))));
+    const twice = (await order(held.orderId))!;
+    expect(twice).toMatchObject({ paidOnline: 13_600, codAmount: 0 });
+    expect(await orderPayments(d1.db, twice, null, false)).toMatchObject({ toRefund: 6800, payments: [{ state: "paid" }, { state: "paid" }] });
+    expect(await told("order.paid")).toHaveLength(2);
+  });
+});
+
+describe("money given back", () => {
+  const REFUNDER = staff("u1", "Samira");
+  const paid = async () => {
+    const held = await hold();
+    await settlePayment(d1.db, held.paymentId, read(held, "paid"), at(1));
+    return held;
+  };
+  const refund = (held: { orderId: string; paymentId: string }, amount: number, refunded = 0) => recordRefund(d1.db, { orderId: held.orderId, paymentId: held.paymentId, amount, refunded, now: at(9) }, REFUNDER);
+
+  it("is written on the payment and the order, once for one press, and told", async () => {
+    const held = await paid();
+    expect((await Promise.all([refund(held, 1800), refund(held, 1800)])).sort()).toEqual(["changed", "recorded"]);
+    expect(await order(held.orderId)).toMatchObject({ paidOnline: 6800, refundedOnline: 1800, codAmount: 1800 });
+    expect(await paymentsOf(d1.db, held.orderId)).toMatchObject([{ refundedMinor: 180_000, refundedAt: at(9), refundedBy: "u1" }]);
+    expect(await told("order.refunded")).toMatchObject([{ payment: { amount: { amount: "1800.00" } }, order: { payment: { refunded: { amount: "1800.00" } } } }]);
+    expect(await refund(held, 5001, 1800)).toBe("too_much");
+    expect(await refund(held, 5000, 1800)).toBe("recorded");
+    expect(await order(held.orderId)).toMatchObject({ refundedOnline: 6800, codAmount: 6800 });
+  });
+
+  it("is never more than was received: not for a test payment, an unpaid one, or another order's", async () => {
+    const held = await hold({}, T, { ...START, live: false });
+    expect(await refund(held, 100)).toBe("not_found");
+    await settlePayment(d1.db, held.paymentId, read(held, "paid", { live: false }), at(1));
+    expect(await refund(held, 100)).toBe("not_refundable");
+    expect(await refund({ ...held, orderId: "other" }, 100)).toBe("not_found");
   });
 });
 

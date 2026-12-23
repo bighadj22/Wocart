@@ -3,12 +3,18 @@
 /** Cash on delivery: the one Payment Method that is no provider. */
 export const CASH_ON_DELIVERY = "cod";
 
-/** The providers an order can be paid with online. */
-export const PAYMENT_PROVIDERS = ["chargily"] as const;
-export type PaymentProviderKey = (typeof PAYMENT_PROVIDERS)[number];
+/** The providers an order can be paid with online, by the name people know them by. */
+export const PAYMENT_PROVIDER_NAMES = { chargily: "Chargily" } as const;
+export type PaymentProviderKey = keyof typeof PAYMENT_PROVIDER_NAMES;
+export const PAYMENT_PROVIDERS = Object.keys(PAYMENT_PROVIDER_NAMES) as [PaymentProviderKey, ...PaymentProviderKey[]];
 export type PaymentMethod = typeof CASH_ON_DELIVERY | PaymentProviderKey;
 
+export const PAYMENT_METHODS = [CASH_ON_DELIVERY, ...PAYMENT_PROVIDERS] as [PaymentMethod, ...PaymentMethod[]];
+
 export const isPaymentProvider = (value: unknown): value is PaymentProviderKey => (PAYMENT_PROVIDERS as readonly unknown[]).includes(value);
+
+/** A provider's name; its key when this version does not know it. */
+export const paymentProviderName = (key: string): string => (isPaymentProvider(key) ? PAYMENT_PROVIDER_NAMES[key] : key);
 
 /** Who pays the provider's fee, as the merchant chose. */
 export const FEE_PAYERS = ["store", "shopper", "shared"] as const;

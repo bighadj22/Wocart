@@ -38,6 +38,8 @@ export const ar: MessageLanguage = {
       e.data.previousStatus === "unreachable" && e.data.order.unansweredCalls > 0
         ? `❌ تم إلغاء الطلب رقم ${e.data.order.number} بعد ${calls(e.data.order.unansweredCalls)} بلا رد`
         : `❌ تم إلغاء الطلب رقم ${e.data.order.number}`,
+    "order.paid": (e) => `💳 تم دفع الطلب رقم ${e.data.order.number} عبر الإنترنت`,
+    "order.refunded": (e) => `💸 تم رد مبلغ عن الطلب رقم ${e.data.order.number}`,
     "order.line_returned": (e) => `↩️ رُفضت منتجات من الطلب رقم ${e.data.order.number} عند التسليم`,
     "order.deleted": (e) => `🗑️ تم حذف الطلب رقم ${e.data.order.number}`,
     "order.assigned": (e) =>
@@ -65,6 +67,9 @@ export const ar: MessageLanguage = {
   },
   words: {
     total: "المجموع",
+    paidOnline: "مدفوع عبر الإنترنت",
+    testPayment: "مدفوع بمفتاح تجريبي، لم يصل أي مال",
+    refund: "مبلغ مسترد",
     toCollect: "المبلغ المطلوب تحصيله",
     carrier: "شركة التوصيل",
     driver: "السائق",

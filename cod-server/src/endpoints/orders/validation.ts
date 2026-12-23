@@ -4,6 +4,7 @@
  * Zod schemas for request validation.
  */
 
+import { PAYMENT_METHODS } from "../../../../cod-shared/payments/model";
 import { TEAM_QUEUES } from "../../../../cod-shared/team/queue";
 import { z } from "zod";
 import { ORDER_CHANNELS, type OrderChannel } from "../../../../cod-shared/attribution/model";
@@ -220,6 +221,7 @@ export const orderFiltersSchema = z.object({
     })
     .describe("Where the order came from: one channel, or several separated by commas (paid_social,paid_search). `unknown`: orders whose source is not known"),
   orderType: z.enum(["online", "offline"]).optional(),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional().describe("`cod`: cash on delivery; else the provider the order was paid with online"),
   assignee: z
     .string()
     .min(1)

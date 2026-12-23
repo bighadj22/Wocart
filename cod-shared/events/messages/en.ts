@@ -24,6 +24,8 @@ export const en: MessageLanguage = {
       e.data.previousStatus === "unreachable" && e.data.order.unansweredCalls > 0
         ? `❌ Order #${e.data.order.number} cancelled after ${calls(e.data.order.unansweredCalls)} without an answer`
         : `❌ Order #${e.data.order.number} cancelled`,
+    "order.paid": (e) => `💳 Order #${e.data.order.number} was paid online`,
+    "order.refunded": (e) => `💸 Money given back for order #${e.data.order.number}`,
     "order.line_returned": (e) => `↩️ Items of order #${e.data.order.number} were refused at the door`,
     "order.deleted": (e) => `🗑️ Order #${e.data.order.number} deleted`,
     "order.assigned": (e) =>
@@ -51,6 +53,9 @@ export const en: MessageLanguage = {
   },
   words: {
     total: "Total",
+    paidOnline: "Paid online",
+    testPayment: "Paid with a test key, no money received",
+    refund: "Refund",
     toCollect: "To collect",
     carrier: "Carrier",
     driver: "Driver",

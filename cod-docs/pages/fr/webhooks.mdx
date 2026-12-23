@@ -131,6 +131,18 @@ Le corps est le Business Event, exactement tel que le renvoie l'[API du journal 
         "amount": "9000.00",
         "currency": "DZD"
       },
+      "payment": {
+        "method": "cod",
+        "paidOnline": {
+          "amount": "0.00",
+          "currency": "DZD"
+        },
+        "refunded": {
+          "amount": "0.00",
+          "currency": "DZD"
+        },
+        "test": false
+      },
       "coupon": null,
       "freeDeliveryOffer": null,
       "notes": "Appeler avant de passer",
@@ -169,6 +181,8 @@ Le corps est le Business Event, exactement tel que le renvoie l'[API du journal 
 Les montants sont des chaînes décimales avec leur devise : `{ "amount": "9000.00", "currency": "DZD" }`. Un événement ne dépasse jamais 64 Ko.
 
 Chaque commande dit aussi où en est sa confirmation : `unansweredCalls` (les appels au client restés sans réponse : une commande injoignable en est à l'appel 1, à l'appel 2…), `callbackAt` (quand rappeler le client, ou `null`) et `assignee` (le membre de l'équipe de confirmation qui l'a, ou `null`). Un événement enregistré avant l'arrivée de ces champs ne les contient pas : lisez chacun comme facultatif.
+
+Chaque commande dit aussi comment elle est payée, dans `payment` : `method` vaut `cod` (paiement à la livraison) ou le prestataire avec lequel elle a été payée en ligne, `paidOnline` ce qui a été reçu, `refunded` ce qui en a été rendu, et `test` qu'elle a été payée avec une clé de test, donc sans argent reçu. `total` est toujours ce qui reste à encaisser à la livraison : `0.00` pour une commande payée en ligne. Ce que coûte la commande est `subtotal` plus `deliveryFee`. Un événement enregistré avant le paiement en ligne n'a pas `payment`.
 
 ## Vérifier la signature
 
@@ -330,6 +344,8 @@ Un événement livré à nouveau garde son id, donc votre endpoint le reconnaît
 | `order.preparing` | La commande est en préparation. |
 | `order.ready` | La commande est emballée, prête à être remise à la livraison. |
 | `order.cancelled` | La commande a été annulée. |
+| `order.paid` | La commande a été payée en ligne : le paiement a été lu comme payé chez son prestataire. Il suit order.created pour une commande payée au moment de l'achat. |
+| `order.refunded` | De l'argent payé en ligne a été rendu au client, comme la boutique l'a enregistré. |
 | `order.line_returned` | Des unités d'une ligne de commande ont été refusées à la porte et sont revenues. |
 | `order.deleted` | La commande a été supprimée ; l'événement la contient telle qu'elle était. |
 | `order.assigned` | La commande a été confiée à un membre de l'équipe de confirmation : par la règle de la boutique, par un responsable, ou reprise à un membre qui ne l'a pas traitée à temps. |

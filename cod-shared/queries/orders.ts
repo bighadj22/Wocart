@@ -57,6 +57,7 @@ import { getCustomerByPhone, updateCustomer, type UpdateCustomerData } from "./c
 import { creditOf, staffOf, type Author } from "../events/actor";
 import { assignedOnCreate, assignmentOnCreate } from "../team/assign";
 import { WAITING_STATUSES, type AssignmentWay } from "../team/model";
+import type { PaymentMethod } from "../payments/model";
 import { inTeamQueue, type TeamQueue } from "../team/queue";
 import { inCallList, type CallList } from "../orders/calls";
 import { ORDER_STATUS_EVENT, ORDER_STATUS_OF_EVENT, type OrderField, type OrderProcessingEvent } from "../events/catalogue";
@@ -97,6 +98,8 @@ export interface OrderFilters {
   /** Only the orders in one of the confirmation team's queues (team/queue.ts). */
   teamQueue?: TeamQueue;
   wilayaId?: number;
+  /** `cod`, or the provider it was paid with online. */
+  paymentMethod?: PaymentMethod;
   search?: string;
   limit?: number;
   offset?: number;
@@ -167,6 +170,10 @@ function matching(filters: OrderFilters): SQL[] {
 
   if (filters.orderType) {
     conditions.push(eq(orders.orderType, filters.orderType));
+  }
+
+  if (filters.paymentMethod) {
+    conditions.push(eq(orders.paymentMethod, filters.paymentMethod));
   }
 
   if (filters.assigneeId !== undefined) {

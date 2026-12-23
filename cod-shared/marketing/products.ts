@@ -24,6 +24,7 @@ import type { AppDb } from "../db/client";
 import { landingPages, orderProducts, orders, products, shipments } from "../db/schema";
 import { landingOf } from "../attribution/resolve";
 import { matchStorefrontPath } from "../storefront/routes";
+import { onlineMoneySql } from "../payments/money";
 import { nextStoreDay, storeDayStart } from "../time/store-day";
 import { chunkIds } from "../queries/d1-limits";
 import { adsOfUnfollowedAccounts, buildAdsReport, deliveryCostOf, loadReportFacts, outcomeOf, type AdsReport, type OrderFact, type Period } from "./report";
@@ -41,7 +42,7 @@ export interface LineFact {
   pricePerUnit: number;
   lineTotal: number;
   unitCost: number | null;
-  order: Pick<OrderFact, "status" | "deliveryFee" | "shipmentKind" | "handoffState" | "deliveredAt" | "returnedAt" | "cancelledAt" | "codAmount" | "shippingCost" | "returnFee" | "driverFee" | "goodsCost" | "unknownCostUnits" | "orderId" | "adId" | "confirmedAt" | "wilayaId">;
+  order: Pick<OrderFact, "status" | "deliveryFee" | "shipmentKind" | "handoffState" | "deliveredAt" | "returnedAt" | "cancelledAt" | "codAmount" | "online" | "shippingCost" | "returnFee" | "driverFee" | "goodsCost" | "unknownCostUnits" | "orderId" | "adId" | "confirmedAt" | "wilayaId">;
   /** Whether an ad's click brought the order. */
   fromAd: boolean;
 }
@@ -136,7 +137,7 @@ export function buildProductRows(lines: LineFact[], spendByProduct: ReadonlyMap<
     if (outcome === "delivered") {
       row.deliveredIds.add(line.orderId);
       const keptTotal = keptTotals.get(line.orderId) ?? 0;
-      row.revenue += (line.order.codAmount ?? 0) * (keptTotal > 0 ? keptValue(line) / keptTotal : 1 / (linesPerOrder.get(line.orderId) ?? 1));
+      row.revenue += ((line.order.codAmount ?? 0) + (line.order.online ?? 0)) * (keptTotal > 0 ? keptValue(line) / keptTotal : 1 / (linesPerOrder.get(line.orderId) ?? 1));
       if (line.unitCost === null) row.unknownCostUnits += kept;
       else row.goodsCost += line.unitCost * kept;
     }
@@ -199,6 +200,7 @@ export async function loadLineFacts(db: AppDb, period: Period, maxLines = MAX_PR
       returnedAt: shipments.returnedAt,
       cancelledAt: shipments.cancelledAt,
       codAmount: shipments.codAmount,
+      online: onlineMoneySql,
       shippingCost: shipments.shippingCost,
       returnFee: shipments.returnFee,
       driverFee: shipments.driverFee,
@@ -220,7 +222,7 @@ export async function loadLineFacts(db: AppDb, period: Period, maxLines = MAX_PR
     lineTotal: r.lineTotal,
     unitCost: r.unitCost,
     fromAd: r.adId !== null,
-    order: { orderId: r.orderId, adId: r.adId ?? "", status: r.status, confirmedAt: r.confirmedAt, deliveryFee: r.deliveryFee, wilayaId: r.wilayaId, shipmentKind: r.shipmentKind, handoffState: r.handoffState, deliveredAt: r.deliveredAt, returnedAt: r.returnedAt, cancelledAt: r.cancelledAt, codAmount: r.codAmount, shippingCost: r.shippingCost, returnFee: r.returnFee, driverFee: r.driverFee, goodsCost: 0, unknownCostUnits: 0 },
+    order: { orderId: r.orderId, adId: r.adId ?? "", status: r.status, confirmedAt: r.confirmedAt, deliveryFee: r.deliveryFee, wilayaId: r.wilayaId, shipmentKind: r.shipmentKind, handoffState: r.handoffState, deliveredAt: r.deliveredAt, returnedAt: r.returnedAt, cancelledAt: r.cancelledAt, codAmount: r.codAmount, online: r.online, shippingCost: r.shippingCost, returnFee: r.returnFee, driverFee: r.driverFee, goodsCost: 0, unknownCostUnits: 0 },
   }));
 }
 

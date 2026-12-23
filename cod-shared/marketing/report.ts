@@ -23,7 +23,8 @@
  *   top-up: what Meta charged, what the card statement says it cost), else
  *   the store's exchange rate for USD and EUR, else dinars at face value; a
  *   day without a rate is left out and named, never guessed;
- * - collected: the shipment's `cod_amount` on delivered parcels;
+ * - collected: the shipment's `cod_amount` on delivered parcels, and the
+ *   online money kept for them, the provider's fee taken off;
  * - goods: `order_products.unit_cost` × units kept, on delivered parcels;
  *   a unit without a cost is counted, never priced at zero;
  * - delivery: the carrier's price frozen on the parcel (`shipping_cost` when
@@ -41,6 +42,7 @@ import type { AppDb } from "../db/client";
 import { exchangeRates, marketingAccountRates, marketingAccounts, marketingAssets, marketingDaily, marketingDailyAssets, marketingDailyPlacements, marketingDailyRegions, marketingObjects, orderAttribution, orders, shipments } from "../db/schema";
 import { addMoney, derive, emptyMetrics, mergeMetrics, type Derived, type Money, type ReportMetrics } from "./metrics";
 export { derive, emptyMetrics, mergeMetrics, type Derived, type Money, type ReportMetrics } from "./metrics";
+import { onlineMoneySql } from "../payments/money";
 import { nextStoreDay, storeDayStart } from "../time/store-day";
 import { displayName } from "./meta/entities";
 import { historicWilaya } from "./meta/regions";
@@ -88,6 +90,8 @@ export interface OrderFact {
   returnedAt: string | null;
   cancelledAt: string | null;
   codAmount: number | null;
+  /** What it brings in online (payments/money.ts); absent for an order paid in cash. */
+  online?: number;
   shippingCost: number | null;
   returnFee: number | null;
   driverFee: number | null;
@@ -273,7 +277,7 @@ export function addOrder(metrics: ReportMetrics, order: OrderFact): void {
   if (isRepeat(order)) metrics.repeats += 1;
   if (order.sentToMeta) metrics.sentToMeta += 1;
   if (outcome === "delivered") {
-    metrics.collected += order.codAmount ?? 0;
+    metrics.collected += (order.codAmount ?? 0) + (order.online ?? 0);
     metrics.goodsCost += order.goodsCost;
     metrics.unknownCostUnits += order.unknownCostUnits;
   }
@@ -754,6 +758,7 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
         returnedAt: shipments.returnedAt,
         cancelledAt: shipments.cancelledAt,
         codAmount: shipments.codAmount,
+        online: onlineMoneySql,
         shippingCost: shipments.shippingCost,
         returnFee: shipments.returnFee,
         driverFee: shipments.driverFee,

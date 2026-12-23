@@ -10,7 +10,7 @@ import type { SQL } from "drizzle-orm";
 import type { OrderStatus } from "../orders/lifecycle";
 import type { Milestone } from "../shipments/interpretation";
 import type { Actor, Origin } from "./actor";
-import type { CheckoutSnapshot, OrderSnapshot, ReviewSnapshot, ShipmentSnapshot, SqlJson, StockSnapshot } from "./snapshots";
+import type { CheckoutSnapshot, OrderSnapshot, PaymentSnapshot, ReviewSnapshot, ShipmentSnapshot, SqlJson, StockSnapshot } from "./snapshots";
 import type { AssignmentWay } from "../team/model";
 
 export type EventSubject = "order" | "shipment" | "review" | "stock" | "checkout";
@@ -24,6 +24,8 @@ export const EVENT_CATALOGUE = {
   "order.preparing": { subject: "order", version: 1, summary: "The order is being prepared." },
   "order.ready": { subject: "order", version: 1, summary: "The order is packed and ready to hand to delivery." },
   "order.cancelled": { subject: "order", version: 1, summary: "The order was cancelled." },
+  "order.paid": { subject: "order", version: 1, summary: "The order was paid online: the payment was read as paid from its provider. It follows order.created for an order paid at the checkout." },
+  "order.refunded": { subject: "order", version: 1, summary: "Money paid online was given back to the customer, as the store recorded it." },
   "order.line_returned": { subject: "order", version: 1, summary: "Units of an order line were refused at the door and came back." },
   "order.deleted": { subject: "order", version: 1, summary: "The order was deleted; the event carries it as it was." },
   "order.assigned": { subject: "order", version: 1, summary: "The order was given to a member of the confirmation team: by the store's rule, by a manager, or taken back from a member who did not act on it in time." },
@@ -97,6 +99,11 @@ interface OrderStatusChange {
   previousStatus: OrderStatus;
 }
 
+interface OrderPayment {
+  order: OrderSnapshot;
+  payment: PaymentSnapshot;
+}
+
 interface ShipmentChange {
   shipment: ShipmentSnapshot;
   order: OrderSnapshot;
@@ -120,6 +127,9 @@ export interface EventDataMap {
   "order.preparing": OrderStatusChange;
   "order.ready": OrderStatusChange;
   "order.cancelled": OrderStatusChange;
+  "order.paid": OrderPayment;
+  /** `payment.amount`: what was given back this time. */
+  "order.refunded": OrderPayment;
   "order.line_returned": { order: OrderSnapshot; lineId: string; previousReturnedQuantity: number };
   "order.deleted": { order: OrderSnapshot };
   "order.assigned": { order: OrderSnapshot; assignee: TeamMember; previousAssignee: TeamMember | null; way: AssignmentWay };

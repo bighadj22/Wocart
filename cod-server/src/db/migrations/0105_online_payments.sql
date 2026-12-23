@@ -82,7 +82,7 @@ ALTER TABLE stores ADD COLUMN confirm_paid_orders INTEGER NOT NULL DEFAULT 1 CHE
 DROP TRIGGER orders_coupon_usage_limit;
 CREATE TRIGGER orders_coupon_usage_limit BEFORE INSERT ON orders
 WHEN NEW.coupon_id IS NOT NULL
-  AND NEW.paid_online = 0
+  AND NEW.payment_method = 'cod'
   AND (SELECT usage_limit FROM coupons WHERE id = NEW.coupon_id) IS NOT NULL
   AND (SELECT count(*) FROM orders WHERE coupon_id = NEW.coupon_id AND status <> 'cancelled')
     + (SELECT count(*) FROM pending_orders WHERE coupon_id = NEW.coupon_id AND state = 'waiting' AND id <> NEW.id)
@@ -92,7 +92,7 @@ BEGIN SELECT RAISE(ABORT, 'COUPON_USED_UP'); END;
 DROP TRIGGER orders_coupon_once_per_customer;
 CREATE TRIGGER orders_coupon_once_per_customer BEFORE INSERT ON orders
 WHEN NEW.coupon_id IS NOT NULL
-  AND NEW.paid_online = 0
+  AND NEW.payment_method = 'cod'
   AND (SELECT once_per_customer FROM coupons WHERE id = NEW.coupon_id) = 1
   AND EXISTS (SELECT 1 FROM orders WHERE coupon_id = NEW.coupon_id AND customer_id = NEW.customer_id AND status <> 'cancelled')
 BEGIN SELECT RAISE(ABORT, 'COUPON_ALREADY_USED'); END;

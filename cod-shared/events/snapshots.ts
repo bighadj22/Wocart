@@ -67,8 +67,18 @@ export interface OrderSnapshot {
   /** The goods, net of the coupon. */
   subtotal: Money;
   deliveryFee: Money;
-  /** What the customer pays on delivery. */
+  /** What the customer pays on delivery: nothing for an order paid online. */
   total: Money;
+  payment: {
+    /** `cod`, cash on delivery, or the provider it was paid with online. */
+    method: string;
+    /** Received online. */
+    paidOnline: Money;
+    /** Given back of it. */
+    refunded: Money;
+    /** Paid with a test key: no money was received. */
+    test: boolean;
+  };
   coupon: { code: string; discount: Money } | null;
   /** The offer that made delivery free. */
   freeDeliveryOffer: { id: string | null; name: string | null } | null;
@@ -80,6 +90,15 @@ export interface OrderSnapshot {
   callbackAt: string | null;
   /** The confirmation team member who has the order; null while it is with nobody. */
   assignee: { id: string; name: string } | null;
+}
+
+/** One payment made online, or money given back of it. */
+export interface PaymentSnapshot {
+  id: string;
+  provider: string;
+  amount: Money;
+  /** Made with a test key: no money moved. */
+  test: boolean;
 }
 
 /** A customer's review, as it reached the store. */
@@ -202,6 +221,7 @@ const orderJson = (orderId: SQL) => sql`(select json_object(
   'subtotal', ${moneySql(sql`o.price`)},
   'deliveryFee', ${moneySql(sql`o.delivery_fee`)},
   'total', ${moneySql(sql`o.cod_amount`)},
+  'payment', json_object('method', o.payment_method, 'paidOnline', ${moneySql(sql`o.paid_online`)}, 'refunded', ${moneySql(sql`o.refunded_online`)}, 'test', json(case when o.payment_test then 'true' else 'false' end)),
   'coupon', case when o.coupon_code is null then null else json_object('code', o.coupon_code, 'discount', ${moneySql(sql`o.coupon_discount`)}) end,
   'freeDeliveryOffer', ${namedSql(sql`o.delivery_offer_id`, sql`o.delivery_offer_name`)},
   'notes', o.notes,
@@ -210,6 +230,11 @@ const orderJson = (orderId: SQL) => sql`(select json_object(
   'callbackAt', ${instantSql(sql`o.callback_at`)},
   'assignee', json((select json_object('id', u.id, 'name', u.name) from users u where u.id = o.assignee_id))
 ) from orders o where o.id = ${orderId})`;
+
+/** What the order costs, however it is paid. */
+export function orderValue(order: Pick<OrderSnapshot, "subtotal" | "deliveryFee">): Money {
+  return { amount: (Number(order.subtotal.amount) + Number(order.deliveryFee.amount)).toFixed(2), currency: "DZD" };
+}
 
 const idSql = (id: string | SQL) => (typeof id === "string" ? sql`${id}` : id);
 

@@ -1,6 +1,6 @@
 /**
  * The store's money over its last days, each part counted on the day it
- * happened: the cash of the parcels delivered, the parcels that came back,
+ * happened: what the parcels delivered brought in, in cash and online, the parcels that came back,
  * what the products sold and their delivery cost, the ads and the store's
  * other costs. It is no profit: what has no price is counted apart, never
  * at zero, and the team's pay is not in it.
@@ -13,12 +13,13 @@ import { adSpendIn } from "../marketing/ad-spend";
 import { deliveryCostSql } from "../orders/delivery-cost-sql";
 import type { ActivityWindow } from "../queries/analytics";
 import { addDays, nextStoreDay, storeDateOf, storeDayOf, storeDayStart } from "../time/store-day";
+import { onlineMoneySql } from "../payments/money";
 import { fromMinor } from "./model";
 import { costsSummary } from "./queries";
 
 /** What the parcels whose delivery ended in some days came to. */
 export interface EndedParcels {
-  /** The cash collected, delivery fees included. */
+  /** The cash collected and the online money kept, delivery fees included. */
   collected: number;
   delivered: number;
   returned: number;
@@ -69,7 +70,7 @@ const endedIn = (day: SQLiteColumn, from: string, to: string) => sql`${shipments
 /** A parcel ends once: delivered, or brought back (the table's own check). */
 const endedParcels = (leg: "delivered" | "returned", from: string, to: string) => {
   const day = leg === "delivered" ? shipments.deliveredAt : shipments.returnedAt;
-  const [arrived, cash] = leg === "delivered" ? [sql`1`, sql`${shipments.codAmount}`] : [sql`0`, sql`0`];
+  const [arrived, cash] = leg === "delivered" ? [sql`1`, sql`${shipments.codAmount} + ${onlineMoneySql}`] : [sql`0`, sql`0`];
   return sql`select ${day} as at, ${arrived} as arrived, ${cash} as cash, ${deliveryCostSql(leg)} as cost from ${shipments} join ${orders} on ${orders.id} = ${shipments.orderId} where ${endedIn(day, from, to)}`;
 };
 

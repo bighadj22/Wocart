@@ -56,6 +56,7 @@ const order = (status: OrderStatus, team: Partial<Pick<OrderSnapshot, "unanswere
   subtotal: dzd(8500),
   deliveryFee: dzd(500),
   total: dzd(9000),
+  payment: { method: "cod", paidOnline: dzd(0), refunded: dzd(0), test: false },
   coupon: null,
   freeDeliveryOffer: null,
   notes: "Appeler avant de passer",
@@ -65,6 +66,9 @@ const order = (status: OrderStatus, team: Partial<Pick<OrderSnapshot, "unanswere
   assignee: KARIM,
   ...team,
 });
+
+const paidOrder = (status: OrderStatus, refunded = 0): OrderSnapshot => ({ ...order(status), total: dzd(0), payment: { method: "chargily", paidOnline: dzd(9000), refunded: dzd(refunded), test: false } });
+const PAYMENT_ID = "2b4d6f8a-0c1e-4a3b-9d5f-7e9a1c3b5d7f";
 
 const CALLBACK_AT = "2026-10-25T13:30:00.000Z";
 
@@ -145,6 +149,18 @@ const EXAMPLES: { [T in EventType]: Example<T> } = {
   "order.preparing": { occurredAt: "2026-10-25T10:05:00.000Z", actor: STAFF, origin: "dashboard", data: { order: order("preparing"), previousStatus: "confirmed" } },
   "order.ready": { occurredAt: "2026-10-25T10:48:30.000Z", actor: STAFF, origin: "dashboard", data: { order: order("ready"), previousStatus: "preparing" } },
   "order.cancelled": { occurredAt: "2026-10-25T12:20:00.000Z", actor: STAFF, origin: "dashboard", data: { order: order("cancelled", { unansweredCalls: 3, assignee: KARIM }), previousStatus: "unreachable" } },
+  "order.paid": {
+    occurredAt: "2026-10-25T09:14:03.120Z",
+    actor: { kind: "system", id: null, name: null },
+    origin: "storefront",
+    data: { order: paidOrder("new"), payment: { id: PAYMENT_ID, provider: "chargily", amount: dzd(9000), test: false } },
+  },
+  "order.refunded": {
+    occurredAt: "2026-10-27T10:15:00.000Z",
+    actor: STAFF,
+    origin: "dashboard",
+    data: { order: paidOrder("cancelled", 9000), payment: { id: PAYMENT_ID, provider: "chargily", amount: dzd(9000), test: false } },
+  },
   "order.line_returned": {
     occurredAt: "2026-10-26T13:05:00.000Z",
     actor: STAFF,

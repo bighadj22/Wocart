@@ -13,6 +13,12 @@ export interface MessageLanguage {
   headline: { [T in EventType]: (event: EventOf<T>) => string };
   words: {
     total: string;
+    /** Before the provider an order was paid with online. */
+    paidOnline: string;
+    /** The same, for a payment made with a test key. */
+    testPayment: string;
+    /** Before the money given back. */
+    refund: string;
     toCollect: string;
     carrier: string;
     driver: string;

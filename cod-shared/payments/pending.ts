@@ -12,13 +12,14 @@ import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { AppDb } from "../db/client";
 import type { Author } from "../events/actor";
 import { recordEvent } from "../events/record";
-import { orderSnapshot } from "../events/snapshots";
+import { orderSnapshot, type PaymentSnapshot } from "../events/snapshots";
 import { isStockShortfall } from "../queries/order-stock";
 import { CouponNotApplicableError, raisedCouponRefusal } from "../queries/checkout-coupon";
 import { CheckoutAlreadyPlacedError, findOrCreateCustomer, takeStockStatements, writeOrderStatements, type StoreOrderPlan } from "../queries/store";
 import { MAX_ORDER_NUMBER_DRAWS, drawOrderNumber, isOrderNumberCollision } from "../lib/order-number";
-import { abandonedOrders, orders, payments, pendingOrders, productVariants, products, shipments, stockMovements, stores } from "../db/schema";
-import { CASH_ON_DELIVERY, PAYMENT_WAIT_MAX_MS, PAYMENT_WAIT_MS } from "./model";
+import { abandonedOrders, orders, payments, pendingOrders, productVariants, products, stockMovements, stores } from "../db/schema";
+import { dueOnDeliverySql } from "./money";
+import { PAYMENT_WAIT_MAX_MS, PAYMENT_WAIT_MS } from "./model";
 import type { ProviderPayment } from "./provider";
 
 type BatchStatement = Parameters<AppDb["batch"]>[0][number];
@@ -173,7 +174,7 @@ function claim(db: AppDb, id: string, from: PendingOrder["state"], to: { state: 
 }
 const claimLost = (error: unknown) => /CHECK constraint failed: state IN \('waiting'/.test(said(error));
 
-const orderOf = (db: AppDb, id: string) => db.select({ id: orders.id, paymentMethod: orders.paymentMethod }).from(orders).where(eq(orders.id, id)).get();
+const orderOf = (db: AppDb, id: string) => db.select({ id: orders.id }).from(orders).where(eq(orders.id, id)).get();
 
 /** A row it names may have been deleted while it waited: the order keeps the name, not the link. */
 const kept = (table: string, id: string | null | undefined): SQL => sql`(select id from ${sql.raw(table)} where id = ${id ?? null})`;
@@ -190,6 +191,12 @@ const paidStatement = (db: AppDb, { payment, read, withoutStock }: PaidWith, now
     .update(payments)
     .set({ state: "paid", paidAt: now, checkedAt: now, updatedAt: now, storeFeeMinor: read.storeFeeMinor, shopperFeeMinor: read.shopperFeeMinor, problem: withoutStock ? "no_stock" : null })
     .where(and(eq(payments.id, payment.id), sql`${payments.state} <> 'paid'`));
+
+/** The payment as an event tells of it: `minor` of it, when only some was given back. */
+export const paymentSnapshot = (payment: Payment, minor: number = payment.amountMinor): PaymentSnapshot => ({ id: payment.id, provider: payment.provider, amount: { amount: (minor / 100).toFixed(2), currency: "DZD" }, test: !payment.live });
+
+const orderPaid = (db: AppDb, payment: Payment, now: string, when?: SQL): BatchStatement =>
+  recordEvent(db, { type: "order.paid", subjectId: payment.orderId, orderId: payment.orderId, occurredAt: now, ...SYSTEM, data: { order: orderSnapshot(payment.orderId), payment: paymentSnapshot(payment) } }, when);
 
 /** The batch that makes the order, paid or to be paid in cash. */
 async function placementStatements(db: AppDb, pending: PendingOrder, paid: PaidWith | null, orderNumber: string, now: string): Promise<BatchStatement[]> {
@@ -213,13 +220,13 @@ async function placementStatements(db: AppDb, pending: PendingOrder, paid: PaidW
         deliveryOfferId: kept("offers", row.deliveryOfferId),
         communeId: kept("communes", row.communeId),
         checkoutKey: free,
-        ...(paid ? { paymentMethod: pending.provider, paidOnline: pending.total, paymentTest: !paid.payment.live, codAmount: 0 } : {}),
+        ...(paid ? { paymentMethod: pending.provider, ...(paid.payment.live ? { paidOnline: pending.total, codAmount: 0 } : { paymentTest: true }) } : {}),
         ...(confirmed ? { assigneeId: null, assignedAt: null } : {}),
       },
       lines: plan.lines.map((line) => ({ ...line, productId: kept("products", line.productId), variantId: kept("product_variants", line.variantId), offerId: kept("offers", line.offerId) })),
     }),
   ];
-  if (paid) statements.push(paidStatement(db, paid, now));
+  if (paid) statements.push(paidStatement(db, paid, now), orderPaid(db, paid.payment, now));
   if (confirmed) {
     statements.push(
       db.update(orders).set({ status: "confirmed", decidedAt: now, confirmedAt: now, revision }).where(eq(orders.id, pending.id)),
@@ -254,18 +261,13 @@ async function place(db: AppDb, id: string, paid: PaidWith | null, now: string):
 
 /** Money for an order that exists already: turned into cash on delivery meanwhile, or paid a second time. */
 async function creditOrder(db: AppDb, pending: PendingOrder, paid: PaidWith, now: string): Promise<void> {
-  const shipped = sql`exists (select 1 from ${shipments} where ${shipments.orderId} = ${orders.id})`;
+  const { payment } = paid;
+  const notYet = sql`exists (select 1 from ${payments} where ${payments.id} = ${payment.id} and ${payments.state} <> 'paid')`;
+  const credited = db.update(orders).set({ paymentMethod: pending.provider, updatedAt: now, ...(payment.live ? { paidOnline: sql`${orders.paidOnline} + ${pending.total}` } : { paymentTest: true }) });
   await batch(db, [
-    db
-      .update(orders)
-      .set({
-        paidOnline: pending.total,
-        paymentTest: !paid.payment.live,
-        paymentMethod: sql`case when ${shipped} then ${orders.paymentMethod} else ${pending.provider} end`,
-        codAmount: sql`case when ${shipped} then ${orders.codAmount} else max(0, ${orders.price} + ${orders.deliveryFee} - ${pending.total}) end`,
-        updatedAt: now,
-      })
-      .where(and(eq(orders.id, pending.id), eq(orders.paymentMethod, CASH_ON_DELIVERY), eq(orders.paidOnline, 0), sql`exists (select 1 from ${payments} where ${payments.id} = ${paid.payment.id} and ${payments.state} <> 'paid')`)),
+    credited.where(and(eq(orders.id, pending.id), notYet)),
+    db.update(orders).set({ codAmount: dueOnDeliverySql() }).where(and(eq(orders.id, pending.id), notYet)),
+    orderPaid(db, payment, now, notYet),
     paidStatement(db, paid, now),
   ]);
 }

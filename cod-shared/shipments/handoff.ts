@@ -28,6 +28,7 @@ import { checkVoid, type ShipmentRuleVerdict } from "./interpretation";
 import { eventKey, type ShipmentEventSource } from "./model";
 import { deliveryFactsOf } from "./queries";
 import { chunkIds } from "../queries/d1-limits";
+import { dueOnDeliverySql } from "../payments/money";
 import { staffOf, type Author } from "../events/actor";
 import { recordEvent } from "../events/record";
 import { orderSnapshot, shipmentSnapshot } from "../events/snapshots";
@@ -124,7 +125,7 @@ export interface CarrierReservation {
 
 /**
  * Reserve a carrier shipment for a ready order, before the carrier is called.
- * The cash to collect is the order's price plus its delivery fee, read in
+ * The cash to collect is what the order leaves to pay at the door, read in
  * the same statement; the store's cost is frozen with it.
  */
 export function reserveCarrierShipment(db: AppDb, input: CarrierReservation): Promise<Reserved<CarrierReservationRefusal>> {
@@ -137,7 +138,7 @@ export function reserveCarrierShipment(db: AppDb, input: CarrierReservation): Pr
       handoffState: value("submitting"),
       deliveryType: value(input.deliveryType),
       stationCode: value(input.stationCode),
-      codAmount: sql`${orders.price} + ${orders.deliveryFee}`,
+      codAmount: dueOnDeliverySql(),
       weight: value(input.weight),
       isFragile: value(input.isFragile === null ? null : input.isFragile ? 1 : 0),
       shippingCost: value(input.shippingCost),
@@ -194,7 +195,7 @@ export async function handOffToDriver(db: AppDb, input: DriverHandoff): Promise<
             handoffState: value("accepted"),
             deliveryType: value("home"),
             stationCode: value(null),
-            codAmount: sql`${orders.price} + ${orders.deliveryFee}`,
+            codAmount: dueOnDeliverySql(),
             driverFee: fee,
             createdBy: value(createdBy),
             revision: sql`${revision}`,
