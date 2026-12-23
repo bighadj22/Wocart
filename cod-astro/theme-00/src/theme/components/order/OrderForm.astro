@@ -58,6 +58,7 @@ interface Props {
 const { product, content, fieldErrors, notice, couponRefusal = null, basePrice, defaultVariant, cur, isRTL, offers, defaultVariantId, isOutOfStock = false, otpEnabled = false, turnstileEnabled = false, turnstileSiteKey = null, landingPageSlug = null, formPolicy, buttonOrder = "order-first", showAssurance = true, scheme } = Astro.props;
 
 const comparePrice = getProductView(product).comparePrice;
+const { payments } = Astro.locals.store;
 ---
 
 <!-- The order form: the product's options and offers, then the checkout panel. -->
@@ -99,7 +100,7 @@ const comparePrice = getProductView(product).comparePrice;
     <div class:list={["waybill", schemeClass(scheme)]}>
       <div class="waybill-head">
         <h2 class="order-title">{content.formTitle}</h2>
-        <span class="cod-chip" data-cash-only><Icon name="heroicons:banknotes" aria-hidden="true" />{content.orderCtaSubtext}</span>
+        {payments.cash && <span class="cod-chip" data-cash-only><Icon name="heroicons:banknotes" aria-hidden="true" />{content.orderCtaSubtext}</span>}
       </div>
 
       {notice && (
@@ -153,13 +154,13 @@ const comparePrice = getProductView(product).comparePrice;
 
       {showAssurance && (
         <ul class="assure">
-          <li data-cash-only><Icon name="heroicons:shield-check" aria-hidden="true" />{content.productAssureNoPrepay}</li>
-          <li data-cash-only><Icon name="heroicons:phone" aria-hidden="true" />{content.productAssureCall}</li>
+          {payments.cash && <li data-cash-only><Icon name="heroicons:shield-check" aria-hidden="true" />{content.productAssureNoPrepay}</li>}
+          {payments.cash && <li data-cash-only><Icon name="heroicons:phone" aria-hidden="true" />{content.productAssureCall}</li>}
           <li><Icon name="heroicons:truck" aria-hidden="true" />{content.productAssureDelivery}</li>
         </ul>
       )}
 
-      <p class="order-note" data-cash-only>{content.formConfirmNote}</p>
+      {payments.cash && <p class="order-note" data-cash-only>{content.formConfirmNote}</p>}
     </div>
   </form>
 </div>

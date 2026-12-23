@@ -12,7 +12,7 @@ import type { footer } from "@/theme/catalog/footer/footer.def";
 type Props = InferProps<typeof footer> & { blocks: BlocksHandle };
 
 const { blocks, scheme, style } = Astro.props;
-const { config, content } = Astro.locals.store;
+const { config, content, payments } = Astro.locals.store;
 const year = new Date().getFullYear();
 const columns = hasBlocks(blocks, "columns") || isPreview(blocks);
 ---
@@ -27,7 +27,7 @@ const columns = hasBlocks(blocks, "columns") || isPreview(blocks);
     <div class="footer-base">
       <p>&copy; {year} {config.name}. {content.footerRights}</p>
       <p class="footer-pay">
-        <Icon name="heroicons:banknotes" aria-hidden="true" />
+        <Icon name={payments.cash ? "heroicons:banknotes" : "heroicons:credit-card"} aria-hidden="true" />
         <span>{content.trust1Title}</span>
       </p>
     </div>

@@ -25,7 +25,7 @@ type Props = Pick<InferProps<typeof checkoutMain>, "scheme" | "style"> & {
 };
 
 const { content, scheme, style } = Astro.props;
-const { config, isRTL } = Astro.locals.store;
+const { config, isRTL, payments } = Astro.locals.store;
 const { fieldErrors, notice, couponRefusal } = orderOutcome(Astro.getActionResult(actions.placeOrder), content, Astro.locals.store.locale);
 const otpEnabled = config.otpEnabled === true;
 const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turnstileSiteKey);
@@ -138,13 +138,15 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
           {content.formSubmit}
         </button>
 
-        <p
-          class="px-4 text-center text-[0.8125rem] font-bold"
-          style="color: var(--clr-text)"
-          data-cash-only
-        >
-          {content.formConfirmNote}
-        </p>
+        {payments.cash && (
+          <p
+            class="px-4 text-center text-[0.8125rem] font-bold"
+            style="color: var(--clr-text)"
+            data-cash-only
+          >
+            {content.formConfirmNote}
+          </p>
+        )}
       </form>
     </div>
   </div>

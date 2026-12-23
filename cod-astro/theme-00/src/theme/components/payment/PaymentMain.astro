@@ -20,7 +20,7 @@ interface Props {
 }
 
 const { content, payment, refused } = Astro.props;
-const { config, locale, href } = Astro.locals.store;
+const { config, locale, href, payments } = Astro.locals.store;
 const open = payment.status === "waiting" || payment.status === "not-paid" ? payment.payment : null;
 const time = open ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Algiers" }).format(new Date(open.endsAt)) : "";
 const words = {
@@ -56,7 +56,7 @@ const action = `${again}&${actions.continuePayment.toString().replace(/^\?/, "")
         <form method="POST" action={action} data-astro-reload>
           <input type="hidden" name="orderId" value={open.orderId} />
           {payment.status === "not-paid" && <button type="submit" name="pay" value="online" class="btn-primary"><Icon name="heroicons:arrow-path" aria-hidden="true" />{content.payAgain}</button>}
-          <button type="submit" name="pay" value="cash" class="btn-secondary"><Icon name="heroicons:banknotes" aria-hidden="true" />{content.payCashInstead}</button>
+          {payments.cash && <button type="submit" name="pay" value="cash" class="btn-secondary"><Icon name="heroicons:banknotes" aria-hidden="true" />{content.payCashInstead}</button>}
         </form>
       )}
       {(payment.status === "waiting" || payment.status === "unavailable") && <a class="payment-check" href={again}>{content.payCheckAgain}</a>}

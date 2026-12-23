@@ -3,7 +3,7 @@
  * store context middleware builds for a real request, so components read
  * links, language and the SDK client exactly as they do in production.
  */
-import { localizeHref, type LocaleRouting, type StoreConfig } from "@wocart/storefront";
+import { localizeHref, paymentChoices, type LocaleRouting, type StoreConfig } from "@wocart/storefront";
 import type { StoreClient } from "@/theme/sdk";
 import { en } from "@/theme/content/en";
 import type { StoreContext } from "@/theme/runtime/store";
@@ -50,6 +50,7 @@ export function testStore(overrides: Partial<StoreContext> & { routing?: LocaleR
     locale,
     fallbackLocales: locale === routing.primary ? [] : [routing.primary],
     isRTL: false,
+    payments: paymentChoices(overrides.config ?? TEST_CONFIG),
     routing,
     pathname: "/",
     href: (path) => localizeHref(path, locale, routing),

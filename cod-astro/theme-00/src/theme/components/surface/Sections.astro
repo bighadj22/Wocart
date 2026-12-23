@@ -7,6 +7,7 @@
 import InstanceView from "@wocart/theme/astro/InstanceView.astro";
 import { createReadCache } from "@wocart/theme/astro";
 import { resolveSurfaceDocument, type ReadCache, type ThemeDefinition } from "@wocart/theme";
+import { onlineOnly, payOnline } from "@/theme/content/online-only";
 import { renderContext } from "@/theme/runtime/render-context";
 import { reportSurface } from "@/theme/pages/surface-report";
 
@@ -22,8 +23,9 @@ interface Props {
   reads?: ReadCache;
 }
 
-const { theme, surface, document, preview = false, params = {} } = Astro.props;
+const { surface, preview = false, params = {} } = Astro.props;
 const store = Astro.locals.store;
+const [theme, document] = store.payments.cash ? [Astro.props.theme, Astro.props.document] : [onlineOnly(Astro.props.theme), payOnline(Astro.props.document)];
 const resolved = resolveSurfaceDocument(theme, surface, document, { content: store.content, locales: [store.locale, ...store.fallbackLocales] });
 reportSurface(surface, resolved);
 const context = renderContext(store, params);

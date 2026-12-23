@@ -1,9 +1,11 @@
 ---
 // How the order is paid: on delivery, or online with a provider the store's
-// Apps offer (`config.payments`). A store that offers none has nothing to
-// choose, and its form shows and sends nothing about it. The cards come first
-// in an online choice: shoppers know theirs, not the provider's name.
+// Apps offer (`store.payments`). A store that takes only cash has nothing to
+// choose, and its form shows and sends nothing about it; one that takes only
+// online payments shows it even alone, so the shopper knows. The cards come
+// first in an online choice: shoppers know theirs, not the provider's name.
 import { Icon } from "astro-icon/components";
+import { CASH_ON_DELIVERY } from "@wocart/storefront";
 import type { StoreFrontContent } from "@/theme/content";
 import { message } from "@/theme/content/messages";
 import type { FieldErrors } from "@/theme/types";
@@ -15,8 +17,8 @@ interface Props {
 }
 
 const { content, fieldErrors, class: className } = Astro.props;
-const { config, locale } = Astro.locals.store;
-const online = (config.payments ?? []).map((payment) => {
+const { payments, locale } = Astro.locals.store;
+const online = payments.online.map((payment) => {
   const provider = payment.name;
   const fee = payment.feePayer === "shopper" ? message(content, "payFeeShopper", { provider }, locale) : payment.feePayer === "shared" ? message(content, "payFeeShared", { provider }, locale) : null;
   return { ...payment, hint: [message(content, "payOnlineHint", { provider }, locale), fee].filter(Boolean).join(" ") };
@@ -24,21 +26,23 @@ const online = (config.payments ?? []).map((payment) => {
 const error = fieldErrors.paymentMethod?.[0];
 ---
 
-{online.length > 0 && (
+{payments.shown && (
   <fieldset class:list={["pay", className]} aria-describedby={error ? "f-payment-error" : undefined}>
     <legend class="form-label">{content.payLabel}</legend>
     <div class="pay-choices">
-      <label class="pay-choice">
-        <input type="radio" name="paymentMethod" value="cod" checked class="sr-only" />
-        <span class="pay-face choice">
-          <Icon name="heroicons:banknotes" aria-hidden="true" />
-          <span class="pay-words"><strong>{content.payCash}</strong><small>{content.payCashHint}</small></span>
-          <span class="pay-dot" aria-hidden="true"></span>
-        </span>
-      </label>
+      {payments.cash && (
+        <label class="pay-choice">
+          <input type="radio" name="paymentMethod" value={CASH_ON_DELIVERY} checked class="sr-only" />
+          <span class="pay-face choice">
+            <Icon name="heroicons:banknotes" aria-hidden="true" />
+            <span class="pay-words"><strong>{content.payCash}</strong><small>{content.payCashHint}</small></span>
+            <span class="pay-dot" aria-hidden="true"></span>
+          </span>
+        </label>
+      )}
       {online.map((payment) => (
         <label class="pay-choice">
-          <input type="radio" name="paymentMethod" value={payment.method} class="sr-only" />
+          <input type="radio" name="paymentMethod" value={payment.method} checked={payment.method === payments.preselected} class="sr-only" />
           <span class="pay-face choice">
             <Icon name="heroicons:credit-card" aria-hidden="true" />
             <span class="pay-words">

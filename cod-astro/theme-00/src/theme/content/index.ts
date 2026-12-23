@@ -14,6 +14,7 @@
 import { ar } from "./ar";
 import { en } from "./en";
 import { fr } from "./fr";
+import { onlineOnlyPacks } from "./online-only";
 import { resolveThemeContent } from "@wocart/theme";
 import type { StoreFrontContent } from "./types";
 
@@ -29,7 +30,8 @@ const languages = {
 
 export type SupportedLanguage = keyof typeof languages;
 
-const packs = languages as unknown as Readonly<Record<string, Readonly<Record<string, string>>>>;
+type Packs = Readonly<Record<string, Readonly<Record<string, string>>>>;
+const packs = languages as unknown as Packs;
 
 /** The pack a store language without its own pack falls back to. */
 export const DEFAULT_LANGUAGE: SupportedLanguage = "ar";
@@ -42,6 +44,8 @@ export const DEFAULT_LANGUAGE: SupportedLanguage = "ar";
  *   to its default locale file.
  * @param overrides - The store's edits for that same language
  *   (`StoreConfig.contentOverrides[lang]`), already parsed by the SDK
+ * @param cash - Whether the store takes cash on delivery; without it, no word
+ *   of the theme's own speaks of paying on delivery
  * @returns Complete StoreFrontContent object with all required keys
  * 
  * @example
@@ -55,12 +59,13 @@ export const DEFAULT_LANGUAGE: SupportedLanguage = "ar";
  */
 export function resolveContent(
   lang: string,
-  overrides?: Readonly<Record<string, unknown>> | null
+  overrides?: Readonly<Record<string, unknown>> | null,
+  cash = true,
 ): StoreFrontContent {
   // The SDK's one policy: only string values for keys the pack declares (the
   // pack owns the vocabulary), so a nested, unknown or non-string edit — a
   // live store once carried `{"hero":{"title":"…"}}` — degrades to the pack.
-  return resolveThemeContent({ content: packs }, lang, overrides, { defaultLocale: DEFAULT_LANGUAGE }) as unknown as StoreFrontContent;
+  return resolveThemeContent({ content: cash ? packs : (onlineOnlyPacks as unknown as Packs) }, lang, overrides, { defaultLocale: DEFAULT_LANGUAGE }) as unknown as StoreFrontContent;
 }
 
 /**
