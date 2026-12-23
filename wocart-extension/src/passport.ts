@@ -6,6 +6,7 @@
  * and refuses the store if one fails; `checkPassport` without a platform
  * gives an extension's author the same refusals that hold on every platform.
  */
+import { checkSettingsDeclaration, type SettingsDeclaration } from "./settings.js";
 import { checkStorageDeclaration, type StorageDeclaration } from "./storage.js";
 import { isRange, isVersion, satisfies } from "./versions.js";
 
@@ -33,17 +34,19 @@ export interface ExtensionPassport<Key extends string = string, Action extends s
   readonly scopes?: readonly string[];
   /** The outside hosts it calls; any other is refused. */
   readonly hosts?: readonly string[];
-  /** The secrets it needs, each with what it is for; read from `EXT_<KEY>__<NAME>`, never in code. */
+  /** The secrets it needs, each with what it is for: the owner types them in the extension's form, or the store's server sets `EXT_<KEY>__<NAME>`. Never in code. */
   readonly secrets?: Readonly<Record<string, Localized>>;
+  /** The choices the store's owner makes, in a form the dashboard builds; read as `ctx.settings`. */
+  readonly settings?: SettingsDeclaration;
   /** The whole store database: only for an extension Wocart trusts, and shown to the owner as such. */
   readonly storeDb?: true;
   /** The store's Media Library (`ctx.media`): its images, and uploads behind the permission `<key>:<upload>`. */
   readonly media?: { readonly upload: NoInfer<Action> };
 }
 
-export const defineExtension = <const Key extends string, const Action extends string>(
-  passport: ExtensionPassport<Key, Action>,
-): ExtensionPassport<Key, Action> => passport;
+export const defineExtension = <const Key extends string, const Action extends string, const Settings extends SettingsDeclaration = Record<never, never>>(
+  passport: ExtensionPassport<Key, Action> & { readonly settings?: Settings },
+): ExtensionPassport<Key, Action> & { readonly settings?: Settings } => passport;
 
 export const permissionsOf = (passport: ExtensionPassport): string[] =>
   Object.keys(passport.permissions).map((action) => `${passport.key}:${action}`);
@@ -57,7 +60,7 @@ export interface PlatformFacts {
   scopeProblem(scope: string): string | null;
 }
 
-export const PASSPORT_FIELDS: readonly string[] = ["key", "name", "version", "publisher", "platform", "about", "permissions", "storage", "scopes", "hosts", "secrets", "storeDb", "media"];
+export const PASSPORT_FIELDS: readonly string[] = ["key", "name", "version", "publisher", "platform", "about", "permissions", "storage", "scopes", "hosts", "secrets", "settings", "storeDb", "media"];
 const FIELDS = new Set(PASSPORT_FIELDS);
 const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const ACTION = /^[a-z][a-z0-9_]*$/;
@@ -169,6 +172,7 @@ export function checkPassport(passport: ExtensionPassport, platform?: PlatformFa
   if (isRecord(passport.secrets)) {
     for (const [secret, label] of Object.entries(passport.secrets)) for (const problem of labelProblems(`its secret "${secret}"`, label)) refuse(problem);
   }
+  for (const problem of checkSettingsDeclaration(passport.settings)) refuse(problem);
   const media: unknown = passport.media;
   if (media !== undefined) {
     if (!isRecord(media) || Object.keys(media).some((field) => field !== "upload")) refuse('its media is { upload: "<one of its permissions>" }');

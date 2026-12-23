@@ -106,6 +106,120 @@ export interface OrderSnapshot {
         name: string;
     } | null;
 }
+export interface ShipmentSnapshot {
+    id: string;
+    kind: "carrier" | "driver";
+    /** `provider` is null for a company kept from before carriers had adapters. */
+    carrier: {
+        companyId: string;
+        name: string;
+        provider: string | null;
+    } | null;
+    driver: {
+        id: string;
+        name: string;
+        phone: string;
+    } | null;
+    trackingNumber: string | null;
+    deliveryType: "home" | "stop_desk";
+    stationCode: string | null;
+    /** The cash the courier or driver collects. */
+    codAmount: Money;
+    /** The carrier's own words for where the parcel is, as last reported. */
+    providerStatus: {
+        value: string;
+        label: string | null;
+    } | null;
+    handedOffAt: string;
+    outForDeliveryAt: string | null;
+    deliveredAt: string | null;
+    returnStartedAt: string | null;
+    returnedAt: string | null;
+    cancelledAt: string | null;
+    deliveryAttempts: number;
+}
+export interface ReviewSnapshot {
+    id: string;
+    product: {
+        id: string;
+        name: string;
+    };
+    /** Whole stars, 1 to 5. */
+    rating: number;
+    title: string | null;
+    /** Can be empty when a voice note says it instead. */
+    body: string;
+    /** "approved": on the store now; "pending": waiting for the merchant's approval. */
+    status: "pending" | "approved";
+    /** It rests on a delivered order. */
+    verified: boolean;
+    /** The name shown with the review. */
+    customerName: string;
+    photos: number;
+    voiceNote: boolean;
+    submittedAt: string;
+}
+/** One choice of a product, such as its red in size M. */
+export interface VariantSnapshot {
+    id: string;
+    /** Its choice of each option, in the product's own words: `{ "Color": "Red", "Size": "M" }`. */
+    options: Record<string, string>;
+    /** Those choices together, as an order line's `variantLabel` shows them. */
+    label: string;
+    sku: string;
+    price: Money;
+    /** The price it is shown reduced from. */
+    compareAtPrice: Money | null;
+    /** Units left; null when the store does not count this product's stock. */
+    inventory: number | null;
+    /** The level the merchant is told at; 0 when they are not. */
+    lowStockThreshold: number;
+    /** Whether it is offered to shoppers. */
+    active: boolean;
+}
+/** A product as the merchant sells it. What it costs them is never given. */
+export interface ProductSnapshot {
+    id: string;
+    name: string;
+    /** Its name in addresses. */
+    handle: string;
+    status: "draft" | "active" | "archived";
+    /** Whether shoppers see it now. */
+    inStore: boolean;
+    price: Money;
+    compareAtPrice: Money | null;
+    /** Null for a product with variants: each has its own. */
+    sku: string | null;
+    /** Units left; null for a product with variants, or one whose stock the store does not count. */
+    inventory: number | null;
+    lowStockThreshold: number;
+    /** Its first picture. */
+    image: MediaImage | null;
+    tags: string[];
+    /** In the merchant's order; empty for a product sold without variants. */
+    variants: VariantSnapshot[];
+    createdAt: string;
+    updatedAt: string;
+}
+export interface CustomerSnapshot {
+    id: string;
+    name: string;
+    phone: string;
+    otherPhone: string | null;
+    email: string | null;
+    wilaya: Place<number> | null;
+    commune: Place<string> | null;
+    address: string | null;
+    /** Every order they placed, and those delivered to them. */
+    orders: {
+        placed: number;
+        delivered: number;
+        lastAt: string | null;
+    };
+    /** The goods of their delivered orders, without what they refused at the door. */
+    spent: Money;
+    createdAt: string;
+}
 export interface DataPage<T> {
     items: T[];
     /** Pass it back for the next page; null on the last one. */
@@ -129,11 +243,43 @@ export interface OrdersData {
     /** Newest first, archived ones included; at most 100 a page. */
     list(query?: {
         status?: OrderStatus;
+        customerId?: string;
         limit?: number;
         cursor?: string | null;
     }): Promise<DataPage<OrderSnapshot>>;
+    /** The order's shipment; null before the order is handed to a carrier or a driver. */
+    shipment(orderId: string): Promise<ShipmentSnapshot | null>;
     /** With `orders:update`: moves the order on by its lifecycle, only if it is still as `seen` says. */
     setStatus?(seen: SeenOrderSnapshot, status: OrderStatus): Promise<StatusChange>;
+}
+export interface ProductsData {
+    get(id: string): Promise<ProductSnapshot | null>;
+    /** Every product once, in an order of the store's own; at most 100 a page. */
+    list(query?: {
+        status?: ProductSnapshot["status"];
+        limit?: number;
+        cursor?: string | null;
+    }): Promise<DataPage<ProductSnapshot>>;
+}
+export interface CustomersData {
+    get(id: string): Promise<CustomerSnapshot | null>;
+    /** The customer with this phone, however it is typed. */
+    byPhone(phone: string): Promise<CustomerSnapshot | null>;
+    /** The newest customers first; at most 100 a page. */
+    list(query?: {
+        limit?: number;
+        cursor?: string | null;
+    }): Promise<DataPage<CustomerSnapshot>>;
+}
+export interface ReviewsData {
+    get(id: string): Promise<ReviewSnapshot | null>;
+    /** Newest first, the approved ones unless `status` says otherwise; at most 100 a page. */
+    list(query?: {
+        status?: ReviewSnapshot["status"];
+        productId?: string;
+        limit?: number;
+        cursor?: string | null;
+    }): Promise<DataPage<ReviewSnapshot>>;
 }
 /** One image of a landing page, in its order. */
 export interface LandingPageImage extends MediaImage {
@@ -180,6 +326,12 @@ export interface LandingPagesData {
 export interface ExtensionData {
     /** With `orders:read`. */
     readonly orders?: OrdersData;
+    /** With `products:read`. */
+    readonly products?: ProductsData;
+    /** With `customers:read`. */
+    readonly customers?: CustomersData;
+    /** With `reviews:read`. */
+    readonly reviews?: ReviewsData;
     /** With `landing_pages:read`. */
     readonly landingPages?: LandingPagesData;
 }
