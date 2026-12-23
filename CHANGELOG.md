@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Extensions, a complete first version** (migration 0106, additive: two
+  tables). The contract `@wocart/extension` is 1.0: from here a minor version
+  only adds. An extension can now declare **settings** (the dashboard builds the
+  form), handle the store's **events**, run **scheduled jobs**, put **boxes** in
+  the home, order, product and customer pages, and show **blocks on the
+  storefront** that it describes and the theme draws, with forms that may ask
+  proof of an order. It reads products, customers, reviews and parcels through
+  scopes, many at once with `getMany`. New: `/store/extension-blocks`, the
+  settings, keys, jobs and on/off switch of each extension under
+  **Apps → Extensions**, and three whole examples in
+  `wocart-extension/examples` (loyalty points, orders in Google Sheets, a size
+  guide).
+- **An extension is off until an admin turns it on**, agreeing to exactly what
+  it asks for; a new version that asks for more is off until they agree again.
+  One verified by Wocart is on by itself. **When you update:** turn on each
+  extension of your own under Apps → Extensions, and run
+  `npm run extensions -- trust <package>` for one that asks for the whole store
+  database.
+- **A broken extension stays its own problem.** Handlers, jobs and blocks run
+  apart from orders and pages, each with a time limit and a budget of database
+  trips and outside calls; one that keeps failing is stopped and says so. An
+  extension's routes no longer receive what signs a member in.
 - **Online payments, with Chargily first** (migration 0105, additive: three
   tables, and columns whose default is what is true today). A new App,
   Chargily: the store pastes its secret key, chooses who pays the fee, and
