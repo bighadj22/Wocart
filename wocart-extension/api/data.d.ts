@@ -132,6 +132,7 @@ export interface ShipmentSnapshot {
     } | null;
     handedOffAt: string;
     outForDeliveryAt: string | null;
+    /** Once delivered, a parcel stays delivered: units that came back later are on the order's lines, as `returnedQuantity`. */
     deliveredAt: string | null;
     returnStartedAt: string | null;
     returnedAt: string | null;

@@ -195,6 +195,15 @@ export interface RouteCall {
   readonly fetch?: typeof fetch;
 }
 
+/** Whatever signs the caller in stays with the platform: with it, an extension could call the store's API as the member, past its own scopes. */
+const SIGN_IN_HEADERS = ["authorization", "cookie", "x-api-key", "proxy-authorization", "cf-access-jwt-assertion"] as const;
+
+function headersFor(given: Headers): Headers {
+  const headers = new Headers(given);
+  for (const name of SIGN_IN_HEADERS) headers.delete(name);
+  return headers;
+}
+
 /**
  * Runs a route the platform has already let the caller reach: the extension
  * opened (`gate.ts`), its `ctx` for
@@ -215,7 +224,7 @@ export async function runRoute(call: RouteCall): Promise<Response> {
         url,
         params: Object.freeze({ ...call.params }),
         query: Object.freeze(Object.fromEntries([...url.searchParams].reverse())),
-        headers: new Headers(call.headers),
+        headers: headersFor(call.headers),
         body: call.body,
       }),
       ctx,

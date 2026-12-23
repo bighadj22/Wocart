@@ -1,0 +1,32 @@
+export const messages = {
+  ar: {
+    title: "نقاط الولاء", subtitle: "الزبائن الأكثر نقاطًا. غيّر القيم والهدية من التطبيقات، ثم الإضافات.",
+    customer: "الزبون", phone: "الهاتف", points: "النقاط", gone: "زبون محذوف", more: "عرض المزيد",
+    empty: "لا توجد نقاط بعد", empty_hint: "تُحسب النقاط وحدها عندما يستلم الزبون طلبه.",
+    count_zero: "بلا نقاط", count_one: "نقطة واحدة", count_two: "نقطتان", count_few: "{count} نقاط", count_many: "{count} نقطة", count_other: "{count} نقطة",
+    ready: "الهدية جاهزة: {reward}", give: "إضافة نقاط", use: "استعمال نقاط", how_many: "كم نقطة", note: "ملاحظة", save: "حفظ", cancel: "إلغاء",
+    kind_order: "الطلب {order}", kind_given: "أضافها {by}", kind_used: "استعملها {by}", earlier: "أقدم من ذلك",
+    given: "أُضيفت النقاط", used: "استُعملت النقاط", failed: "تعذّر ذلك. حاول مرة أخرى.",
+    NOT_ENOUGH_POINTS: "لا يملك الزبون هذا العدد من النقاط.", INVALID_POINTS: "اكتب عددًا صحيحًا من 1 فما فوق.",
+  },
+  en: {
+    title: "Loyalty points", subtitle: "The customers with the most points. Change the rates and the reward in Apps, under Extensions.",
+    customer: "Customer", phone: "Phone", points: "Points", gone: "Deleted customer", more: "Show more",
+    empty: "No points yet", empty_hint: "Points are counted on their own when a customer receives an order.",
+    count_one: "{count} point", count_other: "{count} points",
+    ready: "Reward ready: {reward}", give: "Give points", use: "Use points", how_many: "How many points", note: "Note", save: "Save", cancel: "Cancel",
+    kind_order: "Order {order}", kind_given: "Given by {by}", kind_used: "Used by {by}", earlier: "Before that",
+    given: "Points given", used: "Points used", failed: "That didn't work. Try again.",
+    NOT_ENOUGH_POINTS: "The customer has fewer points than that.", INVALID_POINTS: "Write a whole number, 1 or more.",
+  },
+  fr: {
+    title: "Points de fidélité", subtitle: "Les clients qui ont le plus de points. Changez les taux et le cadeau dans Applications, onglet Extensions.",
+    customer: "Client", phone: "Téléphone", points: "Points", gone: "Client supprimé", more: "Afficher plus",
+    empty: "Aucun point pour l'instant", empty_hint: "Les points se comptent seuls quand un client reçoit sa commande.",
+    count_one: "{count} point", count_many: "{count} points", count_other: "{count} points",
+    ready: "Cadeau prêt : {reward}", give: "Donner des points", use: "Utiliser des points", how_many: "Combien de points", note: "Note", save: "Enregistrer", cancel: "Annuler",
+    kind_order: "Commande {order}", kind_given: "Donnés par {by}", kind_used: "Utilisés par {by}", earlier: "Avant cela",
+    given: "Points donnés", used: "Points utilisés", failed: "Cela n'a pas marché. Réessayez.",
+    NOT_ENOUGH_POINTS: "Le client a moins de points que cela.", INVALID_POINTS: "Écrivez un nombre entier, 1 ou plus.",
+  },
+} as const;

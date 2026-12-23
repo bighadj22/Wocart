@@ -62,7 +62,7 @@ npm run contribution:check          # repo root: the change's lane, and its migr
 npm run contribution:test           # after changing scripts/contribution
 
 cd wocart-extension && npm ci && npm run typecheck && npm test
-node wocart-extension/scripts/prove-notes.mjs   # notes built into the real server and dashboard
+node wocart-extension/scripts/prove-examples.mjs   # notes built into the real server and dashboard
 npm run extensions -- add <package> | remove <key> | check | list
 node scripts/prove-extensions.mjs               # the command on real files, with real builds
 ```

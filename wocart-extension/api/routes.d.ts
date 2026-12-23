@@ -30,6 +30,7 @@ export interface ExtensionRequest {
     readonly params: Readonly<Record<string, string>>;
     /** The query string, first value of each name. */
     readonly query: Readonly<Record<string, string>>;
+    /** Without what signed the caller in: `ctx` is what the route may do. */
     readonly headers: Headers;
     /** The JSON value (`body: "json"`, null when the request has no body), the bytes (`"bytes"`), or null (`"none"`). */
     readonly body: unknown;

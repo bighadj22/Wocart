@@ -78,7 +78,7 @@ jobs:
         working-directory: wocart-extension
       - run: npm test
         working-directory: wocart-extension
-      - run: node scripts/prove-notes.mjs
+      - run: node scripts/prove-examples.mjs
         working-directory: wocart-extension
       - run: node scripts/prove-extensions.mjs
 

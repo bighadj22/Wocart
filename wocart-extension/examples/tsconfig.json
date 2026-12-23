@@ -1,0 +1,5 @@
+{
+  "extends": "./notes/tsconfig.json",
+  "compilerOptions": { "skipLibCheck": true, "types": ["../client.d.ts", "node"], "paths": { "@wocart/extension": ["../src/index.ts"], "@wocart/extension/dashboard": ["../src/dashboard.ts"] } },
+  "include": ["*/src"]
+}

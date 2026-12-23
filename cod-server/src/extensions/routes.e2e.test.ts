@@ -83,6 +83,7 @@ const ROUTES: ExtensionRoute[] = [
   route({ method: "GET", path: "/bad-code", handle: () => Promise.reject(new ExtensionError(422, "lower", "said in a code no one reads")) }),
   route({ method: "GET", path: "/unique", handle: async (_, ctx) => ({ body: await ctx.storage!.collection("elsewhere").get("x") }) }),
   route({ method: "GET", path: "/bad-id", handle: async (_, ctx) => ({ body: await ctx.data!.orders!.get("") }) }),
+  route({ method: "GET", path: "/headers", handle: (request) => ({ body: Object.fromEntries(request.headers) }) }),
   route({ method: "GET", path: "/odd-status", handle: () => ({ status: 99 }) }),
 ];
 
@@ -155,6 +156,11 @@ describe("a framework-free route", () => {
     expect((await call("/api/ext/notes/notes/n1", null)).status).toBe(401);
     expect((await call("/api/ext/notes/notes/n1", "cod_nour")).status).toBe(403);
     expect((await call("/api/ext/notes/notes/n1", "cod_sami", json('{"text":"hi"}'))).status).toBe(403);
+  });
+
+  it("never sees what signs the member in, whose own rights may be wider than its scopes", async () => {
+    const { body } = await call("/api/ext/notes/headers", "cod_owner", { headers: { "accept-language": "fr", cookie: "session=abc", "cf-access-jwt-assertion": "ey.access", "proxy-authorization": "Basic x" } });
+    expect(body).toEqual({ "accept-language": "fr" });
   });
 
   it("checks the permission before it reads a body", async () => {
