@@ -68,7 +68,7 @@ export default defineServerExtension({
         if (!guide) return null;
         const title = say(guide.title, locale);
         const tip = say(guide.tip, locale);
-        return [{ type: "details", title, content: [{ type: "table", caption: title, head: guide.head, rows: guide.rows }, ...(tip ? [{ type: "text" as const, text: tip, muted: true }] : [])] }];
+        return [{ type: "details", title, content: [{ type: "table", head: guide.head, rows: guide.rows }, ...(tip ? [{ type: "text" as const, text: tip, muted: true }] : [])] }];
       },
     },
   },

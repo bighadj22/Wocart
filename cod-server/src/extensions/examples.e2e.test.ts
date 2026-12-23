@@ -288,7 +288,7 @@ describe("the size guide", () => {
     expect((await save("*", undefined, { title: { fr: "Toutes les tailles" } })).status).toBe(200);
     expect((await save("ROBES")).status).toBe(200);
     expect(await block("size-guide/table?product=robe&locale=fr")).toEqual([
-      { type: "details", title: "Tailles des robes", content: [{ type: "table", caption: "Tailles des robes", head: guide.head, rows: guide.rows }, { type: "text", text: "Prenez la taille du dessus.", muted: true }] },
+      { type: "details", title: "Tailles des robes", content: [{ type: "table", head: guide.head, rows: guide.rows }, { type: "text", text: "Prenez la taille du dessus.", muted: true }] },
     ]);
     expect((await block("size-guide/table?product=robe&locale=ar"))[0]).toMatchObject({ title: "مقاسات الفساتين" });
     expect((await block("size-guide/table?product=robe&locale=en"))[0]).toMatchObject({ title: "مقاسات الفساتين" });

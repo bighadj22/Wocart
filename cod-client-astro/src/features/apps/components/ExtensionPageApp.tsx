@@ -128,7 +128,7 @@ function Jobs({ extension }: { extension: BuiltInExtension }) {
             </span>
             <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span>{job.lastFinishedAt ? t("built_in.job_last", { when: relativeTime(job.lastFinishedAt, locale) }) : t("built_in.job_never")}</span>
-              {job.nextRunAt && extension.state.standing === "on" && <span>{t("built_in.job_next", { when: relativeTime(job.nextRunAt, locale) })}</span>}
+              {job.nextRunAt && extension.state.standing === "on" && <span>{Date.parse(job.nextRunAt) > Date.now() ? t("built_in.job_next", { when: relativeTime(job.nextRunAt, locale) }) : t("built_in.job_due")}</span>}
             </span>
             {job.lastError && (
               <Alert tone="warning">

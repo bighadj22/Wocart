@@ -364,7 +364,7 @@ export function extensionsRouter(
       if (enabled && JSON.stringify([...new Set(grants)].sort()) !== JSON.stringify(built.grants)) {
         throw new ConflictError("What the extension asks for changed since you read it: read it again before turning it on", ERROR_CODES.EXTENSION_ACCESS_CHANGED);
       }
-      await decideExtension(c.env.DB, { key, enabled, agreed: built.grants, changedBy: c.get("user")!.id, at: new Date() });
+      await decideExtension(c.env.DB, { key, enabled, ...(enabled ? { agreed: built.grants } : {}), changedBy: c.get("user")!.id, at: new Date() });
       await record(c, enabled ? ACTIONS.EXTENSION_ENABLED : ACTIONS.EXTENSION_DISABLED, built, { version: built.passport.version, ...(enabled ? { access: built.grants } : {}) });
       if (enabled) await openExtension(built, c.env);
       return c.json({ success: true, data: { key, ...stateOf(built, await readExtensionState(c.env.DB, key)) } }, 200);

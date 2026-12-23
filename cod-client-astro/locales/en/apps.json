@@ -131,6 +131,7 @@
     "job_last": "Last run: {when}",
     "job_never": "Not run yet",
     "job_next": "Next: {when}",
+    "job_due": "Next: within a few minutes",
     "job_failed": "The last run failed; the store tries again by itself.",
     "delete_card": "Delete its data",
     "delete_note": "Everything it kept in this store, for good.",

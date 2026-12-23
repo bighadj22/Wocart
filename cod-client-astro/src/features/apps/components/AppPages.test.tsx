@@ -416,7 +416,7 @@ describe("the Apps page", () => {
           storefront: [{ block: "loyalty/points", label: { ar: "نقاطك", en: "Your points", fr: "Vos points" }, about: { ar: "ش", en: "What a shopper has", fr: "Ce que le client a" }, needsProduct: false }],
           schedules: [
             { ...job, name: "sync", every: "15m", lastFinishedAt: new Date(Date.now() - 3 * 60_000).toISOString(), nextRunAt: new Date(Date.now() + 12 * 60_000).toISOString() },
-            { ...job, name: "report", every: "day", at: "20:00" },
+            { ...job, name: "report", every: "day", at: "20:00", nextRunAt: new Date(Date.now() - 14 * 60_000).toISOString() },
             { ...job, name: "week", every: "week", on: "sunday", at: "08:00", lastError: "The sheet is gone" },
           ],
         }),
@@ -425,7 +425,7 @@ describe("the Apps page", () => {
       expect([...host.querySelectorAll('[data-row="events"] dd span span')].map((badge) => badge.textContent)).toEqual(["Order confirmed", "Delivered"]);
       expect([...host.querySelectorAll("[data-job]")].map((row) => row.textContent)).toEqual([
         "syncEvery 15 minutesLast run: 3 minutes agoNext: in 12 minutes",
-        "reportEvery day at 20:00Not run yet",
+        "reportEvery day at 20:00Not run yetNext: within a few minutes",
         "weekEvery Sunday at 08:00Not run yetThe last run failed; the store tries again by itself. The sheet is gone",
       ]);
     });

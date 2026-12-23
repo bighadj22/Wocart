@@ -131,6 +131,7 @@
     "job_last": "Dernière exécution : {when}",
     "job_never": "Pas encore exécutée",
     "job_next": "Prochaine : {when}",
+    "job_due": "Prochaine : dans quelques minutes",
     "job_failed": "La dernière exécution a échoué ; la boutique réessaie d'elle-même.",
     "delete_card": "Supprimer ses données",
     "delete_note": "Tout ce qu'elle a gardé dans cette boutique, définitivement.",

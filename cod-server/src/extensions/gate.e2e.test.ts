@@ -157,6 +157,12 @@ describe("turning an extension off", () => {
     const more = store({ ...extension, passport: { ...passport, version: "1.2.0", scopes: ["orders:update"] } });
     expect((await listed(more)).state).toMatchObject({ standing: "off", newGrants: ["scope:orders:update"] });
   });
+
+  it("agrees to nothing: what a new version asks for is still new after it was turned off", async () => {
+    await turnOnAsShown(store());
+    const more = store({ ...extension, passport: { ...passport, version: "1.2.0", scopes: ["orders:update"] } });
+    expect((await more("PUT", "/api/extensions/loyalty/state", { enabled: false })).body.data).toMatchObject({ standing: "off", newGrants: ["scope:orders:update"] });
+  });
 });
 
 describe("what the platform prepares", () => {
