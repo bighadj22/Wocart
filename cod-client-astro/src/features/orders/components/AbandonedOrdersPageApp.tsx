@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Banknote, Inbox, MessageCircle, Percent, Phone, PhoneCall, RefreshCw, ShoppingBag, StickyNote } from "lucide-react";
+import { Banknote, Hourglass, Inbox, MessageCircle, Percent, Phone, PhoneCall, RefreshCw, ShoppingBag, StickyNote } from "lucide-react";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
 import {
@@ -346,6 +346,13 @@ function AbandonedOrdersView() {
       />
 
       <Tabs label={t("abandoned.views_label")} value={view} onChange={choose} items={RECOVERY_TABS.map((key) => ({ key, label: t(`abandoned.view.${key}`), count: stats?.views[key] }))} />
+
+      {(view === "to_contact" || view === "all") && stats && stats.stillOrdering > 0 && (
+        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+          <Hourglass size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+          <span>{t("abandoned.still_ordering", { count: stats.stillOrdering })}</span>
+        </p>
+      )}
 
       <Card flush>
         <ListToolbar count={list && t("abandoned.count_label", { count: list.total })}>

@@ -19,6 +19,11 @@ import { checkoutSnapshot } from "../events/snapshots";
 export const orderedSinceFrom = sql`from orders o join customers c on c.id = o.customer_id
   where c.phone = ${abandonedOrders.phone} and o.created_at > ${abandonedOrders.createdAt} and o.id is not ${abandonedOrders.convertedOrderId}`;
 
+/** A checkout the same phone started later: the shopper is followed up once, from the latest. One that became an order is `orderedSinceFrom`'s. */
+export const leftAgainFrom = sql`from abandoned_orders later
+  where later.phone = ${abandonedOrders.phone} and later.status <> 'converted'
+    and (later.created_at > ${abandonedOrders.createdAt} or (later.created_at = ${abandonedOrders.createdAt} and later.id > ${abandonedOrders.id}))`;
+
 /** One line of an abandoned basket, as the storefront captured it. */
 export interface AbandonedItem {
   productId: string;

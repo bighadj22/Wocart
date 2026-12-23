@@ -487,12 +487,16 @@ export interface AbandonedOrder {
   note: string | null;
   /** An order the same phone placed since, another way. */
   orderedSince: { id: string; orderNumber: string } | null;
+  /** The same phone started a later checkout: the shopper is followed up from that one. */
+  leftAgain?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface AbandonedStats {
   views: Record<RecoveryView, number>;
+  /** Shoppers who started a checkout and may still finish it. */
+  stillOrdering: number;
   recoveredLately: { days: number; orders: number; value: number };
 }
 

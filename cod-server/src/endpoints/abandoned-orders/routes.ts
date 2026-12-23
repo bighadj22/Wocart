@@ -38,7 +38,7 @@ const jsonContent = <T extends z.ZodType>(schema: T) => ({
 
 const listQuerySchema = z.object({
   view: z.enum(RECOVERY_VIEWS).optional().openapi({
-    description: "`to_contact`: abandoned, and the same phone has not ordered since; `contacted`; `recovered`: became an order after it was abandoned; `lost`: the shopper no longer wants it; `all` (the default)",
+    description: "`to_contact`: abandoned, and the same phone has neither ordered nor left a later checkout since; `contacted`; `recovered`: became an order after it was abandoned; `lost`: the shopper no longer wants it; `all` (the default)",
   }),
   status: AbandonedOrderStatusEnum.optional().openapi({
     description: "One status exactly. `pending` lists the checkouts still being filled in, which no view holds",
@@ -165,7 +165,7 @@ const statsRoute = defineRoute({
   auth: READ,
   tags,
   summary: "Abandoned order statistics",
-  description: "How many checkouts wait to be contacted, how many were won back, and what the orders won back lately came to.",
+  description: "How many checkouts wait to be contacted, how many shoppers may still finish theirs, how many checkouts were won back, and what the orders won back lately came to.",
   operationId: "getAbandonedOrderStats",
   responses: {
     200: { description: "Recovery statistics", content: jsonContent(z.object({ success: z.boolean().openapi({ example: true }), data: AbandonedOrderStatsSchema })) },

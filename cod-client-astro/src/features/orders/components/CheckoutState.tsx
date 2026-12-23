@@ -25,7 +25,8 @@ export function lastContact(checkout: AbandonedOrder, t: ReturnType<typeof useT>
 export function CheckoutState({ checkout, withContact = true }: { checkout: AbandonedOrder; withContact?: boolean }) {
   const t = useT("orders");
   const locale = useLocale();
-  const { status, convertedOrderId, convertedOrderNumber, orderedSince } = checkout;
+  const { status, convertedOrderId, convertedOrderNumber, orderedSince, leftAgain } = checkout;
+  const older = status === "abandoned" && !orderedSince && Boolean(leftAgain);
   const provider = convertedOrderId ? null : paymentLabel(checkout.paymentMethod, t);
   const link = (id: string, label: string) => (
     <a href={`/orders/${id}`} className="block max-w-full truncate text-xs font-medium text-link underline-offset-2 hover:underline">
@@ -36,7 +37,13 @@ export function CheckoutState({ checkout, withContact = true }: { checkout: Aban
   return (
     <span className="flex min-w-0 flex-col items-start gap-1">
       <span className="flex flex-wrap items-center gap-1">
-        <Badge tone={TONE[status]}>{t(`abandoned.status.${status}`)}</Badge>
+        {older ? (
+          <span title={t("abandoned.older_try_help")} className="inline-flex">
+            <Badge tone="neutral">{t("abandoned.older_try")}</Badge>
+          </span>
+        ) : (
+          <Badge tone={TONE[status]}>{t(`abandoned.status.${status}`)}</Badge>
+        )}
         {provider && (
           <span title={t("payment.unpaid_tip", { provider })} className="inline-flex">
             <Badge tone="neutral">

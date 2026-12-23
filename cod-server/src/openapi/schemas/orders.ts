@@ -638,6 +638,9 @@ export const AbandonedOrderSchema = z
     orderedSince: z.object({ id: z.string(), orderNumber: z.string() }).nullable().openapi({
       description: "The first order the same phone placed after this checkout, another way: the shopper needs no call",
     }),
+    leftAgain: z.boolean().openapi({
+      description: "The same phone started a later checkout: the shopper is followed up from that one, and this one is not in `to_contact`",
+    }),
   })
   .openapi("AbandonedOrder");
 
@@ -654,6 +657,10 @@ export const AbandonedOrderStatsSchema = z
     views: z
       .object({ to_contact: z.number().int(), contacted: z.number().int(), recovered: z.number().int(), lost: z.number().int(), all: z.number().int() })
       .openapi({ description: "How many checkouts each `view` of the list holds" }),
+    stillOrdering: z.number().int().openapi({
+      description: "Shoppers who started a checkout and may still finish it. One untouched for 30 minutes is abandoned",
+      example: 2,
+    }),
     recoveredLately: z
       .object({ days: z.number().int().openapi({ example: 30 }), orders: z.number().int(), value: z.number() })
       .openapi({ description: "The orders won back over the last `days`, cancelled ones left out, and their prices added up without delivery" }),

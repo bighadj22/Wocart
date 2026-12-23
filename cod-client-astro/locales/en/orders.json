@@ -179,12 +179,14 @@
   },
   "abandoned": {
     "title": "Abandoned orders",
-    "subtitle": "Shoppers who left their name and phone, then did not order. Call or write to them, and make the order for them.",
+    "subtitle": "Shoppers who left their name and phone, and had not ordered 30 minutes later. Call or write to them, and make the order for them.",
     "search_placeholder": "Search by name, phone, or product...",
     "count_label_one": "{count} checkout",
     "count_label_other": "{count} checkouts",
     "load_error": "Could not load abandoned orders",
     "views_label": "Abandoned orders by step",
+    "still_ordering_one": "{count} shopper started an order and may still finish it. If they stop, they appear here 30 minutes later.",
+    "still_ordering_other": "{count} shoppers started an order and may still finish it. If they stop, they appear here 30 minutes later.",
     "view": {
       "to_contact": "To contact",
       "contacted": "Contacted",
@@ -229,6 +231,8 @@
     "recovered_order": "Order {number}",
     "ordered_since": "Ordered since: {number}",
     "ordered_since_help": "This phone number has ordered since: {number}. You may not need to call.",
+    "older_try": "Older try",
+    "older_try_help": "This shopper left a newer checkout. Follow them up from that one.",
     "contact": {
       "call": "Call",
       "whatsapp": "WhatsApp",
@@ -242,7 +246,7 @@
     "open_order": "Open the order",
     "basket_title": "What they wanted",
     "basket_unknown": "They left before choosing a product.",
-    "left": "Left",
+    "left": "They left",
     "contacts": "Contacts",
     "contact_count_one": "{count} time",
     "contact_count_other": "{count} times",
