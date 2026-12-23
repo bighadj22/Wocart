@@ -712,6 +712,7 @@
     "confirm_hint": "An order paid online arrives already confirmed, with no call to make. Off, it arrives as a new order.",
     "note_whole": "The whole order is paid online: products and delivery. The courier then collects nothing.",
     "note_unpaid": "An order appears in Orders once it is paid. A shopper who does not pay appears in Abandoned orders.",
+    "note_webhook": "No webhook to add in Chargily: your store sends its address with each payment, then checks the payment with Chargily before it records the order.",
     "note_refund": "To give money back, do it with Chargily, then record it on the order's page.",
     "note_theme": "Works with up-to-date themes. If shoppers do not see the choice, update your theme.",
     "errors": {

@@ -156,7 +156,7 @@ export default function ChargilyApp({ canManage, onSaved }: AppBodyProps) {
 
         <SwitchField label={t("chargily.confirm_label")} help={t("chargily.confirm_hint")} checked={confirmPaidOrders} onChange={setConfirmPaidOrders} />
       </SettingsSection>
-      <TagNotes notes={[t("chargily.note_whole"), t("chargily.note_unpaid"), t("chargily.note_refund"), t("chargily.note_theme")]} />
+      <TagNotes notes={[t("chargily.note_whole"), t("chargily.note_unpaid"), t("chargily.note_webhook"), t("chargily.note_refund"), t("chargily.note_theme")]} />
     </div>
   );
 }

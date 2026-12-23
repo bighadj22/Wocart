@@ -724,6 +724,7 @@
     "confirm_hint": "Une commande payée en ligne arrive déjà confirmée, sans appel à passer. Désactivé, elle arrive comme une nouvelle commande.",
     "note_whole": "Toute la commande est payée en ligne : produits et livraison. Le livreur n'encaisse alors rien.",
     "note_unpaid": "Une commande apparaît dans Commandes une fois payée. Un client qui ne paie pas apparaît dans Commandes abandonnées.",
+    "note_webhook": "Aucun webhook à ajouter chez Chargily : votre boutique donne son adresse à chaque paiement, puis vérifie le paiement auprès de Chargily avant d'enregistrer la commande.",
     "note_refund": "Pour rembourser, faites-le chez Chargily, puis notez-le sur la page de la commande.",
     "note_theme": "Fonctionne avec les thèmes à jour. Si les clients ne voient pas le choix, mettez votre thème à jour.",
     "errors": {
