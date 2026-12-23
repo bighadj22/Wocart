@@ -452,6 +452,14 @@ export const ERROR_CODES = {
   EXTENSION_NOT_FOUND: "EXTENSION_NOT_FOUND",
   /** The extension's MCP tools are not the ones the owner was shown: read them again before turning them on. */
   EXTENSION_TOOLS_CHANGED: "EXTENSION_TOOLS_CHANGED",
+  /** The store's owner has the extension off, or has not turned it on. */
+  EXTENSION_OFF: "EXTENSION_OFF",
+  /** The extension must be off for this. */
+  EXTENSION_ON: "EXTENSION_ON",
+  /** The platform could not prepare the extension's data; the message says why. */
+  EXTENSION_NOT_READY: "EXTENSION_NOT_READY",
+  /** What the extension asks for is not what the owner was shown: read it again before turning it on. */
+  EXTENSION_ACCESS_CHANGED: "EXTENSION_ACCESS_CHANGED",
   /** A secret the extension declares is not set on this store. */
   EXTENSION_NOT_CONFIGURED: "EXTENSION_NOT_CONFIGURED",
   EXTENSION_REQUEST_TOO_LARGE: "EXTENSION_REQUEST_TOO_LARGE",

@@ -20,9 +20,9 @@ import { checkMcpRateLimit, readClientMeta, type ClientMeta } from "./request-co
 import { executeMcpTool, redactForAudit, type McpActor } from "./execute-tool";
 import { getDb } from "@/db";
 import { ACTIONS, logActivity } from "@/lib/activity";
-import { EXTENSION_AGENT_TOOLS, EXTENSION_PACKAGES } from "@/extensions";
+import { EXTENSION_AGENT_TOOLS } from "@/extensions";
 import { agentToolsFor, type AgentTool, type PreparedExtension } from "@/extensions/tools";
-import type { ExtensionPackage } from "../../../cod-shared/extensions/verified";
+import { readExtensionStates } from "../../../cod-shared/extensions/state";
 import { readToolSettings } from "../../../cod-shared/extensions/tool-settings";
 import { liveGrant } from "./live-grant";
 
@@ -47,13 +47,12 @@ interface ToolRegistration {
   audit?: Record<string, unknown>;
 }
 
-/** The extensions' tools this server may offer, and where their packages came from. */
+/** The extensions' tools this server may offer. */
 export interface ExtensionTools {
   readonly prepared: readonly PreparedExtension[];
-  readonly packages: ReadonlyMap<string, ExtensionPackage>;
 }
 
-const BUILT_IN: ExtensionTools = { prepared: EXTENSION_AGENT_TOOLS, packages: EXTENSION_PACKAGES };
+const BUILT_IN: ExtensionTools = { prepared: EXTENSION_AGENT_TOOLS };
 
 /**
  * Build a fresh stateless MCP server for one request, registering exactly the
@@ -106,7 +105,7 @@ export async function createCodMcpServer(env: Env, extensions: ExtensionTools = 
       : await agentToolsFor({
           prepared: extensions.prepared,
           settings: await readToolSettings(env.DB),
-          packages: extensions.packages,
+          states: await readExtensionStates(env.DB),
           grant: props,
         });
   for (const entry of agentTools) {

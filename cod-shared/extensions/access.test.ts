@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_SCOPES, SCOPES } from "../rbac/scopes";
-import { ACCESS_LIMITS, FORBIDDEN_SCOPES, PERSONAL_DATA_SCOPES, checkAccessDeclaration, grantedScopes, hostAllowed, secretBinding, showsPersonalData } from "./access";
+import { ACCESS_LIMITS, EXTENSION_SCOPES, PERSONAL_DATA_SCOPES, checkAccessDeclaration, grantedScopes, hostAllowed, secretBinding, showsPersonalData } from "./access";
 import { checkExtensions, defineExtension, type ExtensionPassport } from "./passport";
 
 const words = (text: string) => ({ ar: `${text} (ar)`, en: text, fr: `${text} (fr)` });
@@ -12,7 +12,7 @@ const affiliates = defineExtension({
   platform: ">=10.0.0",
   about: words("Pays partners for the orders they bring"),
   permissions: { view: words("See partners") },
-  scopes: [SCOPES.ORDERS_READ, SCOPES.CUSTOMER_TAGS_MANAGE],
+  scopes: [SCOPES.ORDERS_READ, SCOPES.LANDING_PAGES_MANAGE],
   hosts: ["api.chargily.io", "*.posthog.com"],
   secrets: { CHARGILY_KEY: words("Your Chargily secret key") },
 });
@@ -25,12 +25,13 @@ describe("what an extension declares it reaches", () => {
     expect(checkAccessDeclaration({})).toEqual([]);
   });
 
-  it("never gives an extension what would let it act as the owner or reach keys", () => {
-    for (const scope of Object.keys(FORBIDDEN_SCOPES)) expect(refusals({ scopes: [scope] })).toMatch(new RegExp(`"${scope}" is never given to an extension: it`));
-    for (const scope of [SCOPES.TEAM_MANAGE, SCOPES.SETTINGS_TEAM, SCOPES.INTEGRATIONS_MANAGE, SCOPES.DELIVERY_UPDATE, SCOPES.TELEGRAM_MANAGE, SCOPES.TURNSTILE_MANAGE]) {
-      expect(FORBIDDEN_SCOPES[scope]).toBeTruthy();
+  it("gives only the scopes that open something, and names them when it refuses any other", () => {
+    for (const scope of ALL_SCOPES) {
+      if (EXTENSION_SCOPES.includes(scope)) expect(refusals({ scopes: [scope] }), scope).toBe("");
+      else expect(refusals({ scopes: [scope] }), scope).toBe(`Extension "affiliates": its scope "${scope}" is never given to an extension; it can have ${EXTENSION_SCOPES.join(", ")}`);
     }
-    expect(grantedScopes([SCOPES.TEAM_MANAGE, SCOPES.DELIVERY_CREATE])).toEqual(new Set());
+    expect(EXTENSION_SCOPES.filter((scope) => /team|settings|manage|integrations|chargily|finance|delivery/.test(scope))).toEqual([SCOPES.LANDING_PAGES_MANAGE]);
+    expect(grantedScopes([SCOPES.TEAM_MANAGE, SCOPES.DELIVERY_CREATE, SCOPES.CHARGILY_MANAGE])).toEqual(new Set());
   });
 
   it("refuses a scope the platform does not have, the all-scope, or one listed twice", () => {
@@ -43,17 +44,15 @@ describe("what an extension declares it reaches", () => {
 
   it("includes reading in writing, never more than reading", () => {
     expect(grantedScopes([SCOPES.ORDERS_UPDATE])).toEqual(new Set([SCOPES.ORDERS_UPDATE, SCOPES.ORDERS_READ]));
-    expect(grantedScopes([SCOPES.PRODUCTS_MANAGE])).toEqual(new Set([SCOPES.PRODUCTS_MANAGE, SCOPES.PRODUCTS_READ]));
-    expect(grantedScopes([SCOPES.ORDERS_READ_ASSIGNED])).toEqual(new Set([SCOPES.ORDERS_READ_ASSIGNED]));
-    expect(grantedScopes([SCOPES.DASHBOARD_VIEW])).toEqual(new Set([SCOPES.DASHBOARD_VIEW]));
+    expect(grantedScopes([SCOPES.LANDING_PAGES_MANAGE])).toEqual(new Set([SCOPES.LANDING_PAGES_MANAGE, SCOPES.LANDING_PAGES_READ]));
+    expect(grantedScopes([SCOPES.PRODUCTS_READ])).toEqual(new Set([SCOPES.PRODUCTS_READ]));
     for (const scope of ALL_SCOPES) for (const granted of grantedScopes([scope])) expect([scope, `${scope.split(":")[0]}:read`]).toContain(granted);
   });
 
   it("says when what it is given shows people's personal data, a write's reading included", () => {
     expect(showsPersonalData(grantedScopes([SCOPES.PRODUCTS_READ]))).toBe(false);
-    expect(showsPersonalData(grantedScopes([SCOPES.CUSTOMERS_UPDATE]))).toBe(true);
-    expect(showsPersonalData(grantedScopes([SCOPES.ORDERS_READ_ASSIGNED]))).toBe(true);
-    for (const scope of [SCOPES.ORDERS_READ, SCOPES.CUSTOMERS_READ, SCOPES.TEAM_READ, SCOPES.REVIEWS_READ, SCOPES.ABANDONED_ORDERS_READ]) expect(PERSONAL_DATA_SCOPES.has(scope)).toBe(true);
+    expect(showsPersonalData(grantedScopes([SCOPES.ORDERS_UPDATE]))).toBe(true);
+    for (const scope of [SCOPES.ORDERS_READ, SCOPES.CUSTOMERS_READ, SCOPES.REVIEWS_READ, SCOPES.ABANDONED_ORDERS_READ]) expect(PERSONAL_DATA_SCOPES.has(scope)).toBe(true);
   });
 
   it("accepts only plain host names, no more than the platform keeps", () => {

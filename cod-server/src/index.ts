@@ -58,6 +58,7 @@ import abandonedOrdersRoutes from "@/endpoints/abandoned-orders/routes";
 import storeAbandonedRoutes from "@/endpoints/abandoned-orders/store-routes";
 import storeOtpRoutes from "@/endpoints/store-otp/store-routes";
 
+import { runDueSchedule } from "@/extensions/schedules";
 import { drainAndContinue, wake, type DrainMessage } from "@/events/drain";
 import { pruneEventLog } from "../../cod-shared/events/deliveries";
 import { pruneGoneDevices } from "../../cod-shared/push/devices";
@@ -76,7 +77,7 @@ import { createCodMcpHandler } from "@/mcp/server-factory";
 import { authorizeGet, authorizePost } from "@/mcp/authorize";
 import { recordMcpLastUsed } from "@/mcp/last-used";
 import { mcpResourceMetadata } from "@/mcp/resource-metadata";
-import { EXTENSIONS, PERMISSIONS, mountExtensionRoutes } from "@/extensions";
+import { BUILT, EXTENSIONS, EXTENSION_PACKAGES, PERMISSIONS, mountExtensionRoutes } from "@/extensions";
 import extensionsRoutes from "@/endpoints/extensions/routes";
 import profileRoutes from "@/endpoints/profile/routes";
 import searchRoutes from "@/endpoints/search/routes";
@@ -175,7 +176,7 @@ app.route("/api/mcp", mcpManagementRoutes);
 app.route("/api/analytics", analyticsRoutes);
 app.route("/api/abandoned-orders", abandonedOrdersRoutes);
 app.route("/api/extensions", extensionsRoutes);
-mountExtensionRoutes(app, EXTENSIONS);
+mountExtensionRoutes(app, EXTENSIONS, EXTENSION_PACKAGES);
 
 // 404 handler
 app.notFound((c) => {
@@ -239,9 +240,10 @@ export default {
     }
     return response;
   },
-  /** The events queue only ever says "work is due": drain. A drain that throws is retried by the queue, then by the schedule. */
-  async queue(_batch: MessageBatch<DrainMessage>, env: Env): Promise<void> {
-    await drainAndContinue(env);
+  /** The events queue says "work is due": drain, or run an extension's job. A drain that throws is retried by the queue, then by the schedule. */
+  async queue(batch: MessageBatch<DrainMessage>, env: Env): Promise<void> {
+    if (batch.messages.some((message) => message.body?.kind === "schedules")) await runDueSchedule(env, BUILT);
+    else await drainAndContinue(env);
   },
   async scheduled(
     event: ScheduledEvent,

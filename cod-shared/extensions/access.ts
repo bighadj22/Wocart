@@ -9,29 +9,25 @@
 import { ALL_SCOPES, SCOPES } from "../rbac/scopes";
 import { checkAccessDeclaration as checkDeclaredAccess, type AccessDeclaration } from "../../wocart-extension/src/passport";
 
-/** Scopes no extension is given, whatever it declares, and why. */
-export const FORBIDDEN_SCOPES: Readonly<Partial<Record<string, string>>> = {
-  [SCOPES.TEAM_MANAGE]: "it manages members and what they may do",
-  [SCOPES.SETTINGS_TEAM]: "it manages members and what they may do",
-  [SCOPES.MCP_VIEW]: "it opens the store to AI agents",
-  [SCOPES.INTEGRATIONS_MANAGE]: "it holds the keys of the services the store sends its events to",
-  [SCOPES.DELIVERY_CREATE]: "it holds carrier keys",
-  [SCOPES.DELIVERY_UPDATE]: "it holds carrier keys",
-  [SCOPES.DELIVERY_DELETE]: "it holds carrier keys",
-  [SCOPES.TELEGRAM_MANAGE]: "it holds the Telegram bot's token",
-  [SCOPES.SENDILI_MANAGE]: "it holds the email service's key",
-  [SCOPES.DZVERIFY_MANAGE]: "it holds the phone check's key",
-  [SCOPES.TURNSTILE_MANAGE]: "it holds the bot check's secret key",
-};
+/** The scopes an extension can be given: each opens an area of `ctx.data`, or the events that carry it. No other is ever given. */
+export const EXTENSION_SCOPES: readonly string[] = [
+  SCOPES.ORDERS_READ,
+  SCOPES.ORDERS_UPDATE,
+  SCOPES.PRODUCTS_READ,
+  SCOPES.CUSTOMERS_READ,
+  SCOPES.REVIEWS_READ,
+  SCOPES.ABANDONED_ORDERS_READ,
+  SCOPES.LANDING_PAGES_READ,
+  SCOPES.LANDING_PAGES_MANAGE,
+];
+const GIVEN: ReadonlySet<string> = new Set(EXTENSION_SCOPES);
 
-/** Scopes that show the names, phone numbers, addresses or emails of customers or members. */
+/** Scopes that show the names, phone numbers, addresses or emails of customers. */
 export const PERSONAL_DATA_SCOPES: ReadonlySet<string> = new Set([
   SCOPES.ORDERS_READ,
-  SCOPES.ORDERS_READ_ASSIGNED,
   SCOPES.CUSTOMERS_READ,
   SCOPES.ABANDONED_ORDERS_READ,
   SCOPES.REVIEWS_READ,
-  SCOPES.TEAM_READ,
 ]);
 
 const KNOWN: ReadonlySet<string> = new Set(ALL_SCOPES);
@@ -40,11 +36,11 @@ const KNOWN: ReadonlySet<string> = new Set(ALL_SCOPES);
 export function grantedScopes(declared: readonly string[]): Set<string> {
   const granted = new Set<string>();
   for (const scope of declared) {
-    if (!KNOWN.has(scope) || FORBIDDEN_SCOPES[scope]) continue;
+    if (!GIVEN.has(scope)) continue;
     granted.add(scope);
     const [resource, action] = scope.split(":") as [string, string];
     const read = `${resource}:read`;
-    if (!action.startsWith("read") && KNOWN.has(read)) granted.add(read);
+    if (!action.startsWith("read") && GIVEN.has(read)) granted.add(read);
   }
   return granted;
 }
@@ -57,8 +53,7 @@ export { ACCESS_LIMITS, hostAllowed, secretBinding, type AccessDeclaration } fro
 /** Why the platform does not give this scope to an extension, or null when it does. */
 export function platformScopeProblem(scope: string): string | null {
   if (!KNOWN.has(scope)) return `its scope "${scope}" is not one of the platform's`;
-  const forbidden = FORBIDDEN_SCOPES[scope];
-  return forbidden ? `its scope "${scope}" is never given to an extension: ${forbidden}` : null;
+  return GIVEN.has(scope) ? null : `its scope "${scope}" is never given to an extension; it can have ${EXTENSION_SCOPES.join(", ")}`;
 }
 
 /** Every problem with what an extension declares it reaches, on this platform; empty when it accepts it. Labels are checked with the passport's. */

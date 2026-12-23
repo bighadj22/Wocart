@@ -12,7 +12,9 @@
  *      paid in time give their stock back;
  *   6. the drain (`src/events/drain.ts`): the webhook inbox's events due
  *      again, and the Business Events the passes above recorded — within
- *      what the passes leave of this invocation; the queue drains the rest.
+ *      what the passes leave of this invocation; the queue drains the rest;
+ *   7. extensions: any a deploy changed is prepared, and what is due of theirs
+ *      is handed to the queue. None of their code runs here.
  *
  * Each pass is bounded, so one run stays well inside a scheduled invocation
  * and inside the carriers' rate limits; whatever is left waits for the next.
@@ -33,6 +35,8 @@ import { connectedCarrier, resolveHandoff } from "@/endpoints/shipments/carrier-
 import { syncShipments } from "@/endpoints/shipments/sync";
 import { drainAndContinue } from "@/events/drain";
 import { SCHEDULED_DRAIN_BUDGET } from "@/events/meter";
+import { BUILT } from "@/extensions";
+import { tendExtensions } from "@/extensions/schedules";
 import { paymentContext, sweepPayments } from "@/payments/checkout";
 import { getStore } from "../../../cod-shared/queries/stores";
 
@@ -154,7 +158,8 @@ export async function runInboundCron(env: Env, now = new Date()): Promise<void> 
     ["callbacks due", () => announceDueCallbacks(db, now, SCHEDULE)],
     ["payments", () => payments(env, now)],
     // Last, so what the passes above recorded is delivered in this run.
-    ["drain", () => drainAndContinue(env, { budget: SCHEDULED_DRAIN_BUDGET })],
+    ["drain", () => drainAndContinue(env, { budget: SCHEDULED_DRAIN_BUDGET, extensions: false })],
+    ["extensions", () => tendExtensions(env, BUILT, now)],
   ];
   for (const [name, pass] of passes) {
     try {

@@ -14,6 +14,7 @@ import type { AppContext } from "@/types";
 import type { Env } from "@/types/env";
 import type { McpProps } from "@/mcp/props";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
+import { turnOn } from "@/test-utils/extensions";
 import { authMiddleware } from "@/middleware/auth";
 import { errorHandler } from "@/middleware/error";
 import { openApiValidationHook } from "@/openapi/validation-hook";
@@ -87,12 +88,15 @@ const TOOLS: ExtensionTool[] = [
 ];
 
 const sales: ServerExtension = { passport, routes: ROUTES, tools: TOOLS };
-const PREPARED = prepareExtensionTools([sales]);
+
 const ALL = TOOLS.map((tool) => `${KEY}_${tool.name}`).sort();
 const READS = ALL.filter((name) => name !== `${KEY}_export`);
 
 const FROM_FOLDER: ReadonlyMap<string, ExtensionPackage> = new Map([[KEY, { name: "@wocart/sales-reports", version: "1.0.0", source: "folder" }]]);
 const VERIFIED: ReadonlyMap<string, ExtensionPackage> = new Map([[KEY, { name: "@wocart/sales-reports", version: "1.0.0", source: "registry" }]]);
+
+const PREPARED = prepareExtensionTools([sales], FROM_FOLDER);
+const PREPARED_VERIFIED = prepareExtensionTools([sales], VERIFIED);
 
 let d1: TestD1;
 let env: Env;
@@ -105,7 +109,7 @@ type Registered = Record<string, { handler: (args: unknown, ctx: unknown) => Pro
 
 async function serverFor(props: McpProps | undefined, packages: ReadonlyMap<string, ExtensionPackage> = FROM_FOLDER) {
   auth.props = props;
-  const server = await createCodMcpServer(env, { prepared: PREPARED, packages });
+  const server = await createCodMcpServer(env, { prepared: packages === VERIFIED ? PREPARED_VERIFIED : PREPARED });
   return (server as unknown as { _registeredTools: Registered })._registeredTools;
 }
 const extensionTools = (tools: Registered) => Object.keys(tools).filter((name) => name.startsWith(`${KEY}_`)).sort();
@@ -123,6 +127,7 @@ const clearSwitch = () => d1.db.delete(schema.extensionSettings);
 
 beforeAll(async () => {
   d1 = await createTestD1();
+  await turnOn(d1.raw, sales);
   env = { DB: d1.raw, BETTER_AUTH_URL: "https://admin.amel.shop", WORKER_SELF_URL: "https://api.amel.shop", MEDIA_DELIVERY: "direct", MEDIA_ORIGIN: "https://media.amel.shop", EXT_SALES_REPORTS__TOKEN: TOKEN } as unknown as Env;
   await d1.db.insert(schema.stores).values({ id: "store-1", name: "Boutique Amel", domain: "amel.shop", lang: "ar", createdAt: T, updatedAt: T });
   await d1.db.insert(schema.users).values([

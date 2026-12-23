@@ -12,7 +12,12 @@ import { openApiValidationHook } from "@/openapi/validation-hook";
 import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 import { checkExtensions, permissionsOf, type ExtensionPassport } from "../../../cod-shared/extensions/passport";
 import { checkExtensionTools, type ExtensionTool } from "./tools";
-import { MEDIA_RELAY_PATH, checkRoutes, mediaRelayRoute, platformRoute, type ExtensionRoute } from "./routes";
+import { MEDIA_RELAY_PATH, checkRoutes, gated, mediaRelayRoute, platformRoute, type ExtensionRoute } from "./routes";
+import { builtExtension } from "./gate";
+import { grantedScopes } from "../../../cod-shared/extensions/access";
+import { mayHoldDatabase, type ExtensionPackage } from "../../../cod-shared/extensions/verified";
+import { checkEventHandlers, type EventHandlers } from "../../../wocart-extension/src/events";
+import { checkSchedules, type ExtensionSchedules } from "../../../wocart-extension/src/schedules";
 
 export interface ServerExtension {
   readonly passport: ExtensionPassport;
@@ -22,6 +27,10 @@ export interface ServerExtension {
   readonly internalRoutes?: readonly RouteDefinition[];
   /** Offered to AI agents through the store's MCP; each runs one of `routes` and needs its permission. */
   readonly tools?: readonly ExtensionTool[];
+  /** Run by the event drain, after the platform's own deliveries. */
+  readonly events?: EventHandlers;
+  /** Run from the store's five-minute schedule. */
+  readonly schedules?: ExtensionSchedules;
 }
 
 /** The permissions a member can be given: the platform's, then each extension's. */
@@ -61,26 +70,41 @@ export function checkExtensionRoutes(extensions: readonly ServerExtension[]): st
   return refusals;
 }
 
-/** Every reason the server refuses these extensions: their passports, routes and tools. */
+/** Every reason these extensions' event handlers and schedules are refused. */
+export const checkExtensionWork = (extensions: readonly ServerExtension[]): string[] =>
+  extensions.flatMap(({ passport, events, schedules }) =>
+    [...checkEventHandlers(events, grantedScopes(Array.isArray(passport.scopes) ? passport.scopes : [])), ...checkSchedules(schedules)].map((problem) => `Extension "${passport.key}": ${problem}`),
+  );
+
+/** An extension holding the whole database that is neither verified nor trusted by name by whoever builds the store. */
+export const checkTrust = (extensions: readonly ServerExtension[], packages: ReadonlyMap<string, ExtensionPackage>): string[] =>
+  extensions
+    .filter(({ passport }) => passport.storeDb === true && !mayHoldDatabase(packages.get(passport.key)))
+    .map(({ passport }) => `Extension "${passport.key}": it asks for the whole store database, customers, members and keys included. Only a verified extension is given it; if you wrote this one or trust whoever did, run npm run extensions -- trust ${packages.get(passport.key)?.name ?? "<its package>"}`);
+
+/** Every reason the server refuses these extensions: their passports, routes, tools, event handlers and schedules. */
 export const checkServerExtensions = (extensions: readonly ServerExtension[]): string[] => [
   ...checkExtensions(extensions.map((extension) => extension.passport)),
   ...checkExtensionRoutes(extensions),
   ...checkExtensionTools(extensions),
+  ...checkExtensionWork(extensions),
 ];
 
 /** Throws one error naming every refusal, so the server does not start with an extension it refuses. */
-export function assertServerExtensions(extensions: readonly ServerExtension[]): void {
-  const refusals = checkServerExtensions(extensions);
+export function assertServerExtensions(extensions: readonly ServerExtension[], packages?: ReadonlyMap<string, ExtensionPackage>): void {
+  const refusals = [...checkServerExtensions(extensions), ...(packages ? checkTrust(extensions, packages) : [])];
   if (refusals.length > 0) throw new Error(`The store's extensions were refused:\n- ${refusals.join("\n- ")}`);
 }
 
 /** Mounts checked extensions' routes on the signed-in API (`assertServerExtensions` first). */
-export function mountExtensionRoutes(app: OpenAPIHono<AppContext>, extensions: readonly ServerExtension[]): void {
-  for (const { passport, routes = [], internalRoutes = [] } of extensions) {
+export function mountExtensionRoutes(app: OpenAPIHono<AppContext>, extensions: readonly ServerExtension[], packages: ReadonlyMap<string, ExtensionPackage> = new Map()): void {
+  for (const extension of extensions) {
+    const { passport, routes = [], internalRoutes = [] } = extension;
+    const built = builtExtension(extension, packages.get(passport.key));
     const relay = mediaRelayRoute(passport);
     if (routes.length === 0 && internalRoutes.length === 0 && !relay) continue;
     const router = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
-    for (const definition of [...routes.map((route) => platformRoute(passport, route)), ...internalRoutes, ...(relay ? [relay] : [])]) {
+    for (const definition of [...routes.map((route) => platformRoute(built, route)), ...[...internalRoutes, ...(relay ? [relay] : [])].map((route) => gated(built, route))]) {
       const built = defineRoute({ ...definition, tags: definition.tags ?? [passport.name] });
       router.openapi(built.route, built.handler, built.validationHook);
     }

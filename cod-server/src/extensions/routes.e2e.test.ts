@@ -20,6 +20,7 @@ import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 import { assertServerExtensions, checkExtensionRoutes, mountExtensionRoutes, type ServerExtension } from "./slots";
 import { BODY_LIMITS, ExtensionError, checkRoutes, type ExtensionRoute } from "./routes";
 import type { RouteDefinition } from "@/lib/route-builder";
+import { turnOn } from "@/test-utils/extensions";
 import { extensionsRouter } from "@/endpoints/extensions/routes";
 
 const anotherCopy = `${new URL("../../../wocart-extension/src/routes.ts", import.meta.url).pathname}?another-copy`;
@@ -120,6 +121,7 @@ const stream = (bytes: number) =>
 
 beforeAll(async () => {
   d1 = await createTestD1();
+  await turnOn(d1.raw, { passport });
   env = { DB: d1.raw, BETTER_AUTH_URL: "https://admin.amel.shop", WORKER_SELF_URL: "https://api.amel.shop", MEDIA_DELIVERY: "direct", MEDIA_ORIGIN: "https://media.amel.shop", EXT_NOTES__TOKEN: TOKEN };
   await d1.db.insert(schema.stores).values({ id: "store-1", name: "Boutique Amel", domain: "amel.shop", lang: "ar", createdAt: T, updatedAt: T });
   await d1.db.insert(schema.users).values([
@@ -271,7 +273,7 @@ describe("what the store lists as built in", () => {
       ],
       personalData: true,
       hosts: ["api.partner.dz", "*.cdn.partner.dz"],
-      secrets: [{ name: "TOKEN", label: words("The partner's token"), binding: "EXT_NOTES__TOKEN", set: true }],
+      secrets: [{ name: "TOKEN", label: words("The partner's token"), binding: "EXT_NOTES__TOKEN", set: true, byServer: true }],
       storage: [{ collection: "notes", indexes: [["order"], ["order", "createdAt"]], unique: [["ref"]] }],
       storeDb: false,
       media: null,

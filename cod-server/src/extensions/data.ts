@@ -10,13 +10,15 @@
  * the order as the extension read it, so it never overwrites a change made
  * since.
  */
-import { and, desc, eq, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import type { AppDb } from "@/db";
-import { orders } from "@/db/schema";
+import { customers, orders, products, reviews, shipments } from "@/db/schema";
 import { SCOPES } from "../../../cod-shared/rbac/scopes";
 import { ORDER_STATUSES, isOrderStatus, statusMovedOn, type OrderStatus } from "../../../cod-shared/orders/lifecycle";
-import { orderSnapshot, type OrderSnapshot } from "../../../cod-shared/events/snapshots";
-import { MAX_LANDING_IMAGE_GAP, type ExtensionData, type LandingPagesData, type LandingPageView, type OrdersData, type SeenOrderSnapshot, type StatusChange } from "../../../wocart-extension/src/data";
+import { orderSnapshot, reviewSnapshot, shipmentSnapshot, type OrderSnapshot } from "../../../cod-shared/events/snapshots";
+import { customerJson, productJson, readProduct } from "../../../cod-shared/extensions/store-data";
+import { phoneAsStored } from "../../../cod-shared/queries/search";
+import { MAX_LANDING_IMAGE_GAP, type CustomersData, type CustomerSnapshot, type ExtensionData, type LandingPagesData, type LandingPageView, type OrdersData, type ProductsData, type ReviewsData, type ReviewSnapshot, type SeenOrderSnapshot, type ShipmentSnapshot, type StatusChange } from "../../../wocart-extension/src/data";
 import { ExtensionError } from "../../../wocart-extension/src/routes";
 import type { MediaDelivery } from "../../../cod-shared/media/delivery";
 import type { MediaLibrary } from "../../../cod-shared/media/library";
@@ -87,6 +89,108 @@ function decode(cursor: string): Position {
   return position;
 }
 
+interface PageQuery {
+  limit?: number;
+  cursor?: string | null;
+}
+
+/** The page asked for: how many, and the position it starts after. */
+function pageOf(query: PageQuery, what: string): { limit: number; after: Position | null } {
+  if (!query || typeof query !== "object") fail("INVALID_QUERY", "A list takes a query: { limit?, cursor?, … }");
+  const { limit = 50, cursor } = query;
+  if (!Number.isInteger(limit) || limit < 1 || limit > DATA_PAGE_SIZE) fail("INVALID_QUERY", `A page holds 1 to ${DATA_PAGE_SIZE} ${what}`);
+  return { limit, after: cursor ? decode(cursor) : null };
+}
+
+/** The items of a page read with one row more than it holds, and where the next one starts. */
+function paged<Row extends { id: string; createdAt: string }, T>(rows: readonly Row[], limit: number, read: (row: Row) => T): { items: T[]; cursor: string | null } {
+  const shown = rows.slice(0, limit);
+  const last = shown.at(-1);
+  return { items: shown.map(read), cursor: rows.length > limit && last ? encode({ c: last.createdAt, i: last.id }) : null };
+}
+
+function productsData(db: AppDb, delivery: MediaDelivery): ProductsData {
+  const snapshot = productJson.sql;
+  return {
+    async get(id) {
+      const row = await db.select({ snapshot }).from(products).where(eq(products.id, checkId(id))).get();
+      return row ? readProduct(row.snapshot as string, delivery) : null;
+    },
+    async list(query = {}) {
+      const { limit, after } = pageOf(query, "products");
+      const { status } = query;
+      if (status !== undefined && !["draft", "active", "archived"].includes(status)) fail("INVALID_QUERY", `"${String(status)}" is not a product's status`);
+      const rows = await db
+        .select({ snapshot, id: products.id, createdAt: products.createdAt })
+        .from(products)
+        .where(and(status ? eq(products.status, status.toUpperCase() as "DRAFT") : undefined, after ? gt(products.id, after.i) : undefined))
+        .orderBy(products.id)
+        .limit(limit + 1)
+        .all();
+      return paged(rows, limit, (row) => readProduct(row.snapshot as string, delivery));
+    },
+  };
+}
+
+function customersData(db: AppDb): CustomersData {
+  const snapshot = customerJson.sql;
+  const read = (row: { snapshot: unknown }) => JSON.parse(row.snapshot as string) as CustomerSnapshot;
+  return {
+    async get(id) {
+      const row = await db.select({ snapshot }).from(customers).where(eq(customers.id, checkId(id))).get();
+      return row ? read(row) : null;
+    },
+    async byPhone(phone) {
+      if (typeof phone !== "string" || phone.length > 40) fail("INVALID_QUERY", "A phone is a text of at most 40 characters");
+      const row = await db.select({ snapshot }).from(customers).where(eq(customers.phone, phoneAsStored(phone.trim()))).get();
+      return row ? read(row) : null;
+    },
+    async list(query = {}) {
+      const { limit, after } = pageOf(query, "customers");
+      const rows = await db
+        .select({ snapshot, id: customers.id, createdAt: customers.createdAt })
+        .from(customers)
+        .where(after ? or(lt(customers.createdAt, after.c), and(eq(customers.createdAt, after.c), lt(customers.id, after.i))) : undefined)
+        .orderBy(desc(customers.createdAt), desc(customers.id))
+        .limit(limit + 1)
+        .all();
+      return paged(rows, limit, read);
+    },
+  };
+}
+
+const SHOWN_REVIEWS = ["pending", "approved"] as const;
+
+function reviewsData(db: AppDb): ReviewsData {
+  const snapshot = reviewSnapshot(sql`${reviews.id}`).sql;
+  const read = (row: { snapshot: unknown }) => JSON.parse(row.snapshot as string) as ReviewSnapshot;
+  return {
+    async get(id) {
+      const row = await db.select({ snapshot }).from(reviews).where(and(eq(reviews.id, checkId(id)), inArray(reviews.status, [...SHOWN_REVIEWS]))).get();
+      return row ? read(row) : null;
+    },
+    async list(query = {}) {
+      const { limit, after } = pageOf(query, "reviews");
+      const { status = "approved", productId } = query;
+      if (!(SHOWN_REVIEWS as readonly unknown[]).includes(status)) fail("INVALID_QUERY", `"${String(status)}" is not a review's status: ${SHOWN_REVIEWS.join(" or ")}`);
+      const rows = await db
+        .select({ snapshot, id: reviews.id, createdAt: reviews.createdAt })
+        .from(reviews)
+        .where(
+          and(
+            eq(reviews.status, status),
+            productId === undefined ? undefined : eq(reviews.productId, checkId(productId)),
+            after ? or(lt(reviews.createdAt, after.c), and(eq(reviews.createdAt, after.c), lt(reviews.id, after.i))) : undefined,
+          ),
+        )
+        .orderBy(desc(reviews.createdAt), desc(reviews.id))
+        .limit(limit + 1)
+        .all();
+      return paged(rows, limit, read);
+    },
+  };
+}
+
 function ordersData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor): OrdersData {
   const snapshot = orderSnapshot(sql`${orders.id}`).sql;
   const get = async (id: string) => {
@@ -113,29 +217,27 @@ function ordersData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor): Ord
   return {
     get,
     async list(query = {}) {
-      if (!query || typeof query !== "object") fail("INVALID_QUERY", "A list query is { status?, limit?, cursor? }");
-      const { status, limit = 50, cursor } = query;
-      if (!Number.isInteger(limit) || limit < 1 || limit > DATA_PAGE_SIZE) fail("INVALID_QUERY", `A page holds 1 to ${DATA_PAGE_SIZE} orders`);
+      const { limit, after } = pageOf(query, "orders");
+      const { status, customerId } = query;
       if (status !== undefined && !(ORDER_STATUSES as readonly unknown[]).includes(status)) fail("INVALID_QUERY", `"${String(status)}" is not an order status`);
-      const after = cursor ? decode(cursor) : null;
       const rows = await db
         .select({ snapshot, createdAt: orders.createdAt, id: orders.id })
         .from(orders)
         .where(
           and(
             status ? eq(orders.status, status) : undefined,
+            customerId === undefined ? undefined : eq(orders.customerId, checkId(customerId)),
             after ? or(lt(orders.createdAt, after.c), and(eq(orders.createdAt, after.c), lt(orders.id, after.i))) : undefined,
           ),
         )
         .orderBy(desc(orders.createdAt), desc(orders.id))
         .limit(limit + 1)
         .all();
-      const items = rows.slice(0, limit);
-      const last = items.at(-1);
-      return {
-        items: items.map((row) => JSON.parse(row.snapshot as string) as OrderSnapshot),
-        cursor: rows.length > limit && last ? encode({ c: last.createdAt, i: last.id }) : null,
-      };
+      return paged(rows, limit, (row) => JSON.parse(row.snapshot as string) as OrderSnapshot);
+    },
+    async shipment(orderId) {
+      const row = await db.select({ snapshot: shipmentSnapshot(sql`${shipments.id}`).sql }).from(shipments).where(eq(shipments.orderId, checkId(orderId))).get();
+      return row ? (JSON.parse(row.snapshot as string) as ShipmentSnapshot) : null;
     },
     ...(scopes.has(SCOPES.ORDERS_UPDATE) ? { setStatus } : {}),
   };
@@ -228,6 +330,9 @@ function landingPagesData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor
 export function extensionData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor, media?: DataMedia): ExtensionData {
   return Object.freeze({
     ...(scopes.has(SCOPES.ORDERS_READ) ? { orders: Object.freeze(ordersData(db, scopes, by)) } : {}),
+    ...(media && scopes.has(SCOPES.PRODUCTS_READ) ? { products: Object.freeze(productsData(db, media.delivery)) } : {}),
+    ...(scopes.has(SCOPES.CUSTOMERS_READ) ? { customers: Object.freeze(customersData(db)) } : {}),
+    ...(scopes.has(SCOPES.REVIEWS_READ) ? { reviews: Object.freeze(reviewsData(db)) } : {}),
     ...(media && scopes.has(SCOPES.LANDING_PAGES_READ) ? { landingPages: Object.freeze(landingPagesData(db, scopes, by, media)) } : {}),
   });
 }

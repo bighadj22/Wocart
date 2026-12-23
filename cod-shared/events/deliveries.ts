@@ -5,7 +5,7 @@
  * once, or the same wake delivered twice, change nothing twice.
  */
 
-import { and, asc, between, eq, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, between, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import type { AppDb } from "../db/client";
 import { businessEvents, eventConsumers, eventDeliveries, eventDeliveryAttempts } from "../db/schema";
 import { insertSelectRow } from "../db/insert-select";
@@ -17,11 +17,14 @@ import { readSubscription, subscribesTo } from "./subscription";
 import { isTold } from "../push/audience";
 import { pushEventsOf, pushMembers } from "../push/devices";
 import { PUSH_KIND, isPushEvent } from "../push/model";
+import { EXTENSION_KIND, extensionConsumerId } from "../extensions/state";
 
 type BatchStatement = Parameters<AppDb["batch"]>[0][number];
 
 /** Waits after each failed Attempt (minutes): eight Attempts over about three days, then a Dead Delivery. */
 export const DELIVERY_RETRIES = retrySchedule([5, 30, 120, 360, 720, 1440, 1440]);
+/** The most Attempts a Delivery gets, the first one counted. */
+export const DELIVERY_ATTEMPTS_MAX = 8;
 /** How long a claim holds before another drain may take the Delivery. */
 export const DELIVERY_LEASE_MS = 5 * 60_000;
 /** A Consumer whose every Attempt has failed this long stops receiving. */
@@ -61,7 +64,8 @@ export type ConsumerStop = Extract<ConsumerDisabledReason, "gone" | "bot_blocked
  * Create the Deliveries of up to `limit` events waiting to be fanned out:
  * one for each enabled Consumer subscribed to the event's type that existed
  * when the event was recorded. A member's device gets one only for what
- * concerns them (`push/audience.ts`). Returns how many events were fanned out.
+ * concerns them (`push/audience.ts`), and an extension none for a change it
+ * made itself, so its handler can never answer itself in a loop. Returns how many events were fanned out.
  */
 export async function fanOut(db: AppDb, now: Date, limit: number): Promise<number> {
   const pending = await db
@@ -70,6 +74,7 @@ export async function fanOut(db: AppDb, now: Date, limit: number): Promise<numbe
       type: businessEvents.type,
       recordedAt: businessEvents.recordedAt,
       actorId: businessEvents.actorId,
+      extensionKey: businessEvents.extensionKey,
       assigneeId: sql<string | null>`coalesce(json_extract(${businessEvents.data}, '$.assignee.id'), json_extract(${businessEvents.data}, '$.order.assignee.id'))`.as("assignee_id"),
     })
     .from(businessEvents)
@@ -86,6 +91,7 @@ export async function fanOut(db: AppDb, now: Date, limit: number): Promise<numbe
   }));
   const members = consumers.some((consumer) => consumer.kind === PUSH_KIND) && pending.some((event) => isPushEvent(event.type)) ? await pushMembers(db) : null;
   const concerns = (consumer: (typeof consumers)[number], event: (typeof pending)[number]) => {
+    if (event.extensionKey !== null && consumer.id === extensionConsumerId(event.extensionKey)) return false;
     if (consumer.kind !== PUSH_KIND) return true;
     const member = members?.get(consumer.id);
     return member !== undefined && isTold(member, pushEventsOf(consumer.subscription), event);
@@ -112,16 +118,30 @@ export async function fanOut(db: AppDb, now: Date, limit: number): Promise<numbe
   return pending.length;
 }
 
-/** The Deliveries due now, the longest waiting first. */
-export async function dueDeliveries(db: AppDb, now: Date, limit: number): Promise<string[]> {
-  const rows = await db
-    .select({ id: eventDeliveries.id })
+/** The Deliveries due now, the longest waiting first: the platform's own, or extensions'. */
+export async function dueDeliveries(db: AppDb, now: Date, limit: number, whose: "platform" | "extensions"): Promise<{ id: string; attempts: number }[]> {
+  return db
+    .select({ id: eventDeliveries.id, attempts: eventDeliveries.attempts })
     .from(eventDeliveries)
-    .where(and(eq(eventDeliveries.state, "due"), lte(eventDeliveries.nextAttemptAt, now.toISOString())))
+    .innerJoin(eventConsumers, eq(eventConsumers.id, eventDeliveries.consumerId))
+    .where(and(eq(eventDeliveries.state, "due"), lte(eventDeliveries.nextAttemptAt, now.toISOString()), (whose === "extensions" ? eq : ne)(eventConsumers.kind, EXTENSION_KIND)))
     .orderBy(asc(eventDeliveries.nextAttemptAt))
     .limit(limit)
     .all();
-  return rows.map((r) => r.id);
+}
+
+/**
+ * Give up on a due Delivery whose every Attempt was started and none
+ * recorded: each time the invocation ended before it could say how it went.
+ * Without this it would be tried for ever.
+ */
+export async function buryDelivery(db: AppDb, id: string, now: Date): Promise<boolean> {
+  const buried = await db
+    .update(eventDeliveries)
+    .set({ state: "dead", nextAttemptAt: null, lastError: "Every Attempt ended before it finished", settledAt: now.toISOString() })
+    .where(and(eq(eventDeliveries.id, id), eq(eventDeliveries.state, "due"), gte(eventDeliveries.attempts, DELIVERY_ATTEMPTS_MAX), lte(eventDeliveries.nextAttemptAt, now.toISOString())))
+    .returning({ id: eventDeliveries.id });
+  return buried.length > 0;
 }
 
 /**

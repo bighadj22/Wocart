@@ -7,6 +7,10 @@
 import { describe, expect, it } from "vitest";
 import { ORDER_STATUSES as PLATFORM_STATUSES, type OrderStatus as PlatformStatus } from "../../../cod-shared/orders/lifecycle";
 import type { Money as PlatformMoney, OrderLineSnapshot as PlatformLine, OrderSnapshot as PlatformOrder, Place as PlatformPlace } from "../../../cod-shared/events/snapshots";
+import type { EventDataMap as PlatformEvents } from "../../../cod-shared/events/catalogue";
+import { EVENT_TYPES as PLATFORM_EVENT_TYPES } from "../../../cod-shared/events/catalogue";
+import { platformScopeProblem } from "../../../cod-shared/extensions/access";
+import { EVENT_SCOPES, EVENT_TYPES, type EventDataMap } from "../../../wocart-extension/src/events";
 import type { MediaDelivery as PlatformMedia } from "../../../cod-shared/media/delivery";
 import { STORE_LOCALES } from "../../../cod-shared/i18n/locales";
 import { ORDER_STATUSES, type Money, type OrderLineSnapshot, type OrderSnapshot, type OrderStatus, type Place } from "../../../wocart-extension/src/data";
@@ -26,6 +30,8 @@ const holds = <T extends true>(value: T) => value;
 holds<Equal<OrderSnapshot, PlatformOrder>>(true);
 holds<Equal<OrderLineSnapshot, PlatformLine>>(true);
 holds<Equal<Money, PlatformMoney>>(true);
+type Same = { [T in keyof PlatformEvents]: T extends keyof EventDataMap ? Equal<EventDataMap[T], PlatformEvents[T]> : false }[keyof PlatformEvents];
+holds<Equal<Same, true>>(true);
 holds<Equal<Place<number>, PlatformPlace<number>>>(true);
 holds<Equal<OrderStatus, PlatformStatus>>(true);
 holds<Equal<MediaDelivery, PlatformMedia>>(true);
@@ -54,6 +60,11 @@ describe("the contract's data", () => {
       expect(isMediaKey(key)).toBe(false);
       expect(() => mediaUrl(key, delivery)).toThrow(TypeError);
     }
+  });
+
+  it("names every event the store publishes, each with scopes an extension can be given", () => {
+    expect([...EVENT_TYPES].sort()).toEqual([...PLATFORM_EVENT_TYPES].sort());
+    for (const scope of Object.values(EVENT_SCOPES).flat()) expect(platformScopeProblem(scope)).toBeNull();
   });
 
   it("asks a label in each of the store's languages", () => {

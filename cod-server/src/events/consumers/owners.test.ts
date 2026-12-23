@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import { PERSONAL_CONSUMER_KINDS, consumerKindsFor, consumerOwner, consumerPermissions } from "../../../../cod-shared/apps/catalog";
 import { CONSUMER_KINDS } from "./index";
 import { META_CAPI_KIND } from "./meta-capi";
+import { EXTENSION_KIND } from "../../../../cod-shared/extensions/state";
 import { PUSH_KIND } from "../../../../cod-shared/push/model";
 
 describe("every Consumer Kind the store delivers to", () => {
-  it("belongs to an App, to the merchant's Integrations, or to one member", () => {
+  it("belongs to an App, to the merchant's Integrations, to one member, or to an extension, steered from the extension's own page", () => {
     const unowned = Object.keys(CONSUMER_KINDS).filter((kind) => consumerOwner(kind) === null);
-    expect(unowned).toEqual([...PERSONAL_CONSUMER_KINDS]);
+    expect(unowned).toEqual([...PERSONAL_CONSUMER_KINDS, EXTENSION_KIND]);
+    expect(consumerPermissions(EXTENSION_KIND)).toBeNull();
+    expect(consumerKindsFor(["*"], "manage")).not.toContain(EXTENSION_KIND);
   });
 
   it("shows a member's own device to nobody else, whatever they may do", () => {

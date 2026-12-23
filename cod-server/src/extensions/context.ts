@@ -19,6 +19,7 @@ import type { Origin } from "../../../cod-shared/events/actor";
 import { extensionData, type ExtensionData } from "./data";
 import { extensionMedia } from "./media";
 import { mediaDeliveryOf, mediaOf, releaseShown } from "@/lib/media";
+import type { OwnerValues } from "./gate";
 
 export type ExtensionAccessCode = "SECRET_UNDECLARED" | "SECRET_MISSING" | "HOST_UNDECLARED" | "NOT_HTTPS" | "TOO_MANY_REDIRECTS";
 
@@ -52,6 +53,12 @@ export interface ContextInput {
   readonly member: ContextMember | null;
   /** The surface the request came through: the dashboard, the API, an AI agent, a schedule. */
   readonly origin: Origin;
+  /** The owner's settings and secrets, as the gate opened them. */
+  readonly values: OwnerValues;
+  /** Whether a declared `storeDb` is honoured; the gate says. */
+  readonly holdsDatabase?: boolean;
+  /** Ends its calls outside when its time is up. */
+  readonly signal?: AbortSignal;
   readonly fetch?: typeof fetch;
 }
 
@@ -71,10 +78,10 @@ function checkedUrl(hosts: readonly string[], key: string, input: string | URL):
 }
 
 /** `fetch` held to the declared hosts. Redirects are followed by hand so each target is checked; credentials never follow one to another host. */
-function guardedFetch(hosts: readonly string[], key: string, send: typeof fetch) {
+function guardedFetch(hosts: readonly string[], key: string, send: typeof fetch, signal?: AbortSignal) {
   return async (input: string | URL, init: RequestInit = {}): Promise<Response> => {
     let url = checkedUrl(hosts, key, input);
-    let request: RequestInit = { ...init, redirect: "manual" };
+    let request: RequestInit = { ...init, redirect: "manual", ...(signal ? { signal: init.signal ? AbortSignal.any([signal, init.signal]) : signal } : {}) };
     for (let hops = 0; ; hops++) {
       const response = await send(url, request);
       if (init.redirect === "manual" || !REDIRECTS.has(response.status)) return response;
@@ -101,33 +108,25 @@ function guardedFetch(hosts: readonly string[], key: string, send: typeof fetch)
   };
 }
 
-function secretReader(passport: ExtensionPassport, env: Env) {
+function secretReader(passport: ExtensionPassport, secrets: ReadonlyMap<string, string>) {
   const declared = new Set(Object.keys(passport.secrets ?? {}));
   return (name: string): string => {
     if (!declared.has(name)) refuse("SECRET_UNDECLARED", `Extension "${passport.key}" does not declare the secret "${name}"`);
-    const binding = secretBinding(passport.key, name);
-    const value = (env as unknown as Record<string, unknown>)[binding];
-    if (typeof value !== "string" || value === "") refuse("SECRET_MISSING", `Extension "${passport.key}": its secret "${name}" is not set; set ${binding}`);
-    return value as string;
+    return secrets.get(name) ?? refuse("SECRET_MISSING", `Extension "${passport.key}": its secret "${name}" is not set; type it on the extension's page, or set ${secretBinding(passport.key, name)}`);
   };
 }
 
-/** The values of an extension's secrets that are set, longest first, for hiding them in what it reports. */
-function secretValues(passport: ExtensionPassport, env: Env): string[] {
-  return Object.keys(passport.secrets ?? {})
-    .map((name) => (env as unknown as Record<string, unknown>)[secretBinding(passport.key, name)])
-    .filter((value): value is string => typeof value === "string" && value.length >= 4)
-    .sort((a, b) => b.length - a.length);
-}
-
 /** `text` with every value of the extension's secrets replaced, for errors and logs. */
-export function redactSecrets(passport: ExtensionPassport, env: Env, text: string): string {
-  return secretValues(passport, env).reduce((result, value) => result.split(value).join("[secret]"), text);
+export function redactSecrets(secrets: ReadonlyMap<string, string>, text: string): string {
+  return [...secrets.values()]
+    .filter((value) => value.length >= 4)
+    .sort((a, b) => b.length - a.length)
+    .reduce((result, value) => result.split(value).join("[secret]"), text);
 }
 
 const originOf = (value: string | undefined): string => (value && URL.canParse(value) ? new URL(value).origin : (value ?? ""));
 
-export async function extensionContext({ passport, env, member, origin, fetch: send = fetch }: ContextInput): Promise<ExtensionContext> {
+export async function extensionContext({ passport, env, member, origin, values, holdsDatabase = false, signal, fetch: send = fetch }: ContextInput): Promise<ExtensionContext> {
   const store = await getStore(getDb(env.DB));
   if (!store) throw new Error(`Extension "${passport.key}": this store has no store row; run its setup first`);
   const granted = grantedScopes(passport.scopes ?? []);
@@ -148,11 +147,12 @@ export async function extensionContext({ passport, env, member, origin, fetch: s
       : null,
     scopes: Object.freeze([...scopes]),
     urls: Object.freeze({ dashboard: originOf(env.BETTER_AUTH_URL), api: originOf(env.WORKER_SELF_URL) }),
+    settings: values.settings,
     ...(Object.keys(data).length > 0 ? { data } : {}),
     ...(passport.storage ? { storage: extensionStorage(env.DB, passport.key, passport.storage) } : {}),
-    ...(passport.secrets && Object.keys(passport.secrets).length > 0 ? { secret: secretReader(passport, env) } : {}),
-    ...(passport.hosts && passport.hosts.length > 0 ? { fetch: guardedFetch([...passport.hosts], passport.key, send) } : {}),
-    ...(passport.storeDb === true ? { db: env.DB } : {}),
+    ...(passport.secrets && Object.keys(passport.secrets).length > 0 ? { secret: secretReader(passport, values.secrets) } : {}),
+    ...(passport.hosts && passport.hosts.length > 0 ? { fetch: guardedFetch([...passport.hosts], passport.key, send, signal) } : {}),
+    ...(passport.storeDb === true && holdsDatabase ? { db: env.DB } : {}),
     ...(passport.media ? { media: extensionMedia(env, passport.key) } : {}),
   };
   return Object.freeze(context);

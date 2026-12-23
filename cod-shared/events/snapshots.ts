@@ -180,8 +180,10 @@ export class SqlJson<T> {
   constructor(readonly sql: SQL) {}
 }
 
-const moneySql = (column: SQL) => sql`json_object('amount', printf('%.2f', ${column}), 'currency', 'DZD')`;
-const instantSql = (column: SQL) => sql`strftime('%Y-%m-%dT%H:%M:%fZ', ${column})`;
+/** Money as the snapshots carry it. */
+export const moneySql = (column: SQL) => sql`json_object('amount', printf('%.2f', ${column}), 'currency', 'DZD')`;
+/** A moment as the snapshots carry it. */
+export const instantSql = (column: SQL) => sql`strftime('%Y-%m-%dT%H:%M:%fZ', ${column})`;
 const namedSql = (id: SQL, name: SQL) => sql`case when ${id} is null and ${name} is null then null else json_object('id', ${id}, 'name', ${name}) end`;
 
 const orderJson = (orderId: SQL) => sql`(select json_object(
