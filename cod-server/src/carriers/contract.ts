@@ -127,8 +127,10 @@ export interface CarrierShipmentInput {
   address: string;
   /** The commune, as the company's map of places (carrier_places) names it — never a name the carrier did not give. */
   destination: CarrierDestination;
-  /** Cash the courier collects: price plus delivery fee. */
+  /** Cash the courier collects: price plus delivery fee, less what was paid online. */
   amount: number;
+  /** What the parcel is worth, when it was paid online and `amount` does not say it. */
+  worth?: number;
   productDescription: string;
   stopDesk: boolean;
   stationCode?: string;
@@ -168,6 +170,7 @@ export interface CarrierShipmentPatch {
   /** A new commune, from the company's map of places. */
   destination?: CarrierDestination;
   amount?: number;
+  worth?: number;
   remarks?: string;
   weight?: number;
   fragile?: boolean;

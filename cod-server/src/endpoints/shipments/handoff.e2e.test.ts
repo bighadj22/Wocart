@@ -204,6 +204,32 @@ describe("the parcel the carrier receives", () => {
     expect(sent[0]).toMatchObject({ to_wilaya_name: "Alger (yal)", to_commune_name: "Alger Centre (yal)", price: 1900 });
   });
 
+  it("asks the courier for what was not paid online, and declares the parcel's whole worth, edited too", async () => {
+    const sent: any[] = [];
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      sent.push(...[body].flat());
+      return Array.isArray(body) ? Response.json(Object.fromEntries(body.map((p: any) => [p.order_id, { success: true, tracking: `yal-${p.order_id}`, label: null, message: "" }]))) : Response.json({});
+    }) as unknown as typeof fetch;
+    scopes = ["delivery:dispatch", "delivery:manage", "orders:read"];
+    await seedOrder({ id: "o1" });
+    await d1.db.update(schema.orders).set({ paymentMethod: "chargily", paidOnline: 1900, codAmount: 0 }).where(eq(schema.orders.id, "o1"));
+    const handed = await handOff("o1", { companyId: "yal" });
+    expect(handed.status).toBe(201);
+    const { shipment } = ((await handed.json()) as any).data;
+    expect(sent[0]).toMatchObject({ price: 0, declared_value: 1900 });
+    expect(shipment.codAmount).toBe(0);
+    expect((await app.request(`/api/shipments/${shipment.id}`, { method: "PATCH", body: JSON.stringify({ phone: "0661112233" }), headers: { "Content-Type": "application/json" } })).status).toBe(200);
+    expect(sent[1]).toMatchObject({ price: 0, declared_value: 1900 });
+  });
+
+  it("asks for what is left when some of it was given back", async () => {
+    await seedOrder({ id: "o1" });
+    await d1.db.update(schema.orders).set({ paymentMethod: "chargily", paidOnline: 1900, refundedOnline: 500 }).where(eq(schema.orders.id, "o1"));
+    expect((await handOff("o1")).status).toBe(201);
+    expect(server.callsFor(CREATE)[0]!.searchParams.get("montant")).toBe("500");
+  });
+
   it("sends ZR the territory ids its map holds, and never searches for a name", async () => {
     const calls: Array<{ url: string; body: any }> = [];
     globalThis.fetch = (async (url: string, init: RequestInit) => {

@@ -75,7 +75,7 @@ const orderRowSchema = z.looseObject({
   phone: z.string().optional(),
   price: z.number().optional().describe("Product subtotal excluding delivery fee (DZD)"),
   deliveryFee: z.number().optional().describe("Delivery charge to the customer (DZD)"),
-  codAmount: z.number().optional().describe("Cash the courier collects = price + deliveryFee (DZD)"),
+  codAmount: z.number().optional().describe("Cash the courier collects = price + deliveryFee, less what was paid online (DZD)"),
   deliveryType: z.string().optional().describe("home | stop_desk"),
   stage: z.string().nullable().optional().describe("Where the order stands overall, its delivery included"),
   shipment: z.looseObject({}).nullable().optional().describe("The order's delivery (carrier or driver), with its history; null before handoff"),
@@ -121,7 +121,7 @@ export const ORDER_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
       status: z.literal("new").describe("Newly created — not yet confirmed"),
       deliveryFee: z.number().describe("Delivery charge (DZD)"),
       price: z.number().describe("Product subtotal (DZD)"),
-      codAmount: z.number().describe("Cash the courier collects = price + deliveryFee (DZD)"),
+      codAmount: z.number().describe("Cash the courier collects = price + deliveryFee, less what was paid online (DZD)"),
       customerId: z.string(),
       customerName: z.string(),
       phone: z.string(),
@@ -188,7 +188,7 @@ export const ORDER_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
  *   leaving the working lists and still counting in sales.
  *
  * ─── COD amount ──────────────────────────────────────────────────────────────
- *   codAmount = price + deliveryFee  (what the driver collects at the door)
+ *   codAmount = price + deliveryFee, less what was paid online  (what the driver collects at the door)
  *
  * Two-Layer Validation Pattern:
  * - Layer 1 (LLM-level): Permissive input schema accepts any object to prevent SDK crashes

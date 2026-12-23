@@ -20,6 +20,13 @@ const orderTotalSql = sql`(${orders.price} + ${orders.deliveryFee})`;
 /** Cash left to collect for an order that comes to `total`. */
 export const dueOnDeliverySql = (total: SQL = orderTotalSql) => sql<number>`max(0, ${total} - (${orders.paidOnline} - ${orders.refundedOnline}))`;
 
+/** `dueOnDeliverySql`, for an order already read. */
+export const dueOnDelivery = (order: { price: number; deliveryFee: number; paidOnline: number; refundedOnline: number }): number =>
+  Math.max(0, order.price + order.deliveryFee - (order.paidOnline - order.refundedOnline));
+
+/** What its parcel is worth, when that is more than the cash it collects. */
+export const worthOf = (order: { price: number; deliveryFee: number; paidOnline: number }): { worth?: number } => (order.paidOnline > 0 ? { worth: order.price + order.deliveryFee } : {});
+
 /** What a parcel's order brings in online, beside the cash the parcel collects. */
 export const onlineMoneySql = sql<number>`case when ${orders.paidOnline} = 0 then 0 else
   max(0, min(${orders.paidOnline} - ${orders.refundedOnline}, ${orderTotalSql} - coalesce(${shipments.codAmount}, ${orders.codAmount})))

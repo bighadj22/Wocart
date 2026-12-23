@@ -8,6 +8,7 @@ import { z } from "@hono/zod-openapi";
 import { ProductCategoryRowSchema } from "./products";
 import { MediaDeliverySchema, MediaImageSchema } from "./media";
 import { STORE_LOCALES } from "../../../../cod-shared/i18n/locales";
+import { FEE_PAYERS } from "../../../../cod-shared/payments/model";
 import { POSTHOG_RECORD_SHARES, POSTHOG_REGIONS } from "../../../../cod-shared/tags/posthog";
 
 /** A store language (`cod-shared/i18n/locales.ts`). */
@@ -554,6 +555,17 @@ export const StoreConfigSchema = z
         "null when Turnstile is disabled. The siteverify secret key is never exposed.",
       example: "0x4AAAAAAAxxxxxxxxxxxx",
     }),
+    payments: z
+      .array(
+        z.object({
+          method: z.string().openapi({ description: "Sent back as `paymentMethod` on the order", example: "chargily" }),
+          name: z.string().openapi({ example: "Chargily" }),
+          feePayer: z.enum(FEE_PAYERS).openapi({ description: "Who pays the provider's fee; `shopper` and `shared` are added on the provider's page, beside the order's total" }),
+          minimum: z.number().openapi({ description: "The least total it takes (DZD)", example: 50 }),
+          test: z.boolean().openapi({ description: "Set up with a test key: no money moves" }),
+        }),
+      )
+      .openapi({ description: "The ways to pay online the store offers beside cash on delivery, which is always offered. Empty when there is none." }),
     pages: z
       .array(
         z.object({

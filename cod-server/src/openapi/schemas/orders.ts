@@ -632,6 +632,7 @@ export const AbandonedOrderSchema = z
     lastRecoveryBy: z.string().nullable(),
     lastRecoveryChannel: z.enum(["call", "whatsapp"]).nullable(),
     note: z.string().nullable(),
+    paymentMethod: z.string().nullable().openapi({ description: "The provider the shopper went to pay with and did not; null when they left before choosing one", example: "chargily" }),
     assigneeName: z.string().nullable(),
     lastRecoveryByName: z.string().nullable(),
     orderedSince: z.object({ id: z.string(), orderNumber: z.string() }).nullable().openapi({

@@ -32,6 +32,9 @@ const { TURNSTILE_ERRORS, TurnstileError } = (await vi.importActual(
 
 vi.mock("@/db", () => ({ getDb: vi.fn(() => ({})) }));
 vi.mock("./queries");
+// No online payment set up, and nothing waiting to be paid.
+vi.mock("@/payments/registry", () => ({ onlineMethods: vi.fn(async () => []), paymentSetup: vi.fn(async () => null) }));
+vi.mock("../../../../cod-shared/payments/pending", async (importOriginal) => ({ ...(await importOriginal<typeof import("../../../../cod-shared/payments/pending")>()), waitingOf: vi.fn(async () => []) }));
 vi.mock("../../../../cod-shared/queries/otp-config");
 vi.mock("../../../../cod-shared/queries/turnstile-config");
 vi.mock("../../../../cod-shared/lib/turnstile");

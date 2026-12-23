@@ -16,8 +16,8 @@ const run = (sql: string, ...binds: unknown[]) => d1.raw.prepare(sql).bind(...bi
 const plan = async (sql: string) => (await all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`)).map((row) => row.detail).join(" | ");
 let before: Array<Record<string, unknown>>;
 
-const NEW_COLUMNS = ["assignee_id", "assigned_at", "take_backs", "callback_at", "decided_at", "decided_by", "confirmed_at", "confirmed_by", "unanswered_calls"];
-const withoutNew = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([key]) => !NEW_COLUMNS.includes(key)));
+/** `rows` with only the columns of `like`: later migrations add their own. */
+const withColumnsOf = (like: Record<string, unknown>, rows: Record<string, unknown>[]) => rows.map((row) => Object.fromEntries(Object.keys(like).map((column) => [column, row[column]])));
 
 const user = (id: string, role = "staff") =>
   `INSERT INTO users (id, name, email, role, status, created_at, updated_at) VALUES ('${id}', '${id}', '${id}@shop.dz', '${role}', 'active', 1, 1)`;
@@ -80,7 +80,7 @@ const handling = async (id: string) =>
 describe("migration 0086", () => {
   it("keeps every order as it was, unassigned and with no callback", async () => {
     const after = await all("SELECT * FROM orders ORDER BY id");
-    expect(after.map(withoutNew)).toEqual(before);
+    expect(withColumnsOf(before[0]!, after)).toEqual(before);
     for (const row of after) expect(row).toMatchObject({ assignee_id: null, assigned_at: null, take_backs: 0, callback_at: null });
   });
 

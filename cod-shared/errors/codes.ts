@@ -118,6 +118,26 @@ export const ERROR_CODES = {
   INSUFFICIENT_STOCK: "INSUFFICIENT_STOCK",
 
   // ============================================================================
+  // BUSINESS LOGIC ERRORS - ONLINE PAYMENTS
+  // ============================================================================
+  /** The Payment Method is off, or does not take this total (`reason`: `off`, `amount`). */
+  PAYMENT_METHOD_UNAVAILABLE: "PAYMENT_METHOD_UNAVAILABLE",
+  /** The provider opened no payment: nothing was kept, and the shopper can pay in cash. */
+  PAYMENT_PROVIDER_FAILED: "PAYMENT_PROVIDER_FAILED",
+  /** The provider refuses the key. */
+  PAYMENT_KEY_REFUSED: "PAYMENT_KEY_REFUSED",
+  /** The order was made, or given up: there is nothing to pay any more. */
+  PAYMENT_NOT_WAITING: "PAYMENT_NOT_WAITING",
+  /** One order at a time waits for a phone's payment. */
+  PAYMENT_ALREADY_WAITING: "PAYMENT_ALREADY_WAITING",
+  /** A provider's key cannot change, nor go, while shoppers are paying with it. */
+  PAYMENTS_WAITING: "PAYMENTS_WAITING",
+  /** Only money received can be recorded as given back. */
+  PAYMENT_NOT_REFUNDABLE: "PAYMENT_NOT_REFUNDABLE",
+  /** More than what is left of the payment. */
+  REFUND_TOO_MUCH: "REFUND_TOO_MUCH",
+
+  // ============================================================================
   // BUSINESS LOGIC ERRORS - LANDING PAGES
   // ============================================================================
   LANDING_PAGE_HAS_ORDERS: "LANDING_PAGE_HAS_ORDERS",

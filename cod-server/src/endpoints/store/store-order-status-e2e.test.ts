@@ -95,7 +95,7 @@ describe("POST /store/orders/status", () => {
     expect(status).toBe(200);
     expect(body).toEqual({
       success: true,
-      data: { orderNumber: "ORD-20261023-0001", placedAt: T, stage: "confirmed", deliveryType: "home", lines: LINES, total: 3400, tracking: null },
+      data: { orderNumber: "ORD-20261023-0001", placedAt: T, stage: "confirmed", deliveryType: "home", lines: LINES, total: 3400, paidOnline: 0, tracking: null },
     });
     const text = JSON.stringify(body);
     for (const secret of ["rue secrète", "Appeler", "0551", "Amina", "c1", "o-confirmed"]) expect(text).not.toContain(secret);

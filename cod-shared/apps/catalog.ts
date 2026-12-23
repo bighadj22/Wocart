@@ -9,7 +9,7 @@ import { WEBHOOK_KIND } from "../events/webhooks";
 import { TELEGRAM_KIND } from "../events/telegram";
 import { PUSH_KIND } from "../push/model";
 
-export const APP_CATEGORIES = ["marketing", "checkout_protection", "messaging", "storefront"] as const;
+export const APP_CATEGORIES = ["marketing", "checkout_protection", "payments", "messaging", "storefront"] as const;
 export type AppCategory = (typeof APP_CATEGORIES)[number];
 
 export interface Permissions {
@@ -98,6 +98,13 @@ export const APP_CATALOG = [
     key: "posthog",
     category: "marketing",
     permissions: { read: SCOPES.POSTHOG_READ, manage: SCOPES.POSTHOG_MANAGE },
+    consumerKinds: [],
+    removable: true,
+  },
+  {
+    key: "chargily",
+    category: "payments",
+    permissions: { read: SCOPES.CHARGILY_READ, manage: SCOPES.CHARGILY_MANAGE },
     consumerKinds: [],
     removable: true,
   },

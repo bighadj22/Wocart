@@ -20,7 +20,7 @@ beforeAll(async () => {
 afterAll(async () => d1?.dispose());
 
 beforeEach(async () => {
-  for (const table of [schema.storePixelConfig, schema.storeOtpConfig, schema.storeTurnstileConfig, schema.storeEmailConfig, schema.storeTelegramConfig, schema.stores]) await d1.db.delete(table);
+  for (const table of [schema.storePixelConfig, schema.storeOtpConfig, schema.storeTurnstileConfig, schema.storeEmailConfig, schema.storeTelegramConfig, schema.storeChargilyConfig, schema.stores]) await d1.db.delete(table);
   await d1.db.delete(schema.eventConsumers).where(eq(schema.eventConsumers.kind, "telegram"));
   await d1.db.update(schema.eventConsumers).set({ enabled: true, failingSince: null, disabledReason: null }).where(eq(schema.eventConsumers.kind, "meta_capi"));
   await d1.db.insert(schema.stores).values({ id: STORE, name: "Store", createdAt: T0, updatedAt: T0 });
@@ -49,6 +49,7 @@ describe("App Status", () => {
       reviews: "on",
       clarity: "not_set_up",
       posthog: "not_set_up",
+      chargily: "not_set_up",
     });
   });
 
@@ -57,6 +58,7 @@ describe("App Status", () => {
     await d1.db.insert(schema.storeOtpConfig).values({ id: "o", storeId: STORE, apiKey: "k", enabled: false, ...at });
     await d1.db.insert(schema.storeTurnstileConfig).values({ id: "t", storeId: STORE, siteKey: "s", secretKey: "x", enabled: true, ...at });
     await d1.db.insert(schema.storeOrderProtectionConfig).values({ id: "op", storeId: STORE, enabled: true, ...at });
+    await d1.db.insert(schema.storeChargilyConfig).values({ storeId: STORE, secretKey: "live_sk_fakefakefakefake", feePayer: "store", enabled: true, ...at });
     await d1.db.insert(schema.storeEmailConfig).values({ id: "e", storeId: STORE, apiKey: "k", fromEmail: "a@b.dz", enabled: false, ...at });
     await d1.db
       .update(schema.stores)
@@ -79,6 +81,7 @@ describe("App Status", () => {
       reviews: "off",
       clarity: "on",
       posthog: "off",
+      chargily: "on",
     });
   });
 

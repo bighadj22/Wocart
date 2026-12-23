@@ -127,6 +127,12 @@ export const returnOrderProductSchema = z.object({
   returnedQuantity: z.number().int().min(0),
 });
 
+/** POST /orders/:id/payments/:paymentId/refunds — money given back, in whole dinars. */
+export const recordRefundSchema = z.object({
+  amount: z.number().int().min(1).describe("What was given back now (DZD)"),
+  refunded: z.number().int().min(0).describe("What the payment showed as given back before: another refund recorded meanwhile is refused, so one press counts once"),
+});
+
 const lineQuantity = z.number().int().min(1).max(MAX_LINE_UNITS);
 
 /**

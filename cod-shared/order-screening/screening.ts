@@ -49,7 +49,7 @@ export async function screenOrderAttempt(db: AppDb, submission: OrderSubmission,
 }
 
 /** Records an attempt that became an order. Never throws: the order is already placed. */
-export async function recordAttempt(db: AppDb, screening: Screening, order: { id: string; orderNumber: string }, now: string): Promise<void> {
+export async function recordAttempt(db: AppDb, screening: Screening, order: { id: string | null; orderNumber: string }, now: string): Promise<void> {
   try {
     await db.insert(orderAttempts).values({
       id: crypto.randomUUID(),

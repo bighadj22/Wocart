@@ -26,6 +26,7 @@ import { logActivity, ACTIONS } from "@/lib/activity";
 import { NotFoundError, ValidationError, BusinessLogicError, ConflictError, PermissionError } from "@/lib/errors/classes";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { ownOrdersOf } from "@/lib/order-visibility";
+import { recordRefund } from "../../../../cod-shared/payments/order-payments";
 import { hasPermission } from "../../../../cod-shared/rbac/utils";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 
@@ -335,6 +336,34 @@ export async function returnOrderProduct(c: Context<AppContext>) {
   }, { productLineId, returnedQuantity: result.returnedQuantity, status: result.status });
 
   return c.json({ success: true, data: result, message: "Return recorded" }, 200);
+}
+
+/**
+ * POST /orders/:id/payments/:paymentId/refunds
+ * Writes down money the merchant gave back, at the provider or by hand. This
+ * server moves none.
+ */
+export async function recordOrderRefund(c: Context<AppContext>) {
+  const db = getDb(c.env.DB);
+  const orderId = c.req.param("id")!;
+  const paymentId = c.req.param("paymentId")!;
+  const { amount, refunded } = (c.req as any).valid("json") as { amount: number; refunded: number };
+  const order = await queries.getOrderById(db, orderId);
+  if (!order) throw new NotFoundError("Order", orderId);
+
+  switch (await recordRefund(db, { orderId, paymentId, amount, refunded, now: new Date().toISOString() }, c.get("author"))) {
+    case "recorded":
+      await logActivity(db, c.get("user"), ACTIONS.ORDER_REFUND_RECORDED, { type: "order", id: orderId, label: order.orderNumber }, { amount });
+      return c.json({ success: true, message: "Refund recorded" }, 200);
+    case "not_found":
+      throw new NotFoundError("Payment", paymentId);
+    case "not_refundable":
+      throw new BusinessLogicError("Only money that was paid can be given back", ERROR_CODES.PAYMENT_NOT_REFUNDABLE, { paymentId });
+    case "too_much":
+      throw new BusinessLogicError("More than was paid cannot be given back", ERROR_CODES.REFUND_TOO_MUCH, { paymentId, amount });
+    case "changed":
+      throw new ConflictError("This payment changed meanwhile", ERROR_CODES.ORDER_CHANGED, { orderId });
+  }
 }
 
 /**

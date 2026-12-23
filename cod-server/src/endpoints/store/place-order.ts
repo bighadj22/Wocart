@@ -90,17 +90,9 @@ export interface OrderToCommit {
   submittedAt?: string;
 }
 
-/** Writes the customer and the order. A concurrent request of the same checkout answers with `replay`. */
-export async function commitOrder(db: AppDb, input: OrderToCommit) {
+/** What the order is written from, whoever its customer turns out to be. */
+async function orderToPlan(db: AppDb, input: OrderToCommit, customer: { id: string; name: string }) {
   const { data } = input;
-  const customer = await queries.findOrCreateCustomer(db, {
-    phone: data.phone,
-    name: data.customerName,
-    email: data.email,
-    wilayaId: data.wilayaId,
-    communeId: data.communeId,
-  });
-
   // Best-effort: a bad slug never blocks the order; it just leaves it unattributed.
   // A form with no slug (a basket) takes the landing page its visit landed on.
   let landingPageId: string | null = null;
@@ -112,25 +104,49 @@ export async function commitOrder(db: AppDb, input: OrderToCommit) {
       console.error("[store] landing page attribution lookup failed:", err);
     }
   }
+  return {
+    ...data,
+    submittedAt: input.submittedAt,
+    customerId: customer.id,
+    customerName: customer.name,
+    deliveryFee: input.rate,
+    coupon: input.coupon,
+    landingPageId,
+    ipAddress: input.ipAddress,
+    userAgent: input.userAgent,
+    customerEmail: data.email,
+    locale: input.locale,
+    customFieldAnswers: input.customFieldAnswers,
+  };
+}
+
+/** The order as it would be written, for one that waits to be paid: its customer is written with it, once it is paid. */
+export async function planOnlineOrder(db: AppDb, input: OrderToCommit, now: string): Promise<queries.StoreOrderPlan> {
+  return queries.planStoreOrder(await orderToPlan(db, input, { id: "shopper", name: input.data.customerName }), input.snapshot, now);
+}
+
+/** What makes two requests of one checkout the same request: everything the shopper chose and typed, never the proofs sent with it. */
+export async function requestOf(data: StoreOrderInput): Promise<string> {
+  const { turnstileToken: _turnstile, otpToken: _otp, checkoutContext: _context, attribution: _attribution, checkoutSession: _session, fbc: _fbc, fbp: _fbp, paymentReturnUrl: _back, ...asked } = data;
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(asked)));
+  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Writes the customer and the order. A concurrent request of the same checkout answers with `replay`. */
+export async function commitOrder(db: AppDb, input: OrderToCommit) {
+  const { data } = input;
+  const customer = await queries.findOrCreateCustomer(db, {
+    phone: data.phone,
+    name: data.customerName,
+    email: data.email,
+    wilayaId: data.wilayaId,
+    communeId: data.communeId,
+  });
 
   return queries
     .createStoreOrder(
       db,
-      {
-        ...data,
-        submittedAt: input.submittedAt,
-        customerId: customer.id,
-        customerName: customer.name,
-        deliveryFee: input.rate,
-        coupon: input.coupon,
-        landingPageId,
-        ipAddress: input.ipAddress,
-        userAgent: input.userAgent,
-        customerEmail: data.email,
-        locale: input.locale,
-        customFieldAnswers: input.customFieldAnswers,
-        orderNumber: input.orderNumber,
-      },
+      { ...(await orderToPlan(db, input, customer)), orderNumber: input.orderNumber },
       input.snapshot
     )
     .catch(async (error: unknown) => {

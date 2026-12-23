@@ -43,7 +43,7 @@ beforeEach(async () => {
   const order = (id: string, status: "new" | "confirmed" | "ready" | "cancelled", wilayaId = 16) => ({
     id, orderNumber: `ORD-${id}`, customerId: "c1", customerName: "Karim", phone: "0551234567", address: "12 Rue Didouche Mourad", wilayaId, price: 1500, deliveryFee: 400, status, createdAt: T0, updatedAt: T0,
   });
-  await db.insert(schema.orders).values([order("ready", "ready"), order("ready2", "ready", 31), order("new", "new"), order("confirmed", "confirmed"), order("cancelled", "cancelled")]);
+  for (const row of [order("ready", "ready"), order("ready2", "ready", 31), order("new", "new"), order("confirmed", "confirmed"), order("cancelled", "cancelled")]) await db.insert(schema.orders).values(row);
   await db.insert(schema.deliveryCompanies).values([
     { id: "co1", name: "Yalidine", nameAr: "ياليدين", code: "yalidine", provider: "yalidine", createdAt: T0, updatedAt: T0 },
     { id: "co2", name: "ZR", nameAr: "زد آر", code: "zr_express", provider: "zr_express", createdAt: T0, updatedAt: T0 },

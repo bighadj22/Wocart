@@ -70,6 +70,7 @@ describe("the list of Apps", () => {
       { key: "reviews", category: "storefront", status: "on" },
       { key: "clarity", category: "marketing", status: "not_set_up" },
       { key: "posthog", category: "marketing", status: "not_set_up" },
+      { key: "chargily", category: "payments", status: "not_set_up" },
     ]);
   });
 

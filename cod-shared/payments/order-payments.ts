@@ -99,7 +99,7 @@ export async function recordRefund(db: AppDb, input: { orderId: string; paymentI
   if (before + minor > payment.amountMinor) return "too_much";
   const stands = sql`exists (select 1 from ${payments} where ${payments.id} = ${payment.id} and ${payments.refundedMinor} = ${before})`;
   const results = await db.batch([
-    db.update(orders).set({ refundedOnline: sql`${orders.refundedOnline} + ${input.amount}`, updatedAt: input.now }).where(and(eq(orders.id, input.orderId), stands)),
+    db.update(orders).set({ refundedOnline: sql`${orders.refundedOnline} + ${input.amount}`, revision: crypto.randomUUID(), updatedAt: input.now }).where(and(eq(orders.id, input.orderId), stands)),
     db.update(orders).set({ codAmount: dueOnDeliverySql() }).where(and(eq(orders.id, input.orderId), stands)),
     recordEvent(
       db,

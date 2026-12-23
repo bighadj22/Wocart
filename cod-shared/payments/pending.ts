@@ -8,7 +8,7 @@
  * is claimed on the state it was read in: a batch whose claim no longer
  * holds breaks the table's own check and rolls back whole.
  */
-import { and, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import type { AppDb } from "../db/client";
 import type { Author } from "../events/actor";
 import { recordEvent } from "../events/record";
@@ -17,7 +17,7 @@ import { isStockShortfall } from "../queries/order-stock";
 import { CouponNotApplicableError, raisedCouponRefusal } from "../queries/checkout-coupon";
 import { CheckoutAlreadyPlacedError, findOrCreateCustomer, takeStockStatements, writeOrderStatements, type StoreOrderPlan } from "../queries/store";
 import { MAX_ORDER_NUMBER_DRAWS, drawOrderNumber, isOrderNumberCollision } from "../lib/order-number";
-import { abandonedOrders, orders, payments, pendingOrders, productVariants, products, stockMovements, stores } from "../db/schema";
+import { abandonedOrders, orderAttempts, orders, payments, pendingOrders, productVariants, products, stockMovements, stores } from "../db/schema";
 import { dueOnDeliverySql } from "./money";
 import { PAYMENT_WAIT_MAX_MS, PAYMENT_WAIT_MS } from "./model";
 import type { ProviderPayment } from "./provider";
@@ -66,9 +66,11 @@ const firstPayment = (db: AppDb, orderId: string, total: number, start: PaymentS
 /**
  * Keeps a planned order until it is paid: takes its stock, holds its coupon's
  * use, and writes its first payment. The shopper's checkout is kept beside it
- * as one that may be left, so an order nobody pays is followed up.
+ * as one that may be left, so an order nobody pays is followed up. `request`
+ * is what the shopper asked for, told apart from another request of the same
+ * checkout (`waitingOf`).
  */
-export async function holdForPayment(db: AppDb, planned: StoreOrderPlan, start: PaymentStart, now: string): Promise<{ orderId: string; orderNumber: string; paymentId: string; total: number }> {
+export async function holdForPayment(db: AppDb, planned: StoreOrderPlan, start: PaymentStart, now: string, request?: string): Promise<{ orderId: string; orderNumber: string; paymentId: string; total: number }> {
   const total = onlineTotal(planned);
   if (total === null) throw new Error("An order paid online comes to whole dinars");
   const session = planned.checkoutSession ?? `payment:${planned.id}`;
@@ -91,7 +93,7 @@ export async function holdForPayment(db: AppDb, planned: StoreOrderPlan, start: 
           couponId: row.couponId ?? null,
           checkoutKey: row.checkoutKey ?? null,
           checkoutSession: session,
-          submissionJson: JSON.stringify(plan),
+          submissionJson: JSON.stringify({ ...plan, request }),
           endsAt: later(now, PAYMENT_WAIT_MS),
           createdAt: now,
           updatedAt: now,
@@ -143,6 +145,15 @@ export const pendingOrder = async (db: AppDb, id: string): Promise<PendingOrder 
 export const paymentsOf = (db: AppDb, orderId: string): Promise<Payment[]> => db.select().from(payments).where(eq(payments.orderId, orderId)).orderBy(desc(payments.createdAt), desc(payments.id)).all();
 const paymentRow = async (db: AppDb, id: string): Promise<Payment | null> => (await db.select().from(payments).where(eq(payments.id, id)).get()) ?? null;
 
+/** The orders waiting for this phone's payment, or placed by this checkout: at most one of each. */
+export async function waitingOf(db: AppDb, shopper: { phone: string; checkoutKey?: string }): Promise<Array<{ id: string; phone: string; checkoutKey: string | null; request: string | null }>> {
+  return db
+    .select({ id: pendingOrders.id, phone: pendingOrders.phone, checkoutKey: pendingOrders.checkoutKey, request: sql<string | null>`json_extract(${pendingOrders.submissionJson}, '$.request')` })
+    .from(pendingOrders)
+    .where(and(eq(pendingOrders.state, "waiting"), shopper.checkoutKey ? or(eq(pendingOrders.phone, shopper.phone), eq(pendingOrders.checkoutKey, shopper.checkoutKey)) : eq(pendingOrders.phone, shopper.phone)))
+    .all();
+}
+
 /** Another attempt at an order still waiting: it waits a little longer, never past the longest wait. Null when it waits no more. */
 export async function payAgain(db: AppDb, id: string, start: PaymentStart, now: string): Promise<{ paymentId: string; total: number } | null> {
   const pending = await pendingOrder(db, id);
@@ -155,9 +166,10 @@ export async function payAgain(db: AppDb, id: string, start: PaymentStart, now: 
   return { paymentId: payment.id, total: pending.total };
 }
 
-/** The provider gave a place to pay. */
-export async function paymentOpened(db: AppDb, id: string, opened: { reference: string; payUrl: string }, now: string): Promise<void> {
-  await db.update(payments).set({ state: "waiting", reference: opened.reference, payUrl: opened.payUrl, updatedAt: now }).where(and(eq(payments.id, id), eq(payments.state, "creating")));
+/** The provider gave a place to pay. False when the attempt was given up meanwhile: nobody may be sent there. */
+export async function paymentOpened(db: AppDb, id: string, opened: { reference: string; payUrl: string }, now: string): Promise<boolean> {
+  const result = await db.update(payments).set({ state: "waiting", reference: opened.reference, payUrl: opened.payUrl, updatedAt: now }).where(and(eq(payments.id, id), eq(payments.state, "creating")));
+  return ((result as { meta?: { changes?: number } }).meta?.changes ?? 0) > 0;
 }
 
 /** The attempt is over with nothing paid. */
@@ -166,7 +178,7 @@ export async function paymentClosed(db: AppDb, id: string, state: "failed" | "ex
 }
 
 /** Moves a waiting order on from the state it was read in; read in another meanwhile, the whole batch is refused. */
-function claim(db: AppDb, id: string, from: PendingOrder["state"], to: { state: PendingOrder["state"]; updatedAt: string; endsAt?: string; orderNumber?: string }): BatchStatement {
+function claim(db: AppDb, id: string, from: PendingOrder["state"], to: { state: PendingOrder["state"]; updatedAt: string; endsAt?: string; orderNumber?: string; checkoutKey?: null }): BatchStatement {
   return db
     .update(pendingOrders)
     .set({ ...to, state: sql`case when ${pendingOrders.state} = ${from} then ${to.state} else 'claimed' end` })
@@ -219,6 +231,7 @@ async function placementStatements(db: AppDb, pending: PendingOrder, paid: PaidW
         couponId: kept("coupons", row.couponId),
         deliveryOfferId: kept("offers", row.deliveryOfferId),
         communeId: kept("communes", row.communeId),
+        landingPageId: kept("landing_pages", row.landingPageId),
         checkoutKey: free,
         ...(paid ? { paymentMethod: pending.provider, ...(paid.payment.live ? { paidOnline: pending.total, codAmount: 0 } : { paymentTest: true }) } : {}),
         ...(confirmed ? { assigneeId: null, assignedAt: null } : {}),
@@ -226,6 +239,7 @@ async function placementStatements(db: AppDb, pending: PendingOrder, paid: PaidW
       lines: plan.lines.map((line) => ({ ...line, productId: kept("products", line.productId), variantId: kept("product_variants", line.variantId), offerId: kept("offers", line.offerId) })),
     }),
   ];
+  statements.push(db.update(orderAttempts).set({ orderId: pending.id, orderNumber }).where(and(eq(orderAttempts.phone, pending.phone), eq(orderAttempts.orderNumber, pending.orderNumber))));
   if (paid) statements.push(paidStatement(db, paid, now), orderPaid(db, paid.payment, now));
   if (confirmed) {
     statements.push(
@@ -263,7 +277,7 @@ async function place(db: AppDb, id: string, paid: PaidWith | null, now: string):
 async function creditOrder(db: AppDb, pending: PendingOrder, paid: PaidWith, now: string): Promise<void> {
   const { payment } = paid;
   const notYet = sql`exists (select 1 from ${payments} where ${payments.id} = ${payment.id} and ${payments.state} <> 'paid')`;
-  const credited = db.update(orders).set({ paymentMethod: pending.provider, updatedAt: now, ...(payment.live ? { paidOnline: sql`${orders.paidOnline} + ${pending.total}` } : { paymentTest: true }) });
+  const credited = db.update(orders).set({ paymentMethod: pending.provider, revision: crypto.randomUUID(), updatedAt: now, ...(payment.live ? { paidOnline: sql`${orders.paidOnline} + ${pending.total}` } : { paymentTest: true }) });
   await batch(db, [
     credited.where(and(eq(orders.id, pending.id), notYet)),
     db.update(orders).set({ codAmount: dueOnDeliverySql() }).where(and(eq(orders.id, pending.id), notYet)),
@@ -326,12 +340,12 @@ function giveBack(db: AppDb, taken: StoreOrderPlan["stock"][number], reference: 
   ];
 }
 
-/** Nobody paid: the stock and the coupon's use go back, and the checkout is left to follow up. False when it no longer waited. */
+/** Nobody paid: the stock, the coupon's use and the checkout's key go back, and the checkout is left to follow up. False when it no longer waited. */
 export async function endPendingOrder(db: AppDb, id: string, now: string): Promise<boolean> {
   const pending = await pendingOrder(db, id);
   if (pending?.state !== "waiting") return false;
   const plan = JSON.parse(pending.submissionJson) as StoreOrderPlan;
-  const statements: BatchStatement[] = [claim(db, id, "waiting", { state: "ended", updatedAt: now })];
+  const statements: BatchStatement[] = [claim(db, id, "waiting", { state: "ended", updatedAt: now, checkoutKey: null })];
   for (const taken of plan.stock) statements.push(...giveBack(db, taken, id, now));
   try {
     await batch(db, statements);
