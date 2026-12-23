@@ -84,6 +84,7 @@ module loads, so an invalid manifest fails the build instead of shipping.
 | `locales`, `content` | Declared languages and their content packs |
 | `settings`, `style` | Store-wide settings and the step sizes |
 | `preview` | Whether the theme serves a preview route |
+| `abilities` | What the theme can do that an older one cannot; absent when it declares none. `online-only`: it works in a store that takes no cash on delivery. The platform asks before it lets the merchant turn cash off |
 | `components` | The serializable component specs; no `component`, no `load` |
 
 ## Validate a manifest from outside
@@ -190,6 +191,7 @@ it did:
 - a surface's or area's `max` was lowered,
 - a style size the theme gave a step or width was removed,
 - a language was dropped from `locales`,
+- an ability was dropped from `abilities`,
 - the theme key changed.
 
 [Production and upgrades](/sdk/theme/production#a-themes-own-versions) has

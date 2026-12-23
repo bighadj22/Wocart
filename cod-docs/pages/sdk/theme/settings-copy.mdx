@@ -134,6 +134,41 @@ Text edits are keyed by the **theme key**. A storefront only receives them when
 its SDK client passes the theme. Renaming the theme key orphans every merchant
 edit saved under the old key.
 
+## A store without cash on delivery
+
+A merchant may take [online payments only](/features/online-payments#online-payments-only).
+A theme that says "Cash on delivery" there makes a promise the store does not
+keep, so the platform allows it only for a theme that declares it is ready:
+
+```ts
+defineTheme({ abilities: ["online-only"], /* … */ });
+```
+
+Declare it once three things are true when `paymentChoices(config).cash` is
+`false`:
+
+1. The order forms and the payment page offer no cash on delivery.
+2. No word of the content pack promises it: serve another text for those keys.
+3. Neither does a text your presets and default pages put in a section.
+   `textSwapper` changes those as the page is rendered. It matches the exact
+   texts your theme ships, so a text the merchant wrote stays theirs, and
+   nothing saved changes:
+
+```ts
+import { textSwapper } from "@wocart/theme";
+
+const payOnline = textSwapper(
+  [{ from: { fr: "Paiement à la livraison", en: "Cash on delivery" }, to: { fr: "Paiement en ligne", en: "Online payment" } }],
+  { beside: { icon: { cash: "card" } } },
+);
+
+const document = choices.cash ? saved : payOnline(saved);
+```
+
+`beside` changes a value next to a swapped text: here a banknote icon becomes a
+card. The starter does all of it in `src/theme/content/online-only.ts`, and its
+test fails when a new text of the theme mentions cash.
+
 ## Store-wide labels
 
 The pack is also where store-wide labels live — “Add to cart”, “Sold out”,

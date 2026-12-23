@@ -100,7 +100,7 @@ the action runs, so use its names exactly.
 | `notes` | Up to 500 characters |
 | `email` | Optional unless the store's policy requires it |
 | `couponCode` | Up to 64 characters |
-| `paymentMethod` | `cod` or a `method` of `config.payments`; left out, the order is paid on delivery |
+| `paymentMethod` | `cod` or a `method` of `config.payments`; left out, the order is paid on delivery, and refused by a store that takes no cash |
 | `otpToken` | Set after phone verification |
 | `turnstileToken` | Set by the bot-protection widget |
 | `checkoutKey` | Added by `bindCheckoutForm`; places the checkout's order once |
@@ -196,15 +196,25 @@ basket; the basket checkout passes its basket and is recorded as the basket.
 
 ## Paying online
 
-A store may let shoppers pay the whole order online, beside cash on delivery
-([Online payments](/features/online-payments)). `config.payments` lists the
-ways it offers, each with its `method`, `name`, the cards it `accepts`, who
-pays the fee (`feePayer`), its `minimum` total and `test`. Read it as
-`config.payments ?? []`. A provider added to the platform later is one more
-entry, with no theme change.
+A store may let shoppers pay the whole order online, beside cash on delivery or
+instead of it ([Online payments](/features/online-payments)).
+`config.payments` lists the ways it offers, each with its `method`, `name`, the
+cards it `accepts`, who pays the fee (`feePayer`), its `minimum` total and
+`test`. A provider added to the platform later is one more entry, with no theme
+change. `config.cashOnDelivery` is `false` when the store takes no cash.
 
-1. **The form** shows a radio group named `paymentMethod` when the list is not
-   empty: `cod` checked first, then each `method`.
+`paymentChoices(config)` reads both, and an older platform's config too:
+
+```ts
+import { paymentChoices } from "@wocart/storefront";
+
+const { cash, online, preselected, shown } = paymentChoices(config);
+```
+
+1. **The form** shows a radio group named `paymentMethod` when `shown`: `cod`
+   when `cash`, then each `method` of `online`, with `preselected` checked. A
+   single choice is still posted: without `paymentMethod`, a store that takes
+   no cash refuses the order.
 2. **The action** uses `placeOrder` and passes the payment page, in the
    shopper's language:
 
@@ -254,6 +264,10 @@ if (payment.status === "placed") return Astro.redirect(thankYouHref(payment.orde
 | `ended` | The time is up and there is no order: order again |
 | `not-found` | The address names no payment |
 | `unavailable` | The store did not answer: load the page again |
+
+Without `cash`, leave out the button to pay on delivery, and every word that
+promises it; see [A store without cash on
+delivery](/sdk/theme/settings-copy#a-store-without-cash-on-delivery).
 
 The buttons post `orderId` and `pay` (`online` or `cash`) to
 `continuePayment`. Coming back proves nothing: the server asks the provider

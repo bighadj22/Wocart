@@ -26,6 +26,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/store/payments/{orderId}`, `payments` in `/store/config`, `payment` on
   orders and in order events, the events `order.paid` and `order.refunded`, and
   the permissions `chargily:read`, `chargily:manage` and `orders:refund`.
+- **Who paid an order online.** The name, email and phone the shopper gave
+  Chargily are on the order's Payment card, as "Paid by". The customer's own
+  name and phone never change; an order without an email takes the payer's.
+- **Online payments only, when the merchant wants it.** Settings, How shoppers
+  pay, has a switch: Accept cash on delivery, on by default. Off, the order
+  form offers online payment only and the server refuses a shopper's cash
+  order; members still make one by hand. It can go off only while a payment App
+  is on and the store's theme can show it, and the last payment App cannot be
+  turned off until cash is back. New: `GET` and
+  `PUT /api/stores/me/payment-choice`, and `cashOnDelivery` in `/store/config`.
 - **Paying online in themes.** Theme-00 offers the choice in its order forms and
   has a `/payment` page for a payment that did not go through. It is on
   `@wocart/storefront` 4.10.0 and `@wocart/theme` 4.6.0. A theme on an older

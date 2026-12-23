@@ -55,6 +55,7 @@ server, where data enters.
 
 | Export | What it does |
 | --- | --- |
+| `paymentChoices(config)` | The ways to pay an order form offers: `{ cash, online, preselected, shown }`; an older platform's config takes cash |
 | `unavailableStoreConfig({ serverUrl, locale? })` | The config a page renders when the store cannot be read: empty `id`, nothing to buy, one language |
 | `STOREFRONT_PAGE_PATHS` | Every page type's path: `home` `/`, `catalog` `/products`, `category` `/category/:slug`, `collection` `/collections/:handle`, `product` `/products/:handle`, `page` `/pages/:slug`, `landing` `/lp/:slug`, `checkout` `/checkout`, `thankYou` `/thank-you`, `trackOrder` `/track-order`, `search` `/search`, `contact` `/contact` |
 | `storefrontPath(type, params?)` | Build one; throws when a required parameter is missing |
