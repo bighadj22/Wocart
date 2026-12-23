@@ -43,6 +43,8 @@ test("accepts blocks a store can place, and names what is wrong with any other",
     [action({ run, fields: { card: { type: "password" } } }), ['its storefront block "block", action "go": its field "card" must have a type: text, phone, email, number']],
     [action({ run, proof: "order", fields: { phone: { type: "phone" } } }), ['its storefront block "block", action "go": "phone" is the proof\'s own field']],
     [action({ run, fields: { note: { type: "text", maxLength: 1001 } } }), ['its storefront block "block", action "go": its field "note" may be 1 to 1000 characters long']],
+    [action({ run, fields: { note: { type: "text", maxLength: 0 } } }).length, 1],
+    [action({ run, fields: { note: { type: "text", maxLength: 1000 } } }), []],
     [action({ run, fields: { count: { type: "number", maxLength: 5 } } }).length, 1],
     [action({ run, fields: { "Bad name": { type: "text" } } }).length, 1],
     [checkStorefrontBlocks(Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`b${i}`, { label: words("x"), render }]))), ["it declares 11 storefront blocks; at most 10"]],
@@ -95,4 +97,20 @@ test("refuses a block too large for a page", () => {
   assert.equal(problem(...Array.from({ length: BLOCK_LIMITS.nodes + 1 }, () => text)), "it describes more than 60 nodes");
   assert.equal(problem({ type: "details", title: "x", content: Array.from({ length: BLOCK_LIMITS.nodes }, () => text) }), "it describes more than 60 nodes");
   assert.equal(problem(...Array.from({ length: 40 }, () => ({ type: "text", text: "س".repeat(1000) }))), "it describes more than 64 KB");
+});
+
+test("holds each list, table and picture to its own limits, and takes one just within them", () => {
+  const { items, columns, rows, label } = BLOCK_LIMITS;
+  const many = (length, value) => Array.from({ length }, () => value);
+  const table = (width, height, cell = "x") => ({ type: "table", head: many(width, "h"), rows: many(height, many(width, cell)) });
+  for (const node of [{ type: "list", items: many(items, "x") }, table(columns, 1), table(1, rows), table(1, 1, "x".repeat(label))]) assert.equal(problem(node), null, JSON.stringify(node).slice(0, 60));
+  for (const [node, expected] of [
+    [{ type: "list", items: many(items + 1, "x") }, /needs 1 to 60 items/],
+    [{ type: "list", items: ["x"], numbered: "yes" }, /needs 1 to 60 items/],
+    [table(columns + 1, 1), /needs a head of 1 to 12 texts/],
+    [table(1, rows + 1), /needs 1 to 60 rows/],
+    [table(1, 1, "x".repeat(label + 1)), /needs 1 to 60 rows/],
+    [{ type: "image", image: { url: image.url }, alt: "" }, /is not one of the store's own pictures/],
+    [{ type: "image", image, alt: "x".repeat(label + 1) }, /needs an alt text/],
+  ]) assert.match(problem(node), expected);
 });
