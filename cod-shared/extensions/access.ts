@@ -1,5 +1,5 @@
 /**
- * What an extension may reach beyond its own data (experimental): the
+ * What an extension may reach beyond its own data: the
  * platform's scopes it reads and writes store data with, the outside hosts
  * it calls, the secrets it needs, and, for an extension Wocart trusts, the
  * whole store database. The passport declares them; the build checks them

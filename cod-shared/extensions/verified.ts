@@ -1,5 +1,5 @@
 /**
- * Verified extensions (experimental). An extension is verified when it was
+ * Verified extensions. An extension is verified when it was
  * installed from the npm registry under the npm scope of a publisher the
  * platform lists here: only that publisher can publish under its scope, so
  * neither a passport's own words nor a package's name in a folder can claim it.

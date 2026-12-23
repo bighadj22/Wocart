@@ -1,5 +1,5 @@
 /**
- * What is built into this store (experimental): each extension's name,
+ * What is built into this store: each extension's name,
  * version, publisher, who verified it and the permissions it adds, and everything it reaches:
  * the store data it reads and changes (personal data marked), the outside
  * hosts it calls, its secrets (set or not, never their values), its own data
@@ -272,7 +272,7 @@ export function extensionsRouter(
     tags: ["Extensions"],
     summary: "List what is built into this store",
     description:
-      "Every extension this store was built with: name, version, publisher, who verified it and its npm package, the platform versions it works with, the permissions it adds, and what it reaches: the store data it reads and changes (personal data marked), the outside hosts it calls, its secrets (set or not, never their values), its own collections, its routes and AI tools, whether its tools are on, and whether it holds the whole database. Experimental.",
+      "Every extension this store was built with: name, version, publisher, who verified it and its npm package, the platform versions it works with, the permissions it adds, and what it reaches: the store data it reads and changes (personal data marked), the outside hosts it calls, its secrets (set or not, never their values), its own collections, its routes and AI tools, whether its tools are on, and whether it holds the whole database.",
     operationId: "listExtensions",
     responses: {
       200: { description: "The extensions, in build order", content: { "application/json": { schema: z.object({ success: z.boolean(), data: z.array(ExtensionSchema) }) } } },
@@ -314,7 +314,7 @@ export function extensionsRouter(
     auth: "api-key",
     tags: ["Extensions"],
     summary: "List the blocks a theme can show from extensions",
-    description: "The storefront blocks of the extensions that are on in this store: what an editor offers where a theme takes an extension's block. Experimental.",
+    description: "The storefront blocks of the extensions that are on in this store: what an editor offers where a theme takes an extension's block.",
     operationId: "listExtensionBlocks",
     responses: { 200: { description: "The blocks, by extension", content: { "application/json": { schema: z.object({ success: z.boolean(), data: z.array(BlockSchema.extend({ extension: z.string().openapi({ description: "The extension's name" }) })) }) } } } },
     handler: async (c: Context<AppContext>) => {
@@ -330,7 +330,7 @@ export function extensionsRouter(
     auth: "api-key",
     tags: ["Extensions"],
     summary: "List the extensions that are on",
-    description: "The keys of the extensions that are on in this store: the ones whose pages, links and panels the dashboard shows. Experimental.",
+    description: "The keys of the extensions that are on in this store: the ones whose pages, links and panels the dashboard shows.",
     operationId: "listActiveExtensions",
     responses: { 200: { description: "Their keys", content: { "application/json": { schema: z.object({ success: z.boolean(), data: z.array(z.string()) }) } } } },
     handler: async (c: Context<AppContext>) => {
@@ -346,7 +346,7 @@ export function extensionsRouter(
     tags: ["Extensions"],
     summary: "Turn an extension on or off",
     description:
-      "Turning an extension on agrees to everything it reaches: send the `grants` that `GET /api/extensions` gave, exactly as shown. Turning it off stops its pages, routes, AI tools, events and jobs at once and keeps its data; events it missed while off are not sent later. Experimental.",
+      "Turning an extension on agrees to everything it reaches: send the `grants` that `GET /api/extensions` gave, exactly as shown. Turning it off stops its pages, routes, AI tools, events and jobs at once and keeps its data; events it missed while off are not sent later.",
     operationId: "switchExtension",
     params: KeySchema,
     body: z
@@ -378,7 +378,7 @@ export function extensionsRouter(
     tags: ["Extensions"],
     summary: "Save an extension's settings and secrets",
     description:
-      "Saves the settings given and keeps the others. A secret is kept encrypted and never shown again; null removes it. One set in the server's configuration wins over one saved here. Experimental.",
+      "Saves the settings given and keeps the others. A secret is kept encrypted and never shown again; null removes it. One set in the server's configuration wins over one saved here.",
     operationId: "saveExtensionSettings",
     params: KeySchema,
     body: z
@@ -418,7 +418,7 @@ export function extensionsRouter(
     auth: "admin",
     tags: ["Extensions"],
     summary: "Delete an extension's data",
-    description: "Deletes everything the extension kept in this store, its settings and its secrets, for good. The extension must be off first. Experimental.",
+    description: "Deletes everything the extension kept in this store, its settings and its secrets, for good. The extension must be off first.",
     operationId: "deleteExtensionData",
     params: KeySchema,
     responses: {
@@ -444,7 +444,7 @@ export function extensionsRouter(
     tags: ["Extensions"],
     summary: "Turn an extension's AI tools on or off",
     description:
-      "Turns the extension's MCP tools on or off for every agent connected to this store. Turning them on consents to its tools exactly as listed: send the `fingerprint` that `GET /api/extensions` gave. When the extension's tools change, they are off until an admin turns them on again; a verified extension's tools are on until an admin turns them off. Each agent still sees only the tools whose permission its connection holds. Experimental.",
+      "Turns the extension's MCP tools on or off for every agent connected to this store. Turning them on consents to its tools exactly as listed: send the `fingerprint` that `GET /api/extensions` gave. When the extension's tools change, they are off until an admin turns them on again; a verified extension's tools are on until an admin turns them off. Each agent still sees only the tools whose permission its connection holds.",
     operationId: "switchExtensionTools",
     params: z.object({ key: z.string().openapi({ example: "sales-reports" }) }),
     body: z

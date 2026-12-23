@@ -1,0 +1,55 @@
+---
+description: Give a Wocart extension settings its owner changes in the dashboard — declared in the passport, checked by the store, read from ctx.settings.
+---
+
+# Settings
+
+The passport declares the choices the store's owner makes. The dashboard
+builds the form on the extension's page, the store checks and keeps each
+value, and `ctx.settings` always holds every declared setting, at its
+default until the owner changes it. There is no form to write.
+
+```ts
+export const passport = defineExtension({
+  // …
+  settings: {
+    dinarsPerPoint: {
+      type: "number", integer: true, min: 1, default: 100,
+      label: { ar: "كم دينارًا لكل نقطة", en: "Dinars for one point", fr: "Dinars pour un point" },
+      hint: { ar: "…", en: "Of the goods, without delivery.", fr: "…" },
+    },
+    reward: { type: "text", maxLength: 120, label: { ar: "…", en: "The reward", fr: "…" } },
+  },
+});
+```
+
+Read them with their types, in a route, an event, a job or a block:
+
+```ts
+import { settingsOf } from "@wocart/extension";
+
+const { dinarsPerPoint, reward } = settingsOf(passport, ctx);
+```
+
+## Fields
+
+Every field has a `label`, and may have a `hint` shown under it, both in
+Arabic, English and French.
+
+| Type | Value | Also takes |
+| --- | --- | --- |
+| `text` | A string | `default` (empty when left out), `maxLength` (500 when left out, at most 5000), `multiline` |
+| `url` | An `https://` address, or empty | `default`, `maxLength` |
+| `email` | An email address, or empty | `default`, `maxLength` |
+| `number` | A number | `default` (required), `min`, `max`, `integer` |
+| `switch` | `true` or `false` | `default` (required) |
+| `choice` | One of its options' values | `default` (required), `options`: 1 to 50 of `{ value, label }` |
+
+At most 32 settings; a name is 1–48 letters and digits, starting with a
+lowercase letter.
+
+- Only an admin sees the form and changes it.
+- When a new version no longer takes a value the owner chose, the setting is
+  back at its default.
+- **A key or a password is a secret**, never a setting: declare it in
+  [`secrets`](/extensions/outside#secrets).

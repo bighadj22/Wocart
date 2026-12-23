@@ -1,5 +1,5 @@
 /**
- * The store data an extension reads and changes (experimental), each area
+ * The store data an extension reads and changes, each area
  * only with its scope: an area it may not use is absent from `ctx.data`. Data
  * comes in the shapes the store's Business Events carry, the same an outside
  * service receives, so they hold across releases and never show the store's

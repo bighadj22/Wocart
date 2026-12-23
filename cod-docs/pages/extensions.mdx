@@ -10,16 +10,19 @@ import { BlocksIcon, FileCode2Icon, RocketIcon, ShieldCheckIcon } from "zudoku/i
 # Extensions
 
 An extension is code a store's owner chooses to build into their own store.
-It adds routes to the API server, pages to the dashboard, and permissions
-given on the **Team** page. It reaches only what its **passport** declares:
+It adds routes to the API server, pages and boxes to the dashboard, blocks
+to the storefront, and permissions given on the **Team** page. It can act
+when something happens in the store, or at a set time. It reaches only what its **passport** declares:
 its own data, the store's data through the platform's permissions, the
 outside hosts it names and the secrets it needs.
 
-<Callout type="caution" title="Experimental">
-The contract, [`@wocart/extension`](https://www.npmjs.com/package/@wocart/extension),
-is at 0.x: it may change in any minor version until it is declared stable.
-Its source is the repository's `wocart-extension/` folder, and
-`wocart-extension/examples/notes` is a whole extension built on it alone.
+<Callout type="info" title="The contract">
+The contract is the package
+[`@wocart/extension`](https://www.npmjs.com/package/@wocart/extension), 1.x:
+a minor version only adds to it, and a change that breaks an extension is a
+new major version. Its source is the repository's `wocart-extension/`
+folder; `wocart-extension/examples` holds [whole
+extensions](#examples) built on it alone.
 </Callout>
 
 **Start with the starter.** `npm create wocart-extension@latest` writes a
@@ -88,11 +91,27 @@ skill that knows this contract. You change it into the feature you need.
 | Add routes under `/api/ext/<key>` | `@wocart/extension` | [Routes and ctx](/extensions/routes) |
 | Add permissions `<key>:<action>`, given on the Team page | the passport's `permissions` | [The passport](/extensions/passport) |
 | Keep its own data in the store's database | the passport's `storage` | [Its own data](/extensions/storage) |
-| Read and change orders and landing pages | the passport's `scopes` | [The store's data](/extensions/store-data) |
+| Have settings the owner changes in the dashboard | the passport's `settings` | [Settings](/extensions/settings) |
+| Act when an order, a parcel, a review or stock changes | `defineServerExtension`'s `events` | [Events and schedules](/extensions/background) |
+| Run jobs at set times | `defineServerExtension`'s `schedules` | [Events and schedules](/extensions/background#schedules) |
+| Show a block on the storefront | `defineServerExtension`'s `storefront` | [Blocks on the storefront](/extensions/storefront) |
+| Read orders, parcels, products, customers and reviews, change orders and landing pages | the passport's `scopes` | [The store's data](/extensions/store-data) |
 | List and upload the store's images | the passport's `media` | [The store's data](/extensions/store-data#the-stores-images) |
 | Call outside services, with secrets | the passport's `hosts` and `secrets` | [Outside services](/extensions/outside) |
-| Add dashboard pages and sidebar links | `@wocart/extension/dashboard` | [Dashboard pages](/extensions/dashboard) |
+| Add dashboard pages, sidebar links, and boxes in the store's own pages | `@wocart/extension/dashboard` | [Dashboard pages](/extensions/dashboard) |
 | Give AI agents tools that run its routes | `defineServerExtension`'s `tools` | [Tools for AI agents](/extensions/tools) |
+
+## Examples
+
+Each is a whole extension in the repository's `wocart-extension/examples/`,
+tested on the real store:
+
+| Example | Shows |
+| --- | --- |
+| `notes` | Its own data, routes, a page |
+| `loyalty` | Events, settings, a box on the customer's page, a storefront block that asks for proof of an order |
+| `sheets-orders` | Events kept and sent by a job, an outside service, a secret |
+| `size-guide` | A storefront block on product pages, its data edited in the dashboard |
 
 ## How it reaches a store
 
@@ -100,7 +119,8 @@ An extension is an npm package. A store keeps its extensions in
 `extensions/` at the repository's root, and only
 `npm run extensions` changes that folder. An extension joins a **build**,
 never a running store: nothing changes in a live store until its API server
-and dashboard are built and deployed again. [Add it to a
+and dashboard are built and deployed again, and an admin [turns it
+on](/extensions/owner#turn-it-on). [Add it to a
 store](/extensions/install) gives the commands.
 
 **An extension never gives anyone more than they have.** For a member, it

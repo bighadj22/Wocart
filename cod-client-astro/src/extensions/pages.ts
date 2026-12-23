@@ -1,5 +1,5 @@
 /**
- * The page the build makes around each extension screen (experimental): the
+ * The page the build makes around each extension screen: the
  * chosen frame, sign-in and the page's permission, and the screen as one
  * React island. Written to Astro's codegen folder, never to the dashboard's
  * source. The screen's classes are built into the dashboard's own stylesheet

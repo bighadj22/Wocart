@@ -1,0 +1,100 @@
+---
+description: Show a Wocart extension's block on the storefront — described on the server, drawn by the theme, placed by the merchant in Studio, with forms and proof of an order.
+---
+
+# Blocks on the storefront
+
+An extension can show shoppers something: a size table, their points, a
+form. It never runs code on their page and never writes HTML. It **describes**
+the block on the server, the store checks the description, and the theme
+draws it in its own style. The merchant places it in Studio, on the pages
+they choose.
+
+```ts
+export default defineServerExtension({
+  passport,
+  storefront: {
+    table: {
+      label: { ar: "جدول المقاسات", en: "Size table", fr: "Tableau des tailles" },
+      needs: "product",
+      async render({ product, locale }, ctx) {
+        const guide = await ctx.storage!.collection<Guide>("guides").get(product!.id);
+        if (!guide) return null;
+        return [{ type: "table", head: guide.data.head, rows: guide.data.rows }];
+      },
+    },
+  },
+});
+```
+
+- `label` and `about` are what the merchant reads when choosing it.
+- `needs: "product"` shows it only on a page with a product, given as
+  `request.product` (`id`, `name`, `handle`, `categoryId`, `tags`).
+- `request.locale` is the page's language: write the words in it.
+- An empty list or `null` shows nothing.
+
+## What a block is made of
+
+| Node | Takes |
+| --- | --- |
+| `heading` | `text` |
+| `text` | `text`, `muted` |
+| `list` | `items`, `numbered` |
+| `table` | `head`, `rows`, `caption` |
+| `image` | `image` (one of the store's own pictures, as `ctx` gives them), `alt` |
+| `link` | `label`, `href` (a page of the store, or `https://`), `look`: `button` or `text` |
+| `notice` | `text`, `tone`: `info`, `success` or `warning` |
+| `details` | `title`, `content`: a title the shopper opens |
+| `form` | `action`, `labels`, `submit` |
+
+At most 60 nodes and 64 KB.
+
+## Forms
+
+A form posts to one of the block's `actions`, which answers with another
+description, drawn in the form's place. The page needs no script for it.
+
+```ts
+render: ({ locale }) => [
+  { type: "form", action: "check", labels: { orderNumber: "Order number", phone: "Phone" }, submit: "See my points" },
+],
+actions: {
+  check: {
+    proof: "order",
+    async run({ order }, ctx) {
+      const points = await ctx.storage!.collection<Account>("customers").get(order!.customerId);
+      return [{ type: "text", text: `You have ${points?.data.points ?? 0} points` }];
+    },
+  },
+},
+```
+
+`fields` declares what else the form asks: `{ name: { type, required,
+maxLength } }`, of type `text`, `phone`, `email` or `number`. The store
+checks each before the action runs.
+
+**Show nothing about one customer without `proof: "order"`.** The shopper
+gives an order number and the phone it was placed with; the action runs only
+when they match, with `request.order`. A phone alone is not a secret: anyone
+may know it. Never put anything about one shopper in `render` either: it is
+part of the page, and the page's cache keeps it for everyone.
+
+## What the store holds it to
+
+- On a shopper's call `ctx.member` is null, and `ctx` only reads the store:
+  no scope that changes it, no Media Library, no whole database. Its own
+  storage can be written.
+- It has 3 seconds, 30 trips to the database and 5 calls outside.
+- A block that fails, is slow, or describes something it may not shows
+  nothing, and the page is served. A form whose action failed says so and
+  can be sent again.
+- Forms are limited per shopper, and tries at an order number are counted
+  with the store's other order look-ups.
+
+At most 10 blocks, 5 actions a block and 10 fields a form.
+
+## In a theme
+
+A theme draws blocks with `ExtensionBlock` from `@wocart/theme`, in a section
+or block with a field of kind `extensionBlock`. The merchant picks among the
+blocks of the extensions that are on.

@@ -1,5 +1,5 @@
 /**
- * An extension's MCP tools (experimental): what an AI agent connected to the
+ * An extension's MCP tools: what an AI agent connected to the
  * store can call. A tool points at one of the extension's own routes, which
  * takes a JSON body: the call runs that route, so a tool never does more than
  * the route lets a member do, and its permission is the route's. Each tool

@@ -1,5 +1,5 @@
 /**
- * The extensions built into this dashboard (experimental), as the browser has
+ * The extensions built into this dashboard, as the browser has
  * them: `#extensions` is the empty list in the open source, and the list the
  * build writes from a store's own (`browserList`).
  */

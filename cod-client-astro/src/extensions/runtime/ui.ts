@@ -1,6 +1,6 @@
 /**
  * `wocart:dashboard/ui`, the dashboard's design language for an extension's
- * screens (experimental): its components, its messages (shown by the one
+ * screens: its components, its messages (shown by the one
  * toast host every page mounts) and its text rules. A screen built from these
  * looks and reads like the rest of the dashboard, in every language and
  * direction. The dashboard's other files stay internal.

@@ -1,5 +1,5 @@
 /**
- * An extension's own data (experimental): JSON documents in collections it
+ * An extension's own data: JSON documents in collections it
  * declares, kept in the platform's `extension_data` table (migration 0094).
  *
  * The platform binds every collection to the extension's key, so an extension

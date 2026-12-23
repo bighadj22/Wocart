@@ -1,5 +1,5 @@
 /**
- * What an extension shows shoppers (experimental). It never runs code on
+ * What an extension shows shoppers. It never runs code on
  * their page and never writes its HTML: it describes a block (a size guide,
  * the points a customer has), the store's server checks the description, and
  * the theme draws it in its own style. The merchant places each block in

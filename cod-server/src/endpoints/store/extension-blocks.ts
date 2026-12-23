@@ -62,7 +62,7 @@ export function extensionBlocksRouter(extensions: ReadonlyMap<string, BuiltExten
     tags: ["Store API"],
     summary: "Read an extension's block for a page",
     description:
-      "What an extension built into the store shows on this page, described for the theme to draw: headings, texts, lists, tables, the store's own pictures, links, notices, titles that open, and forms. Checked by the store: it holds no HTML and no script. Empty when the extension is off or not installed, when the block needs a product and the page has none, and when it failed. Experimental.",
+      "What an extension built into the store shows on this page, described for the theme to draw: headings, texts, lists, tables, the store's own pictures, links, notices, titles that open, and forms. Checked by the store: it holds no HTML and no script. Empty when the extension is off or not installed, when the block needs a product and the page has none, and when it failed.",
     operationId: "getExtensionBlock",
     params: z.object({ extension: name, block: name }),
     query: z.object({ locale, product }),
@@ -91,7 +91,7 @@ export function extensionBlocksRouter(extensions: ReadonlyMap<string, BuiltExten
     tags: ["Store API"],
     summary: "Send a block's form to its extension",
     description:
-      "What a shopper typed in a form of the block; the answer is drawn in the form's place. A form that asks for an order number and its phone runs only when they match: a wrong number and a wrong phone both answer 404 ORDER_NOT_FOUND, and tries are limited together with `POST /store/orders/status`. Experimental.",
+      "What a shopper typed in a form of the block; the answer is drawn in the form's place. A form that asks for an order number and its phone runs only when they match: a wrong number and a wrong phone both answer 404 ORDER_NOT_FOUND, and tries are limited together with `POST /store/orders/status`.",
     operationId: "runExtensionBlockAction",
     params: z.object({ extension: name, block: name, action: name }),
     query: z.object({ locale }),

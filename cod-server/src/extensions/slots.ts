@@ -1,5 +1,5 @@
 /**
- * Where an extension's server code joins the store (experimental). Each
+ * Where an extension's server code joins the store. Each
  * extension's routes live under `/api/ext/<key>/`, behind the API's sign-in,
  * and each route requires a permission: the platform's own or one the
  * extension's passport declares. A route that does not is refused when the

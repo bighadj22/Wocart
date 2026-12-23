@@ -1,5 +1,5 @@
 /**
- * An extension's server routes, framework-free (experimental). A route says
+ * An extension's server routes, framework-free. A route says
  * its method, path, the permission a member needs and the body it takes; its
  * `handle` gets the request and the extension's `ctx`, and answers
  * `{ status, body }` or a `Response`. The platform does the rest: sign-in,

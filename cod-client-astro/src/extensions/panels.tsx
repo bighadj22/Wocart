@@ -1,5 +1,5 @@
 /**
- * Extensions' panels inside the dashboard's own pages (experimental). Each is
+ * Extensions' panels inside the dashboard's own pages. Each is
  * a card among the page's, titled by the platform, loaded only for a member
  * holding its permission while its extension is on. One that cannot load or
  * throws says so inside its own card: the page around it stays.

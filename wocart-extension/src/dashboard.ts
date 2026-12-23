@@ -1,5 +1,5 @@
 /**
- * What an extension adds to the store's dashboard (experimental): pages under
+ * What an extension adds to the store's dashboard: pages under
  * `/ext/<key>/` that the build makes around each screen, sidebar links shown
  * only to members holding their permission, panels inside the store's own
  * order, product, customer and home pages, and its permissions on the Team page. A screen imports only `wocart:dashboard` and `wocart:dashboard/ui`

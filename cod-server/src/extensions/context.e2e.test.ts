@@ -141,6 +141,10 @@ describe("its secrets", () => {
     expect(redactSecrets(await ownerSecrets(FULL, env, NO_STATE), text)).toBe("failed with [secret] at [secret]/x; abc; platform-secret-value; other-secret-value");
     expect(redactSecrets(await ownerSecrets(BARE, env, NO_STATE), text)).toBe(text);
   });
+
+  it("are hidden whole when one begins like another", () => {
+    expect(redactSecrets(new Map([["SHORT", "sk_live"], ["LONG", "sk_live_123456"]]), "refused sk_live_123456, then sk_live")).toBe("refused [secret], then [secret]");
+  });
 });
 
 describe("its fetch", () => {

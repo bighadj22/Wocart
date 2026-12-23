@@ -1,5 +1,5 @@
 /**
- * What the platform gives an extension's screen (experimental): the member's
+ * What the platform gives an extension's screen: the member's
  * language, their permissions and the extension's own routes with their
  * sign-in. The page the build makes mounts the screen inside `ExtensionRoot`,
  * after sign-in, the page's permission and the owner's switch.

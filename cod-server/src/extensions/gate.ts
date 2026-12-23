@@ -1,5 +1,5 @@
 /**
- * The one gate in front of an extension's code (experimental). Whoever is
+ * The one gate in front of an extension's code. Whoever is
  * about to run some of it (a route, an AI tool, an event, a schedule, a
  * shopper's request) opens the extension first: it is refused when the
  * store's owner has it off, prepared when its declaration changed, and handed

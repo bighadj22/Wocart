@@ -1,5 +1,5 @@
 /**
- * The store data an extension reads (experimental), each area only with its
+ * The store data an extension reads, each area only with its
  * scope: an area it may not read is absent. Data comes in the shapes the
  * store's Business Events carry (`cod-shared/events/snapshots`), the same an
  * outside service receives, so they hold across releases and never show the

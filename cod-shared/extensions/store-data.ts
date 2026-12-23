@@ -1,5 +1,5 @@
 /**
- * The products and customers an extension reads (experimental), built by D1
+ * The products and customers an extension reads, built by D1
  * in the shape the contract gives (`ProductSnapshot`, `CustomerSnapshot`):
  * what the merchant shows and sells, never what it costs them. Orders,
  * shipments and reviews come in their Business Events' own snapshots

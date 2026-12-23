@@ -1,5 +1,5 @@
 ---
-description: Dashboard pages and sidebar links of a Wocart extension — the page descriptor, frames, permissions, the screen's two modules and the dashboard's UI kit.
+description: Dashboard pages, sidebar links and boxes in the store's own pages of a Wocart extension — the page descriptor, frames, permissions, the screen's two modules and the dashboard's UI kit.
 ---
 
 # Dashboard pages and screens
@@ -41,13 +41,47 @@ A link points to one of its pages and is shown in the sidebar only to
 members holding its permission. Its `label` is in the three languages, and
 its `icon` is one of `lucide-react`'s icons.
 
+## Boxes in the store's pages
+
+A panel is a box of the extension's inside a page the dashboard already has:
+`home`, `order`, `product` or `customer`.
+
+```ts
+panels: [
+  {
+    place: "customer",
+    title: { ar: "نقاط الولاء", en: "Loyalty points", fr: "Points de fidélité" },
+    component: fileURLToPath(new URL("./CustomerPoints.tsx", import.meta.url)),
+    permission: "loyalty:view",
+  },
+],
+```
+
+Its component takes the record the page shows, and imports the same two
+modules as a screen:
+
+```tsx
+import { useExtension, type PanelProps } from "wocart:dashboard";
+
+export default function CustomerPoints({ id }: PanelProps) {
+  const { api } = useExtension();
+  // …
+}
+```
+
+`id` is the order's, product's or customer's, and null on the home page. The
+box is loaded when the page is opened, only for members holding its
+permission. One that fails leaves the page as it was. At most 2 for each
+place.
+
 ## The screen
 
 A screen imports two modules from the dashboard, and nothing else of it.
 
 **`wocart:dashboard`**: `useExtension()` gives the extension's `key`, the
 member's `locale` (`ar`, `fr` or `en`) and `dir`, `can(permission)`, and
-`api(path, init)`, the store's API signed in as the member. A failure throws
+`api(path, init)`, which calls the extension's own routes signed in as the
+member; the store's data comes from them, through `ctx.data`. A failure throws
 `ApiError`, with the answer's `status` and `code`.
 
 ```tsx

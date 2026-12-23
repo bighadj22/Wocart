@@ -1,5 +1,5 @@
 /**
- * The extensions built into this store (experimental). `#extensions` is the
+ * The extensions built into this store. `#extensions` is the
  * empty list in the open source (`./none.ts`); a build adds its own with the
  * bundler's alias, e.g. Wrangler's `alias = { "#extensions" = "./my-extensions.ts" }`.
  */

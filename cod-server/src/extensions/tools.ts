@@ -1,5 +1,5 @@
 /**
- * Where an extension's MCP tools join the store (experimental). A tool runs
+ * Where an extension's MCP tools join the store. A tool runs
  * one of its extension's JSON routes (`@wocart/extension`'s `checkTools`), so
  * an agent never does more than the route lets the member it acts for do.
  *

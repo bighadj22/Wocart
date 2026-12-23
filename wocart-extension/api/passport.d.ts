@@ -1,5 +1,5 @@
 /**
- * An extension's passport (experimental): what it is, who publishes it, the
+ * An extension's passport: what it is, who publishes it, the
  * platform versions it works with, the permissions it adds, and everything it
  * reaches beyond its own screens: its data, the store's data, outside hosts
  * and secrets. A store's build checks every passport against its platform

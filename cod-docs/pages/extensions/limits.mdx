@@ -30,7 +30,19 @@ description: The limits and rules every Wocart extension is checked against — 
 | Document | 256 KB |
 | Query page | 1 to 100, 50 by default |
 | Batch (`getMany`, `putMany`, `deleteMany`) | 100 |
-| Orders a page | 100 |
+| Store data: a page of a `list`, ids in a `getMany` | 100 |
+| Settings | 32 |
+| Schedules | 8 |
+| Storefront blocks | 10, each with up to 5 actions |
+| Boxes in one dashboard page | 2 |
+
+## Time and trips
+
+| | Seconds | Trips to the database | Calls outside |
+| --- | --- | --- | --- |
+| An event's handler | 20 | 50 | 10 |
+| One call of a scheduled job | 25 | 800 | 40 |
+| A storefront block or action | 3 | 30 | 5 |
 
 ## Imports
 
@@ -46,14 +58,27 @@ descriptor may, since it runs in Node. React, React DOM and `lucide-react`
 are peers: one copy, the dashboard's. Messages show through `notify`, never
 a toast library of the extension's own.
 
-## Permissions never given
+## The permissions an extension can have
 
-These permissions are never given to an extension, whatever it declares,
-because they manage members, open the store to AI agents or hold keys:
+`orders:read`, `orders:update`, `products:read`, `customers:read`,
+`reviews:read`, `abandoned_orders:read`, `landing_pages:read` and
+`landing_pages:manage`. No other platform permission is given to an
+extension: not to manage members, settings, carriers or payments, and not to
+open the store to AI agents. An extension that declares one is refused.
 
-`team:manage`, `settings:team`, `mcp:view`, `integrations:manage`,
-`delivery:create`, `delivery:update`, `delivery:delete`, `telegram:manage`,
-`sendili:manage`, `dzverify:manage` and `turnstile:manage`.
+## Never open to an extension
+
+- It adds to the store's pages; it never replaces one.
+- It never sees another extension's data, or the keys of the store's
+  carriers, payments and sign-in.
+- A route never sees what signs the member in: their token, key or cookies
+  are left out of its request.
+- It cannot change an order's price or total, or skip a step of an order.
+- It runs no script and writes no HTML on a shopper's page.
+
+An extension is still code in the store's own server, as any npm package is.
+These rules hold it to its passport; they are no wall against code written to
+break them. Build in only extensions you trust.
 
 ## Errors a route may give
 
@@ -64,5 +89,6 @@ extension failed".
 ## Versions
 
 The passport's `platform` range must hold the store's platform version, and
-the contract the extension depends on must be one the store accepts. A field
+the contract the extension depends on must be one the store speaks: the same
+major version, no newer than its own (1.x also accepts 0.2). A field
 the platform does not know is refused: the extension needs a newer platform.

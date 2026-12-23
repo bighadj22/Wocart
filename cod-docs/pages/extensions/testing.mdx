@@ -15,12 +15,13 @@ its types and its tests.
 The contract's checks give every refusal that holds on any platform:
 
 ```ts
-import { checkPassport, checkRoutes } from "@wocart/extension";
+import { checkPassport, checkRoutes, checkStorefrontBlocks } from "@wocart/extension";
 import { checkDashboard } from "@wocart/extension/dashboard";
 
 test("the store accepts it", () => {
   expect(checkPassport(passport)).toEqual([]);
   expect(checkRoutes(passport, server.routes)).toEqual([]);
+  expect(checkStorefrontBlocks(server.storefront)).toEqual([]);
   expect(checkDashboard(dashboard)).toEqual([]);
 });
 ```
@@ -58,6 +59,7 @@ npm run extensions -- add ../my-extension
 npm run store:stop && npm run store:start
 ```
 
+- **Turn it on** under Apps → Extensions, and fill in its settings and keys.
 - **Call each route** with what it accepts and with what it refuses: send
   the store's admin API key as `X-API-Key` to `/api/ext/<key>/…` on the
   local API. `npm run store:status` prints the store's folder; its

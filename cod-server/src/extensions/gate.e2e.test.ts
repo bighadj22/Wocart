@@ -249,6 +249,18 @@ describe("the owner's form", () => {
     expect((await listed(call)).access.secrets.map((secret: { set: boolean }) => secret.set)).toEqual([false, true]);
   });
 
+  it("opens nothing a new version no longer declares", async () => {
+    const call = store();
+    await turnOnAsShown(call);
+    await call("PUT", "/api/extensions/loyalty/settings", { secrets: { TOKEN: "typed-1", OTHER: "typed-2" } });
+    const secretsOf = async (declared: ExtensionPassport) => {
+      const opened = await openExtension(builtExtension({ passport: declared }), env as never);
+      return opened.ok ? [...opened.values.secrets.keys()].sort() : opened.standing;
+    };
+    expect(await secretsOf(passport)).toEqual(["OTHER", "TOKEN"]);
+    expect(await secretsOf({ ...passport, secrets: { TOKEN: passport.secrets.TOKEN } })).toEqual(["TOKEN"]);
+  });
+
   it("opens a secret only for its own extension and name, and only with the store's sign-in secret", async () => {
     const sealed = await sealSecret("store-secret", "loyalty", "TOKEN", "value-1");
     expect(await openSecrets("store-secret", "loyalty", { TOKEN: sealed })).toEqual(new Map([["TOKEN", "value-1"]]));

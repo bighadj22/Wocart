@@ -1,6 +1,6 @@
 /**
- * The store's Media Library for an extension whose passport declares `media`
- * (experimental): the same library the dashboard uses, on the store's own
+ * The store's Media Library for an extension whose passport declares `media`:
+ * the same library the dashboard uses, on the store's own
  * media host. A refusal the caller can act on is an `ExtensionError` with the
  * platform's code; a host's own failure stays a `MediaError`, which the
  * extension's route answers as the platform does.

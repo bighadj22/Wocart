@@ -1,5 +1,5 @@
 /**
- * The store's schedule for its extensions (experimental). Every five minutes
+ * The store's schedule for its extensions. Every five minutes
  * the platform prepares any extension a deploy changed, forgets the ones no
  * longer built in, and hands what is due to the queue. The queue runs one job
  * at a time in an invocation of its own, so a job never shares its limits

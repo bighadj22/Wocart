@@ -264,6 +264,9 @@ describe("the time it is given", () => {
     const result = await inBackground({ built, env: env as never, values: opened.values, budget: { external: 5, services: 5 }, seconds: 0.05, what: "a test", fetch: send }, (ctx) => ctx.fetch!("https://api.partner.dz/slow"));
     expect(result).toEqual({ ok: false, error: "It did not finish in 0.05 seconds" });
     expect(aborted).toBe(true);
+    aborted = false;
+    await inBackground({ built, env: env as never, values: opened.values, budget: { external: 5, services: 5 }, seconds: 0.05, what: "a test", fetch: send }, (ctx) => ctx.fetch!("https://api.partner.dz/slow", { signal: AbortSignal.timeout(60_000) }));
+    expect(aborted, "a call with a longer wait of its own").toBe(true);
   });
 });
 

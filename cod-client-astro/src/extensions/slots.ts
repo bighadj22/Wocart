@@ -1,5 +1,5 @@
 /**
- * Where an extension's screens join the dashboard (experimental): pages under
+ * Where an extension's screens join the dashboard: pages under
  * `/ext/<key>/` that the build makes around each screen, sidebar links shown
  * only to members holding their permission, panels inside the store's own
  * pages, and the extension's permissions on the Team page. A build that breaks a rule is refused (`astro build` fails),

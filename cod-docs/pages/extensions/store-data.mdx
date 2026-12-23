@@ -1,5 +1,5 @@
 ---
-description: How a Wocart extension reads and changes the store's orders and landing pages through platform scopes, and lists and uploads the store's images.
+description: How a Wocart extension reads the store's orders, parcels, products, customers and reviews, changes orders and landing pages through platform scopes, and uses the store's images.
 ---
 
 # The store's data and images
@@ -20,15 +20,26 @@ member, the extension uses only the scopes the member holds too:
 
 | Area | Read with | Change with |
 | --- | --- | --- |
-| `ctx.data.orders` | `orders:read`: `get`, `list` (newest first, at most 100 a page) | `orders:update`: `setStatus(seen, status)`, only if the order is still as the extension read it |
+| `ctx.data.orders` | `orders:read`: `get`, `getMany`, `list` (newest first), `shipment`, `shipments` | `orders:update`: `setStatus(seen, status)`, only if the order is still as the extension read it |
+| `ctx.data.products` | `products:read`: `get`, `getMany`, `list` | |
+| `ctx.data.customers` | `customers:read`: `get`, `getMany`, `byPhone`, `list` (newest first) | |
+| `ctx.data.reviews` | `reviews:read`: `get`, `list` (newest first) | |
 | `ctx.data.landingPages` | `landing_pages:read`: `get` | `landing_pages:manage`: `setImageGap`, `addImage`, `reorderImages`, `removeImage` |
+
+A `list` gives at most 100 a page, with a `cursor` for the next. For many
+ids at once, use `getMany` (and `shipments` for the parcels of many orders):
+up to 100 in one read, as a `Map` without the ones that are gone.
+
+A product never carries what it costs the merchant. A delivered parcel stays
+delivered: units that came back later are on the order's lines, as
+`returnedQuantity`.
 
 Data comes in the shapes the store's events carry to outside services,
 money as an exact decimal string. A change goes through the platform's own
 rules and records its event, marked with the extension's key.
 
-Some permissions are never given to an extension, whatever it declares:
-[Limits and rules](/extensions/limits#permissions-never-given).
+No other permission is given to an extension: [Limits and
+rules](/extensions/limits#the-permissions-an-extension-can-have).
 
 ## The store's images
 
@@ -50,5 +61,6 @@ through a route the platform mounts for the extension, behind the permission
 ## The whole database
 
 `storeDb: true` gives `ctx.db`, the store's D1 database. It is only for an
-extension Wocart trusts, and the owner sees it marked on the extension's
-page.
+extension verified by Wocart, or one the store's builder [trusts by
+name](/extensions/install#trust); the store refuses to start with any other
+that asks for it. The owner sees it marked on the extension's page.

@@ -1,5 +1,5 @@
 /**
- * An extension's own data (experimental): the collections its passport
+ * An extension's own data: the collections its passport
  * declares, the fields it searches each by, and what `ctx.storage` offers.
  * Documents are kept in the store's database, bound to the extension's key;
  * no other extension reaches them.

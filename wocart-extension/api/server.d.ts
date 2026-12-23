@@ -1,5 +1,5 @@
 /**
- * What an extension adds to the store's server (experimental): its routes,
+ * What an extension adds to the store's server: its routes,
  * under `/api/ext/<key>`, each requiring a permission and handed the
  * extension's `ctx`, the MCP tools that run some of them for an AI agent, what
  * it does when something happens in the store, its scheduled jobs, and the

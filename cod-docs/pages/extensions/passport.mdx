@@ -38,11 +38,12 @@ export const passport = defineExtension({
 | `about` | One line, in Arabic, English and French. |
 | `permissions` | Each action (lowercase letters, digits and underscores) becomes the permission `<key>:<action>`, labelled in the three languages, given to members on the **Team** page. |
 | `storage` | Its own collections: [Its own data](/extensions/storage). |
+| `settings` | The choices its owner makes in the dashboard: [Settings](/extensions/settings). |
 | `scopes` | The platform's permissions it reads and changes store data with: [The store's data](/extensions/store-data). |
 | `hosts` | The outside hosts it calls: [Outside services](/extensions/outside). |
 | `secrets` | The secrets it needs: [Outside services](/extensions/outside#secrets). |
 | `media` | `{ upload: "<one of its actions>" }`: the store's Media Library, uploads behind that permission ([The store's images](/extensions/store-data#the-stores-images)). |
-| `storeDb` | `true` gives the whole store database. Only for an extension Wocart trusts, and shown to the owner as such. |
+| `storeDb` | `true` gives the whole store database. Only for an extension verified by Wocart, or one the store's builder [trusts by name](/extensions/install#trust). Shown to the owner as such. |
 
 Every label is given in Arabic, English and French. A field the platform does
 not know is refused: the extension needs a newer platform.

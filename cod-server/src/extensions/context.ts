@@ -1,5 +1,5 @@
 /**
- * What an extension's code is handed (experimental): built from its passport
+ * What an extension's code is handed: built from its passport
  * and holding nothing the passport does not open. A part it did not declare
  * is absent, not a function that refuses. For a member, it may use only the
  * scopes both it and the member hold, so an extension never gives anyone
