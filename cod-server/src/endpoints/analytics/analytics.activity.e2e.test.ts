@@ -74,8 +74,27 @@ describe("order activity", () => {
         { date: "2026-10-15", orders: 1, orderValue: 1900 },
         { date: "2026-10-16", orders: 2, orderValue: 4900 },
       ],
+      byTime: [
+        { weekday: 4, hour: 20, orders: 1 },
+        { weekday: 5, hour: 0, orders: 1 },
+        { weekday: 5, hour: 8, orders: 1 },
+        { weekday: 6, hour: 0, orders: 1 },
+      ],
       previous: { orders: 1, orderValue: 1000 },
     });
+  });
+
+  it("adds up a weekday's four-hour spans over the weeks, in store time, none of the days before", async () => {
+    await placed("week-before", "2026-10-09T09:30:00.000Z");
+    await placed("same-friday", "2026-10-16T07:00:00.000Z");
+    await placed("span-before", "2026-10-16T06:59:59.000Z");
+    const at = (body: any, weekday: number, hour: number) => body.data.byTime.find((one: any) => one.weekday === weekday && one.hour === hour)?.orders;
+    const week = (await activity()).body;
+    expect([at(week, 5, 8), at(week, 5, 4)]).toEqual([2, 1]);
+    const month = (await activity("?days=30")).body;
+    expect([at(month, 5, 8), at(month, 5, 4), at(month, 5, 20)]).toEqual([3, 1, 2]);
+    for (const { data } of [week, month]) expect(data.byTime.reduce((sum: number, one: any) => sum + one.orders, 0)).toBe(data.days.reduce((sum: number, one: any) => sum + one.orders, 0));
+    expect(week.data.days.at(-1)).toEqual({ date: "2026-10-16", orders: 4, orderValue: 8700 });
   });
 
   it("defaults to thirty days and refuses a window it does not offer", async () => {

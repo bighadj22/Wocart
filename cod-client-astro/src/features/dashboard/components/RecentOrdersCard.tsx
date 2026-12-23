@@ -12,6 +12,7 @@ export function RecentOrdersCard({ orders, mayCreate }: { orders: OrderListItem[
   return (
     <Card
       flush
+      className="h-full overflow-hidden"
       title={t("recent_orders.title")}
       action={
         <LinkButton href="/orders" variant="ghost" size="sm" className="text-link">

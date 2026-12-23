@@ -86,7 +86,7 @@ const orderActivityRoute = defineRoute({
   tags: ["Analytics"],
   summary: "Orders placed per day",
   description:
-    "Orders placed per store day (Algeria, UTC+1) over the last `days` days, today included, and what they are worth (price plus delivery fee), with the totals of the same number of days just before for comparison. Cancelled orders are left out. Only days with orders appear.",
+    "Orders placed per store day (Algeria, UTC+1) over the last `days` days, today included, and what they are worth (price plus delivery fee), when in the week they came, and the totals of the same number of days just before for comparison. Cancelled orders are left out. Only days with orders appear.",
   operationId: "getOrderActivity",
   query: windowQuery,
   responses: {
@@ -100,6 +100,15 @@ const orderActivityRoute = defineRoute({
               from: z.string().openapi({ example: "2026-09-17" }),
               to: z.string().openapi({ example: "2026-10-16" }),
               days: z.array(activityDay),
+              byTime: z
+                .array(
+                  z.object({
+                    weekday: z.number().int().openapi({ description: "0 is Sunday", example: 4 }),
+                    hour: z.number().int().openapi({ description: "The store hour the four-hour span starts at", example: 20 }),
+                    orders: z.number().int().openapi({ example: 31 }),
+                  }),
+                )
+                .openapi({ description: "The window's orders by weekday and four-hour span, store time; a missing span had none" }),
               previous: z.object({ orders: z.number().int(), orderValue: z.number() }),
             }),
           }),
@@ -136,6 +145,7 @@ const moneyRoute = defineRoute({
               from: z.string().openapi({ example: "2026-09-17" }),
               to: z.string().openapi({ example: "2026-10-16" }),
               ...endedParcels,
+              days: z.array(z.object({ date: z.string().openapi({ example: "2026-10-16" }), ...endedParcels })).openapi({ description: "Day by day; only days a parcel was delivered or returned" }),
               previous: z.object(endedParcels),
               goodsCost: z.number().openapi({ description: "What the units kept by customers cost the store", example: 88000 }),
               unknownCostUnits: z.number().int().openapi({ description: "Units kept whose cost is not known, left out of `goodsCost`", example: 3 }),

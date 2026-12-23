@@ -62,13 +62,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   counted at zero, and the team's pay is not in it. Each part of the page loads
   on its own, so one that cannot be read no longer hides the others. New:
   `GET /api/analytics/money` (`finance:read`) and `GET /api/analytics/to-do`.
+- **Home drawn, not only counted.** The figures of the chosen 7, 30 or 90 days
+  are coloured tiles, each with a small graph and what it was in the days
+  before. Under them: a gauge of how many parcels end delivered; the days as
+  bars, read with the pointer or the arrow keys, for the order value, the
+  orders or the cash that came in, week by week over 90 days; the hours of the
+  week orders come in; what the cash went to, measured against it; and the
+  orders as a ring, each step opening its list. The graphs follow the
+  dashboard's colours, light and dark, and hold still for who asks for less
+  motion. `GET /api/analytics/order-activity` adds `byTime` (orders by weekday
+  and four-hour span, store time) and `GET /api/analytics/money` adds `days`
+  (cash, parcels delivered and returned, day by day). No migration.
 - **Delivery results: which carrier does best, and where.** A new page under
   Delivery takes the parcels sent in the last 30, 90 or 180 days and shows what
   became of them, by carrier or driver and by wilaya: how many were sent,
   delivered and returned, the share delivered, and how many days they took.
   Pressing a wilaya shows how each carrier does there; pressing a carrier shows
   how it does in each wilaya. A share is shown from five parcels that ended, so
-  one lucky parcel is never called 100%. Home's "Delivery success" opens it. It
+  one lucky parcel is never called 100%. Home's gauge opens it. It
   is for members with `delivery:read`. New: `GET /api/analytics/deliveries`.
 - **An activity log of the whole store** (migration 0104: one index). Admins
   have a new page, Activity: who did what, to which order, product or member,

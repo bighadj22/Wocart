@@ -31,13 +31,13 @@ export function ToDoCard({ tasks }: { tasks: Task[] }) {
           {t("to_do.clear")}
         </p>
       ) : (
-        <ul className="-mx-2 grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {tasks.map(({ key, count, href }) => {
             const { icon: Icon, tone } = LOOKS[key];
             return (
               <li key={key}>
-                <a href={href} className="flex min-h-12 items-center gap-3 rounded-xl px-2 py-1.5 text-sm transition-colors hover:bg-subtle">
-                  <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-full ${tone}`}>
+                <a href={href} className="flex min-h-14 items-center gap-3 rounded-full bg-subtle py-1.5 pe-4 ps-2 text-sm shadow-[inset_0_0_0_1px_var(--border)] transition-colors hover:bg-muted">
+                  <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-full ${tone}`}>
                     <Icon size={17} />
                   </span>
                   <span className="min-w-0 flex-1 font-medium text-foreground">{t(`to_do.${key}`, { count })}</span>

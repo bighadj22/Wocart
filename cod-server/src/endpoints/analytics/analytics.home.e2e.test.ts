@@ -72,7 +72,7 @@ beforeEach(async () => {
 
 describe("the money", () => {
   it("is nothing for a store that has not started", async () => {
-    expect(await money()).toEqual({ from: "2026-12-09", to: "2026-12-15", collected: 0, delivered: 0, returned: 0, previous: { collected: 0, delivered: 0, returned: 0 }, goodsCost: 0, unknownCostUnits: 0, deliveryCost: 0, unpricedParcels: 0, ads: 0, costs: 0, missingRates: [] });
+    expect(await money()).toEqual({ from: "2026-12-09", to: "2026-12-15", collected: 0, delivered: 0, returned: 0, days: [], previous: { collected: 0, delivered: 0, returned: 0 }, goodsCost: 0, unknownCostUnits: 0, deliveryCost: 0, unpricedParcels: 0, ads: 0, costs: 0, missingRates: [] });
   });
 
   it("counts a parcel on the store day it was delivered or came back, whenever it was ordered", async () => {
@@ -88,6 +88,22 @@ describe("the money", () => {
     await parcel({ returnedAt: "2026-12-01T22:59:59.999Z" });
     expect(await money()).toMatchObject({ collected: 3, delivered: 2, returned: 1, previous: { collected: 24, delivered: 2, returned: 1 } });
     expect(await money(30)).toMatchObject({ from: "2026-11-16", collected: 59, delivered: 5, returned: 3, previous: { collected: 0, delivered: 0, returned: 0 } });
+  });
+
+  it("says which days the cash came in and the parcels came back, oldest first, a day of each side together", async () => {
+    await parcel({ deliveredAt: "2026-12-12T10:00:00.000Z", cod: 100 });
+    await parcel({ deliveredAt: "2026-12-10T23:30:00.000Z", cod: 7 });
+    await parcel({ deliveredAt: "2026-12-11T09:00:00.000Z", cod: 20 });
+    await parcel({ returnedAt: "2026-12-11T22:59:59.000Z" });
+    await parcel({ returnedAt: "2026-12-14T10:00:00.000Z" });
+    await parcel({ deliveredAt: "2026-12-07T10:00:00.000Z", cod: 9000 });
+    const answer = await money();
+    expect(answer.days).toEqual([
+      { date: "2026-12-11", collected: 27, delivered: 2, returned: 1 },
+      { date: "2026-12-12", collected: 100, delivered: 1, returned: 0 },
+      { date: "2026-12-14", collected: 0, delivered: 0, returned: 1 },
+    ]);
+    expect(answer).toMatchObject({ collected: 127, delivered: 3, returned: 2, deliveryCost: 1200, unpricedParcels: 2, previous: { collected: 9000, delivered: 1, returned: 0 } });
   });
 
   it("starts today at midnight in Algeria, an hour before UTC", async () => {

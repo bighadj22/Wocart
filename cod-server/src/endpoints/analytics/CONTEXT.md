@@ -14,7 +14,7 @@ A published metric set (`GET /analytics/order-stages`): orders counted by stage 
 _Avoid_: KPIs, reports, status breakdown
 
 **Order Activity**:
-Orders placed per store day over the last 7, 30 or 90 days, today included (`GET /analytics/order-activity?days=`), each day's count and Order Value, and the totals of the same number of days just before for comparison. Powers the overview's trend.
+Orders placed per store day over the last 7, 30 or 90 days, today included (`GET /analytics/order-activity?days=`), each day's count and Order Value, how many came in each four-hour span of the week, and the totals of the same number of days just before for comparison. Powers the overview's trend.
 _Avoid_: Revenue, traffic
 
 **Store Day**:
@@ -26,7 +26,7 @@ What placed orders are worth to the store — price plus delivery fee, the total
 _Avoid_: Sales, revenue, collected cash
 
 **Store Money**:
-What came in and what it went to over the last 7, 30 or 90 days (`GET /analytics/money?days=`), each part on the store day it happened, whenever its order was placed: the cash of the parcels delivered, the parcels returned, what the units kept cost, what their delivery and the returns cost, the ads (followed Meta accounts, and the ads entered as costs) and the store's other costs. Each part follows its owner's rule: the order's page and the Ads report for a parcel's price (`orders/delivery-cost-sql.ts` says `deliveryCostFor` in SQL), the Costs page for the rest. What nothing prices is counted apart, never at zero, and the team's pay is not in it, so no line is called profit.
+What came in and what it went to over the last 7, 30 or 90 days (`GET /analytics/money?days=`), each part on the store day it happened, whenever its order was placed: the cash of the parcels delivered, the parcels returned (both also day by day), what the units kept cost, what their delivery and the returns cost, the ads (followed Meta accounts, and the ads entered as costs) and the store's other costs. Each part follows its owner's rule: the order's page and the Ads report for a parcel's price (`orders/delivery-cost-sql.ts` says `deliveryCostFor` in SQL), the Costs page for the rest. What nothing prices is counted apart, never at zero, and the team's pay is not in it, so no line is called profit.
 _Avoid_: Profit, margin, revenue
 
 **Delivery Results**:
@@ -50,7 +50,7 @@ Orders whose delivery needs the merchant whatever their stage: a handoff the car
 _Avoid_: Alerts, problems
 
 **Aggregated By The Database**:
-Every count and sum is a grouped query — a metric never reads its orders or parcels to add them up. Only what must be valued day by day (ads and costs, at each day's rate) is added up in code, from daily totals.
+Every count and sum is a grouped query — a metric never reads its orders or parcels to add them up. What is also shown day by day, or valued so (ads and costs, at each day's rate), is added up in code from daily totals.
 _Avoid_: Multi-pass computation
 
 **Who May Read**:

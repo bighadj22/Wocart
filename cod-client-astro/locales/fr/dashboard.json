@@ -40,7 +40,10 @@
     "delivered_count_other": "{count} livrées",
     "returned_count_one": "{count} retournée",
     "returned_count_many": "{count} retournées",
-    "returned_count_other": "{count} retournées"
+    "returned_count_other": "{count} retournées",
+    "help": "Sur tous les colis livrés ou revenus depuis vos débuts, la part livrée. Les colis encore en route ne sont pas comptés.",
+    "none": "Aucun colis livré ou retourné pour le moment",
+    "see": "Voir par transporteur et wilaya"
   },
   "recent_orders": {
     "title": "Commandes récentes",
@@ -70,17 +73,35 @@
     "down": "En baisse de {value} %",
     "flat": "Stable",
     "caption": "{metric}, {range}",
-    "empty": "Aucune commande sur cette période"
+    "empty": "Aucune commande sur cette période",
+    "days_one": "{count} jour",
+    "days_many": "{count} jours",
+    "days_other": "{count} jours",
+    "before": "contre {value}",
+    "parcels_delivered": "Colis livrés",
+    "came_back_one": "{count} revenu",
+    "came_back_many": "{count} revenus",
+    "came_back_other": "{count} revenus",
+    "by_day": "Jour par jour",
+    "by_week": "Semaine par semaine",
+    "show": "Ce que montre le graphique",
+    "cash": "Encaissé",
+    "delivered": "Livrés",
+    "returned": "Retournés",
+    "avg": "Moyenne {value}",
+    "empty_cash": "Aucun encaissement sur cette période"
+  },
+  "week": {
+    "title": "Quand arrivent les commandes",
+    "help": "Les commandes de la période choisie, par jour de la semaine et heure de la journée, à l’heure d’Algérie. Plus la case est foncée, plus il y a de commandes.",
+    "busiest": "Moment le plus chargé",
+    "fewer": "Moins",
+    "more": "Plus"
   },
   "money": {
-    "title": "Argent",
+    "title": "Où est allé l’argent",
     "help": "Chaque montant compte le jour où il a eu lieu, quelle que soit la date de la commande. Ce n’est pas votre bénéfice : la paie de l’équipe n’est pas comptée, ni ce qui n’a pas de prix.",
     "collected": "Encaissé sur les colis livrés",
-    "delivered_one": "{count} colis livré",
-    "delivered_many": "{count} colis livrés",
-    "delivered_other": "{count} colis livrés",
-    "returned": "Colis retournés",
-    "spending": "Où il est allé",
     "share": "{value} % de l’encaissé",
     "goods": "Produits vendus",
     "goods_unpriced_one": "{count} unité sans prix d’achat",
@@ -93,6 +114,7 @@
     "ads": "Publicité",
     "costs": "Autres dépenses",
     "missing_rates": "Les dépenses en {currencies} ne sont pas comptées les jours sans taux de change.",
-    "set_rates": "Indiquer le taux"
+    "set_rates": "Indiquer le taux",
+    "subtitle": "Sur {value} encaissés des colis livrés"
   }
 }

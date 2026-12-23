@@ -73,7 +73,10 @@
     "returned_count_two": "طلبان مرتجعان",
     "returned_count_few": "{count} طلبات مرتجعة",
     "returned_count_many": "{count} طلبًا مرتجعًا",
-    "returned_count_other": "{count} طلب مرتجع"
+    "returned_count_other": "{count} طلب مرتجع",
+    "help": "من كل الطرود التي سُلّمت أو رجعت منذ بدايتك، نسبة ما سُلّم منها. الطرود التي ما زالت في الطريق غير محسوبة.",
+    "none": "لا طرود مسلّمة أو مرتجعة بعد",
+    "see": "عرضها حسب شركة التوصيل والولاية"
   },
   "recent_orders": {
     "title": "آخر الطلبات",
@@ -112,20 +115,41 @@
     "down": "انخفاض بنسبة {value}%",
     "flat": "دون تغيير",
     "caption": "{metric}، {range}",
-    "empty": "لا طلبات في هذه الفترة"
+    "empty": "لا طلبات في هذه الفترة",
+    "days_zero": "اليوم",
+    "days_one": "يوم واحد",
+    "days_two": "يومان",
+    "days_few": "{count} أيام",
+    "days_many": "{count} يومًا",
+    "days_other": "{count} يوم",
+    "before": "كانت {value}",
+    "parcels_delivered": "الطرود المسلّمة",
+    "came_back_zero": "لا طرود مرتجعة",
+    "came_back_one": "طرد مرتجع واحد",
+    "came_back_two": "طردان مرتجعان",
+    "came_back_few": "{count} طرود مرتجعة",
+    "came_back_many": "{count} طردًا مرتجعًا",
+    "came_back_other": "{count} طرد مرتجع",
+    "by_day": "يومًا بيوم",
+    "by_week": "أسبوعًا بأسبوع",
+    "show": "ما يعرضه الرسم",
+    "cash": "المحصّل",
+    "delivered": "المسلّمة",
+    "returned": "المرتجعة",
+    "avg": "المعدل {value}",
+    "empty_cash": "لم يُحصّل شيء في هذه الفترة"
+  },
+  "week": {
+    "title": "متى تصل الطلبات",
+    "help": "طلبات الفترة المختارة حسب يوم الأسبوع ووقت اليوم، بتوقيت الجزائر. كلما كان المربع أغمق، كانت الطلبات أكثر.",
+    "busiest": "أكثر الأوقات طلبًا",
+    "fewer": "أقل",
+    "more": "أكثر"
   },
   "money": {
-    "title": "المال",
+    "title": "أين ذهب المال",
     "help": "كل مبلغ يُحسب في يوم حدوثه، مهما كان تاريخ الطلب. هذا ليس ربحك: أجور الفريق غير محسوبة، ولا أي شيء بلا سعر.",
     "collected": "المحصّل من الطرود المسلّمة",
-    "delivered_zero": "لا طرود مسلّمة",
-    "delivered_one": "طرد مسلّم واحد",
-    "delivered_two": "طردان مسلّمان",
-    "delivered_few": "{count} طرود مسلّمة",
-    "delivered_many": "{count} طردًا مسلّمًا",
-    "delivered_other": "{count} طرد مسلّم",
-    "returned": "الطرود المرتجعة",
-    "spending": "أين ذهب",
     "share": "{value}% من المحصّل",
     "goods": "المنتجات المباعة",
     "goods_unpriced_zero": "كل الوحدات لها سعر شراء",
@@ -144,6 +168,7 @@
     "ads": "الإعلانات",
     "costs": "تكاليف أخرى",
     "missing_rates": "المصاريف بعملة {currencies} غير محسوبة في الأيام التي ليس لها سعر صرف.",
-    "set_rates": "حدّد السعر"
+    "set_rates": "حدّد السعر",
+    "subtitle": "من أصل {value} محصّلة من الطرود المسلّمة"
   }
 }

@@ -37,7 +37,7 @@ export function Card({
               <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
             )}
           </div>
-          {action && <div className="-my-1 shrink-0">{action}</div>}
+          {action && <div className="-my-1 max-w-full shrink-0">{action}</div>}
         </header>
       )}
       <div className={flush ? "" : hasHeader ? "px-5 pb-5 pt-3" : "p-5"}>{children}</div>

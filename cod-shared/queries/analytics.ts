@@ -108,6 +108,17 @@ export interface OrderActivityDay {
   orderValue: number;
 }
 
+/** A store day is read in spans of this many hours, from midnight. */
+export const ACTIVITY_SPAN_HOURS = 4;
+
+export interface OrderActivitySpan {
+  /** 0 is Sunday. */
+  weekday: number;
+  /** The store hour the span starts at: 0, 4, 8, 12, 16 or 20. */
+  hour: number;
+  orders: number;
+}
+
 export interface OrderActivity {
   /** First day of the window, YYYY-MM-DD, store time. */
   from: string;
@@ -115,6 +126,8 @@ export interface OrderActivity {
   to: string;
   /** Days with at least one order, oldest first; a missing day had none. */
   days: OrderActivityDay[];
+  /** The window's orders by weekday and time of day, store time; a missing span had none. */
+  byTime: OrderActivitySpan[];
   /** The same number of days just before the window, for comparison. */
   previous: { orders: number; orderValue: number };
 }
@@ -126,7 +139,7 @@ function storeDay(instant: Date, shiftDays = 0): string {
 
 /**
  * Orders placed per store day over the last `window` days (today included),
- * and the totals of the window before it. Cancelled orders are left out: they
+ * when in the week they came, and the totals of the window before it. Cancelled orders are left out: they
  * are worth nothing to the store.
  */
 export async function getOrderActivity(db: AppDb, window: ActivityWindow, now: Date = new Date()): Promise<OrderActivity> {
@@ -135,23 +148,37 @@ export async function getOrderActivity(db: AppDb, window: ActivityWindow, now: D
   const previousFrom = storeDay(now, -(2 * window - 1));
   const since = new Date(Date.parse(`${previousFrom}T00:00:00.000Z`) - STORE_UTC_OFFSET_HOURS * 3_600_000).toISOString();
   const day = sql<string>`date(${orders.createdAt}, ${`+${STORE_UTC_OFFSET_HOURS} hours`})`;
+  const span = sql<number>`cast(strftime('%H', ${orders.createdAt}, ${`+${STORE_UTC_OFFSET_HOURS} hours`}) as integer) / ${sql.raw(String(ACTIVITY_SPAN_HOURS))}`;
   const rows = await db
-    .select({ day, orders: count(), orderValue: sql<number>`coalesce(sum(${orders.price} + ${orders.deliveryFee}), 0)` })
+    .select({ day, span, orders: count(), orderValue: sql<number>`coalesce(sum(${orders.price} + ${orders.deliveryFee}), 0)` })
     .from(orders)
     .where(and(gte(orders.createdAt, since), ne(orders.status, "cancelled")))
-    .groupBy(day)
+    .groupBy(day, span)
     .orderBy(day)
     .all();
   const days: OrderActivityDay[] = [];
+  const times = new Map<number, OrderActivitySpan>();
   const previous = { orders: 0, orderValue: 0 };
   for (const row of rows) {
     if (row.day > to) continue;
-    const entry = { date: row.day, orders: Number(row.orders), orderValue: Number(row.orderValue) };
-    if (row.day >= from) days.push(entry);
-    else {
-      previous.orders += entry.orders;
-      previous.orderValue += entry.orderValue;
+    const placed = Number(row.orders);
+    const orderValue = Number(row.orderValue);
+    if (row.day < from) {
+      previous.orders += placed;
+      previous.orderValue += orderValue;
+      continue;
     }
+    const last = days.at(-1);
+    if (last?.date === row.day) {
+      last.orders += placed;
+      last.orderValue += orderValue;
+    } else days.push({ date: row.day, orders: placed, orderValue });
+    const weekday = new Date(`${row.day}T00:00:00.000Z`).getUTCDay();
+    const hour = Number(row.span) * ACTIVITY_SPAN_HOURS;
+    const time = times.get(weekday * 24 + hour);
+    if (time) time.orders += placed;
+    else times.set(weekday * 24 + hour, { weekday, hour, orders: placed });
   }
-  return { from, to, days, previous };
+  const byTime = [...times].sort(([a], [b]) => a - b).map(([, time]) => time);
+  return { from, to, days, byTime, previous };
 }

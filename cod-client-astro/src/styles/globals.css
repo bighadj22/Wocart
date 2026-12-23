@@ -229,6 +229,8 @@
   --tile-1-fg: #f6f6f4;
   --tile-1-up: #8fe3c4;
   --tile-1-down: #ffb3a1;
+  --tile-1-pill: rgb(255 255 255 / 0.14);
+  --tile-2-pill: #ecece8;
   --tile-2: #ffffff;
   --tile-3: #e2e2de;
   --tile-4: #d2d2cd;
@@ -347,6 +349,8 @@ html[lang="ar"] body {
   --tile-1-fg: #111111;
   --tile-1-up: #1b5e4a;
   --tile-1-down: #8f3220;
+  --tile-1-pill: rgb(255 255 255 / 0.5);
+  --tile-2-pill: rgb(255 255 255 / 0.5);
   --tile-2: #d6d6d2;
   --tile-3: #c2c2bd;
   --tile-4: #ababa6;
@@ -399,6 +403,8 @@ html[data-palette] {
   --tile-1-fg: var(--p-tile-ink);
   --tile-1-up: #1b5e4a;
   --tile-1-down: #8f3220;
+  --tile-1-pill: rgb(255 255 255 / 0.5);
+  --tile-2-pill: rgb(255 255 255 / 0.5);
   --tile-2: var(--p-tile-2);
   --tile-3: var(--p-tile-3);
   --tile-4: var(--p-tile-4);
@@ -878,6 +884,7 @@ html[data-sidebar="light"] .cf-dock:not(.cf-dock-fixed) {
   --t-fg: var(--tile-1-fg);
   --t-up: var(--tile-1-up);
   --t-down: var(--tile-1-down);
+  --t-pill: var(--tile-1-pill);
   --foreground: var(--t-fg);
   --card-foreground: var(--t-fg);
   --muted-foreground: color-mix(in srgb, var(--t-fg) 72%, transparent);
@@ -900,10 +907,12 @@ html[data-sidebar="light"] .cf-dock:not(.cf-dock-fixed) {
   --t-fg: var(--tile-fg);
   --t-up: #1b5e4a;
   --t-down: #8f3220;
+  --t-pill: rgb(255 255 255 / 0.5);
 }
 
 .cf-tiles > :nth-child(4n + 2) {
   --t-bg: var(--tile-2);
+  --t-pill: var(--tile-2-pill);
 }
 
 .cf-tiles > :nth-child(4n + 3) {
@@ -931,6 +940,27 @@ html[data-sidebar="light"] .cf-dock:not(.cf-dock-fixed) {
 
 .dark .cf-tiles > a:hover {
   filter: brightness(1.06);
+}
+
+/* Graphs: a measure is striped in the primary colour, the part being read is solid. */
+.cf-hatch {
+  background:
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--primary) 34%, transparent) 0 1.5px, transparent 1.5px 6px),
+    color-mix(in srgb, var(--primary) 10%, var(--card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 36%, transparent);
+}
+
+.cf-solid {
+  background: linear-gradient(to top, var(--primary), color-mix(in srgb, var(--primary) 66%, var(--card)));
+}
+
+.cf-graph-bar {
+  animation: cf-stand 620ms var(--ease-out-quint) calc(var(--i, 0) * 14ms) backwards;
+  transform-origin: bottom;
+}
+
+.cf-graph-line {
+  animation: cf-draw 900ms var(--ease-out-quint) backwards;
 }
 
 /* The theme switch paints the new theme as a growing circle: no fade under it. */
@@ -1004,6 +1034,8 @@ html.cf-theme-switch::view-transition-new(root) {
   }
 
   [class*="animate-[cf-grow"],
+  .cf-graph-bar,
+  .cf-graph-line,
   .animate-rise,
   .animate-pop,
   .animate-sheet,
@@ -1105,6 +1137,18 @@ html.cf-theme-switch::view-transition-new(root) {
   }
   to {
     background-position: -50% 0;
+  }
+}
+
+@keyframes cf-stand {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes cf-draw {
+  from {
+    stroke-dasharray: 0 1;
   }
 }
 

@@ -2,7 +2,7 @@
 /** Home as a member sees it: what waits, the orders and the money of a period, each part on its own. */
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { button, clear, pick, press, show, words } from "@/test-utils/screen";
+import { button, clear, press, show, words } from "@/test-utils/screen";
 import { until } from "@/test-utils/until";
 
 const member = vi.hoisted(() => ({ scopes: [] as string[] }));
@@ -20,8 +20,8 @@ vi.mock("@/features/auth/components/RequireAuth", () => ({
 import DashboardPageApp from "./DashboardPageApp";
 
 const counts = (stages: Record<string, number>, more = {}) => ({ stages: Object.entries(stages).map(([stage, count]) => ({ stage, count })), needsAttention: 0, archived: 0, callbacks: 0, callbacksDue: 0, noAnswer: { call1: 0, call2: 0, call3OrMore: 0 }, deliveryRate: null, ...more });
-const activity = (days: number, previous = { orders: 0, orderValue: 0 }) => ({ from: `2026-12-${String(16 - Math.min(days, 7)).padStart(2, "0")}`, to: "2026-12-15", days: [{ date: "2026-12-15", orders: 4, orderValue: 12_000 }], previous });
-const MONEY = { from: "2026-12-09", to: "2026-12-15", collected: 40_000, delivered: 12, returned: 3, previous: { collected: 20_000, delivered: 8, returned: 6 }, goodsCost: 10_000, unknownCostUnits: 0, deliveryCost: 6000, unpricedParcels: 0, ads: 4000, costs: 0, missingRates: [] as string[] };
+const activity = (_days: number, previous = { orders: 0, orderValue: 0 }) => ({ from: "2026-12-09", to: "2026-12-15", days: [{ date: "2026-12-14", orders: 1, orderValue: 3000 }, { date: "2026-12-15", orders: 4, orderValue: 12_000 }], byTime: [{ weekday: 1, hour: 8, orders: 1 }, { weekday: 2, hour: 20, orders: 4 }], previous });
+const MONEY = { from: "2026-12-09", to: "2026-12-15", collected: 40_000, delivered: 12, returned: 3, days: [{ date: "2026-12-12", collected: 30_000, delivered: 9, returned: 1 }, { date: "2026-12-14", collected: 10_000, delivered: 3, returned: 2 }], previous: { collected: 20_000, delivered: 8, returned: 6 }, goodsCost: 10_000, unknownCostUnits: 0, deliveryCost: 6000, unpricedParcels: 0, ads: 4000, costs: 0, missingRates: [] as string[] };
 const EVERYTHING = ["dashboard:view", "orders:read", "orders:create", "finance:read"];
 
 const open = async (scopes = EVERYTHING) => {
@@ -30,6 +30,9 @@ const open = async (scopes = EVERYTHING) => {
   await act(async () => {});
 };
 const links = () => [...document.querySelectorAll<HTMLAnchorElement>("a")].map((link) => [link.textContent?.trim(), link.getAttribute("href")]);
+const tile = (label: string) => [...document.querySelectorAll("article")].find((one) => one.querySelector("h2")?.textContent === label)!;
+const tab = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((one) => one.textContent === name)!;
+const key = (on: Element, name: string) => act(async () => void on.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })));
 const card = (title: string) => [...document.querySelectorAll("section")].find((one) => one.querySelector("h2")?.textContent?.trim() === title);
 
 beforeEach(() => {
@@ -79,65 +82,166 @@ describe("to do today", () => {
   });
 });
 
-describe("where the orders are", () => {
-  it("opens the delivery results for who may read them", async () => {
+describe("delivery success", () => {
+  it("is the share delivered of every parcel that ended, and leads to its results for who may read them", async () => {
     await open([...EVERYTHING, "delivery:read"]);
-    expect(links()).toContainEqual(["Delivery success", "/delivery/results"]);
+    expect(card("Delivery success")!.textContent).toContain("75%6 delivered · 2 returned");
+    expect(links()).toContainEqual(["See it by carrier and wilaya", "/delivery/results"]);
     clear();
     await open();
-    expect(words()).toContain("Delivery success75%");
+    expect(card("Delivery success")!.textContent).toContain("75%");
     expect(links().map(([, href]) => href)).not.toContain("/delivery/results");
+  });
+
+  it("is no number at all, never 0%, before a parcel ends", async () => {
+    orders.getOrderStageCounts.mockResolvedValue(counts({ new: 2 }));
+    await open();
+    expect(card("Delivery success")!.textContent).toContain("—No parcel has been delivered or returned yet");
+    expect(card("Delivery success")!.textContent).not.toContain("%");
   });
 });
 
-describe("the money", () => {
-  it("is the cash that came in, what came back, and where it went", async () => {
+describe("the figures", () => {
+  it("are the orders, the parcels and the cash of the period, each against the days before", async () => {
+    home.getOrderActivity.mockResolvedValue(activity(30, { orders: 4, orderValue: 30_000 }));
     await open();
-    const text = card("Money")!.textContent!;
-    expect(text).toContain("Cash from delivered parcels40,000 DA100%12 parcels delivered");
-    expect(text).toContain("Parcels returned350%");
+    expect(tile("Order value").textContent).toBe("Order value15,000 DA50%was 30,000 DA");
+    expect(tile("Orders").textContent).toBe("Orders525%was 4");
+    expect(tile("Parcels delivered").textContent).toBe("Parcels delivered1250%3 came back80%");
+    expect(tile("Cash from delivered parcels").textContent).toBe("Cash from delivered parcels40,000 DA100%was 20,000 DA");
+    const tone = (label: string) => tile(label).querySelector("[aria-label]")!;
+    expect([tone("Order value").getAttribute("aria-label"), tone("Order value").className.includes("critical")]).toEqual(["Down 50%", true]);
+    expect([tone("Orders").getAttribute("aria-label"), tone("Orders").className.includes("success")]).toEqual(["Up 25%", true]);
+  });
+
+  it("show fewer parcels coming back as good, and more as bad", async () => {
+    await open();
+    const back = () => tile("Parcels delivered").querySelector("[aria-label]")!;
+    expect([back().getAttribute("aria-label"), back().className.includes("success")]).toEqual(["Down 50%", true]);
+    clear();
+    home.getStoreMoney.mockResolvedValue({ ...MONEY, returned: 9 });
+    await open();
+    expect([back().getAttribute("aria-label"), back().className.includes("critical")]).toEqual(["Up 50%", true]);
+  });
+
+  it("say nothing of the days before when they held nothing, and so when nothing changed", async () => {
+    home.getStoreMoney.mockResolvedValue({ ...MONEY, collected: 20_000, returned: 6 });
+    await open();
+    expect(tile("Order value").textContent).toBe("Order value15,000 DA");
+    expect(tile("Cash from delivered parcels").textContent).toContain("No changewas 20,000 DA");
+    expect(tile("Parcels delivered").textContent).toContain("No change6 came back");
+    clear();
+    home.getStoreMoney.mockResolvedValue({ ...MONEY, delivered: 0, returned: 0, previous: { collected: 0, delivered: 0, returned: 0 } });
+    await open();
+    expect(tile("Parcels delivered").textContent).toBe("Parcels delivered00 came back");
+  });
+
+  it("are the orders' alone, with the average, for who may not read the money", async () => {
+    home.getOrderActivity.mockResolvedValue(activity(30, { orders: 4, orderValue: 8000 }));
+    await open(["dashboard:view", "orders:read"]);
+    expect([...document.querySelectorAll("article h2")].map((one) => one.textContent)).toEqual(["Order value", "Orders", "Average order"]);
+    expect(tile("Average order").textContent).toBe("Average order3,000 DA50%was 2,000 DA");
+    expect(home.getStoreMoney).not.toHaveBeenCalled();
+    expect(card("Where the cash went")).toBeUndefined();
+    expect(tab("Cash")).toBeUndefined();
+    expect(document.querySelectorAll('[role="status"]')).toHaveLength(0);
+  });
+});
+
+describe("day by day", () => {
+  const chart = () => card("Day by day")!.querySelector('[role="img"]')!;
+  const read = () => document.querySelector("[data-active]")!.getAttribute("data-bar");
+  const rows = (title = "Day by day") => [...card(title)!.querySelectorAll("tbody tr")].map((row) => row.textContent);
+
+  it("opens on the last day that sold, and the arrows read the others, no further than the ends", async () => {
+    await open();
+    expect(read()).toBe("2026-12-15");
+    expect(chart().textContent).toContain("Tuesday, December 15Order value12,000 DAOrders4");
+    expect(chart().textContent).toContain("Average 2,143 DA");
+    await key(chart(), "ArrowRight");
+    expect(read()).toBe("2026-12-15");
+    await key(chart(), "ArrowLeft");
+    expect([read(), chart().textContent!.includes("Monday, December 14Order value3,000 DAOrders1")]).toEqual(["2026-12-14", true]);
+    await key(chart(), "Home");
+    expect(read()).toBe("2026-12-09");
+    await key(chart(), "ArrowLeft");
+    expect(read()).toBe("2026-12-09");
+  });
+
+  it("counts the orders, or the cash on the day it came in, as chosen", async () => {
+    await open();
+    await press(tab("Orders"));
+    expect(chart().getAttribute("aria-label")).toBe("Orders, Last 7 days");
+    expect(chart().textContent).toContain("Average 0.7");
+    await press(tab("Cash"));
+    expect(read()).toBe("2026-12-14");
+    expect(chart().textContent).toContain("Average 5,714 DA");
+    expect(rows()).toContain("Saturday, December 12Cash: 30,000 DA, Delivered: 9, Returned: 1");
+    expect(rows()).toHaveLength(7);
+  });
+
+  it("goes week by week over a long period, today's week last and whole", async () => {
+    home.getOrderActivity.mockResolvedValue({ ...activity(7), from: "2026-09-17" });
+    await open();
+    const weeks = rows("Week by week");
+    expect(weeks).toHaveLength(13);
+    expect([weeks[0], weeks.at(-1)]).toEqual(["Sep 17 – Sep 22Order value: 0 DA, Orders: 0", "Dec 9 – Dec 15Order value: 15,000 DA, Orders: 5"]);
+  });
+
+  it("says so when nothing was ordered, or no cash came in", async () => {
+    home.getOrderActivity.mockResolvedValue({ ...activity(7), days: [], byTime: [] });
+    home.getStoreMoney.mockResolvedValue({ ...MONEY, collected: 0, days: [] });
+    await open();
+    expect(card("Day by day")!.textContent).toContain("No orders in these days");
+    expect(card("When orders come in")!.textContent).toContain("No orders in these days");
+    await press(tab("Cash"));
+    expect(card("Day by day")!.textContent).toContain("No cash came in these days");
+  });
+});
+
+describe("when orders come in", () => {
+  const grid = () => card("When orders come in")!.querySelector("table")!;
+  const chosen = () => document.querySelector("[data-chosen]") as HTMLTableCellElement;
+
+  it("names the busiest time, and the arrows read any other", async () => {
+    await open();
+    expect(card("When orders come in")!.textContent!.replace(/\u202f/g, " ")).toContain("Busiest timeTuesday, 8 PM – 12 AM · 4 orders");
+    expect([chosen().cellIndex, (chosen().parentElement as HTMLTableRowElement).sectionRowIndex, chosen().textContent]).toEqual([3, 5, "4 orders"]);
+    for (const name of ["ArrowLeft", "ArrowUp", "ArrowUp", "ArrowUp"]) await key(grid(), name);
+    expect(card("When orders come in")!.textContent!.replace(/\u202f/g, " ")).toContain("Monday, 8 AM – 12 PM1 order");
+    for (let i = 0; i < 9; i++) await key(grid(), "ArrowDown");
+    for (let i = 0; i < 9; i++) await key(grid(), "ArrowRight");
+    expect([chosen().cellIndex, (chosen().parentElement as HTMLTableRowElement).sectionRowIndex]).toEqual([7, 5]);
+  });
+});
+
+describe("where the cash went", () => {
+  it("is each spending, measured against the cash", async () => {
+    await open();
+    const text = card("Where the cash went")!.textContent!;
+    expect(text).toContain("Out of 40,000 DA from delivered parcels");
     expect(text).toContain("Products sold10,000 DA25% of the cash");
     expect(text).toContain("Delivery and returns6,000 DA15% of the cash");
     expect(text).toContain("Ads4,000 DA10% of the cash");
     expect(text).toMatch(/Other costs0 DA$/);
     const link = (name: string) => links().find(([label]) => label?.startsWith(name))?.[1];
     expect([link("Ads4"), link("Other costs"), link("Products sold")]).toEqual(["/marketing/ads", "/finance/costs", undefined]);
-  });
-
-  it("shows more cash, and fewer returns, as good", async () => {
-    await open();
-    const tone = (label: string) => document.querySelector(`[aria-label="${label}"]`)!.className;
-    expect(tone("Up 100%")).toContain("success");
-    expect(tone("Down 50%")).toContain("success");
+    const widths = () => [...card("Where the cash went")!.querySelectorAll<HTMLElement>(".cf-hatch")].map((bar) => bar.style.width);
+    expect(widths()).toEqual(["25%", "15%", "10%"]);
     clear();
-    home.getStoreMoney.mockResolvedValue({ ...MONEY, collected: 5000, returned: 9 });
+    home.getStoreMoney.mockResolvedValue({ ...MONEY, collected: 5000 });
     await open();
-    expect(tone("Down 75%")).toContain("critical");
-    expect(tone("Up 50%")).toContain("critical");
+    expect(widths()).toEqual(["100%", "60%", "40%"]);
   });
 
   it("says what has no price, and which rate to set", async () => {
     home.getStoreMoney.mockResolvedValue({ ...MONEY, unknownCostUnits: 3, unpricedParcels: 1, missingRates: ["EUR", "USD"] });
     await open();
-    const text = card("Money")!.textContent!;
+    const text = card("Where the cash went")!.textContent!;
     expect(text).toContain("3 units have no cost price");
     expect(text).toContain("1 parcel has no delivery price");
     expect(text).toContain("Spending in EUR, USD is left out on days without an exchange rate.");
     expect(links()).toContainEqual(["Set the rate", "/finance/costs"]);
-  });
-
-  it("is neither shown nor asked for without the right to read it", async () => {
-    await open(["dashboard:view", "orders:read"]);
-    expect(card("Money")).toBeUndefined();
-    expect(home.getStoreMoney).not.toHaveBeenCalled();
-    expect(document.querySelectorAll('[role="status"]')).toHaveLength(0);
-  });
-
-  it("says so when nothing changed", async () => {
-    home.getStoreMoney.mockResolvedValue({ ...MONEY, collected: 20_000, returned: 6 });
-    await open();
-    expect(card("Money")!.textContent).toContain("20,000 DANo change12 parcels delivered");
-    expect(card("Money")!.textContent).toContain("6No change");
   });
 });
 
@@ -145,7 +249,8 @@ describe("the period", () => {
   it("is asked for the orders and the money together, and leaves what waits alone", async () => {
     await open();
     expect([home.getOrderActivity.mock.calls, home.getStoreMoney.mock.calls]).toEqual([[[30]], [[30]]]);
-    await pick("Period", "Last 7 days");
+    expect(tab("30 days").getAttribute("aria-selected")).toBe("true");
+    await press(tab("7 days"));
     await until(() => home.getStoreMoney.mock.calls.length === 2);
     expect([home.getOrderActivity.mock.calls.at(-1), home.getStoreMoney.mock.calls.at(-1)]).toEqual([[7], [7]]);
     expect(home.getToDo).toHaveBeenCalledTimes(1);
@@ -155,12 +260,13 @@ describe("the period", () => {
     await open();
     let answer!: (value: unknown) => void;
     home.getStoreMoney.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    await pick("Period", "Last 90 days");
-    expect(card("Money")!.closest("[aria-busy]")!.getAttribute("aria-busy")).toBe("true");
-    expect(words()).toContain("40,000 DA");
+    await press(tab("90 days"));
+    const cash = () => tile("Cash from delivered parcels");
+    expect([cash().getAttribute("aria-busy"), card("Where the cash went")!.closest("[aria-busy]")!.getAttribute("aria-busy")]).toEqual(["true", "true"]);
+    expect(cash().textContent).toContain("40,000 DA");
     await act(async () => answer({ ...MONEY, collected: 90_000 }));
-    expect(card("Money")!.closest("[aria-busy]")!.getAttribute("aria-busy")).toBe("false");
-    expect(words()).toContain("90,000 DA");
+    expect(cash().getAttribute("aria-busy")).toBe("false");
+    expect(cash().textContent).toContain("90,000 DA");
   });
 
   it("speaks of the days before only when something happened in them", async () => {
@@ -177,22 +283,29 @@ describe("the period", () => {
   });
 });
 
-it("counts every order in where they are, archived ones too, and how deliveries end", async () => {
+it("counts every order in where they are, archived ones too, each step leading to its list", async () => {
   await open();
   const text = card("Where your orders are")!.textContent!;
-  expect(text).toContain("10 orders");
-  expect(text).toContain("Delivery success75%6 delivered · 2 returned");
+  expect(text).toContain("10Orders");
+  const steps = [...card("Where your orders are")!.querySelectorAll("a")];
+  expect(steps.map((step) => step.getAttribute("href"))).toEqual(["to_confirm", "to_prepare", "to_ship", "on_the_way", "delivered", "returns", "cancelled"].map((view) => `/orders?view=${view}`));
+  expect(card("Where your orders are")!.querySelectorAll(".cf-graph-line")).toHaveLength(3);
+  await act(async () => steps[4].focus());
+  expect(card("Where your orders are")!.querySelector("p")!.textContent).toBe("60%Delivered");
 });
 
 it("loses only the part that could not be read, and reads it again when asked", async () => {
   home.getStoreMoney.mockRejectedValueOnce(new Error("offline"));
   await open();
-  expect(card("Money")).toBeUndefined();
+  expect(card("Where the cash went")).toBeUndefined();
+  expect(tile("Cash from delivered parcels").textContent).toBe("Cash from delivered parcels—");
+  expect(tile("Orders").textContent).toContain("5");
+  expect(tab("Cash")).toBeUndefined();
   expect(card("To do today")).toBeDefined();
   expect(card("Where your orders are")).toBeDefined();
   expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
   await press(button("Retry"));
-  await until(() => card("Money"));
+  await until(() => card("Where the cash went"));
   expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0);
   expect(home.getToDo).toHaveBeenCalledTimes(1);
 });

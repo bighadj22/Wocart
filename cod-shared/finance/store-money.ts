@@ -12,7 +12,7 @@ import { orders, shipments } from "../db/schema";
 import { adSpendIn } from "../marketing/ad-spend";
 import { deliveryCostSql } from "../orders/delivery-cost-sql";
 import type { ActivityWindow } from "../queries/analytics";
-import { addDays, nextStoreDay, storeDayOf, storeDayStart } from "../time/store-day";
+import { addDays, nextStoreDay, storeDateOf, storeDayOf, storeDayStart } from "../time/store-day";
 import { fromMinor } from "./model";
 import { costsSummary } from "./queries";
 
@@ -24,10 +24,17 @@ export interface EndedParcels {
   returned: number;
 }
 
+export interface EndedDay extends EndedParcels {
+  /** The store day, YYYY-MM-DD. */
+  date: string;
+}
+
 export interface StoreMoney extends EndedParcels {
   /** First and last store day, both included; the last is today. */
   from: string;
   to: string;
+  /** Days with at least one parcel delivered or returned, oldest first. */
+  days: EndedDay[];
   /** The same number of days just before. */
   previous: EndedParcels;
   /** What the units kept by customers cost the store. */
@@ -46,13 +53,16 @@ export interface StoreMoney extends EndedParcels {
   missingRates: string[];
 }
 
-interface EndedRow extends EndedParcels {
-  recent: number;
+interface EndedRow extends EndedDay {
   delivery_cost: number;
   unpriced: number;
 }
 
-const NONE: EndedRow = { recent: 0, collected: 0, delivered: 0, returned: 0, delivery_cost: 0, unpriced: 0 };
+const parcelsOf = (rows: EndedRow[]): EndedParcels => ({
+  collected: rows.reduce((sum, row) => sum + row.collected, 0),
+  delivered: rows.reduce((sum, row) => sum + row.delivered, 0),
+  returned: rows.reduce((sum, row) => sum + row.returned, 0),
+});
 
 const endedIn = (day: SQLiteColumn, from: string, to: string) => sql`${shipments.handoffState} = 'accepted' and ${day} >= ${storeDayStart(from)} and ${day} < ${storeDayStart(nextStoreDay(to))}`;
 
@@ -67,11 +77,11 @@ export async function storeMoney(db: AppDb, window: ActivityWindow, now: Date = 
   const to = storeDayOf(now.toISOString());
   const from = addDays(to, 1 - window);
   const before = addDays(from, -window);
-  const [periods, [goods], spend, own] = await Promise.all([
+  const [ended, [goods], spend, own] = await Promise.all([
     db.all<EndedRow>(sql`
       with ended as (${endedParcels("delivered", before, to)} union all ${endedParcels("returned", before, to)})
-      select at >= ${storeDayStart(from)} as recent, total(cash) as collected, sum(arrived) as delivered, sum(1 - arrived) as returned, total(cost) as delivery_cost, sum(cost is null) as unpriced
-      from ended group by recent`),
+      select ${storeDateOf("at")} as date, total(cash) as collected, sum(arrived) as delivered, sum(1 - arrived) as returned, total(cost) as delivery_cost, sum(cost is null) as unpriced
+      from ended group by date order by date`),
     db.all<{ cost: number; unknown: number }>(sql`
       select total(line.unit_cost * (line.quantity - line.returned_quantity)) as cost, total(case when line.unit_cost is null then line.quantity - line.returned_quantity end) as unknown
       from ${shipments} join order_products line on line.order_id = ${shipments.orderId}
@@ -79,19 +89,17 @@ export async function storeMoney(db: AppDb, window: ActivityWindow, now: Date = 
     adSpendIn(db, { from, to }),
     costsSummary(db, from, to),
   ]);
-  const recent = periods.find((row) => row.recent) ?? NONE;
-  const { collected, delivered, returned } = periods.find((row) => !row.recent) ?? NONE;
+  const recent = ended.filter((row) => row.date >= from);
   return {
     from,
     to,
-    collected: recent.collected,
-    delivered: recent.delivered,
-    returned: recent.returned,
-    previous: { collected, delivered, returned },
+    ...parcelsOf(recent),
+    days: recent.map(({ date, collected, delivered, returned }) => ({ date, collected, delivered, returned })),
+    previous: parcelsOf(ended.filter((row) => row.date < from)),
     goodsCost: goods!.cost,
     unknownCostUnits: goods!.unknown,
-    deliveryCost: recent.delivery_cost,
-    unpricedParcels: recent.unpriced,
+    deliveryCost: recent.reduce((sum, row) => sum + row.delivery_cost, 0),
+    unpricedParcels: recent.reduce((sum, row) => sum + row.unpriced, 0),
     ads: Math.round(spend.dinars) + fromMinor(own.centimes.ads),
     costs: fromMinor(own.centimes.running + own.centimes.per_order),
     missingRates: [...new Set([...spend.unrated, ...own.missing.map((gap) => gap.currency)])].sort(),

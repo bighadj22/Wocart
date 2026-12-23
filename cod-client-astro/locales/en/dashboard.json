@@ -29,7 +29,10 @@
     "delivered_count_one": "{count} delivered",
     "delivered_count_other": "{count} delivered",
     "returned_count_one": "{count} returned",
-    "returned_count_other": "{count} returned"
+    "returned_count_other": "{count} returned",
+    "help": "Of every parcel that was delivered or came back since you started, the share delivered. Parcels still on their way are not counted.",
+    "none": "No parcel has been delivered or returned yet",
+    "see": "See it by carrier and wilaya"
   },
   "recent_orders": {
     "title": "Recent orders",
@@ -56,16 +59,33 @@
     "down": "Down {value}%",
     "flat": "No change",
     "caption": "{metric}, {range}",
-    "empty": "No orders in these days"
+    "empty": "No orders in these days",
+    "days_one": "{count} day",
+    "days_other": "{count} days",
+    "before": "was {value}",
+    "parcels_delivered": "Parcels delivered",
+    "came_back_one": "{count} came back",
+    "came_back_other": "{count} came back",
+    "by_day": "Day by day",
+    "by_week": "Week by week",
+    "show": "What the graph shows",
+    "cash": "Cash",
+    "delivered": "Delivered",
+    "returned": "Returned",
+    "avg": "Average {value}",
+    "empty_cash": "No cash came in these days"
+  },
+  "week": {
+    "title": "When orders come in",
+    "help": "The orders of the chosen days, by day of the week and time of day, in Algeria’s time. The darker the square, the more orders.",
+    "busiest": "Busiest time",
+    "fewer": "Fewer",
+    "more": "More"
   },
   "money": {
-    "title": "Money",
+    "title": "Where the cash went",
     "help": "Each amount counts on the day it happened, whenever the order was placed. This is not your profit: the team's pay is not counted, nor is anything without a price.",
     "collected": "Cash from delivered parcels",
-    "delivered_one": "{count} parcel delivered",
-    "delivered_other": "{count} parcels delivered",
-    "returned": "Parcels returned",
-    "spending": "Where it went",
     "share": "{value}% of the cash",
     "goods": "Products sold",
     "goods_unpriced_one": "{count} unit has no cost price",
@@ -76,6 +96,7 @@
     "ads": "Ads",
     "costs": "Other costs",
     "missing_rates": "Spending in {currencies} is left out on days without an exchange rate.",
-    "set_rates": "Set the rate"
+    "set_rates": "Set the rate",
+    "subtitle": "Out of {value} from delivered parcels"
   }
 }

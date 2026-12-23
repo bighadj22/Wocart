@@ -4,20 +4,26 @@ import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/R
 import { useNavSections } from "@/components/layout/nav";
 import { LoadedPart } from "@/components/LoadedPart";
 import { DashboardPage } from "@/components/layout/page";
-import { Alert, LinkButton, PageHeader, Select } from "@/components/ui";
+import { Alert, LinkButton, PageHeader, Tabs } from "@/components/ui";
 import { useLoaded } from "@/hooks/use-loaded";
 import { useT } from "@/i18n/react";
 import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 import { getOrderActivity, getStoreMoney, getToDo } from "@/features/dashboard/api";
+import { DaysCard } from "@/features/dashboard/components/DaysCard";
+import { FigureTiles } from "@/features/dashboard/components/FigureTiles";
 import { MoneyCard } from "@/features/dashboard/components/MoneyCard";
-import { Performance } from "@/features/dashboard/components/Performance";
 import { QueuesCard } from "@/features/dashboard/components/QueuesCard";
 import { RecentOrdersCard } from "@/features/dashboard/components/RecentOrdersCard";
+import { SuccessCard } from "@/features/dashboard/components/SuccessCard";
 import { ToDoCard } from "@/features/dashboard/components/ToDoCard";
+import { WeekCard } from "@/features/dashboard/components/WeekCard";
 import { ACTIVITY_WINDOWS, tasksOf, type ActivityWindow } from "@/features/dashboard/model";
 import { getOrderStageCounts, listOrders } from "@/features/orders/api";
 
 const orderCounts = () => getOrderStageCounts();
+/** A cell of the page: its card fills it, as tall as the one beside it. */
+const CELL = "min-w-0 [&>div]:h-full";
+
 const lastOrders = async () => (await listOrders({ limit: 5 })).orders;
 
 function Home() {
@@ -54,35 +60,47 @@ function Home() {
         {(waiting) => <ToDoCard tasks={waiting} />}
       </LoadedPart>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Select aria-label={t("performance.period")} value={String(range)} onChange={(event) => setRange(Number(event.currentTarget.value) as ActivityWindow)} variant="pill" wrapperClassName="inline-flex">
-          {ACTIVITY_WINDOWS.map((days) => (
-            <option key={days} value={days}>
-              {t("performance.range", { count: days })}
-            </option>
-          ))}
-        </Select>
-        {comparable && <span className="text-xs text-muted-foreground">{t("performance.compared", { count: range })}</span>}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
+        <Tabs label={t("performance.period")} value={String(range)} onChange={(days) => setRange(Number(days) as ActivityWindow)} items={ACTIVITY_WINDOWS.map((days) => ({ key: String(days), label: t("performance.days", { count: days }) }))} />
+        {comparable && <span className="text-[13px] text-muted-foreground">{t("performance.compared", { count: range })}</span>}
       </div>
 
-      <LoadedPart of={activity} height="h-[370px]">
-        {(orders) => <Performance activity={orders} />}
-      </LoadedPart>
+      <FigureTiles activity={activity} money={seesMoney ? money : null} />
 
-      {seesMoney && (
-        <LoadedPart of={money} height="h-72">
-          {(sums) => <MoneyCard money={sums} />}
-        </LoadedPart>
-      )}
-
-      <div className={`grid grid-cols-1 items-start gap-4 ${seesOrders ? "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : ""}`}>
-        <LoadedPart of={counts} height="h-80">
-          {(stages) => <QueuesCard counts={stages} deliveryHref={canScope(identity, SCOPES.DELIVERY_READ) ? "/delivery/results" : undefined} />}
-        </LoadedPart>
-        {seesOrders && (
-          <LoadedPart of={recent} height="h-80">
-            {(orders) => <RecentOrdersCard orders={orders} mayCreate={mayCreate} />}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className={`${CELL} lg:col-span-4`}>
+          <LoadedPart of={counts} height="h-[370px]">
+            {(stages) => <SuccessCard counts={stages} href={canScope(identity, SCOPES.DELIVERY_READ) ? "/delivery/results" : undefined} />}
           </LoadedPart>
+        </div>
+        <div className={`${CELL} lg:col-span-8`}>
+          <LoadedPart of={activity} height="h-[370px]">
+            {(orders) => <DaysCard activity={orders} money={money.data} />}
+          </LoadedPart>
+        </div>
+        <div className={`${CELL} ${seesMoney ? "lg:col-span-7" : "lg:col-span-6"}`}>
+          <LoadedPart of={activity} height="h-80">
+            {(orders) => <WeekCard byTime={orders.byTime} />}
+          </LoadedPart>
+        </div>
+        {seesMoney && (
+          <div className={`${CELL} lg:col-span-5`}>
+            <LoadedPart of={money} height="h-80">
+              {(sums) => <MoneyCard money={sums} />}
+            </LoadedPart>
+          </div>
+        )}
+        <div className={`${CELL} ${seesMoney ? "lg:col-span-5" : "lg:col-span-6"}`}>
+          <LoadedPart of={counts} height="h-80">
+            {(stages) => <QueuesCard counts={stages} />}
+          </LoadedPart>
+        </div>
+        {seesOrders && (
+          <div className={`${CELL} ${seesMoney ? "lg:col-span-7" : "lg:col-span-12"}`}>
+            <LoadedPart of={recent} height="h-80">
+              {(orders) => <RecentOrdersCard orders={orders} mayCreate={mayCreate} />}
+            </LoadedPart>
+          </div>
         )}
       </div>
     </div>
@@ -119,7 +137,7 @@ function HomeOrFirstPage() {
 export default function DashboardPageApp() {
   return (
     <RequireAuth>
-      <DashboardPage>
+      <DashboardPage wide>
         <HomeOrFirstPage />
       </DashboardPage>
     </RequireAuth>
