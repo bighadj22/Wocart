@@ -25,7 +25,10 @@ const hasReviews = (product?.reviewStats?.reviewCount ?? 0) > 0;
 {product && config.reviewsEnabled && (
   <Section scheme={scheme} style={style} id="reviews">
     <div class="reviews-head">
-      <h2 class="section-title">{content.reviewsTitle}</h2>
+      <div class="reviews-title">
+        <h2 class="section-title">{content.reviewsTitle}</h2>
+        {!hasReviews && <p class="section-sub">{content.reviewsEmpty}</p>}
+      </div>
       {showForm && (
         <button type="button" class="btn-secondary btn-auto review-open" data-review-open aria-haspopup="dialog">
           <Icon name="heroicons:chat-bubble-left-ellipsis" aria-hidden="true" />
@@ -52,19 +55,13 @@ const hasReviews = (product?.reviewStats?.reviewCount ?? 0) > 0;
         </div>
       </ReviewsIsland>
     ) : null}
-    {!hasReviews && (
-      <div class="reviews-empty">
-        <p class="reviews-empty-stars" aria-hidden="true">
-          {[1, 2, 3, 4, 5].map(() => <Icon name="heroicons:star" />)}
-        </p>
-        <p>{content.reviewsEmpty}</p>
-      </div>
-    )}
   </Section>
 )}
 
 <style>
-  .reviews-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+  .reviews-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+  .reviews-head:has(+ :not(dialog)),
+  .reviews-head:has(+ dialog + *) { margin-bottom: 1.5rem; }
   .review-open { gap: 0.5rem; }
   .review-open :global(svg) { width: 1.125rem; height: 1.125rem; }
   .review-dialog {
@@ -100,19 +97,6 @@ const hasReviews = (product?.reviewStats?.reviewCount ?? 0) > 0;
   .review-dialog :global(.review-form-section h2) { padding-inline-end: 3rem; }
   .review-dialog-close:focus-visible { outline: 2px solid var(--clr-ink); outline-offset: 2px; }
   .review-dialog-close :global(svg) { width: 1.25rem; height: 1.25rem; }
-  .reviews-empty {
-    display: grid;
-    justify-items: center;
-    gap: 0.75rem;
-    padding: 2.5rem 1.5rem;
-    border: 1px dashed var(--clr-border);
-    border-radius: var(--radius-panel);
-    color: var(--clr-text);
-    font-size: var(--text-sm);
-    text-align: center;
-  }
-  .reviews-empty-stars { display: flex; gap: 0.25rem; color: var(--clr-rating); }
-  .reviews-empty-stars :global(svg) { width: 1.25rem; height: 1.25rem; }
   .reviews-wait { display: grid; gap: 0.75rem; }
   .wait-card { height: 8rem; border-radius: var(--radius-panel); background: var(--clr-plate); animation: wait 1.4s ease-in-out infinite; }
   .wait-card.is-short { height: 5rem; }

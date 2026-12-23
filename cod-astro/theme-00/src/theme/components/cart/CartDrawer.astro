@@ -77,14 +77,14 @@ const { content, currency } = Astro.props;
       <div class="min-w-0">
         <h2
           id="cart-drawer-title"
-          class="text-[1.0625rem] font-black leading-tight"
+          class="text-[1.0625rem] font-semibold leading-tight"
           style="color: var(--clr-ink)"
         >
           {content.cartTitle}
         </h2>
         <p
           id="cart-items-label"
-          class="mt-0.5 text-[0.75rem] font-bold"
+          class="mt-0.5 text-[0.75rem] font-semibold"
           style="color: var(--clr-text)"
         >
         </p>
@@ -119,7 +119,7 @@ const { content, currency } = Astro.props;
       >
         <Icon name="heroicons:shopping-bag" class="h-7 w-7" />
       </div>
-      <p class="text-[0.9375rem] font-black" style="color: var(--clr-ink)">
+      <p class="text-[0.9375rem] font-semibold" style="color: var(--clr-ink)">
         {content.cartEmptyTitle}
       </p>
       <p class="text-[0.8125rem] font-medium" style="color: var(--clr-text)">
@@ -128,7 +128,7 @@ const { content, currency } = Astro.props;
       <button
         type="button"
         id="cart-continue"
-        class="mt-2 text-[0.8125rem] font-black underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
+        class="mt-2 text-[0.8125rem] font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
         style="color: var(--clr-primary); --tw-ring-color: var(--clr-primary)"
       >
         {content.cartContinueShopping}
@@ -149,7 +149,7 @@ const { content, currency } = Astro.props;
     >
       <p
         id="cart-full-note"
-        class="mb-3 rounded-[var(--radius-input)] px-3 py-2 text-[0.75rem] font-bold"
+        class="mb-3 rounded-[var(--radius-input)] px-3 py-2 text-[0.75rem] font-semibold"
         style="background: var(--clr-plate); color: var(--clr-ink)"
         role="status"
         hidden
@@ -160,7 +160,7 @@ const { content, currency } = Astro.props;
       <!-- Blocked lines stop checkout, and say so inline rather than on submit. -->
       <p
         id="cart-blocked-note"
-        class="mb-3 rounded-[var(--radius-input)] px-3 py-2 text-[0.75rem] font-bold"
+        class="mb-3 rounded-[var(--radius-input)] px-3 py-2 text-[0.75rem] font-semibold"
         style="background: var(--clr-error-bg); color: var(--clr-error)"
         hidden
       >
@@ -168,12 +168,12 @@ const { content, currency } = Astro.props;
       </p>
 
       <div class="mb-3 flex items-baseline justify-between gap-3">
-        <span class="text-[0.875rem] font-bold" style="color: var(--clr-text)">
+        <span class="text-[0.875rem] font-semibold" style="color: var(--clr-text)">
           {content.cartSubtotalLabel}
         </span>
         <span
           id="cart-subtotal"
-          class="text-[1.125rem] font-black tabular-nums"
+          class="text-[1.125rem] font-semibold tabular-nums"
           style="color: var(--clr-ink)"
         >
         </span>
@@ -219,24 +219,34 @@ const { content, currency } = Astro.props;
       <!-- The way back to the product. A shopper who wants the same thing in
            another colour goes to the picker that already exists rather than to
            a second one built into this sheet. -->
-      <a
-        data-cart-name
-        class="block truncate text-[0.875rem] font-black hover:underline underline-offset-[3px] focus-visible:outline-none focus-visible:ring-2"
-        style="color: var(--clr-ink); --tw-ring-color: var(--clr-primary)"
-      >
-      </a>
+      <div class="flex items-center justify-between gap-2">
+        <a
+          data-cart-name
+          class="block min-w-0 truncate text-[0.875rem] font-semibold hover:underline underline-offset-[3px] focus-visible:outline-none focus-visible:ring-2"
+          style="color: var(--clr-ink); --tw-ring-color: var(--clr-primary)"
+        >
+        </a>
+        <button
+          type="button"
+          data-cart-remove
+          class="-my-1 -me-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-[0.9] focus-visible:outline-none focus-visible:ring-2"
+          style="color: var(--clr-text); --tw-ring-color: var(--clr-primary)"
+        >
+          <Icon name="heroicons:trash" class="h-4 w-4" />
+        </button>
+      </div>
       <p
         data-cart-variant
         dir="auto"
-        class="truncate text-[0.75rem] font-bold"
+        class="truncate text-[0.75rem] font-semibold"
         style="color: var(--clr-text)"
         hidden
       >
       </p>
-      <p data-cart-offer class="cart-reward-offer truncate text-[0.75rem] font-bold" hidden></p>
+      <p data-cart-offer class="cart-reward-offer truncate text-[0.75rem] font-semibold" hidden></p>
       <p
         data-cart-warning
-        class="mt-0.5 text-[0.75rem] font-black"
+        class="mt-0.5 text-[0.75rem] font-semibold"
         style="color: var(--clr-error)"
         hidden
       >
@@ -244,11 +254,11 @@ const { content, currency } = Astro.props;
 
       <div class="mt-2 flex items-center justify-between gap-2">
         <!-- An offer decides its own quantity: its lines show it, without a stepper. -->
-        <span data-cart-qty-fixed class="text-[0.8125rem] font-black tabular-nums" style="color: var(--clr-text)" hidden></span>
+        <span data-cart-qty-fixed class="text-[0.8125rem] font-semibold tabular-nums" style="color: var(--clr-text)" hidden></span>
         <div
           data-cart-stepper
-          class="inline-flex items-center rounded-full border"
-          style="border-color: var(--clr-border)"
+          class="inline-flex items-center rounded-[var(--radius-btn)] border"
+          style="border-color: var(--clr-border-strong)"
         >
           <button
             type="button"
@@ -260,7 +270,7 @@ const { content, currency } = Astro.props;
           </button>
           <span
             data-cart-qty
-            class="min-w-[2rem] text-center text-[0.8125rem] font-black tabular-nums"
+            class="min-w-[2rem] text-center text-[0.8125rem] font-semibold tabular-nums"
             style="color: var(--clr-ink)"
           >
           </span>
@@ -275,25 +285,16 @@ const { content, currency } = Astro.props;
         </div>
 
         <span class="flex flex-col items-end">
-          <span data-cart-was class="whitespace-nowrap text-[0.75rem] font-bold tabular-nums line-through" style="color: var(--clr-muted)" hidden></span>
+          <span data-cart-was class="whitespace-nowrap text-[0.75rem] font-semibold tabular-nums line-through" style="color: var(--clr-muted)" hidden></span>
           <span
             data-cart-total
-            class="whitespace-nowrap text-[0.875rem] font-black tabular-nums"
+            class="whitespace-nowrap text-[0.875rem] font-semibold tabular-nums"
             style="color: var(--clr-ink)"
           >
           </span>
         </span>
       </div>
     </div>
-
-    <button
-      type="button"
-      data-cart-remove
-      class="inline-flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-full transition-transform duration-150 active:scale-[0.9] focus-visible:outline-none focus-visible:ring-2"
-      style="color: var(--clr-text); --tw-ring-color: var(--clr-primary)"
-    >
-      <Icon name="heroicons:trash" class="h-4 w-4" />
-    </button>
   </li>
 </template>
 

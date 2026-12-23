@@ -1,7 +1,7 @@
 import { defineComponent } from "@wocart/theme";
 import { BLOCK, FIELD, GROUP, HELP, OPTION, SECTION } from "../labels";
 import { SCHEME_OF } from "@/theme/appearance";
-import { schemeField, styleField } from "../shared";
+import { quantityPlaceField, schemeField, styleField } from "../shared";
 import { routeProduct } from "./shared";
 import ProductMain from "@/theme/components/product-page/ProductMain.astro";
 import ProductGalleryBlock from "@/theme/components/product-page/ProductGalleryBlock.astro";
@@ -130,6 +130,7 @@ export const productOrder = defineComponent({
       default: "order-first",
       display: "segmented",
     },
+    quantityPlaceField,
     { key: "showAssurance", kind: "boolean", label: FIELD.showAssurance, default: true },
     schemeField(SCHEME_OF.stone),
   ],

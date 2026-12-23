@@ -102,7 +102,7 @@ const subset = isRTL ? "arabic" : "latin";
     <link rel="preload" as="image" href={src} fetchpriority={i === 0 ? "high" : undefined} />
   ))}
 
-  <!-- The page's pixel, Meta's library and a landing page's credit, as the SDK decides them; start() reports the page. -->
+  <!-- The pixel, the library of Meta and the credit of a landing page, as the SDK decides them; start() reports the page. -->
   <Fragment set:html={trackingHead(config, tracking)} />
 
   {/* The faces and corners of the store; `html:root` outranks the defaults of the stylesheet. */}

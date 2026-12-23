@@ -1,7 +1,7 @@
 ---
-// The store's categories as tall photo tiles, each named on a white chip; a
-// last tile leads to every product. A row a phone swipes, a grid on a wide
-// screen. A category without a photo of its own shows one of its products.
+// The store's categories as photos: tall tiles, each named on a white chip,
+// or circles named underneath. A last one leads to every product. A row a
+// phone swipes, a grid on a wide screen. A category without a photo of its own shows one of its products.
 import { message } from "@/theme/content/messages";
 import { Image } from "astro:assets";
 import type { Category, ProductList } from "@wocart/storefront";
@@ -22,7 +22,7 @@ type Props = InferProps<typeof categoryCards> & {
   content: StoreFrontContent;
 };
 
-const { blocks, categories, products = [], content, limit, showAll, headingAlign, scheme, style } = Astro.props;
+const { blocks, categories, products = [], content, limit, showAll, tileShape, headingAlign, scheme, style } = Astro.props;
 const store = Astro.locals.store;
 
 const photoFor = (category: Category) =>
@@ -37,22 +37,24 @@ const tiles = shown.length + (showAll ? 1 : 0);
 {(shown.length > 0 || isPreview(blocks)) && (
   <Section scheme={scheme} style={style}>
     <SectionHead title={content.categoriesSection} center={headingAlign === "center"} />
-    <ul class="category-tiles swipe-row" style={`--tiles: ${Math.min(tiles, 5)}`}>
+    <ul class:list={["category-tiles swipe-row", tileShape === "round" && "is-round"]} style={`--tiles: ${Math.min(tiles, 5)}`}>
       {shown.map((category) => {
         const photo = photoFor(category);
         return (
           <li>
             <a
               href={store.href(storefrontPath("category", { slug: category.slug }))}
-              class="category-tile plate"
+              class="category-tile"
               aria-label={message(content, "ariaBrowseCategoryProducts", { category: category.name }, store.locale)}
             >
-              {photo ? (
-                <Image src={photo} alt="" width={600} height={750} widths={[300, 450, 600]} sizes="(min-width: 1024px) 18vw, 62vw" quality={82} loading="lazy" decoding="async" />
-              ) : (
-                <span class="category-initial" aria-hidden="true">{category.name.charAt(0)}</span>
-              )}
-              <span class="category-chip">{category.name}</span>
+              <span class="category-photo plate">
+                {photo ? (
+                  <Image src={photo} alt="" width={600} height={750} widths={[300, 450, 600]} sizes="(min-width: 1024px) 18vw, 62vw" quality={82} loading="lazy" decoding="async" />
+                ) : (
+                  <span class="category-initial" aria-hidden="true">{category.name.charAt(0)}</span>
+                )}
+              </span>
+              <span class="category-name">{category.name}</span>
             </a>
           </li>
         );
@@ -60,8 +62,8 @@ const tiles = shown.length + (showAll ? 1 : 0);
       {showAll && (
         <li>
           <a href={store.href(storefrontPath("catalog"))} class="category-tile category-all">
-            <span class="category-all-name">{content.allProductsSection}</span>
-            <span class="category-all-go" aria-hidden="true"><Icon name="heroicons:arrow-up-left" /></span>
+            <span class="category-photo"><span class="category-go" aria-hidden="true"><Icon name="heroicons:arrow-up-left" /></span></span>
+            <span class="category-name">{content.allProductsSection}</span>
           </a>
         </li>
       )}
@@ -71,20 +73,11 @@ const tiles = shown.length + (showAll ? 1 : 0);
 
 <style>
   .category-tiles { grid-auto-columns: 62%; list-style: none; }
-  @media (min-width: 640px) { .category-tiles { grid-auto-columns: 36%; } }
-  @media (min-width: 1024px) {
-    .category-tiles {
-      grid-auto-flow: row;
-      grid-template-columns: repeat(var(--tiles), minmax(0, 1fr));
-      gap: 1.25rem;
-      margin: 0;
-      padding: 0;
-      overflow: visible;
-    }
-  }
-  .category-tile { display: block; aspect-ratio: 4 / 5; color: var(--clr-ink); text-decoration: none; }
-  .category-tile :global(img) { transition: transform 0.8s var(--ease-out-expo); }
-  @media (hover: hover) { .category-tile:hover :global(img) { transform: scale(1.05); } }
+  .category-tile { position: relative; display: block; color: var(--clr-ink); text-decoration: none; }
+  .category-photo { display: block; aspect-ratio: 4 / 5; }
+  .category-photo :global(img) { transition: transform 0.8s var(--ease-out-expo); }
+  @media (hover: hover) { .category-tile:hover .category-photo :global(img) { transform: scale(1.05); } }
+  .category-tile:focus-visible { border-radius: var(--radius-media); }
   .category-initial {
     display: flex;
     height: 100%;
@@ -94,7 +87,7 @@ const tiles = shown.length + (showAll ? 1 : 0);
     font-size: var(--text-5xl);
     color: var(--clr-muted);
   }
-  .category-chip {
+  .category-name {
     position: absolute;
     inset-inline-start: 0.875rem;
     bottom: 0.875rem;
@@ -103,34 +96,43 @@ const tiles = shown.length + (showAll ? 1 : 0);
     overflow: hidden;
     border-radius: var(--radius-tag);
     background: var(--clr-bg);
-    box-shadow: var(--shadow-md);
     color: var(--clr-ink);
     font-size: var(--text-sm);
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .category-all {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 1.375rem;
-    border: 1px solid var(--clr-ink);
-    border-radius: var(--radius-media);
-    transition: background-color 0.3s ease, color 0.3s ease;
-  }
-  .category-all:hover { background: var(--clr-ink); color: var(--clr-bg); }
-  .category-all-name { font-family: var(--font-heading); font-size: var(--text-2xl); line-height: 1.35; }
-  .category-all-go {
+  .category-all .category-photo { display: grid; place-items: center; border-radius: var(--radius-media); background: var(--clr-plate); }
+  .category-go {
     display: inline-flex;
     width: 3.5rem;
     height: 3.5rem;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--clr-current);
     border-radius: var(--radius-round);
+    background: var(--clr-ink);
+    color: var(--clr-bg);
+    transition: transform 0.3s var(--ease-out-expo);
   }
-  .category-all-go :global(svg) { width: 1.375rem; height: 1.375rem; }
-  :global([dir="ltr"]) .category-all-go :global(svg) { transform: scaleX(-1); }
+  .category-go :global(svg) { width: 1.375rem; height: 1.375rem; }
+  :global([dir="ltr"]) .category-go :global(svg) { transform: scaleX(-1); }
+  @media (hover: hover) { .category-all:hover .category-go { transform: scale(1.1); } }
+
+  .is-round { grid-auto-columns: 36%; }
+  .is-round .category-photo { aspect-ratio: 1 / 1; border-radius: var(--radius-round); }
+  .is-round .category-name { position: static; display: block; max-width: none; margin-top: 0.75rem; padding: 0; background: var(--clr-clear); text-align: center; }
+
+  @media (min-width: 640px) { .category-tiles { grid-auto-columns: 36%; } .is-round { grid-auto-columns: 22%; } }
+  @media (min-width: 1024px) {
+    .category-tiles {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(var(--tiles), minmax(0, 1fr));
+      gap: 1.25rem;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+    }
+    .category-tiles.is-round { grid-template-columns: repeat(var(--tiles), minmax(0, 12rem)); justify-content: center; gap: 2rem 2.5rem; }
+    .is-round .category-name { font-size: var(--text-base); }
+  }
 </style>

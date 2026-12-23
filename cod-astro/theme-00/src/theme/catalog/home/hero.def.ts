@@ -29,6 +29,16 @@ export const hero = defineComponent({
     { key: "image", kind: "image", label: FIELD.photo },
     { key: "collection", kind: "collection", label: FIELD.photoFallback, default: "featured" },
     {
+      key: "layout",
+      kind: "select",
+      label: FIELD.layout,
+      options: ["split", "cover"],
+      optionLabels: { split: OPTION.sideBySide, cover: OPTION.acrossPage },
+      default: "split",
+      display: "segmented",
+      ai: { instructions: "split: the photo fills one half, for product photos. cover: a wide photo across the page with the words on a card over it; only with a wide photo the merchant chose." },
+    },
+    {
       key: "photoSide",
       kind: "select",
       label: FIELD.photoSide,

@@ -42,15 +42,13 @@ const columns = hasBlocks(blocks, "columns") || isPreview(blocks);
     gap: 2.25rem 1.25rem;
     padding-bottom: 2.75rem;
   }
-  @media (min-width: 1024px) {
-    .footer-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2rem; padding-bottom: 4rem; }
-  }
   .footer-grid :global(.footer-col) { grid-column: span 1; min-width: 0; }
   .footer-grid :global(.footer-about) { grid-column: 1 / -1; }
+  /* However many columns the merchant keeps, they share the whole width, and the store's own is the widest. */
   @media (min-width: 1024px) {
-    .footer-grid :global(.footer-col) { grid-column: span 3; }
-    .footer-grid :global(.footer-about) { grid-column: span 5; padding-inline-end: 3rem; }
-    .footer-grid :global(.footer-about ~ .footer-col) { grid-column: span 2; }
+    .footer-grid { display: flex; flex-wrap: wrap; gap: 3rem; padding-bottom: 4rem; }
+    .footer-grid :global(.footer-col) { flex: 1 1 11rem; }
+    .footer-grid :global(.footer-about) { flex: 1.75 1 18rem; }
   }
   .footer-grid :global(.footer-brand) {
     display: inline-flex;
@@ -102,6 +100,8 @@ const columns = hasBlocks(blocks, "columns") || isPreview(blocks);
     display: inline-flex;
     align-items: center;
     min-height: 2.25rem;
+    padding-block: 0.3125rem;
+    line-height: 1.5;
     color: var(--clr-text);
     text-decoration: none;
     transition: color 0.2s ease;

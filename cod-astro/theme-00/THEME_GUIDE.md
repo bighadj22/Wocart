@@ -177,59 +177,11 @@ Add a section = add `catalog/home/<type>.def.ts` + register it in `theme.ts`.
 
 ## 3. Design system
 
-### Palette
-
-The merchant picks a `primaryColor` and `accentColor` in the dashboard. Defaults
-read well before any customisation.
-
-| Token           | Default           | Source                   | Usage                                      |
-|-----------------|-------------------|--------------------------|--------------------------------------------|
-| `--clr-primary` | `#7c3aed`         | `BaseHead.astro` runtime | Brand color — buttons, badges, links       |
-| `--clr-accent`  | `#f59e0b`         | `BaseHead.astro` runtime | Secondary highlight — sale stripes, hovers |
-| `--clr-bg`      | `#f8f8f8`         | `BaseHead.astro` runtime | Page background                            |
-| `--clr-surface` | `#ffffff`         | `:root` (static)         | Cards, input backgrounds                   |
-| `--clr-border`  | `rgba(0,0,0,.06)` | `:root` (static)         | Hairlines                                  |
-| `--clr-text`    | `#0f172a`         | `:root` (static)         | Body text, headings                        |
-| `--clr-text-2`  | `#64748b`         | `:root` (static)         | Captions, secondary text                   |
-
-> **Accessibility note** — `global.css` carries explicit guidance on safe
-> `--clr-primary` values. Keep contrast ≥ 4.5:1 against white. See the comment
-> block above `:root` in `global.css` for recommended hex values.
-
-### Typography
-
-- **Default:** `Cairo` (a strong AR + Latin sans, free Google Font), loaded with
-  **Plus Jakarta Sans** as the Latin fallback, then system-ui.
-- **Override:** a merchant may supply their own `fontFamily` / `fontUrl` via the
-  store config; `BaseHead.astro` rewrites `--font-body` and the Google Fonts
-  `<link>` accordingly.
-
-The theme stays **single-font**. A separate display face would fight the
-Arabic/Latin balance — use weight changes (400 / 600 / 800) for hierarchy.
-
-### Radius — friendly, rounded
-
-Soft, generous corners are this theme's signature.
-
-- `--radius-card`  `1.25rem` (20px) — product cards, sections
-- `--radius-input` `1rem`    (16px) — form fields, dropdowns
-- `--radius-btn`   `1rem`    (16px) — buttons
-
-Don't go below 12px or above 24px. Below feels cold; above feels cartoonish.
-
-### Shadow
-
-- `--shadow-sm`      `0 1px 2px rgba(0,0,0,.04)` — hairline lift
-- `--shadow-md`      `0 4px 12px rgba(0,0,0,.05)` — card resting state
-- `--shadow-lg`      `0 12px 24px rgba(0,0,0,.08)` — modal, hover
-- `--shadow-primary` `0 8px 24px color-mix(... primary 25%)` — CTAs glow with the
-  merchant's brand color
-
-### Motion
-
-- `--animate-spring` — `cubic-bezier(0.175, 0.885, 0.32, 1.1)`. The signature
-  easing: snappy with a tiny overshoot — feels app-y. Use for hover states,
-  button press, modal open.
+[DESIGN.md](DESIGN.md) holds the look: the idea behind it, the tokens, the order
+form's reading order, what each section does and the rules. The values
+themselves live in `src/theme/styles/global.css`, and what the merchant can
+change in `src/theme/settings.ts`. Read both before you restyle anything, and
+update DESIGN.md with the change.
 
 ---
 
@@ -255,14 +207,15 @@ native on a phone. Keep it. On desktop it is hidden and the top header takes ove
 
 ### Pages
 
-- **Home (`/`)** — hero, trust strip, featured / new arrivals, categories,
-  footer. Sections live inside friendly rounded cards.
-- **Listing (`/products`, `/category/[slug]`)** — 2-col grid on mobile, 3-col on
-  tablet, 4-col on desktop. Cards are rounded with `--shadow-md`.
-- **Product detail (`/products/[slug]`)** — gallery left (sticky on desktop,
-  swipeable on mobile), info + form right. Order form is inline below the fold on
-  mobile.
-- **Thank you** — friendly confirmation with "what happens next" steps.
+- **Home (`/`)**: the sections of `home.page.json`, in the merchant's order.
+- **Listing (`/products`, `/category/[slug]`)**: two cards to a row on a phone,
+  three on a tablet, four on a desktop.
+- **Product (`/products/[slug]`)**: the gallery, which stays in view on a
+  desktop, beside the product's facts and the order form. On a phone the photo
+  comes first.
+- **Checkout (`/checkout`)**: the details, then the order with its total and
+  button; side by side on a desktop.
+- **Thank you**: the confirmation and what happens next.
 
 ---
 
@@ -277,34 +230,32 @@ src/theme/
 ├── content/                 ← ar/ en/ fr/ (per-area strings) + types/ + copy.ts
 ├── components/
 │   ├── home/
-│   │   ├── Hero.astro                 ← hero with CTAs + trust badges
-│   │   ├── CategoryCards.astro        ← 4 category image cards (props)
-│   │   ├── BestSellers.astro          ← featured products grid (props)
-│   │   ├── HowItWorks.astro           ← 3-step COD trust section
-│   │   ├── NewArrivals.astro          ← newest products grid (props)
-│   │   ├── FeaturesBar.astro          ← icon trust strip
-│   │   ├── WhatsAppCTA.astro          ← promo banner with CTA
-│   │   └── CustomerTestimonials.astro ← review cards (props + own review fetch)
-│   ├── layout/
-│   │   ├── BaseHead.astro   ← <head>, fonts, runtime token injection
-│   │   ├── Header.astro     ← top bar with brand + navigation
-│   │   ├── Footer.astro     ← multi-column footer with trust badges
-│   │   └── MobileNav.astro  ← bottom tab bar (the theme's signature)
-│   ├── product/
-│   │   ├── ProductCard.astro
-│   │   ├── ProductGallery.astro
-│   │   ├── ProductInfo.astro
-│   │   ├── ProductDetailContent.astro
-│   │   ├── ReviewsList.astro
-│   │   └── ReviewForm.astro
+│   │   ├── Hero.astro                 ← the first view: photo beside the promise, or across the page
+│   │   ├── Marquee.astro              ← the scrolling band
+│   │   ├── CategoryCards.astro        ← categories, as tall tiles or round photos
+│   │   ├── ProductTabs.astro          ← collections behind tabs (ProductTab.astro each)
+│   │   ├── ProductCollection.astro    ← one collection: best sellers, new, on sale, featured
+│   │   ├── FeaturedProduct.astro      ← one product, large
+│   │   ├── ImageBanner.astro          ← one offer and its photo
+│   │   ├── HowItWorks.astro           ← three steps on one line
+│   │   ├── FeaturesBar.astro          ← the store's promises, with icons
+│   │   ├── CustomerTestimonials.astro ← the store's reviews
+│   │   ├── OfferCountdown.astro · Faq.astro · RichTextBlock.astro · WhatsAppCTA.astro
+│   ├── layout/              ← BaseHead, Header, Footer, MobileNav, LanguageSwitcher
+│   ├── header/ · footer/    ← the blocks those two hold
+│   ├── product/             ← ProductCard, ProductGallery, ReviewsList, ReviewForm
+│   ├── product-page/        ← ProductMain and its blocks, reviews, related products
 │   ├── order/
-│   │   ├── OrderForm.astro
-│   │   ├── VariantSelector.astro
-│   │   ├── OfferTiers.astro
-│   │   ├── CustomerFields.astro
-│   │   └── OrderSummary.astro
-│   └── ui/
-│       └── Select.astro     ← carries the dropdown visibility fix
+│   │   ├── OrderForm.astro         ← the order form, on the product and landing pages
+│   │   ├── VariantSelector.astro   ← the product's options
+│   │   ├── QuantityStepper.astro   ← how many, by the order button or above the form
+│   │   ├── OfferTiers.astro        ← the cards of offers and quantity prices
+│   │   ├── CustomerFields.astro    ← the shopper's details
+│   │   ├── PaymentChoice.astro     ← cash on delivery or online
+│   │   ├── CouponField.astro · OrderSummary.astro · OtpStep.astro · TurnstileField.astro
+│   ├── cart/ · checkout/    ← the basket's drawer, its checkout and summary
+│   ├── listing/ · search/ · contact/ · track-order/ · thank-you/ · payment/ · landing/
+│   └── ui/                  ← Select, and what several pages share
 └── utils/                   ← money.ts, images.ts, seo.ts, related-products.ts
 ```
 
@@ -591,7 +542,6 @@ A page is done when:
 Good moves:
 
 - Tighten typography rhythm and vertical spacing
-- Add motion polish (more uses of `--animate-spring`)
 - Improve the empty / error / loading states (often skipped)
 - Improve PDP conversion (sticky CTA on mobile, trust strip below the buy button,
   scarcity / social proof when the data exists)
@@ -600,8 +550,8 @@ Good moves:
 
 Bad moves:
 
-- Replacing the Cairo font with a Latin-only display face (breaks Arabic stores)
-- Swapping rounded cards for sharp ones (that's a different theme's identity)
+- A face without Arabic letters (breaks Arabic stores)
+- Fixing the corners in a component (they are the merchant's setting)
 - Removing the bottom nav (it is this theme's identity)
 - Adding a hero pattern that only works for one niche
 - Hardcoding markup into `index.astro` instead of adding a catalog definition

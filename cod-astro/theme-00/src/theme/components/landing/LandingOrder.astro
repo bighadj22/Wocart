@@ -16,11 +16,11 @@ import { orderOutcome } from "@/theme/pages/order-outcome";
 import type { StoreFrontContent } from "@/theme/content";
 import type { landingOrder } from "@/theme/catalog/landing/landing.def";
 
-type Props = Pick<InferProps<typeof landingOrder>, "showAssurance" | "stickyCta" | "scheme" | "style"> & {
+type Props = Pick<InferProps<typeof landingOrder>, "quantityPlace" | "showAssurance" | "stickyCta" | "scheme" | "style"> & {
   landing: LandingPage | null;
   content: StoreFrontContent;
 };
-const { landing, content, showAssurance = true, stickyCta = true, scheme, style } = Astro.props;
+const { landing, content, quantityPlace, showAssurance = true, stickyCta = true, scheme, style } = Astro.props;
 const { config, isRTL } = Astro.locals.store;
 const product = landing?.product ?? null;
 const view = product ? getProductView(product) : null;
@@ -52,6 +52,7 @@ const { fieldErrors, notice, couponRefusal } = orderOutcome(Astro.getActionResul
       turnstileSiteKey={config.turnstileSiteKey ?? null}
       formPolicy={config.checkoutForm}
       landingPageSlug={landing.slug}
+      quantityPlace={quantityPlace}
       showAssurance={showAssurance}
       scheme={scheme}
     />

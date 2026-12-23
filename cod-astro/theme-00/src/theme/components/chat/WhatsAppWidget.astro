@@ -42,7 +42,7 @@ const ctaBg = isPrimary ? "var(--clr-primary)" : "var(--clr-whatsapp-deep)";
       </svg>
     </span>
     {contact.launcherLabel && (
-      <span class="text-sm font-bold tracking-tight whitespace-nowrap">{contact.launcherLabel}</span>
+      <span class="text-sm font-semibold tracking-tight whitespace-nowrap">{contact.launcherLabel}</span>
     )}
   </button>
 
@@ -76,7 +76,7 @@ const ctaBg = isPrimary ? "var(--clr-primary)" : "var(--clr-whatsapp-deep)";
       </div>
 
       <div class="min-w-0 flex-1">
-        <h3 id="wa-panel-title" class="text-sm font-bold leading-tight truncate text-white">
+        <h3 id="wa-panel-title" class="text-sm font-semibold leading-tight truncate text-white">
           {contact.agentName}
         </h3>
         {contact.caption && (
@@ -114,7 +114,7 @@ const ctaBg = isPrimary ? "var(--clr-primary)" : "var(--clr-whatsapp-deep)";
       <a
         id="wa-cta"
         href={contact.href}
-        class="wa-cta-btn flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full text-white font-bold text-sm tracking-tight transition-transform active:scale-[0.98]"
+        class="wa-cta-btn flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full text-white font-semibold text-sm tracking-tight transition-transform active:scale-[0.98]"
         style={`background: ${ctaBg}; box-shadow: var(--shadow-sm);`}
         target="_blank"
         rel="noopener noreferrer"

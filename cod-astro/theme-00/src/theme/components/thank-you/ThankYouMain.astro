@@ -36,10 +36,10 @@ const steps = [
       >
         <Icon name="heroicons:check-circle" class="w-12 h-12" />
       </div>
-      <h1 class="text-3xl font-black mb-3 tracking-tight" style="color: var(--clr-ink)">
+      <h1 class="text-3xl font-semibold mb-3 tracking-tight" style="color: var(--clr-ink)">
         {content.thankYouTitle}
       </h1>
-      <p class="font-bold text-[1.0625rem] mb-10 text-balance px-4" style="color: var(--clr-text)">
+      <p class="font-semibold text-[1.0625rem] mb-10 text-balance px-4" style="color: var(--clr-text)">
         {content.thankYouSubtitle}
       </p>
       <!-- Order card (Ticket style) -->
@@ -47,11 +47,11 @@ const steps = [
         <div class="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-[var(--clr-bg)] rounded-full border-r border-[var(--clr-border)]"></div>
         <div class="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-[var(--clr-bg)] rounded-full border-l border-[var(--clr-border)]"></div>
         <div class="flex items-center justify-between pb-6 border-b border-dashed mb-6" style="border-color: var(--clr-border)">
-          <span class="text-[0.6875rem] font-black uppercase tracking-[0.2em]" style="color: var(--clr-text)">
+          <span class="text-[0.6875rem] font-semibold uppercase tracking-[0.2em]" style="color: var(--clr-text)">
             {content.orderNumberLabel}
           </span>
           <span
-            class="font-black text-xl tracking-wider"
+            class="font-semibold text-xl tracking-wider"
             style="color: var(--clr-primary)"
           >
             {order.number}
@@ -59,9 +59,9 @@ const steps = [
         </div>
         {totalFormatted && (
           <div class="flex items-center justify-between mb-6">
-            <span class="text-sm font-bold" style="color: var(--clr-text)">{content.totalAmountLabel}</span>
-            <span class="font-black text-2xl tracking-tight" style="color: var(--clr-ink)">
-              {totalFormatted} <span class="text-sm opacity-60 font-bold tracking-tighter uppercase">{config.currencySymbol}</span>
+            <span class="text-sm font-semibold" style="color: var(--clr-text)">{content.totalAmountLabel}</span>
+            <span class="font-semibold text-2xl tracking-tight" style="color: var(--clr-ink)">
+              {totalFormatted} <span class="text-sm opacity-60 font-semibold tracking-tighter uppercase">{config.currencySymbol}</span>
             </span>
           </div>
         )}
@@ -71,7 +71,7 @@ const steps = [
             href={whatsapp.href}
             target="_blank"
             rel="noopener noreferrer"
-            class="flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-2xl font-bold text-sm tracking-tight transition-all active:scale-[0.98] mb-6"
+            class="flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-2xl font-semibold text-sm tracking-tight transition-all active:scale-[0.98] mb-6"
             style={whatsapp.accent === 'primary' ? 'background: var(--clr-primary); color: var(--clr-on-primary); box-shadow: var(--shadow-sm);' : 'background: var(--clr-whatsapp); color: var(--clr-on-whatsapp); box-shadow: var(--shadow-sm);'}
           >
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
@@ -81,7 +81,7 @@ const steps = [
           </a>
         )}
         <div class="p-4 rounded-2xl border" style="background: var(--clr-plate); border-color: var(--clr-border)">
-          <p class="text-[0.8125rem] font-black leading-relaxed flex items-center gap-2" style="color: var(--clr-text)">
+          <p class="text-[0.8125rem] font-semibold leading-relaxed flex items-center gap-2" style="color: var(--clr-text)">
             <Icon name="heroicons:credit-card" class="w-5 h-5 shrink-0 text-primary" />
             {order.paid ? content.paidNote : content.codNote}
           </p>
@@ -97,8 +97,8 @@ const steps = [
             >
               <Icon name={step.icon} class="w-5 h-5" />
             </div>
-            <p class="text-[0.75rem] font-black leading-tight" style="color: var(--clr-ink)">{step.title}</p>
-            <p class="text-[0.625rem] font-bold" style="color: var(--clr-text)">{step.sub}</p>
+            <p class="text-[0.75rem] font-semibold leading-tight" style="color: var(--clr-ink)">{step.title}</p>
+            <p class="text-[0.625rem] font-semibold" style="color: var(--clr-text)">{step.sub}</p>
           </div>
         ))}
       </div>

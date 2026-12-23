@@ -138,4 +138,12 @@ describe("the checkout page", () => {
     expect(html).toMatch(/<form[^>]*data-checkout/);
     expect(html).toContain('id="checkout-root"');
   });
+
+  it("asks for the details first, then shows the order with the total right over its button, all in one form", async () => {
+    const { html } = await render("checkout-main", { config: { cartEnabled: true } });
+    const form = html.slice(html.indexOf('id="checkout-form"'), html.indexOf("</form>"));
+    const order = ['name="customerName"', 'class="checkout-order"', 'id="checkout-line-list"', 'id="checkout-total"', 'id="submit-btn"'].map((part) => form.indexOf(part));
+    expect(order.every((at) => at > -1), String(order)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
 });

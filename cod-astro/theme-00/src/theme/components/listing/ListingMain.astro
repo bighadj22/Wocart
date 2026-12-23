@@ -56,25 +56,27 @@ const count = !view
 
     <div class:list={["listing-body", outer]}>
       <div class:list={["frame", width]}>
-        {showCategoryNav && view.kind !== "collection" && view.categories.length > 0 && (
-          <nav class="chips" aria-label={content.listingBrowse}>
-            <a href={store.href(storefrontPath("catalog"))} class:list={["chip", view.kind === "catalog" && "is-on"]} aria-current={view.kind === "catalog" ? "page" : undefined} data-astro-prefetch="hover">
-              {content.allLabel}
-            </a>
-            {view.categories.map((category) => (
-              <a
-                href={store.href(storefrontPath("category", { slug: category.slug }))}
-                class:list={["chip", view.active === category.slug && "is-on"]}
-                aria-current={view.active === category.slug ? "page" : undefined}
-                data-astro-prefetch="hover"
-              >
-                {category.name}
+        <div class="listing-tools">
+          {showCategoryNav && view.kind !== "collection" && view.categories.length > 0 && (
+            <nav class="chips" aria-label={content.listingBrowse}>
+              <a href={store.href(storefrontPath("catalog"))} class:list={["chip", view.kind === "catalog" && "is-on"]} aria-current={view.kind === "catalog" ? "page" : undefined} data-astro-prefetch="hover">
+                {content.allLabel}
               </a>
-            ))}
-          </nav>
-        )}
+              {view.categories.map((category) => (
+                <a
+                  href={store.href(storefrontPath("category", { slug: category.slug }))}
+                  class:list={["chip", view.active === category.slug && "is-on"]}
+                  aria-current={view.active === category.slug ? "page" : undefined}
+                  data-astro-prefetch="hover"
+                >
+                  {category.name}
+                </a>
+              ))}
+            </nav>
+          )}
 
-        {showSort && (view.products.length > 0 || view.sort) && <ListingSort action={store.href(view.path)} sort={view.sort} content={content} />}
+          {showSort && (view.products.length > 0 || view.sort) && <ListingSort action={store.href(view.path)} sort={view.sort} content={content} />}
+        </div>
 
         {view.products.length > 0 ? (
           <ul class="product-row listing-grid" style={`--across: ${across}`}>
@@ -149,6 +151,9 @@ const count = !view
     .listing-head { padding-block: 2.75rem 3rem; }
     .listing-title { font-size: var(--text-5xl); line-height: var(--text-5xl--line-height); }
     .listing-description { font-size: var(--text-base); }
-    .chips { justify-content: center; margin-bottom: 2.5rem; }
+    .listing-tools { display: flex; align-items: flex-start; justify-content: space-between; gap: 2rem; margin-bottom: 2rem; }
+    .listing-tools:not(:has(*)) { display: none; }
+    .chips { margin-bottom: 0; }
+    .listing-tools :global(.listing-sort) { flex: none; margin-bottom: 0; margin-inline-start: auto; }
   }
 </style>

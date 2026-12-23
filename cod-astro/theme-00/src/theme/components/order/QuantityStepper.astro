@@ -1,0 +1,76 @@
+---
+// How many pieces to order: less, the number, more. It sits beside the order
+// button, or in a row of its own above the form. The browser half is
+// `scripts/product.ts` (`#qty-minus`, `#qty-input`, `#qty-plus`), which also
+// says when the stock allows no more (`#qty-stock-hint`). Its icons are drawn
+// in place: the basket holds the same ones in a template, where a shared
+// symbol is never drawn from.
+import { Icon } from "astro-icon/components";
+import type { StoreFrontContent } from "@/theme/content";
+
+interface Props {
+  content: StoreFrontContent;
+  /** In a row of its own, under its name; otherwise the control alone. */
+  labelled?: boolean;
+}
+
+const { content, labelled = false } = Astro.props;
+---
+
+<div class:list={["quantity", labelled && "is-labelled"]}>
+  {labelled && <p class="quantity-label">{content.qtyLabel} <small>{content.qtyUnit}</small></p>}
+  <div class="stepper" dir="ltr">
+    <button type="button" id="qty-minus" class="stepper-btn" aria-label={content.cartDecreaseLabel}><Icon name="heroicons:minus" aria-hidden="true" is:inline /></button>
+    <input type="number" name="quantity" id="qty-input" value="1" min="1" max="100" inputmode="numeric" class="stepper-input num" aria-label={content.ariaQuantity} />
+    <button type="button" id="qty-plus" class="stepper-btn" aria-label={content.cartIncreaseLabel}><Icon name="heroicons:plus" aria-hidden="true" is:inline /></button>
+  </div>
+</div>
+
+<style>
+  .quantity { min-width: 0; }
+  .is-labelled { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .quantity-label { color: var(--clr-ink); font-size: var(--text-sm); font-weight: 600; }
+  .quantity-label small { display: block; color: var(--clr-muted); font-size: var(--text-xs); font-weight: 400; }
+  .stepper {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    height: 3.625rem;
+    border: 1px solid var(--clr-border-strong);
+    border-radius: var(--radius-btn);
+    background: var(--clr-field);
+    overflow: hidden;
+    transition: border-color 0.15s ease;
+  }
+  .stepper:hover,
+  .stepper:focus-within { border-color: var(--clr-ink); }
+  .is-labelled .stepper { width: 9rem; height: 3rem; }
+  .stepper-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.875rem;
+    color: var(--clr-ink);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  .stepper-btn:hover { background: var(--clr-plate); }
+  .stepper-btn:focus-visible { outline-offset: -4px; }
+  .stepper-btn :global(svg) { width: 1.125rem; height: 1.125rem; }
+  .stepper-input {
+    flex: 1;
+    width: 2.5rem;
+    min-width: 0;
+    border: 0;
+    background: var(--clr-clear);
+    color: var(--clr-ink);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    text-align: center;
+    appearance: textfield;
+  }
+  .stepper-input::-webkit-inner-spin-button,
+  .stepper-input::-webkit-outer-spin-button { margin: 0; appearance: none; }
+  .stepper-input:focus { outline: none; }
+</style>

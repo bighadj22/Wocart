@@ -18,6 +18,8 @@ interface Props {
    */
   hideLabel?: boolean;
   error?: string;
+  /** An icon before the choice, as the text fields beside it carry. */
+  icon?: string;
   /**
    * Shown when the shopper submits without answering a required dropdown.
    *
@@ -30,7 +32,7 @@ interface Props {
   /** When true: starts disabled with no options; populated later via window.__selectPopulate() */
   dynamic?: boolean;
 }
-const { id, name, label, placeholder, searchPlaceholder = "Search...", noResultsText = "No results found", options, required, error, requiredMessage, dynamic, hideLabel } = Astro.props;
+const { id, name, label, placeholder, searchPlaceholder = "Search...", noResultsText = "No results found", options, required, error, requiredMessage, dynamic, hideLabel, icon } = Astro.props;
 ---
 
 <div class:list={["custom-select-container relative w-full", !hideLabel && "mb-4"]} data-id={id}>
@@ -48,6 +50,7 @@ const { id, name, label, placeholder, searchPlaceholder = "Search...", noResults
       aria-describedby={required && requiredMessage ? `${id}-required` : undefined}
       class:list={["form-input select-trigger", error && "error", dynamic && "is-waiting"]}
     >
+      {icon && <Icon name={icon} class="select-icon" aria-hidden="true" />}
       <span class="truncate select-display-text" style="color: var(--clr-muted)">{placeholder}</span>
       <div class="flex items-center gap-2 shrink-0">
         <!-- Loading spinner (hidden by default, shown during async loads) -->
@@ -102,7 +105,7 @@ const { id, name, label, placeholder, searchPlaceholder = "Search...", noResults
   {required && requiredMessage && (
     <p
       id={`${id}-required`}
-      class="select-required-msg text-[0.75rem] text-red-500 font-bold mt-2 ps-1"
+      class="select-required-msg text-[0.75rem] text-red-500 font-semibold mt-2 ps-1"
       hidden
     >
       {requiredMessage}
@@ -344,6 +347,8 @@ const { id, name, label, placeholder, searchPlaceholder = "Search...", noResults
 
 <style>
   .select-trigger { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; text-align: start; cursor: pointer; }
+  .select-trigger :global(.select-icon) { width: 1.125rem; height: 1.125rem; flex: none; color: var(--clr-muted); }
+  .select-trigger .select-display-text { flex: 1; min-width: 0; }
   .select-trigger.is-waiting { opacity: 0.55; cursor: not-allowed; }
   .select-panel { border: 1px solid var(--clr-border); border-radius: var(--radius-panel); background: var(--clr-surface); box-shadow: var(--shadow-lg); }
   .select-search { background: var(--clr-surface); border-bottom: 1px solid var(--clr-border); }

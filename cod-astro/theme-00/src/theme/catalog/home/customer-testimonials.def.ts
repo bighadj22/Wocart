@@ -27,7 +27,7 @@ export const customerTestimonials = defineComponent({
       label: FIELD.headingAlign,
       options: ["start", "center"],
       optionLabels: { start: OPTION.start, center: OPTION.center },
-      default: "start",
+      default: "center",
       display: "segmented",
     },
     schemeField(),

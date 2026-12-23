@@ -55,7 +55,7 @@ const voice = (review: Review) => review.media.find((item: ReviewMedia) => item.
 <section class="reviews-section" data-product-id={productId}>
   <div class="review-summary carton">
     <div class="flex items-center gap-4">
-      <p class="num text-4xl font-bold leading-none text-ink">{avgRating.toFixed(1)}</p>
+      <p class="num text-4xl font-semibold leading-none text-ink">{avgRating.toFixed(1)}</p>
       <div class="flex flex-col gap-1">
         <p class="flex items-center gap-0.5" role="img" aria-label={starLabel(Math.round(avgRating))}>
           {[1, 2, 3, 4, 5].map((s) => (
@@ -87,7 +87,7 @@ const voice = (review: Review) => review.media.find((item: ReviewMedia) => item.
             <Icon name="heroicons:star-solid" class:list={["h-4 w-4", s <= review.rating ? "text-ink" : "text-border"]} aria-hidden="true" />
           ))}
         </p>
-        {review.title && <p class="text-base font-bold text-ink" dir="auto">{review.title}</p>}
+        {review.title && <p class="text-base font-semibold text-ink" dir="auto">{review.title}</p>}
         {review.body && <p class="text-sm leading-relaxed text-ink" dir="auto">{review.body}</p>}
         {voice(review) && <VoicePlayer src={voice(review)!.url} durationMs={voice(review)!.durationMs} copy={playerCopy} />}
         {photos(review).length > 0 && (
@@ -123,7 +123,7 @@ const voice = (review: Review) => review.media.find((item: ReviewMedia) => item.
           <Icon name="heroicons:star-solid" class="h-4 w-4 text-border" data-star={s} aria-hidden="true" />
         ))}
       </p>
-      <p class="text-base font-bold text-ink" dir="auto" data-review-title hidden></p>
+      <p class="text-base font-semibold text-ink" dir="auto" data-review-title hidden></p>
       <p class="text-sm leading-relaxed text-ink" dir="auto" data-review-body hidden></p>
       <div data-review-voice hidden>
         <VoicePlayer src="" durationMs={null} copy={playerCopy} />
