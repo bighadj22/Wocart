@@ -132,6 +132,7 @@ export const FIELD = {
   stepTitle: (n: number) => text(`عنوان الخطوة ${n}`, `Titre de l'étape ${n}`, `Step ${n} title`),
   stepText: (n: number) => text(`نص الخطوة ${n}`, `Texte de l'étape ${n}`, `Step ${n} text`),
   showSteps: text("الخطوات التالية", "Les étapes suivantes", "Next steps"),
+  paidNote: text("ملاحظة الطلب المدفوع عبر الإنترنت", "Note d'une commande payée en ligne", "Note for an order paid online"),
   paymentNote: text("ملاحظة الدفع", "Note sur le paiement", "Payment note"),
   image: text("الصورة", "Image", "Image"),
   imageSide: text("موضع الصورة", "Côté de l'image", "Image side"),

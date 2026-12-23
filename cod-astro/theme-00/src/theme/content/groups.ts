@@ -20,6 +20,7 @@ import { arProduct } from "./ar/product";
 import { arReviews } from "./ar/reviews";
 import { arStates } from "./ar/states";
 import { arThankYou } from "./ar/thank-you";
+import { arPayment } from "./ar/payment";
 import { arTrackOrder } from "./ar/track-order";
 import { arWhatsappWidget } from "./ar/whatsapp-widget";
 import { enCart } from "./en/cart";
@@ -37,6 +38,7 @@ import { enProduct } from "./en/product";
 import { enReviews } from "./en/reviews";
 import { enStates } from "./en/states";
 import { enThankYou } from "./en/thank-you";
+import { enPayment } from "./en/payment";
 import { enTrackOrder } from "./en/track-order";
 import { enWhatsappWidget } from "./en/whatsapp-widget";
 import { frCart } from "./fr/cart";
@@ -54,6 +56,7 @@ import { frProduct } from "./fr/product";
 import { frReviews } from "./fr/reviews";
 import { frStates } from "./fr/states";
 import { frThankYou } from "./fr/thank-you";
+import { frPayment } from "./fr/payment";
 import { frTrackOrder } from "./fr/track-order";
 import { frWhatsappWidget } from "./fr/whatsapp-widget";
 
@@ -76,6 +79,7 @@ const AREAS: readonly [key: string, ar: string, fr: string, en: string, packs: P
   ["coupon", "أكواد التخفيض", "Codes promo", "Discount codes", [arCoupon, frCoupon, enCoupon]],
   ["otp", "تأكيد رقم الهاتف", "Vérification du téléphone", "Phone verification", [arOtp, frOtp, enOtp]],
   ["thank-you", "صفحة الشكر", "Page de remerciement", "Thank-you page", [arThankYou, frThankYou, enThankYou]],
+  ["payment", "الدفع عبر الإنترنت", "Paiement en ligne", "Paying online", [arPayment, frPayment, enPayment]],
   ["track-order", "تتبّع الطلب", "Suivi de commande", "Order tracking", [arTrackOrder, frTrackOrder, enTrackOrder]],
   ["contact", "اتصل بنا", "Contact", "Contact", [arContact, frContact, enContact]],
   ["whatsapp", "واتساب", "WhatsApp", "WhatsApp", [arWhatsappWidget, frWhatsappWidget, enWhatsappWidget]],

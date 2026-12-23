@@ -66,6 +66,8 @@ const known = (stage: string): stage is (typeof SHOPPER_ORDER_STAGES)[number] =>
 const words: Words | null = order ? (known(order.stage) ? STAGE_WORDS[order.stage] : { title: "trackStageOther", hint: "trackStageOtherHint" }) : null;
 const reached = order ? (SHOPPER_ORDER_JOURNEY as readonly string[]).indexOf(order.stage) : -1;
 const ended = order?.stage === "returned" || order?.stage === "cancelled";
+const paidOnline = order?.paidOnline ?? 0;
+const due = order ? Math.max(0, order.total - paidOnline) : 0;
 const placedOn = order ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(new Date(order.placedAt)) : "";
 // A question about this order goes to the store's WhatsApp, named in the message.
 const whatsapp = order
@@ -92,7 +94,7 @@ const pagePath = store.href(storefrontPath("trackOrder"));
         <span class="track-stage-icon" aria-hidden="true"><Icon name={ended ? "heroicons:exclamation-triangle" : order.stage === "delivered" ? "heroicons:check-circle" : "heroicons:truck"} /></span>
         <div>
           <h2 id="track-stage">{content[words.title]}</h2>
-          <p>{content[words.hint]}</p>
+          <p>{order.stage === "out_for_delivery" && due === 0 ? content.trackStageOutForDeliveryPaidHint : content[words.hint]}</p>
         </div>
       </div>
 
@@ -109,7 +111,8 @@ const pagePath = store.href(storefrontPath("trackOrder"));
 
       <dl class="track-facts">
         <div><dt>{content.trackDeliveryLabel}</dt><dd>{order.deliveryType === "stop_desk" ? content.trackDeliveryStopDesk : content.trackDeliveryHome}</dd></div>
-        <div><dt>{content.trackTotalLabel}</dt><dd class="num">{formatAmount(order.total)} <span>{config.currencySymbol}</span></dd></div>
+        {paidOnline > 0 && <div><dt>{content.trackPaidLabel}</dt><dd class="num">{formatAmount(paidOnline)} <span>{config.currencySymbol}</span></dd></div>}
+        <div><dt>{content.trackTotalLabel}</dt><dd class="num">{formatAmount(due)} <span>{config.currencySymbol}</span></dd></div>
         {order.tracking && <div class="is-wide"><dt>{content.trackTrackingLabel}</dt><dd dir="ltr">{order.tracking.carrier ? `${order.tracking.carrier} · ${order.tracking.number}` : order.tracking.number}</dd></div>}
       </dl>
 

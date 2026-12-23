@@ -14,6 +14,7 @@ import CustomerFields from "@/theme/components/order/CustomerFields.astro";
 import OtpStep from "@/theme/components/order/OtpStep.astro";
 import TurnstileField from "@/theme/components/order/TurnstileField.astro";
 import CouponField from "@/theme/components/order/CouponField.astro";
+import PaymentChoice from "@/theme/components/order/PaymentChoice.astro";
 import type { StoreFrontContent } from "@/theme/content";
 import { messageData } from "@/theme/content/messages";
 import type { checkoutMain } from "@/theme/catalog/checkout/checkout-main.def";
@@ -126,6 +127,7 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
           <div class="mt-5">
             <CouponField content={content} cur={config.currencySymbol} couponRefusal={couponRefusal} />
           </div>
+          <PaymentChoice content={content} fieldErrors={fieldErrors} class="mt-5" />
         </div>
 
         <button
@@ -139,6 +141,7 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
         <p
           class="px-4 text-center text-[0.8125rem] font-bold"
           style="color: var(--clr-text)"
+          data-cash-only
         >
           {content.formConfirmNote}
         </p>

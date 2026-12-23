@@ -1,0 +1,27 @@
+---
+// Where a provider sends the shopper back after paying online, paid or not.
+// The server asks the provider when this page reads the payment, so a shopper
+// who has just paid goes straight on to the thank-you page. Transactional, so
+// it is not one of the pages a merchant composes.
+import { actions } from "astro:actions";
+import { thankYouHref } from "@wocart/storefront";
+import { readOrderPayment } from "@wocart/storefront/astro";
+import PaymentMain from "@/theme/components/payment/PaymentMain.astro";
+import { message } from "@/theme/content/messages";
+import StoreLayout from "@/theme/layouts/StoreLayout.astro";
+
+const { config, content, client, href, locale } = Astro.locals.store;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+const result = Astro.getActionResult(actions.continuePayment);
+const next = result?.data;
+if (next?.status === "pay") return Astro.redirect(next.payUrl, 303);
+if (next?.status === "placed") return Astro.redirect(href(thankYouHref(next.order)), 303);
+
+const payment = await readOrderPayment(Astro.url, client);
+if (payment.status === "placed") return Astro.redirect(href(thankYouHref(payment.order)), 303);
+---
+
+<StoreLayout title={message(content, "documentTitle", { title: content.payPageTitle, storeName: config.name }, locale)} hideMobileNav={true} noindex={true} softNavigation={false}>
+  <PaymentMain content={content} payment={payment} refused={result !== undefined} />
+</StoreLayout>

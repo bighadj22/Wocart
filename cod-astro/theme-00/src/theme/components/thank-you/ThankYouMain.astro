@@ -12,7 +12,7 @@ import { storeWhatsApp } from "@/theme/utils/whatsapp";
 
 type Props = Pick<InferProps<typeof thankYouMain>, "showSteps" | "showTrackOrder" | "scheme" | "style"> & {
   content: StoreFrontContent;
-  order: { number: string; total: number | null };
+  order: { number: string; total: number | null; paid: boolean };
 };
 
 const { content, order, showSteps = true, showTrackOrder = true, scheme, style } = Astro.props;
@@ -83,7 +83,7 @@ const steps = [
         <div class="p-4 rounded-2xl border" style="background: var(--clr-plate); border-color: var(--clr-border)">
           <p class="text-[0.8125rem] font-black leading-relaxed flex items-center gap-2" style="color: var(--clr-text)">
             <Icon name="heroicons:credit-card" class="w-5 h-5 shrink-0 text-primary" />
-            {content.codNote}
+            {order.paid ? content.paidNote : content.codNote}
           </p>
         </div>
       </div>

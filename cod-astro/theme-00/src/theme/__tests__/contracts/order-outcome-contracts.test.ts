@@ -30,6 +30,7 @@ describe("the thank-you query", () => {
           orderNumber: fc.string({ minLength: 1 }),
           total: fc.integer({ min: 0, max: 10_000_000 }),
           orderId: fc.option(fc.string(), { nil: null }),
+          paid: fc.boolean(),
         }),
         (order) => {
           const href = thankYouHref(order);
@@ -38,6 +39,7 @@ describe("the thank-you query", () => {
             orderNumber: order.orderNumber.trim(),
             orderId: (order.orderId ?? "").trim(),
             total: order.total,
+            paid: order.paid,
           });
         },
       ),
@@ -59,6 +61,16 @@ describe("orderOutcome", () => {
   it("redirects a placed order to the thank-you page", () => {
     const outcome = outcomeOf({ data: { status: "placed", order } });
     expect(outcome).toEqual({ redirect: thankYouHref(order), fieldErrors: {}, notice: null, couponRefusal: null });
+  });
+
+  it("sends an order to be paid online to the provider's page, never to the thank-you page", () => {
+    const outcome = outcomeOf({ data: { status: "pay", order, payUrl: "https://pay.example/1" } });
+    expect(outcome).toEqual({ redirect: "https://pay.example/1", fieldErrors: {}, notice: null, couponRefusal: null });
+  });
+
+  it("says why the way to pay was refused, under the choice", () => {
+    expect(outcomeOf({ data: { status: "invalid-fields", fields: { paymentMethod: "choose" } } }).fieldErrors).toEqual({ paymentMethod: [COPY.payUnavailable] });
+    expect(outcomeOf({ data: { status: "invalid-fields", fields: { paymentMethod: "invalid" } } }).fieldErrors).toEqual({ paymentMethod: [COPY.payNoAnswer] });
   });
 
   it("is quiet before any submit", () => {

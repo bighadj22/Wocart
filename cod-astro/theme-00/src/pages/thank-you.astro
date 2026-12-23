@@ -6,7 +6,7 @@ import { thankYouCatalog } from "@/theme/catalog/families/thank-you";
 import { readThankYou } from "@wocart/storefront";
 import { conversionTag } from "@wocart/storefront/astro";
 
-const { orderNumber, orderId, total } = readThankYou(Astro.url);
+const { orderNumber, orderId, total, paid } = readThankYou(Astro.url);
 
 // Which pixel this ORDER belongs to, and whether a browser event fires for it.
 //
@@ -34,7 +34,7 @@ if (!orderNumber) {
   noindex={true}
   softNavigation={false}
 >
-  <Sections theme={thankYouCatalog} surface="thank-you" document={saved} params={{ orderNumber, total: total === null ? undefined : String(total), surface: "thank-you" }} reads={createReadCache()} />
+  <Sections theme={thankYouCatalog} surface="thank-you" document={saved} params={{ orderNumber, total: total === null ? undefined : String(total), paid: paid ? "1" : undefined, surface: "thank-you" }} reads={createReadCache()} />
   <Fragment set:html={conversionTag(tracking, total)} />
 </StoreLayout>
 

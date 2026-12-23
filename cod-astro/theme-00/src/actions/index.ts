@@ -5,14 +5,22 @@
 // answer means — lives in @wocart/storefront/astro. A refused order is an
 // answer the page words (theme/pages/order-outcome.ts), not a failure.
 import { defineAction } from "astro:actions";
-import { lookupOrder, orderLookupInput, placeOrder, placeOrderInput } from "@wocart/storefront/astro";
+import { storefrontPath } from "@wocart/storefront";
+import { continuePayment, continuePaymentInput, lookupOrder, orderLookupInput, placeOrder, placeOrderInput } from "@wocart/storefront/astro";
 import { getStoreClient } from "@/theme/sdk";
 
 export const server = {
   placeOrder: defineAction({
     accept: "form",
     input: placeOrderInput,
-    handler: (input, context) => placeOrder(input, context.request, getStoreClient()),
+    handler: (input, context) => placeOrder(input, context.request, context.locals.store.client, { paymentPage: context.locals.store.href(storefrontPath("payment")) }),
+  }),
+
+  // The payment page's buttons: pay again, or on delivery after all.
+  continuePayment: defineAction({
+    accept: "form",
+    input: continuePaymentInput,
+    handler: (input, context) => continuePayment(input, context.request, context.locals.store.client, { paymentPage: context.locals.store.href(storefrontPath("payment")) }),
   }),
 
   // A shopper following an order: the SDK words the outcome, and what was

@@ -321,6 +321,13 @@ expect(validateThemeDefinition(theme, { contentKeys: Object.keys(pack) })).toEqu
 - **A store that cannot be read renders the SDK's shell** —
   `UNAVAILABLE_STORE`, the SDK's `unavailableStoreConfig`: nothing to buy,
   and an empty `id`. Never write a fallback config by hand.
+- **Paying online is the store's Apps'.** `PaymentChoice.astro` shows
+  `config.payments` beside cash in both order forms, and nothing when there is
+  none; a paragraph that promises something of cash on delivery carries
+  `data-cash-only`, hidden while the shopper pays online. `orderOutcome`
+  redirects an order to be paid to the provider's page; `/payment` is where
+  the shopper comes back (`readOrderPayment`, `continuePayment`). It is
+  transactional: never cached, never a page a merchant composes.
 - **Listings, search and following an order are the platform's.** Listings read
   `products.page` (the rows, the next page and the total) with `?sort=` from
   the SDK's `PRODUCT_SORTS`; `/search` is `products.search`; `/track-order`

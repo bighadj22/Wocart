@@ -24,6 +24,7 @@ import type { ProductStrings } from "./types/product";
 import type { ListingStrings } from "./types/listing";
 import type { TrackOrderStrings } from "./types/track-order";
 import type { ContactStrings } from "./types/contact";
+import type { PaymentStrings } from "./types/payment";
 
 export type StoreFrontContent = HomeStrings &
   LayoutStrings &
@@ -41,4 +42,5 @@ export type StoreFrontContent = HomeStrings &
   ProductStrings &
   ListingStrings &
   TrackOrderStrings &
-  ContactStrings;
+  ContactStrings &
+  PaymentStrings;

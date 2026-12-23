@@ -38,6 +38,16 @@ describe("the thank-you page", () => {
     expect(html).toMatch(/href="\/track-order\?order=ORD-20261031-0007"/);
   });
 
+  it("says an order paid online has nothing left to pay, and no other", async () => {
+    const params = { orderNumber: "ORD-20261031-0007", total: "4800" };
+    const paid = await render(null, { ...params, paid: "1" });
+    expect(paid).toContain(en.paidNote);
+    expect(paid).not.toContain(en.codNote);
+    const cash = await render(null, params);
+    expect(cash).toContain(en.codNote);
+    expect(cash).not.toContain(en.paidNote);
+  });
+
   it("says what the merchant wrote, and shows only the parts they keep", async () => {
     const html = await render(page({ thankYouTitle: { en: "Your order is on its way to us" }, showSteps: false, showTrackOrder: false }), { orderNumber: "ORD-20261031-0007" });
     expect(html).toContain("Your order is on its way to us");

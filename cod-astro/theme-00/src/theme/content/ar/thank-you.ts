@@ -10,6 +10,7 @@ export const arThankYou: ThankYouStrings = {
   orderNumberLabel: "رقم الطلب",
   totalAmountLabel: "المبلغ الإجمالي",
   codNote: "الدفع عند الاستلام — لا دفع مسبق مطلوب",
+  paidNote: "دُفع عبر الإنترنت. لا شيء تدفعه عند الاستلام.",
   step1Title: "تأكيد الطلب",
   step1Sub: "خلال 24 ساعة",
   step2Title: "التجهيز",

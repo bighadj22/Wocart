@@ -4,15 +4,17 @@
  *
  * The SDK reads what the post came to (`orderPlacementOf`); this file only
  * words it. A placed order answers with a single 303 to `/thank-you`
- * (post/redirect/get), so the form page never re-renders behind it. The
+ * (post/redirect/get), so the form page never re-renders behind it; one to be
+ * paid online, with a 303 to the provider's page. The
  * thank-you query is the SDK's: `thankYouHref` writes it and the thank-you
  * page reads it with `readThankYou`.
  */
 import { isInputError } from "astro:actions";
-import { orderPlacementOf, thankYouHref, type CouponRefusal, type OrderPlacement } from "@wocart/storefront";
+import { orderPlacementOf, thankYouHref, type CouponRefusal, type OrderFieldProblem, type OrderPlacement } from "@wocart/storefront";
 import { message } from "@/theme/content/messages";
 import type { FieldErrors } from "@/theme/types";
 import type { OrderFormStrings } from "@/theme/content/types/order-form";
+import type { PaymentStrings } from "@/theme/content/types/payment";
 
 /** The order form's state after a submit: where to go, or what to show. */
 export interface OrderOutcome {
@@ -39,11 +41,12 @@ export type OrderOutcomeCopy = Pick<
   | "formPhoneNotVerified"
   | "formSubmitFailed"
   | "formSubmitFailedReference"
->;
+> &
+  Pick<PaymentStrings, "payUnavailable" | "payNoAnswer">;
 
 const NOT_POSTED: OrderOutcome = { redirect: null, fieldErrors: {}, notice: null, couponRefusal: null };
 
-type Refusal = Exclude<OrderPlacement, { status: "placed" }>;
+type Refusal = Exclude<OrderPlacement, { status: "placed" | "pay" }>;
 
 /** Each refusal in the store's words; the server's own text is for the merchant. */
 function refusalNotice(refusal: Refusal, copy: OrderOutcomeCopy, locale: string): string | null {
@@ -67,15 +70,22 @@ function refusalNotice(refusal: Refusal, copy: OrderOutcomeCopy, locale: string)
   }
 }
 
+/** What is wrong with one field; the way to pay has its own words, since the shopper made that choice. */
+function fieldWords(name: string, problem: OrderFieldProblem, copy: OrderOutcomeCopy): string {
+  if (name === "paymentMethod") return problem === "choose" ? copy.payUnavailable : copy.payNoAnswer;
+  return problem === "choose" ? copy.formRequiredField : copy.formFieldInvalid;
+}
+
 export function orderOutcome(result: { data?: unknown; error?: unknown } | undefined, copy: OrderOutcomeCopy, locale: string): OrderOutcome {
   const placement = orderPlacementOf(result, isInputError);
   if (!placement) return NOT_POSTED;
   if (placement.status === "placed") return { ...NOT_POSTED, redirect: thankYouHref(placement.order) };
+  if (placement.status === "pay") return { ...NOT_POSTED, redirect: placement.payUrl };
   return {
     redirect: null,
     fieldErrors:
       placement.status === "invalid-fields"
-        ? Object.fromEntries(Object.entries(placement.fields).map(([name, problem]) => [name, [problem === "choose" ? copy.formRequiredField : copy.formFieldInvalid]]))
+        ? Object.fromEntries(Object.entries(placement.fields).map(([name, problem]) => [name, [fieldWords(name, problem, copy)]]))
         : {},
     notice: refusalNotice(placement, copy, locale),
     couponRefusal: placement.status === "coupon-refused" ? placement.couponRefusal : null,

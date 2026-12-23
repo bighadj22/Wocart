@@ -17,6 +17,7 @@ import OfferTiers from "./OfferTiers.astro";
 import CustomerFields from "./CustomerFields.astro";
 import OrderSummary from "./OrderSummary.astro";
 import CouponField from "./CouponField.astro";
+import PaymentChoice from "./PaymentChoice.astro";
 import OtpStep from "./OtpStep.astro";
 import TurnstileField from "./TurnstileField.astro";
 
@@ -131,6 +132,8 @@ const comparePrice = getProductView(product).comparePrice;
         content={content}
       />
 
+      <PaymentChoice content={content} fieldErrors={fieldErrors} />
+
       {/* The two order actions read as one decision: the confirm button and,
           when the store sells by basket, Add to cart — in the order the
           merchant chose. */}
@@ -150,13 +153,13 @@ const comparePrice = getProductView(product).comparePrice;
 
       {showAssurance && (
         <ul class="assure">
-          <li><Icon name="heroicons:shield-check" aria-hidden="true" />{content.productAssureNoPrepay}</li>
-          <li><Icon name="heroicons:phone" aria-hidden="true" />{content.productAssureCall}</li>
+          <li data-cash-only><Icon name="heroicons:shield-check" aria-hidden="true" />{content.productAssureNoPrepay}</li>
+          <li data-cash-only><Icon name="heroicons:phone" aria-hidden="true" />{content.productAssureCall}</li>
           <li><Icon name="heroicons:truck" aria-hidden="true" />{content.productAssureDelivery}</li>
         </ul>
       )}
 
-      <p class="order-note">{content.formConfirmNote}</p>
+      <p class="order-note" data-cash-only>{content.formConfirmNote}</p>
     </div>
   </form>
 </div>
@@ -204,7 +207,8 @@ const comparePrice = getProductView(product).comparePrice;
   .is-cart-first .order-secondary :global([data-add-to-cart]) { background: var(--clr-primary); color: var(--clr-on-primary); border-color: var(--clr-primary); }
   .assure {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     gap: 0.5rem;
     padding-top: 0.25rem;
   }
