@@ -118,4 +118,14 @@ describe("a landing page's own layout", () => {
     expect(html).toMatch(/<h1 class="landing-product-name"[^>]*>Robe kabyle<\/h1>/);
     expect(html).toContain("landing-product-stars");
   });
+
+  it("lets the merchant put the quantity above the form instead of by the button", async () => {
+    const place = async (props: Record<string, unknown>) => {
+      const html = await render(landing({ document: own([{ id: "order", type: "landing-order", props }]) }));
+      expect(html.split('id="qty-input"')).toHaveLength(2);
+      return html.indexOf('id="qty-input"') < html.indexOf('name="customerName"');
+    };
+    expect(await place({})).toBe(false);
+    expect(await place({ quantityPlace: "top" })).toBe(true);
+  });
 });

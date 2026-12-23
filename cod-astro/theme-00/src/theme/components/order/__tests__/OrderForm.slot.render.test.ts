@@ -71,7 +71,7 @@ function product(overrides: Partial<ProductDetail> = {}): ProductDetail {
 /** What ProductOrder actually passes in: the Add-to-Cart button. */
 const SECONDARY = '<span data-testid="secondary-action">Add to cart</span>';
 
-async function render(slots?: Record<string, string>): Promise<string> {
+async function render(slots?: Record<string, string>, props: Record<string, unknown> = {}): Promise<string> {
   const container = await AstroContainer.create();
   return container.renderToString(OrderForm, {
     locals: testLocals(),
@@ -86,6 +86,7 @@ async function render(slots?: Record<string, string>): Promise<string> {
       isRTL: false,
       offers: [],
       defaultVariantId: null,
+      ...props,
     },
     ...(slots === undefined ? {} : { slots }),
   });
@@ -132,6 +133,48 @@ describe("OrderForm — the secondary-action slot", () => {
     expect(html).not.toContain("Add to cart");
   });
 });
+
+describe("OrderForm — where the quantity is chosen", () => {
+  const PRICED = product({ quantityPricing: { offerId: "qp_1", name: "Bundle", triggerVariantId: null, tiers: [{ quantity: 2, price: 8000, freeShipping: false }] } });
+  const once = (html: string, text: string) => {
+    expect(html.split(text), text).toHaveLength(2);
+    return html.indexOf(text);
+  };
+
+  it("sits beside the order button, under the total it changes", async () => {
+    const html = await render();
+    const stepper = once(html, 'id="qty-input"');
+    expect(stepper).toBeGreaterThan(html.indexOf('id="summary-total"'));
+    expect(stepper).toBeGreaterThan(html.indexOf('name="customerName"'));
+    expect(stepper).toBeLessThan(html.indexOf('id="submit-btn"'));
+    once(html, 'id="qty-minus"');
+    once(html, 'id="qty-plus"');
+    once(html, 'id="qty-stock-hint"');
+  });
+
+  it("goes above the form, under its name, when the merchant puts it there", async () => {
+    const html = await render(undefined, { quantityPlace: "top" });
+    expect(once(html, 'id="qty-input"')).toBeLessThan(html.indexOf('name="customerName"'));
+    expect(html).toContain(enContent.qtyLabel);
+    once(html, 'id="qty-stock-hint"');
+  });
+
+  it("is the quantity prices' cards when the product has them, never both", async () => {
+    for (const [quantityPlace, first] of [["button", false], ["top", true]] as const) {
+      const html = await render(undefined, { product: PRICED, quantityPlace });
+      expect(html).not.toContain('id="qty-minus"');
+      const cards = html.indexOf('class="tiers"');
+      expect(cards, quantityPlace).toBeGreaterThan(-1);
+      expect(cards < html.indexOf('name="customerName"'), quantityPlace).toBe(first);
+      expect(cards, quantityPlace).toBeLessThan(html.indexOf('id="submit-btn"'));
+    }
+  });
+
+  it("is not offered for a product that is sold out", async () => {
+    expect(await render(undefined, { isOutOfStock: true })).not.toContain('id="qty-minus"');
+  });
+});
+
 describe("OrderForm — what is true only of cash on delivery", () => {
   it("is marked, so it goes away when the shopper pays online", async () => {
     const html = await render();

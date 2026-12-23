@@ -79,6 +79,8 @@ export function initProductPage(): () => void {
 
   /** Current calculated shipping cost */
   let currentShipping     = NaN;
+  /** The destination is chosen and the server is pricing it: the fee is on its way, not missing. */
+  let awaitingFee         = false;
   /** The store does not deliver to the chosen destination. */
   let undeliverable       = false;
   /** Whether the selected variant combination is sold out. */
@@ -139,14 +141,11 @@ export function initProductPage(): () => void {
 
     if (offerIdInput) offerIdInput.value = offId;
 
-    // 4. Manage visibility of variant selectors (base tier + offer tiers)
+    // 4. Each piece's own options show under the chosen offer, and only there
     tierLabels.forEach((l) => {
-      const id = l.dataset.offerId ?? "";
-      const sectionId = id ? `tier-variants-${id}` : "tier-variants-base";
-      document.getElementById(sectionId)?.classList.add("hidden");
+      if (l.dataset.offerId) document.getElementById(`tier-variants-${l.dataset.offerId}`)?.classList.add("hidden");
     });
-    const activeSectionId = offId ? `tier-variants-${offId}` : "tier-variants-base";
-    document.getElementById(activeSectionId)?.classList.remove("hidden");
+    if (offId) document.getElementById(`tier-variants-${offId}`)?.classList.remove("hidden");
 
     // 5. The delivery for the new tier is the server's to answer.
     if (currentOfferId) paintUnits(currentOfferId);
@@ -308,6 +307,9 @@ export function initProductPage(): () => void {
       if (undeliverable) {
         shippingEl.textContent = shippingUnavailable;
         totalEl.textContent = formatCurrency(itemTotal, cur);
+      } else if (awaitingFee) {
+        shippingEl.textContent = "…";
+        totalEl.textContent = "…";
       } else if (isNaN(currentShipping)) {
         shippingEl.textContent = shippingCalc;
         totalEl.textContent = formatCurrency(itemTotal, cur);
@@ -574,6 +576,7 @@ export function initProductPage(): () => void {
    */
   function applyQuote(answer: CartValidation): void {
     coupon?.show(answer.coupon);
+    awaitingFee = false;
     const delivery = answer.delivery;
     if (delivery === undefined) {
       undeliverable = false;
@@ -589,16 +592,22 @@ export function initProductPage(): () => void {
   async function requestQuote(key: string): Promise<void> {
     const destination = deliveryDestination();
     const result = await quoter.quote(productFormBody(), { ...(destination ? { destination } : {}), ...couponAsk() });
-    // Stale or failed: keep what is shown. A key that has moved on: the shopper
-    // changed the form or the destination while this was on its way.
-    if (result.status !== "fresh" || key !== shippingKey()) return;
+    // A key that has moved on: the shopper changed the form or the destination
+    // while this was on its way, and a newer request answers for it.
+    if (result.status === "stale" || key !== shippingKey()) return;
+    if (result.status !== "fresh") {
+      awaitingFee = false;
+      updatePriceUI();
+      return;
+    }
     quote = { key, answer: result.quote };
     applyQuote(result.quote);
   }
 
   /**
    * Recalculates the delivery for the destination and form on screen: the
-   * server's quote when it has answered for them, "to be calculated" until then.
+   * server's quote when it has answered for them. Until then the figures wait
+   * ("…"), or the fee is "to be calculated" when no destination is chosen.
    */
   function refreshShipping() {
     // 1. The server's quote for exactly this destination and form.
@@ -608,8 +617,9 @@ export function initProductPage(): () => void {
       return;
     }
 
-    // 2. Until it answers, the fee is to be calculated: never a price the
-    //    server has not quoted for this product and this place.
+    // 2. Until it answers, never a price the server has not quoted for this
+    //    product and this place.
+    awaitingFee = deliveryDestination() != null;
     undeliverable = false;
     currentShipping = NaN;
     syncSubmit();
@@ -733,10 +743,6 @@ export function initProductPage(): () => void {
   }
 
   // ── FINAL INITIALIZATION ───────────────────────────────────────────────────
-  // Show the default active tier's variant section (base tier is always default)
-  if (tierLabels.length > 0) {
-    document.getElementById("tier-variants-base")?.classList.remove("hidden");
-  }
   // Run variant OOS check for the pre-selected default combination
   if (variants.length > 0) {
     updateVariant();

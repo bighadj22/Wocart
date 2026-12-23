@@ -4,7 +4,9 @@
 // the checkout script fills it from the basket and re-prices it through the
 // quote endpoint — the loading and empty states are real states here. The
 // route redirects a placed order to the thank-you page before this renders;
-// a refused one renders its errors here.
+// a refused one renders its errors here. The details come first and what is
+// ordered follows, with the total right over the button; on a wide screen the
+// two stand side by side and the order stays in view.
 import { actions } from "astro:actions";
 import { Icon } from "astro-icon/components";
 import type { InferProps } from "@wocart/theme";
@@ -47,13 +49,13 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
     data-copy-commune-placeholder={content.formCommunePlaceholder}
     data-copy-commune-disabled={content.formCommuneDisabled}
   >
-    <h1 class="mb-5 text-[1.375rem] font-black" style="color: var(--clr-ink)">
+    <h1 class="checkout-title">
       {content.checkoutTitle}
     </h1>
 
     {notice && (
       <div
-        class="mb-5 flex items-start gap-3 rounded-[var(--radius-card)] px-4 py-3 text-[0.875rem] font-bold"
+        class="mb-5 flex items-start gap-3 rounded-[var(--radius-card)] px-4 py-3 text-[0.875rem] font-semibold"
         style="background: var(--clr-error-bg); color: var(--clr-error)"
         role="alert"
       >
@@ -65,7 +67,7 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
     {/* Hydrating. Replaced by one of the two states below within a frame. */}
     <p
       id="checkout-loading"
-      class="py-10 text-center text-[0.875rem] font-bold"
+      class="py-10 text-center text-[0.875rem] font-semibold"
       style="color: var(--clr-text)"
     >
       {content.checkoutLoading}
@@ -83,7 +85,7 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
       >
         <Icon name="heroicons:shopping-bag" class="h-7 w-7" />
       </div>
-      <p class="text-[0.9375rem] font-black" style="color: var(--clr-ink)">
+      <p class="text-[0.9375rem] font-semibold" style="color: var(--clr-ink)">
         {content.cartEmptyTitle}
       </p>
       <p class="text-[0.8125rem] font-medium" style="color: var(--clr-text)">
@@ -91,27 +93,22 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
       </p>
       <a
         href={Astro.locals.store.href("/")}
-        class="mt-2 text-[0.8125rem] font-black underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
+        class="mt-2 text-[0.8125rem] font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
         style="color: var(--clr-primary); --tw-ring-color: var(--clr-primary)"
       >
         {content.cartContinueShopping}
       </a>
     </div>
 
-    <div id="checkout-main" class="space-y-5" hidden>
-      <CheckoutSummary content={content} />
-
-      <form method="POST" action={actions.placeOrder} id="checkout-form" class="space-y-5" data-checkout="basket" data-astro-reload>
+    <div id="checkout-main" hidden>
+      <form method="POST" action={actions.placeOrder} id="checkout-form" class="checkout-form" data-checkout="basket" data-astro-reload>
         {/* The basket, serialised at submit time so it always matches what the
-            summary above is showing. */}
+            summary beside it is showing. */}
         <input type="hidden" name="items" value="" id="cart-items-input" />
         {/* WhatsApp OTP proof — set by the OTP step script after verification */}
         <input type="hidden" name="otpToken" id="otp-token-input" value="" />
 
-        <div
-          class="rounded-[var(--radius-card)] border px-4 py-5 sm:px-5"
-          style="border-color: var(--clr-border); background: var(--clr-surface)"
-        >
+        <div class="checkout-details">
           <CustomerFields
             content={content}
             fieldErrors={fieldErrors}
@@ -124,29 +121,18 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
           {turnstileEnabled && (
             <TurnstileField siteKey={config.turnstileSiteKey!} content={content} />
           )}
-          <div class="mt-5">
-            <CouponField content={content} cur={config.currencySymbol} couponRefusal={couponRefusal} />
-          </div>
-          <PaymentChoice content={content} fieldErrors={fieldErrors} class="mt-5" />
+
+          <PaymentChoice content={content} fieldErrors={fieldErrors} />
+          <CouponField content={content} cur={config.currencySymbol} couponRefusal={couponRefusal} />
         </div>
 
-        <button
-          type="submit"
-          id="submit-btn"
-          class="btn-primary !h-[3.75rem] w-full !text-[1.0625rem] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {content.formSubmit}
-        </button>
-
-        {payments.cash && (
-          <p
-            class="px-4 text-center text-[0.8125rem] font-bold"
-            style="color: var(--clr-text)"
-            data-cash-only
-          >
-            {content.formConfirmNote}
-          </p>
-        )}
+        <div class="checkout-order">
+          <CheckoutSummary content={content} />
+          <button type="submit" id="submit-btn" class="btn-primary btn-lg">
+            {content.formSubmit}
+          </button>
+          {payments.cash && <p class="checkout-note" data-cash-only>{content.formConfirmNote}</p>}
+        </div>
       </form>
     </div>
   </div>
@@ -155,3 +141,26 @@ const turnstileEnabled = config.turnstileEnabled === true && Boolean(config.turn
 
 <script src="../../scripts/checkout.ts"></script>
 <script src="../../scripts/checkout-form.ts"></script>
+
+<style>
+  #checkout-root { container-type: inline-size; }
+  .checkout-title { margin-bottom: 1.25rem; font-size: var(--text-2xl); font-weight: 600; }
+  .checkout-form { display: grid; gap: 1.75rem; }
+  .checkout-details { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+  .checkout-order {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+    padding: 1.25rem 1rem;
+    border-radius: var(--radius-panel);
+    background: var(--clr-plate);
+  }
+  .checkout-note { color: var(--clr-text); font-size: var(--text-sm); text-align: center; }
+  @container (min-width: 40rem) { .checkout-order { padding: 1.75rem; } }
+  @container (min-width: 52rem) {
+    .checkout-title { margin-bottom: 2rem; font-size: var(--text-4xl); }
+    .checkout-form { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; gap: 3.5rem; }
+    .checkout-order { position: sticky; top: calc(var(--header-h) + 1.5rem); }
+  }
+</style>

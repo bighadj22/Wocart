@@ -16,7 +16,7 @@ import { thumbnailImage } from "@/theme/utils/images";
 import type { productOrder } from "@/theme/catalog/product/product-main.def";
 
 type Props = InferProps<typeof productOrder> & { product: Product | null };
-const { product, buttonOrder, showAssurance, scheme } = Astro.props;
+const { product, buttonOrder, quantityPlace, showAssurance, scheme } = Astro.props;
 const { config, content, isRTL } = Astro.locals.store;
 const { fieldErrors, notice, couponRefusal } = orderOutcome(Astro.getActionResult(actions.placeOrder), content, Astro.locals.store.locale);
 const view = product ? getProductView(product) : null;
@@ -44,6 +44,7 @@ const cartImage = cartImageSrc ? thumbnailImage(cartImageSrc, config.media) : nu
     turnstileSiteKey={config.turnstileSiteKey ?? null}
     formPolicy={config.checkoutForm}
     buttonOrder={buttonOrder}
+    quantityPlace={quantityPlace}
     showAssurance={showAssurance}
     scheme={scheme}
   >

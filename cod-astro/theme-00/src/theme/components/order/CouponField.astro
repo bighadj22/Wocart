@@ -29,7 +29,7 @@ const refused = couponRefusal ? couponNotice({ applied: false, ...couponRefusal 
 <div class="coupon-field" data-coupon-field data-coupon-copy={JSON.stringify(copy)} data-currency={cur} data-checking={content.couponChecking}>
   <button
     type="button"
-    class="coupon-toggle inline-flex items-center gap-1.5 text-[0.8125rem] font-bold"
+    class="coupon-toggle inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold"
     data-coupon-toggle
     aria-expanded={refused ? "true" : "false"}
     aria-controls="coupon-box"
@@ -39,7 +39,7 @@ const refused = couponRefusal ? couponNotice({ applied: false, ...couponRefusal 
   </button>
 
   <div id="coupon-box" class="space-y-2" data-coupon-box hidden={refused === null}>
-    <label for="coupon-input" class="block text-[0.8125rem] font-bold" style="color: var(--clr-ink)">{content.couponLabel}</label>
+    <label for="coupon-input" class="block text-[0.8125rem] font-semibold" style="color: var(--clr-ink)">{content.couponLabel}</label>
     <div class="flex items-stretch gap-2">
       <input
         id="coupon-input"
@@ -57,11 +57,11 @@ const refused = couponRefusal ? couponNotice({ applied: false, ...couponRefusal 
       <button type="button" class="btn-secondary coupon-apply" data-coupon-apply>{content.couponApply}</button>
     </div>
     <div class="coupon-status-row flex items-start justify-between gap-3" data-coupon-status-row hidden={refused === null}>
-      <p class="coupon-status flex items-start gap-1.5 text-[0.75rem] font-bold" role="status" aria-live="polite" data-coupon-status data-tone={refused?.tone}>
+      <p class="coupon-status flex items-start gap-1.5 text-[0.75rem] font-semibold" role="status" aria-live="polite" data-coupon-status data-tone={refused?.tone}>
         <Icon name="heroicons:check-circle" class="coupon-status-icon h-4 w-4 shrink-0" aria-hidden="true" />
         <span data-coupon-text>{refused?.text}</span>
       </p>
-      <button type="button" class="coupon-remove shrink-0 text-[0.75rem] font-bold underline underline-offset-2" data-coupon-remove hidden>
+      <button type="button" class="coupon-remove shrink-0 text-[0.75rem] font-semibold underline underline-offset-2" data-coupon-remove hidden>
         {content.couponRemove}
       </button>
     </div>

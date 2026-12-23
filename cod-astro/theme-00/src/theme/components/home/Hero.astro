@@ -2,8 +2,9 @@
 // The page's first view. A large photo fills one half — the merchant's own,
 // else the first product of a collection — and the store's promise sits on
 // the other, in the section's colors: a headline, a line, two actions. On a
-// phone the photo comes first, square, the words under it. Without any photo
-// the promise stands alone, centered.
+// phone the photo comes first, square, the words under it. Or the photo runs
+// across the page (`layout: cover`) with the promise on a card over it.
+// Without any photo the promise stands alone, centered.
 import { Image } from "astro:assets";
 import type { InferProps } from "@wocart/theme";
 import type { StoreFrontContent } from "@/theme/content";
@@ -16,15 +17,16 @@ type Props = InferProps<typeof hero> & {
   lead: { src: string; alt: string } | null;
 };
 
-const { content, ctaPrimaryHref, ctaSecondaryHref, image, photoSide, scheme, style, lead } = Astro.props;
+const { content, ctaPrimaryHref, ctaSecondaryHref, image, layout, photoSide, scheme, style, lead } = Astro.props;
 const store = Astro.locals.store;
 const own = pickedPicture(image, store.config.media);
 const photo = own ? { src: own.src, alt: own.alt } : lead;
 const focus = own?.position ?? "50% 55%";
+const across = layout === "cover" && photo !== null;
 ---
 
 <Section scheme={scheme} style={style} bleed>
-  <div class:list={["hero-grid", photo ? "has-photo" : "no-photo", photoSide === "start" && "photo-start"]}>
+  <div class:list={["hero-grid", photo ? "has-photo" : "no-photo", across && "is-across", photoSide === "start" && "photo-start"]}>
     {photo && (
       <div class="hero-photo">
         <Image
@@ -32,8 +34,8 @@ const focus = own?.position ?? "50% 55%";
           alt={photo.alt}
           width={1200}
           height={1200}
-          widths={[480, 736, 960, 1200, 1600]}
-          sizes="(min-width: 1024px) 50vw, 100vw"
+          widths={across ? [480, 736, 960, 1200, 1600, 2000] : [480, 736, 960, 1200, 1600]}
+          sizes={across ? "100vw" : "(min-width: 1024px) 50vw, 100vw"}
           priority
           quality={84}
           style={`object-position: ${focus}`}
@@ -87,7 +89,24 @@ const focus = own?.position ?? "50% 55%";
     .hero-actions { margin-top: 2.25rem; }
     .hero-actions > a { flex: none; min-width: 11.25rem; }
     .no-photo .hero-copy { padding-block: 7rem; }
+    /* Across the page: the card keeps the page's own gutter and leaves the photo clear on its other side. */
+    .hero-grid.is-across { grid-template-columns: minmax(0, 1fr); min-height: min(44rem, calc(100svh - 8rem)); }
+    .is-across .hero-photo { position: absolute; inset: 0; order: 0; }
+    .is-across .hero-copy {
+      position: relative;
+      align-self: end;
+      justify-self: start;
+      width: min(34rem, 46vw);
+      margin-block: 3.5rem;
+      margin-inline: max(2.5rem, calc((100vw - 85rem) / 2 + 2.5rem));
+      padding: 2.75rem;
+      border-radius: var(--radius-panel);
+      background: var(--clr-bg);
+    }
+    .is-across.photo-start .hero-copy { justify-self: end; }
+    .is-across .hero-title { font-size: var(--text-5xl); }
   }
+  .is-across { position: relative; }
   @media (prefers-reduced-motion: no-preference) {
     .hero-title, .hero-sub, .hero-actions { animation: hero-rise 0.9s var(--ease-out-expo) both; }
     .hero-sub { animation-delay: 0.08s; }

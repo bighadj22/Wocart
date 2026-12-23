@@ -120,13 +120,15 @@ export default defineConfig({
           "arrow-path",        // order form: exchange policy
           "map-pin",           // order form: address
           "user",              // order form: name
+          "map",               // order form: wilaya
+          "building-office-2", // order form: commune
           "fire",              // product page: stock running low
           "photo",             // image placeholder
           "home",              // mobile nav
           "squares-2x2",       // mobile nav products
           "check-circle",      // review success, verified buyer
           "credit-card",       // trust: COD payment
-          "envelope",          // contact: the store's email
+          "envelope",          // contact: the store's email; order form: email
           "bolt",              // trust: fast / low stock
           "phone",             // thank-you step 1
           "cube",              // thank-you step 2 (package)

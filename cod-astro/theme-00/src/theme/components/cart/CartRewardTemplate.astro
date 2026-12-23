@@ -10,7 +10,7 @@ import { Icon } from "astro-icon/components";
 interface Props {
   id: string;
   content: StoreFrontContent;
-  /** The checkout's rows carry their own side padding; the drawer's list does. */
+  /** The checkout's rows carry their own room above and below; the drawer's list does. */
   padded?: boolean;
 }
 
@@ -18,17 +18,17 @@ const { id, content, padded = false } = Astro.props;
 ---
 
 <template id={id}>
-  <li class:list={["flex gap-3", padded && "px-4 py-4 sm:px-5"]} data-cart-reward>
+  <li class:list={["flex gap-3", padded && "py-4"]} data-cart-reward>
     <div class="cart-reward-icon flex h-16 w-16 shrink-0 items-center justify-center rounded-[var(--radius-input)]">
       <Icon name="heroicons:gift" class="h-6 w-6" aria-hidden="true" />
     </div>
     <div class="min-w-0 flex-1">
-      <p data-reward-name class="truncate text-[0.875rem] font-black" style="color: var(--clr-ink)"></p>
-      <p data-reward-variant class="truncate text-[0.75rem] font-bold" style="color: var(--clr-text)" hidden></p>
-      <p data-reward-offer class="cart-reward-offer truncate text-[0.75rem] font-bold" hidden></p>
+      <p data-reward-name class="truncate text-[0.875rem] font-semibold" style="color: var(--clr-ink)"></p>
+      <p data-reward-variant class="truncate text-[0.75rem] font-semibold" style="color: var(--clr-text)" hidden></p>
+      <p data-reward-offer class="cart-reward-offer truncate text-[0.75rem] font-semibold" hidden></p>
       <div class="mt-2 flex items-center justify-between gap-2">
-        <span data-reward-qty class="text-[0.8125rem] font-black tabular-nums" style="color: var(--clr-text)"></span>
-        <span class="cart-reward-free text-[0.875rem] font-black">{content.offerFreeLabel}</span>
+        <span data-reward-qty class="text-[0.8125rem] font-semibold tabular-nums" style="color: var(--clr-text)"></span>
+        <span class="cart-reward-free text-[0.875rem] font-semibold">{content.offerFreeLabel}</span>
       </div>
     </div>
   </li>

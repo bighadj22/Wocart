@@ -1042,6 +1042,46 @@ describe("Delivery quote for the product form", () => {
     expect(JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body))).toMatchObject({ couponCode: "VIP", phone: "0551000002" });
   });
 
+  it("waits for the new figures when the quantity changes, and never asks again for the wilaya already chosen", async () => {
+    build();
+    let release: (() => void) | null = null;
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      const { quantity } = JSON.parse(String(init.body));
+      if (quantity > 1) await new Promise<void>((resolve) => { release = resolve; });
+      if (quantity === 3) throw new TypeError("offline");
+      return { ok: true, json: async () => ({ success: true, data: served({ subtotal: 2500 * quantity, lines: [], delivery: { available: true, fee: 900, total: 2500 * quantity + 900 } }) }) } as unknown as Response;
+    }));
+    initProductPage();
+    await settle();
+    const order = async (quantity: string) => {
+      const qty = document.getElementById("qty-input") as HTMLInputElement;
+      qty.value = quantity;
+      qty.dispatchEvent(new Event("input", { bubbles: true }));
+      await settle();
+    };
+
+    await order("2");
+    expect([shipping(), total()]).toEqual(["…", "…"]);
+    release!();
+    await settle();
+    expect(shipping()).toContain("900");
+
+    await order("3");
+    expect([shipping(), total()]).toEqual(["…", "…"]);
+    release!();
+    await settle();
+    expect(shipping()).toContain("Calculated at checkout");
+    expect(total()).not.toBe("…");
+  });
+
+  it("still says the fee is to be calculated while no wilaya is chosen", async () => {
+    build({ wilaya: "" });
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    initProductPage();
+    await settle();
+    expect(shipping()).toContain("Calculated at checkout");
+  });
+
   it("shows no figure of its own when the server predates quotes, and still lets the order go", async () => {
     build();
     quoteServer(() => ({ subtotal: 2500, lines: [], freeDelivery: { fromOffer: false, threshold: null, qualified: false, remaining: 0 } }));

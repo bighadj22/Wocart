@@ -158,10 +158,10 @@
   --clr-bg: var(--wc-color-background);
   --clr-ink: var(--wc-color-heading);
   --clr-text: var(--wc-color-text);
-  --clr-muted: color-mix(in oklab, var(--wc-color-text) 74%, var(--wc-color-background));
+  --clr-muted: color-mix(in oklab, var(--wc-color-text) 82%, var(--wc-color-background));
   --clr-surface: var(--wc-color-background);
   --clr-plate: color-mix(in oklab, var(--wc-color-text) 5%, var(--wc-color-background));
-  --clr-field: color-mix(in oklab, var(--wc-color-background) 70%, white);
+  --clr-field: color-mix(in oklab, var(--wc-color-background) 6%, white);
   --clr-border: var(--wc-color-border);
   --clr-border-strong: color-mix(in oklab, var(--wc-color-text) 22%, var(--wc-color-background));
   --clr-primary: var(--wc-color-button);
@@ -173,13 +173,14 @@
   --clr-photo: color-mix(in oklab, var(--wc-color-text) 6%, var(--wc-color-background));
 }
 /* Text on the accent: white or black, whichever the accent's lightness carries.
-   A field lifts off its background towards white on a light scheme, and only a
-   little on a dark one, so its text stays readable in every scheme. */
+   A field is all but white on a light scheme, whatever its color, and only a
+   little lighter than its background on a dark one, so what is written in it
+   stays readable in every scheme. */
 @supports (color: oklch(from red l c h)) {
   :root,
   .wc-scheme {
     --clr-on-accent: oklch(from var(--wc-color-accent) clamp(0, (0.7 - l) * 1000, 1) 0 0);
-    --clr-field: oklch(from var(--wc-color-background) calc(l + (1 - l) * 0.3 * clamp(0, (l - 0.6) * 1000, 1) + 0.08 * (1 - clamp(0, (l - 0.6) * 1000, 1))) c h);
+    --clr-field: oklab(from var(--wc-color-background) calc(l + (1 - l) * 0.94 * clamp(0, (l - 0.6) * 1000, 1) + 0.08 * (1 - clamp(0, (l - 0.6) * 1000, 1))) calc(a * (1 - 0.94 * clamp(0, (l - 0.6) * 1000, 1))) calc(b * (1 - 0.94 * clamp(0, (l - 0.6) * 1000, 1))));
   }
 }
 .wc-scheme {
@@ -571,10 +572,8 @@ textarea.form-input { min-height: 6rem; padding-block: 0.875rem; resize: vertica
 .choice:has(input:checked) { border-color: var(--clr-ink); box-shadow: inset 0 0 0 1px var(--clr-ink); }
 
 /* ── The order form: the store's checkout ────────────────────────────────── */
-.waybill {
-  border-radius: var(--radius-panel);
-  background: var(--clr-plate);
-}
+.waybill { border-radius: var(--radius-panel); }
+.waybill:not(.wc-scheme) { background: var(--clr-plate); }
 .waybill-head {
   display: flex;
   flex-wrap: wrap;

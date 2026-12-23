@@ -68,7 +68,8 @@ const { product, basePrice, cur, offers, content } = Astro.props;
   .summary-line[hidden] { display: none; }
   .summary-name { display: flex; gap: 0.375rem; min-width: 0; }
   .summary-amount { flex: none; font-weight: 600; white-space: nowrap; }
-  .summary-amount.is-quiet { color: var(--clr-muted); font-weight: 500; }
+  .summary-amount.is-quiet { flex: 0 1 auto; color: var(--clr-muted); font-weight: 500; text-align: end; white-space: normal; }
+  .summary-line > :first-child:not(.summary-name) { flex: none; }
   .summary-line.is-good { color: var(--clr-success); }
   .cod-total-label { font-weight: 600; }
 </style>

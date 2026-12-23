@@ -19,7 +19,7 @@ export const checkoutMain = defineComponent({
   fields: [
     { key: "checkoutTitle", kind: "text", label: FIELD.title, contentKey: "checkoutTitle" },
     schemeField(),
-    styleField({ spacing: { paddingBlockStart: { base: "s5", lg: "s6" }, paddingBlockEnd: { base: "s8", lg: "s10" } }, size: { width: { base: "narrow" } } }),
+    styleField({ spacing: { paddingBlockStart: { base: "s5", lg: "s6" }, paddingBlockEnd: { base: "s8", lg: "s10" } }, size: { width: { base: "wide" } } }),
   ],
   load: async ({ context, props }) => ({ content: copyOverrides(context.content, props) }),
 });

@@ -24,25 +24,17 @@ interface Props {
 const { content } = Astro.props;
 ---
 
-<section
-  class="rounded-[var(--radius-card)] border"
-  style="border-color: var(--clr-border); background: var(--clr-surface)"
-  aria-labelledby="checkout-summary-title"
->
-  <div
-    class="flex items-baseline justify-between gap-3 border-b px-4 py-4 sm:px-5"
-    style="border-color: var(--clr-border)"
-  >
+<section aria-labelledby="checkout-summary-title">
+  <div class="flex items-baseline justify-between gap-3">
     <h2
       id="checkout-summary-title"
-      class="text-[0.9375rem] font-black"
-      style="color: var(--clr-ink)"
+      class="summary-title"
     >
       {content.checkoutSummaryTitle}
     </h2>
     <p
       id="checkout-items-label"
-      class="text-[0.75rem] font-bold tabular-nums"
+      class="text-[0.75rem] font-medium tabular-nums"
       style="color: var(--clr-text)"
     >
     </p>
@@ -50,17 +42,17 @@ const { content } = Astro.props;
 
   <!-- Free-delivery progress, above the lines for the same reason it is at the
        top of the drawer: it is a reason to add something, not a footnote. -->
-  <div class="px-4 pt-4 sm:px-5">
+  <div class="summary-free">
     <FreeDeliveryBar idPrefix="checkout" />
   </div>
 
-  <ul id="checkout-line-list" class="divide-y" style="border-color: var(--clr-border)"></ul>
+  <ul id="checkout-line-list" class="summary-lines"></ul>
 
-  <div class="border-t px-4 py-4 sm:px-5" style="border-color: var(--clr-border)">
+  <div class="summary-totals">
     <!-- Anything unorderable stops the order here, and says so before submit. -->
     <p
       id="checkout-blocked-note"
-      class="mb-3 rounded-[var(--radius-input)] px-3 py-2 text-[0.75rem] font-bold"
+      class="mb-3 rounded-[var(--radius-input)] px-3 py-2 text-[0.75rem] font-medium"
       style="background: var(--clr-error-bg); color: var(--clr-error)"
       hidden
     >
@@ -69,12 +61,12 @@ const { content } = Astro.props;
 
     <dl class="space-y-2">
       <div class="flex items-baseline justify-between gap-3">
-        <dt class="text-[0.875rem] font-bold" style="color: var(--clr-text)">
+        <dt class="text-[0.875rem] font-medium" style="color: var(--clr-text)">
           {content.cartSubtotalLabel}
         </dt>
         <dd
           id="checkout-subtotal"
-          class="text-[0.9375rem] font-black tabular-nums"
+          class="text-[0.9375rem] font-semibold tabular-nums"
           style="color: var(--clr-ink)"
         >
         </dd>
@@ -82,35 +74,25 @@ const { content } = Astro.props;
 
       <!-- The code applied and what it took off: filled from the server's quote. -->
       <div id="checkout-coupon-row" class="flex items-baseline justify-between gap-3" style="color: var(--clr-success)" data-label-template={content.couponSummaryLabel} hidden>
-        <dt class="text-[0.875rem] font-bold" data-coupon-label></dt>
-        <dd class="text-[0.9375rem] font-black tabular-nums" data-coupon-amount></dd>
+        <dt class="text-[0.875rem] font-medium" data-coupon-label></dt>
+        <dd class="text-[0.9375rem] font-semibold tabular-nums" data-coupon-amount></dd>
       </div>
 
       <div class="flex items-baseline justify-between gap-3">
-        <dt class="text-[0.875rem] font-bold" style="color: var(--clr-text)">
+        <dt class="text-[0.875rem] font-medium" style="color: var(--clr-text)">
           {content.shippingLabel}
         </dt>
         <dd
           id="checkout-delivery"
-          class="text-[0.9375rem] font-black tabular-nums"
+          class="text-[0.9375rem] text-end font-semibold tabular-nums"
           style="color: var(--clr-ink)"
         >
         </dd>
       </div>
 
-      <div
-        class="flex items-baseline justify-between gap-3 border-t pt-3"
-        style="border-color: var(--clr-border)"
-      >
-        <dt class="text-[0.9375rem] font-black" style="color: var(--clr-ink)">
-          {content.totalLabel}
-        </dt>
-        <dd
-          id="checkout-total"
-          class="text-[1.25rem] font-black tabular-nums"
-          style="color: var(--clr-primary)"
-        >
-        </dd>
+      <div class="cod-total">
+        <dt class="font-semibold">{content.totalLabel}</dt>
+        <dd id="checkout-total" class="price num"></dd>
       </div>
     </dl>
   </div>
@@ -120,7 +102,7 @@ const { content } = Astro.props;
 
 <!-- Row template. Kept in markup so every string stays in the content pack. -->
 <template id="checkout-line-template">
-  <li class="flex gap-3 px-4 py-4 sm:px-5" data-cart-line>
+  <li class="flex gap-3 py-4" data-cart-line>
     <div
       class="h-16 w-16 shrink-0 overflow-hidden rounded-[var(--radius-input)]"
       style="background: var(--clr-plate)"
@@ -136,20 +118,31 @@ const { content } = Astro.props;
     </div>
 
     <div class="min-w-0 flex-1">
-      <p data-cart-name class="truncate text-[0.875rem] font-black" style="color: var(--clr-ink)">
-      </p>
+      <div class="flex items-center justify-between gap-2">
+        <p data-cart-name class="min-w-0 truncate text-[0.875rem] font-semibold" style="color: var(--clr-ink)">
+        </p>
+        <button
+          type="button"
+          data-cart-remove
+          aria-label={content.cartRemoveLabel}
+          class="-my-1 -me-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-[0.9] focus-visible:outline-none focus-visible:ring-2"
+          style="color: var(--clr-text); --tw-ring-color: var(--clr-primary)"
+        >
+          <Icon name="heroicons:trash" class="h-4 w-4" />
+        </button>
+      </div>
       <p
         data-cart-variant
         dir="auto"
-        class="truncate text-[0.75rem] font-bold"
+        class="truncate text-[0.75rem] font-medium"
         style="color: var(--clr-text)"
         hidden
       >
       </p>
-      <p data-cart-offer class="cart-reward-offer truncate text-[0.75rem] font-bold" hidden></p>
+      <p data-cart-offer class="cart-reward-offer truncate text-[0.75rem] font-medium" hidden></p>
       <p
         data-cart-warning
-        class="mt-0.5 text-[0.75rem] font-black"
+        class="mt-0.5 text-[0.75rem] font-semibold"
         style="color: var(--clr-error)"
         hidden
       >
@@ -157,11 +150,11 @@ const { content } = Astro.props;
 
       <div class="mt-2 flex items-center justify-between gap-2">
         <!-- An offer decides its own quantity: its lines show it, without a stepper. -->
-        <span data-cart-qty-fixed class="text-[0.8125rem] font-black tabular-nums" style="color: var(--clr-text)" hidden></span>
+        <span data-cart-qty-fixed class="text-[0.8125rem] font-semibold tabular-nums" style="color: var(--clr-text)" hidden></span>
         <div
           data-cart-stepper
-          class="inline-flex items-center rounded-full border"
-          style="border-color: var(--clr-border)"
+          class="inline-flex items-center rounded-[var(--radius-btn)] border"
+          style="border-color: var(--clr-border-strong); background: var(--clr-field)"
         >
           <button
             type="button"
@@ -174,7 +167,7 @@ const { content } = Astro.props;
           </button>
           <span
             data-cart-qty
-            class="min-w-[2rem] text-center text-[0.8125rem] font-black tabular-nums"
+            class="min-w-[2rem] text-center text-[0.8125rem] font-semibold tabular-nums"
             style="color: var(--clr-ink)"
           >
           </span>
@@ -190,25 +183,24 @@ const { content } = Astro.props;
         </div>
 
         <span class="flex flex-col items-end">
-          <span data-cart-was class="whitespace-nowrap text-[0.75rem] font-bold tabular-nums line-through" style="color: var(--clr-muted)" hidden></span>
+          <span data-cart-was class="whitespace-nowrap text-[0.75rem] font-medium tabular-nums line-through" style="color: var(--clr-muted)" hidden></span>
           <span
             data-cart-total
-            class="whitespace-nowrap text-[0.875rem] font-black tabular-nums"
+            class="whitespace-nowrap text-[0.875rem] font-semibold tabular-nums"
             style="color: var(--clr-ink)"
           >
           </span>
         </span>
       </div>
     </div>
-
-    <button
-      type="button"
-      data-cart-remove
-      aria-label={content.cartRemoveLabel}
-      class="inline-flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-full transition-transform duration-150 active:scale-[0.9] focus-visible:outline-none focus-visible:ring-2"
-      style="color: var(--clr-text); --tw-ring-color: var(--clr-primary)"
-    >
-      <Icon name="heroicons:trash" class="h-4 w-4" />
-    </button>
   </li>
 </template>
+
+<style>
+  .summary-title { font-size: var(--text-xl); font-weight: 600; }
+  .summary-free { margin-top: 1rem; }
+  .summary-free:has(> [hidden]) { display: none; }
+  .summary-lines { margin-top: 0.5rem; }
+  .summary-lines :global(> li + li) { border-top: 1px solid var(--clr-border-strong); }
+  .summary-totals { padding-top: 1rem; border-top: 1px dashed var(--clr-border-strong); }
+</style>

@@ -1,7 +1,8 @@
 ---
 // Four short promises — an icon, a title, a line under it — in a band of
-// their own color. Two across on a phone, four on a wide screen. A promise
-// the merchant emptied is left out.
+// their own color. Two across on a phone, the icon over its words; four on a
+// wide screen, the icon beside them. A promise the merchant emptied is left
+// out.
 import type { InferProps } from "@wocart/theme";
 import { Icon } from "astro-icon/components";
 import type { StoreFrontContent } from "@/theme/content";
@@ -27,9 +28,11 @@ const iconOf = (name: string) => name === "cash" && !payments.cash ? "heroicons:
     <ul class="features" style={`--count: ${features.length}`}>
       {features.map((feature) => (
         <li class="feature">
-          <Icon name={iconOf(feature.icon)} aria-hidden="true" />
-          <p class="feature-title">{feature.title}</p>
-          {feature.sub && <p class="feature-sub">{feature.sub}</p>}
+          <span class="feature-icon" aria-hidden="true"><Icon name={iconOf(feature.icon)} /></span>
+          <div>
+            <p class="feature-title">{feature.title}</p>
+            {feature.sub && <p class="feature-sub">{feature.sub}</p>}
+          </div>
         </li>
       ))}
     </ul>
@@ -38,9 +41,23 @@ const iconOf = (name: string) => name === "cash" && !payments.cash ? "heroicons:
 
 <style>
   .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 1rem; }
-  @media (min-width: 1024px) { .features { grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 2rem; } }
-  .feature { display: flex; flex-direction: column; align-items: center; gap: 0.375rem; text-align: center; }
-  .feature :global(svg) { width: 2rem; height: 2rem; margin-bottom: 0.25rem; color: var(--clr-ink); stroke-width: 1.25; }
-  .feature-title { color: var(--clr-ink); font-weight: 600; font-size: var(--text-base); }
-  .feature-sub { color: var(--clr-muted); font-size: var(--text-sm); line-height: 1.6; }
+  .feature { display: flex; flex-direction: column; gap: 0.75rem; }
+  .feature-icon {
+    display: inline-flex;
+    width: 3rem;
+    height: 3rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-round);
+    background: var(--clr-field);
+    color: var(--clr-ink);
+  }
+  .feature-icon :global(svg) { width: 1.5rem; height: 1.5rem; }
+  .feature-title { color: var(--clr-ink); font-weight: 600; font-size: var(--text-base); line-height: 1.5; }
+  .feature-sub { margin-top: 0.125rem; color: var(--clr-text); font-size: var(--text-sm); line-height: 1.55; }
+  @media (min-width: 1024px) {
+    .features { grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 2rem; }
+    .feature { flex-direction: row; align-items: flex-start; gap: 1rem; }
+  }
 </style>

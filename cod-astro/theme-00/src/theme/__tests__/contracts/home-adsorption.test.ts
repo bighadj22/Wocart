@@ -154,8 +154,8 @@ describe("home adsorption — the shipped document", () => {
       "marquee",
       "category-cards",
       "product-tabs",
-      "image-banner",
       "how-it-works",
+      "image-banner",
       "customer-testimonials",
       "features-bar",
     ]);
@@ -199,6 +199,31 @@ describe("home adsorption — copy (contentKey bridge)", () => {
     expect(html).toContain("Same-day delivery, everywhere");
     expect(html).not.toContain(en.heroTitle);
     expect(decode(html)).toContain(en.heroSubtitle); // untouched fields keep the pack
+  });
+});
+
+describe("home adsorption — the looks a merchant picks", () => {
+  const hero = (props: ComponentInstance["props"], found: ProductList[]) => createHarness(createStorefrontStub(found, { "best-sellers": found }).client).render({ id: "h", type: "hero", props });
+  const PICTURED = makeProduct({ id: "prod_pic", name: "Lamp", handle: "lamp", coverImage: { id: "img", key: "products/lamp.webp", url: "https://media.boutique.test/lamp.webp", width: 1080, height: 1350, altText: null, position: 0 } });
+
+  it("the hero's photo takes one side, or runs across the page once chosen", async () => {
+    const photo = { image: { key: "products/3f2a9c.webp" } };
+    expect(await hero(photo, [PICTURED])).not.toContain("is-across");
+    expect(await hero({ ...photo, layout: "cover" }, [PICTURED])).toMatch(/class="[^"]*has-photo[^"]*is-across/);
+  });
+
+  it("without a photo the promise stands alone, whatever the layout", async () => {
+    const html = await hero({ layout: "cover" }, []);
+    expect(html).toContain("no-photo");
+    expect(html).not.toContain("is-across");
+  });
+
+  it("the categories are tall tiles, or round photos named underneath", async () => {
+    const { render } = createHarness(createStorefrontStub().client);
+    expect(await render(inserted("category-cards"))).not.toContain("is-round");
+    const round = await render({ id: "c", type: "category-cards", props: { tileShape: "round" } });
+    expect(round).toMatch(/<ul class="[^"]*is-round/);
+    expect(round).toContain("Watches");
   });
 });
 
@@ -294,8 +319,8 @@ describe("home adsorption — the full page", () => {
       en.trust1Title,
       "/category/watches",
       en.productTabsTitle,
-      en.bannerTitle,
       en.howItWorksTitle,
+      en.bannerTitle,
       en.testimonialsTitle,
       en.feature1Title,
     ];

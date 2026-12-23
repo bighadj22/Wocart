@@ -152,7 +152,8 @@ const goTo = (index: number) => message(content, "ariaGoToImage", { n: index + 1
   .gallery-thumb.is-active { border-color: var(--clr-ink); opacity: 1; }
 
   @media (min-width: 1024px) {
-    .stage { aspect-ratio: 4 / 5; }
+    /* The whole photo stays in view beside the order form. */
+    .stage { aspect-ratio: 4 / 5; max-height: calc(100svh - var(--header-h) - 3rem); }
     .is-square .stage { aspect-ratio: 1 / 1; }
     .gallery-pips { display: none; }
     .gallery-thumb { width: 5.25rem; }

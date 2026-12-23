@@ -75,6 +75,17 @@ export const schemeField = (fallback: SchemeId = PAGE_SCHEME) =>
     ai: { instructions: "A color scheme's id: the theme ships scheme-1 light, scheme-2 stone, scheme-3 sand, scheme-4 saffron and scheme-5 night, and a store may add its own. Each scheme's colors are set once in the colors settings." },
   }) as const satisfies FieldDefinition;
 
+/** Where an order form asks how many pieces: by its button, under the total, or above the form. */
+export const quantityPlaceField = {
+  key: "quantityPlace",
+  kind: "select",
+  label: FIELD.quantityPlace,
+  options: ["button", "top"],
+  optionLabels: { button: OPTION.nearButton, top: OPTION.aboveForm },
+  default: "button",
+  display: "segmented",
+} as const satisfies FieldDefinition;
+
 /** A section's room above and below, and how wide its content runs. */
 export const styleField = (fallback: StyleValue = sectionSpacing()) =>
   ({
