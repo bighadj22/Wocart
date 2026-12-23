@@ -52,6 +52,17 @@ and the handoff, sync and webhook paths run end to end on a real database.
   carrier cancelled it.
 - Handing off in bulk takes up to 100 orders at a time.
 
+## Online payments
+
+- **Chargily** is verified in its test mode: opening, failing, retrying and
+  closing a payment, and falling back to cash. A real payment and Chargily's
+  own webhook have not been seen live yet.
+- The whole order is paid online, never a part of it. Refunds are made in
+  Chargily and recorded by hand.
+- **Carriers and a parcel with nothing to collect**: E-com Delivery refuses a
+  parcel priced below its own delivery price, and NOEST, the EcoTrack couriers
+  and ZR Express have not been tried with one.
+
 ## Meta, webhooks and Telegram
 
 These deliver through the same tested event engine, but have not yet run

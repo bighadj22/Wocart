@@ -52,6 +52,7 @@ const englishOnlyGroups: Group[] = [
     pages: [
       { slug: "/features/cart", en: "Shopping cart", fr: "Panier", ar: "سلة التسوق" },
       { slug: "/features/order-form", en: "Order form", fr: "Formulaire de commande", ar: "نموذج الطلب" },
+      { slug: "/features/online-payments", en: "Online payments", fr: "Paiement en ligne", ar: "الدفع عبر الإنترنت" },
       {
         slug: "/features/phone-verification",
         en: "Phone verification",

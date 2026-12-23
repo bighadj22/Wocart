@@ -1,0 +1,82 @@
+---
+description: Let shoppers pay the whole order online with Chargily Pay, beside cash on delivery.
+---
+
+# Online payments
+
+Shoppers choose how to pay in the order form: cash on delivery, which is always
+offered, or online by card. Online, they pay the **whole order**, products and
+delivery, and the courier collects nothing.
+
+One provider is available: **Chargily** ([Chargily Pay](https://chargily.com)),
+which takes Edahabia and CIB cards, in dinars, from 50 DA.
+
+## Set up Chargily
+
+1. In Chargily Pay, open **Developers Corner** and copy the **secret key**. It
+   starts with `test_sk_` in test mode and `live_sk_` in live mode.
+2. Dashboard → **Apps → Chargily**: paste the key and choose **Check key**.
+3. Choose who pays Chargily's fee: your store, the shopper, or half each.
+   Nothing is chosen for you.
+4. Save.
+
+There is **no webhook to add in Chargily**. The store sends its webhook address
+to Chargily with each payment.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Offer online payment | on | Off, new shoppers see only cash on delivery; those already paying can finish |
+| Confirm paid orders automatically | on | An order paid online arrives confirmed, with no call to make. Off, it arrives as a new order |
+
+## What happens to an order
+
+```text
+order form → Chargily's page → paid      → the order appears in Orders
+                             → not paid  → Abandoned orders
+```
+
+- While the shopper pays, the products are held for them: 30 minutes, an hour
+  at most when they try again. No order exists yet, so nobody calls or ships it.
+- A payment that failed brings the shopper back to the store's `/payment` page,
+  to try again or to pay on delivery instead.
+- An order nobody paid in time gives its products back to stock, and its
+  shopper stays in **Abandoned orders**, to call back.
+- Every order says how it is paid: **Cash on delivery** or **Chargily**.
+
+An order is paid only when the store's server has read it as paid from
+Chargily. Three things make it look: Chargily's webhook, the shopper coming
+back, and a check every five minutes. If a webhook is lost, the order is still
+found.
+
+## Try it with a test key
+
+With a `test_sk_` key everything works as in real life, but no money moves.
+Orders carry a **Test** label, count as unpaid, and the courier still collects
+the full amount. Paste the live key before you sell.
+
+On a local server, Chargily cannot reach the webhook address, so none is sent;
+the shopper coming back and the five-minute check do the work.
+
+## Give money back
+
+Refund the shopper in Chargily, then record the amount on the order's page.
+Wocart moves no money itself. Recording a refund needs the `orders:refund`
+permission.
+
+## Themes
+
+`/store/config` lists what the store offers in `payments`, and a theme shows
+the choice only when that list is not empty. It needs `@wocart/storefront`
+4.10.0 or later; see
+[Paying online](/sdk/storefront/checkout#paying-online).
+
+## API
+
+- `GET`, `PUT` and `DELETE /api/apps/chargily`, and `POST /api/apps/chargily/test`
+  to check a key. The key is never returned whole.
+- `POST /api/orders/{id}/payments/{paymentId}/refunds` records a refund.
+- The [webhook events](/webhooks) `order.paid` and `order.refunded`, and
+  `payment` on every order.
+
+`chargily:read` shows the App; `chargily:manage` changes, turns off or removes
+it. A key cannot be changed or removed while shoppers are paying with it.
