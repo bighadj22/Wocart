@@ -9,7 +9,7 @@ import type { AppContext } from "@/types";
 import { getDb } from "@/db";
 import { closedFailure } from "@/extensions/routes";
 import type { BuiltExtension } from "@/extensions/gate";
-import { actionOf, blockOf, blockProduct, describeBlock, proveOrder, readFields, type Described } from "@/extensions/storefront";
+import { actionOf, blockOf, blockProduct, describeBlock, proveOrder, readFields, type Described, type FieldProblem } from "@/extensions/storefront";
 import { AppError, BusinessLogicError, NotFoundError, SystemError, ValidationError } from "@/lib/errors/classes";
 import { SHOPPER_LIMIT_SECONDS, orderProofKeys, shopperMay } from "@/lib/shopper-limits";
 import { storefrontClientIp } from "@/lib/storefront-client-ip";
@@ -41,6 +41,8 @@ const answer = {
 const name = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
 const locale = z.string().max(35).optional().openapi({ description: "The page's language; the store's primary one when it does not publish it", example: "fr" });
 const product = z.string().min(1).max(128).optional().openapi({ description: "The id of the product the page shows" });
+
+const FIELD_MESSAGES: Readonly<Record<FieldProblem, string>> = { missing: "It must be filled in", too_long: "It is too long", invalid: "It is not what the field takes", unknown: "The form has no such field" };
 
 const valid = <T>(c: Context<AppContext>, target: "param" | "query" | "json") => (c.req as unknown as { valid: (target: string) => T }).valid(target);
 
@@ -101,7 +103,7 @@ export function extensionBlocksRouter(extensions: ReadonlyMap<string, BuiltExten
       .strict(),
     responses: {
       ...answer,
-      400: { description: "A field is missing or not what it should be (VALIDATION_FAILED); `context.fields` says which: missing, too_long, invalid or unknown" },
+      400: { description: "A field is missing or not what it should be (VALIDATION_FAILED); `context.fields` lists each `path` with a `code`: missing, too_long, invalid or unknown" },
       404: { description: "The store has no such block (EXTENSION_BLOCK_NOT_FOUND), or no order has this number and phone (ORDER_NOT_FOUND)" },
       409: { description: "The extension is off (EXTENSION_OFF)" },
       422: { description: "Too many tries (EXTENSION_RATE_LIMITED, ORDER_LOOKUP_RATE_LIMITED), with `context.windowSeconds`" },
@@ -116,7 +118,7 @@ export function extensionBlocksRouter(extensions: ReadonlyMap<string, BuiltExten
       if (!built || !block || !action) throw new AppError("The store has no such block", ERROR_CODES.EXTENSION_BLOCK_NOT_FOUND, "BUSINESS_LOGIC", 404);
 
       const read = readFields(action, body.fields);
-      if (!read.ok) throw new ValidationError("Some fields need another look", ERROR_CODES.VALIDATION_FAILED, { fields: read.problems });
+      if (!read.ok) throw new ValidationError("Some fields need another look", ERROR_CODES.VALIDATION_FAILED, { fields: Object.entries(read.problems).map(([path, code]) => ({ path, code, message: FIELD_MESSAGES[code] })) });
       const ip = storefrontClientIp(c);
       if (ip && !(await shopperMay(c, [`ext:${names.extension}:${ip}`]))) throw new BusinessLogicError("Too many tries — try again in a minute", ERROR_CODES.EXTENSION_RATE_LIMITED, { windowSeconds: SHOPPER_LIMIT_SECONDS });
 

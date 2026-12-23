@@ -24,6 +24,7 @@
     "storage": "Its own data",
     "store_db": "The whole store database",
     "store_db_note": "It can read and change everything in the store. Only a verified extension, or one the person who built this store vouched for, is given this.",
+    "blocks": "Blocks on your storefront",
     "own_only": "It reaches nothing beyond its own data.",
     "details": "Technical details",
     "routes": "API routes",

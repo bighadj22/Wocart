@@ -41,6 +41,8 @@ export interface BuiltInExtension {
   events: string[];
   /** The jobs the store runs for it. */
   schedules: Array<{ name: string; every: string; at: string | null; on: string | null; nextRunAt: string | null; lastFinishedAt: string | null; lastError: string | null }>;
+  /** The blocks it can show shoppers, where the merchant places them in Studio. */
+  storefront: Array<{ block: string; label: Localized; about: Localized | null; needsProduct: boolean }>;
   /** Its MCP tools: each runs one of its routes, with that route's permission. */
   tools: Array<{ name: string; title: string; route: string; permission: string; risk: "read" | "write" | "destructive" }>;
   /** The admin's switch for its tools; null when it has none. */

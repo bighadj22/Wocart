@@ -137,7 +137,7 @@ const button = (label: string, scope: Pick<Element, "querySelectorAll"> = docume
   Array.from(scope.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.trim() === label);
 const writes = () => server.calls.filter((call) => call.method !== "GET");
 
-const CALM = { state: { standing: "on", grants: [], newGrants: [], problem: null, eventsStopped: false }, settings: [], events: [], schedules: [] };
+const CALM = { state: { standing: "on", grants: [], newGrants: [], problem: null, eventsStopped: false }, settings: [], events: [], schedules: [], storefront: [] };
 
 describe("the Apps page", () => {
   it("shows the store's Apps by category, each with where it stands and a way to its page", async () => {
@@ -413,6 +413,7 @@ describe("the Apps page", () => {
       await show(
         loyalty({}, {
           events: ["order.confirmed", "shipment.delivered"],
+          storefront: [{ block: "loyalty/points", label: { ar: "نقاطك", en: "Your points", fr: "Vos points" }, about: { ar: "ش", en: "What a shopper has", fr: "Ce que le client a" }, needsProduct: false }],
           schedules: [
             { ...job, name: "sync", every: "15m", lastFinishedAt: new Date(Date.now() - 3 * 60_000).toISOString(), nextRunAt: new Date(Date.now() + 12 * 60_000).toISOString() },
             { ...job, name: "report", every: "day", at: "20:00" },
@@ -420,6 +421,7 @@ describe("the Apps page", () => {
           ],
         }),
       );
+      expect(host.querySelector('[data-row="storefront"] dd')!.textContent).toBe("Your pointsWhat a shopper has");
       expect([...host.querySelectorAll('[data-row="events"] dd span span')].map((badge) => badge.textContent)).toEqual(["Order confirmed", "Delivered"]);
       expect([...host.querySelectorAll("[data-job]")].map((row) => row.textContent)).toEqual([
         "syncEvery 15 minutesLast run: 3 minutes agoNext: in 12 minutes",

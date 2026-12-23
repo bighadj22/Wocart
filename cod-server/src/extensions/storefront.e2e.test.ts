@@ -220,7 +220,7 @@ describe("a form a shopper posts", () => {
     const problems = async (path: string, fields: Record<string, string>) => {
       const answer = await post(path, { fields });
       expect(answer.status).toBe(400);
-      return answer.body.context?.fields;
+      return Object.fromEntries((answer.body.context!.fields as { path: string; code: string; message: string }[]).map(({ path, code, message }) => [path, (expect(message).toBeTruthy(), code)]));
     };
     expect(await problems("loyalty/points/check", {})).toEqual({ orderNumber: "missing", phone: "missing" });
     expect(await problems("loyalty/points/check", { ...PROOF, note: "x".repeat(11), extra: "1" })).toEqual({ note: "too_long", extra: "unknown" });

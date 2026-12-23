@@ -142,6 +142,7 @@ describe("the Apps page", () => {
     settings: [],
     events: [],
     schedules: [],
+    storefront: [],
   };
   const tab = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((node) => node.textContent?.startsWith(label));
   const row = () => host.querySelector('[data-extension="sales-reports"]');

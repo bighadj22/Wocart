@@ -25,6 +25,21 @@ declare module "wocart:dashboard" {
     readonly id: string | null;
   }
 
+  /** A block an extension can show on the storefront, as an editor offers it. */
+  export interface StorefrontBlockChoice {
+    /** What a theme's `extensionBlock` field keeps: `<extension>/<block>`. */
+    readonly block: string;
+    /** The extension's name. */
+    readonly extension: string;
+    readonly label: { ar: string; en: string; fr: string };
+    readonly about: { ar: string; en: string; fr: string } | null;
+    /** It shows only on a page with a product. */
+    readonly needsProduct: boolean;
+  }
+
+  /** The storefront blocks of the extensions that are on in this store; null until they are known. */
+  export function useStorefrontBlocks(): readonly StorefrontBlockChoice[] | null;
+
   /** The runtime of the screen being shown; throws outside a screen or panel the dashboard mounts. */
   export function useExtension(): ExtensionRuntime;
 

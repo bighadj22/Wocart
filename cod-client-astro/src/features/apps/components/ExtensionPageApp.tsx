@@ -39,6 +39,7 @@ function Reach({ extension }: { extension: BuiltInExtension }) {
   const t = useT("apps");
   const team = useT("team");
   const events = useT("events");
+  const locale = useLocale();
   const { access } = extension;
   const reachesOutside = access.scopes.length > 0 || access.hosts.length > 0 || access.secrets.length > 0 || access.storeDb || access.media !== null;
   return (
@@ -79,6 +80,18 @@ function Reach({ extension }: { extension: BuiltInExtension }) {
                 </Badge>
               ))}
             </span>
+          </Row>
+        )}
+        {extension.storefront.length > 0 && (
+          <Row label={t("built_in.blocks")} data="storefront">
+            <ul className="space-y-1.5">
+              {extension.storefront.map(({ block, label, about }) => (
+                <li key={block}>
+                  <span className="font-medium">{label[locale]}</span>
+                  {about && <span className="block text-xs text-muted-foreground">{about[locale]}</span>}
+                </li>
+              ))}
+            </ul>
           </Row>
         )}
         {access.storage.length > 0 && (
