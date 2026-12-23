@@ -1,10 +1,10 @@
-import { Languages, Search, ShoppingCart, Store, Truck, type LucideIcon } from "lucide-react";
+import { CreditCard, Languages, Search, ShoppingCart, Store, Truck, type LucideIcon } from "lucide-react";
 import { STORE_LOCALES, type StoreLocale } from "../../../../cod-shared/i18n/locales";
 import type { TranslatableKey } from "../../../../cod-shared/i18n/translations";
 import type { StoreLanguage } from "./types";
 
 /** The settings categories, General first: `/settings?section=cart` opens the cart. */
-export const CATEGORY_IDS = ["general", "languages", "seo", "cart", "delivery"] as const;
+export const CATEGORY_IDS = ["general", "languages", "seo", "cart", "payments", "delivery"] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
 export interface SettingsCategory {
@@ -20,6 +20,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
   { id: "languages", icon: Languages, labelKey: "languages_title" },
   { id: "seo", icon: Search, labelKey: "seo_title" },
   { id: "cart", icon: ShoppingCart, labelKey: "cart_title" },
+  { id: "payments", icon: CreditCard, labelKey: "payments_title" },
   { id: "delivery", icon: Truck, labelKey: "delivery_pricing_title" },
 ];
 

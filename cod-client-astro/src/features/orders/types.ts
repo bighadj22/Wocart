@@ -249,6 +249,8 @@ export interface OrderPayment {
   storeFee?: number | null;
   /** `no_stock`: paid after its stock had gone back and was sold. `mismatch`: the provider answered another payment. */
   problem: string | null;
+  /** Who paid, as they told the provider; null when it did not say. */
+  payer: { name: string | null; email: string | null; phone: string | null } | null;
   createdAt: string;
   paidAt: string | null;
   refunded: number;

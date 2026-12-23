@@ -693,12 +693,12 @@
   },
   "chargily": {
     "title": "Paiement en ligne",
-    "subtitle": "Le client choisit : à la livraison, ou par carte avec Chargily Pay.",
+    "subtitle": "Le client paie par carte avec Chargily Pay.",
     "step_1": "Connectez-vous sur pay.chargily.com et ouvrez Developers Corner.",
     "step_2": "Copiez la clé secrète, pas la clé publique. En mode test elle commence par test_sk_, en mode réel par live_sk_.",
     "step_3": "Collez-la ci-dessous, choisissez qui paie les frais, puis enregistrez.",
     "enabled_label": "Proposer le paiement en ligne",
-    "enabled_hint": "Désactivé, les nouveaux clients ne voient que le paiement à la livraison. Ceux qui sont en train de payer peuvent terminer.",
+    "enabled_hint": "Désactivé, les nouveaux clients ne le voient plus. Ceux qui sont en train de payer peuvent terminer.",
     "key_label": "Clé secrète",
     "key_hint": "Dans Developers Corner de votre tableau de bord Chargily Pay. Elle reste sur votre serveur et ne s'affiche plus jamais.",
     "key_required": "Collez votre clé secrète Chargily.",
@@ -725,11 +725,14 @@
     "note_whole": "Toute la commande est payée en ligne : produits et livraison. Le livreur n'encaisse alors rien.",
     "note_unpaid": "Une commande apparaît dans Commandes une fois payée. Un client qui ne paie pas apparaît dans Commandes abandonnées.",
     "note_webhook": "Aucun webhook à ajouter chez Chargily : votre boutique donne son adresse à chaque paiement, puis vérifie le paiement auprès de Chargily avant d'enregistrer la commande.",
+    "note_cash": "Le paiement à la livraison est proposé à côté, sauf si vous le désactivez dans Paramètres, Moyens de paiement.",
+    "note_email": "Chargily demande un e-mail au client, et il est enregistré avec la commande. Demandez l'e-mail dans votre formulaire de commande et il ne le saisit pas deux fois.",
     "note_refund": "Pour rembourser, faites-le chez Chargily, puis notez-le sur la page de la commande.",
     "note_theme": "Fonctionne avec les thèmes à jour. Si les clients ne voient pas le choix, mettez votre thème à jour.",
     "errors": {
       "PAYMENT_KEY_REFUSED": "Chargily n'accepte pas cette clé. Copiez à nouveau la clé secrète depuis Developers Corner.",
       "PAYMENTS_WAITING": "Des clients paient avec cette clé en ce moment. Désactivez le paiement en ligne, puis réessayez dans une heure.",
+      "NO_WAY_TO_PAY": "Votre boutique n'accepte que le paiement en ligne. Réactivez d'abord le paiement à la livraison dans Paramètres, Moyens de paiement.",
       "EXTERNAL_API_FAILURE": "Chargily n'a pas répondu. Réessayez dans un instant."
     }
   }

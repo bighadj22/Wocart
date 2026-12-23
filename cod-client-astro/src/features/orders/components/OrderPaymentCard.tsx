@@ -106,6 +106,16 @@ export function OrderPaymentCard({ order, canRefund, onChanged }: { order: Pick<
               {payment.state === "paid" && !payment.live && <p className="text-xs text-muted-foreground">{t("payment.test_help")}</p>}
               {payment.problem === "no_stock" || payment.problem === "mismatch" ? <Alert tone="critical">{t(`payment.problem.${payment.problem}`, { provider: paymentLabel(payment.provider, t)! })}</Alert> : null}
               <dl className="space-y-1 text-xs text-muted-foreground">
+                {payment.payer && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="shrink-0">{t("payment.paid_by")}</dt>
+                    <dd className="min-w-0 text-end text-foreground">
+                      {payment.payer.name && <bdi className="block break-words">{payment.payer.name}</bdi>}
+                      {payment.payer.email && <span dir="ltr" className="block select-all break-all">{payment.payer.email}</span>}
+                      {payment.payer.phone && <span dir="ltr" className="block select-all tabular-nums">{payment.payer.phone}</span>}
+                    </dd>
+                  </div>
+                )}
                 {(payment.storeFee ?? 0) > 0 && (
                   <div className="flex justify-between gap-3">
                     <dt>{t("payment.fee")}</dt>

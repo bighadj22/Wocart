@@ -154,6 +154,7 @@ describe("the Chargily App's page", () => {
   it.each([
     ["PAYMENT_KEY_REFUSED", "Chargily does not accept this key."],
     ["PAYMENTS_WAITING", "Shoppers are paying with this key right now."],
+    ["NO_WAY_TO_PAY", "Your store takes online payments only."],
     ["EXTERNAL_API_FAILURE", "Chargily did not answer."],
   ])("says %s in the member's language", async (code, said) => {
     server.setup = SETUP;
@@ -165,14 +166,17 @@ describe("the Chargily App's page", () => {
     expect(keyInput().value).toBe("live_sk_other");
   });
 
-  it("says why it cannot be removed while shoppers are paying", async () => {
+  it.each([
+    ["PAYMENTS_WAITING", "Shoppers are paying with this key right now."],
+    ["NO_WAY_TO_PAY", "First turn cash on delivery back on"],
+  ])("says why it cannot be removed: %s", async (code, said) => {
     server.setup = SETUP;
     await open();
-    server.refuse = "PAYMENTS_WAITING";
+    server.refuse = code;
     await click(button("Remove app"));
     await click(button("Remove"));
     expect(writes().at(-1)).toMatchObject({ method: "DELETE", path: "/api/apps/chargily" });
-    expect(notifications.error).toHaveBeenCalledWith(expect.stringContaining("Shoppers are paying with this key right now."));
+    expect(notifications.error).toHaveBeenCalledWith(expect.stringContaining(said));
   });
 
   it("shows no empty form when the setup could not be read", async () => {

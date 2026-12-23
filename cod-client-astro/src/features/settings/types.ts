@@ -53,3 +53,9 @@ export type UpdateStoreData = Partial<
   /** Replaces the store's languages; must publish the primary. */
   languages?: LocaleRow[];
 };
+
+/** How shoppers may pay: cash on delivery, and the ways to pay online that are on. */
+export interface PaymentChoice {
+  cashOnDelivery: boolean;
+  online: { method: string; name: string; minimum: number; test: boolean }[];
+}

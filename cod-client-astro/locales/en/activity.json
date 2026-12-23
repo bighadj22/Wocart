@@ -89,6 +89,7 @@
     "metaDescription": "Search and sharing",
     "ogImageKey": "Search and sharing",
     "cartEnabled": "Cart",
+    "cashOnDelivery": "How shoppers pay",
     "freeShippingThreshold": "Free delivery",
     "cartShippingMode": "Delivery of a mixed basket"
   },

@@ -95,6 +95,7 @@
     "metaDescription": "Recherche et partage",
     "ogImageKey": "Recherche et partage",
     "cartEnabled": "Panier",
+    "cashOnDelivery": "Moyens de paiement",
     "freeShippingThreshold": "Livraison gratuite",
     "cartShippingMode": "Livraison d'un panier mixte"
   },

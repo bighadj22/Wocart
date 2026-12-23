@@ -834,6 +834,7 @@
       "expired": "Non payé à temps"
     },
     "paid_with": "Payé avec {provider}",
+    "paid_by": "Payé par",
     "at_the_door": "Reste à encaisser",
     "given_back": "Remboursé",
     "fee": "Frais payés par la boutique",

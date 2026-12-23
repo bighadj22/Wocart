@@ -45,7 +45,7 @@ const type = (value: string) =>
   });
 
 const PAID: OrderPayment = {
-  id: "pay-1", provider: "chargily", live: true, state: "paid", amount: 5000, reference: "01abc", storeFee: 75, problem: null,
+  id: "pay-1", provider: "chargily", live: true, state: "paid", amount: 5000, reference: "01abc", storeFee: 75, problem: null, payer: null,
   createdAt: "2026-12-23T10:00:00.000Z", paidAt: "2026-12-23T10:04:00.000Z", refunded: 0, refundedAt: null, refundedByName: null,
 };
 const card = (payment: Partial<OrderPayment> = {}, { toRefund = 0, canRefund = true, onChanged = vi.fn() } = {}) =>
@@ -106,6 +106,14 @@ describe("the payment card", () => {
     const text = card();
     for (const said of ["Chargily", "Paid", "5,000 DA", "01abc", "Fee paid by the store75 DA"]) expect(text).toContain(said);
     expect(card({ storeFee: null })).not.toContain("Fee paid by the store");
+  });
+
+  it("says who paid, with what they told the provider and nothing more", () => {
+    const said = card({ payer: { name: "Amine Test", email: "amine@example.com", phone: "0550000000" } });
+    expect(said).toContain("Paid by");
+    for (const detail of ["Amine Test", "amine@example.com", "0550000000"]) expect(said).toContain(detail);
+    expect(card({ payer: { name: null, email: "amine@example.com", phone: null } })).toContain("Paid byamine@example.com");
+    expect(card({ payer: null })).not.toContain("Paid by");
   });
 
   it("says a test moved no money, and offers no refund of it", () => {

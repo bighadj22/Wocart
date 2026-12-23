@@ -17,6 +17,7 @@ import { TranslationsCard } from "@/features/translations/components/Translation
 import { SeoSettings } from "@/features/settings/components/SeoSettings";
 import { DeliveryPricingSettings } from "@/features/settings/components/DeliveryPricingSettings";
 import { CartSettings } from "@/features/settings/components/CartSettings";
+import { PaymentSettings } from "@/features/settings/components/PaymentSettings";
 
 function SettingsContent() {
   const t = useT("settings");
@@ -122,6 +123,8 @@ function SettingsContent() {
         );
       case "cart":
         return <CartSettings storeConfig={storeConfig} onSave={handleSave} />;
+      case "payments":
+        return <PaymentSettings />;
       case "delivery":
         return (
           <DeliveryPricingSettings storeConfig={storeConfig} onSave={handleSave} />

@@ -797,6 +797,7 @@
       "expired": "Not paid in time"
     },
     "paid_with": "Paid with {provider}",
+    "paid_by": "Paid by",
     "at_the_door": "Left to collect",
     "given_back": "Given back",
     "fee": "Fee paid by the store",
