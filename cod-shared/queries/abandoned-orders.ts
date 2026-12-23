@@ -6,7 +6,7 @@
 
 import type { CapturedTouches } from "../attribution/model";
 import { eq, and, lt, sql, inArray, isNull } from "drizzle-orm";
-import { abandonedOrders, wilayas, communes, products, productVariants } from "../db/schema";
+import { abandonedOrders, pendingOrders, wilayas, communes, products, productVariants } from "../db/schema";
 import type { AppDb } from "../db/client";
 import { chunkIds } from "./d1-limits";
 import { variantSelection } from "./catalog-snapshot";
@@ -317,6 +317,9 @@ export async function markAbandonedOrderConverted(
 /** How long a checkout waits, untouched, before it counts as abandoned. */
 export const ABANDONED_AFTER_MINUTES = 30;
 
+/** The shopper is on the payment page: they have not left yet. */
+const notWaitingForPayment = sql`not exists (select 1 from ${pendingOrders} where ${pendingOrders.state} = 'waiting' and ${pendingOrders.checkoutSession} = ${abandonedOrders.sessionId})`;
+
 /**
  * Calls abandoned every checkout its shopper left untouched for
  * `ABANDONED_AFTER_MINUTES`, at the moment they last typed. Answers how many.
@@ -330,7 +333,7 @@ export async function sweepPendingToAbandoned(db: AppDb, now = new Date()): Prom
     db
       .update(abandonedOrders)
       .set({ status: "abandoned", abandonedAt: sql`${abandonedOrders.updatedAt}`, updatedAt: at })
-      .where(and(eq(abandonedOrders.status, "pending"), lt(abandonedOrders.updatedAt, cutoff)))
+      .where(and(eq(abandonedOrders.status, "pending"), lt(abandonedOrders.updatedAt, cutoff), notWaitingForPayment))
       .returning({ id: abandonedOrders.id }),
     recordEventForEach(
       db,
