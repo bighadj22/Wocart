@@ -7,6 +7,10 @@ import { listBuiltInExtensions, switchExtensionTools, toolsChangedMeanwhile } fr
 import { notify } from "@/lib/notify";
 import { mayReadAnApp, storeDataLabel } from "@/features/apps/model";
 import { dashboardExtension, ExtensionTile, VerifiedBadge } from "@/features/apps/components/ExtensionMarks";
+import { ExtensionDataCard, ExtensionStandingCard, StandingBadge } from "@/features/apps/components/ExtensionOwner";
+import { ExtensionSecretsCard, ExtensionSettingsCard } from "@/features/apps/components/ExtensionForm";
+import { timingText } from "@/features/apps/extension-model";
+import { relativeTime } from "@/lib/relative-time";
 import type { BuiltInExtension, ExtensionToolsSwitch } from "@/features/apps/types";
 
 const BACK = "/apps?tab=extensions";
@@ -34,6 +38,7 @@ function Code({ children }: { children: ReactNode }) {
 function Reach({ extension }: { extension: BuiltInExtension }) {
   const t = useT("apps");
   const team = useT("team");
+  const events = useT("events");
   const { access } = extension;
   const reachesOutside = access.scopes.length > 0 || access.hosts.length > 0 || access.secrets.length > 0 || access.storeDb || access.media !== null;
   return (
@@ -65,6 +70,17 @@ function Reach({ extension }: { extension: BuiltInExtension }) {
             <span data-reach="media">{t("built_in.media_note")}</span>
           </Row>
         )}
+        {extension.events.length > 0 && (
+          <Row label={t("built_in.events")} data="events">
+            <span className="flex flex-wrap gap-1.5">
+              {extension.events.map((type) => (
+                <Badge key={type} tone="neutral">
+                  {events(`types.${type}`)}
+                </Badge>
+              ))}
+            </span>
+          </Row>
+        )}
         {access.storage.length > 0 && (
           <Row label={t("built_in.storage")} data="storage">
             <span className="flex flex-wrap gap-1.5">
@@ -84,26 +100,31 @@ function Reach({ extension }: { extension: BuiltInExtension }) {
   );
 }
 
-function Secrets({ extension }: { extension: BuiltInExtension }) {
+/** The jobs the store runs for it: when, and how the last one went. */
+function Jobs({ extension }: { extension: BuiltInExtension }) {
   const t = useT("apps");
   const locale = useLocale();
-  if (extension.access.secrets.length === 0) return null;
   return (
-    <Card title={t("built_in.secrets")} subtitle={t("built_in.secrets_note")} flush>
-      <ul className="divide-y divide-border border-t border-border">
-        {extension.access.secrets.map((secret) => (
-          <li key={secret.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3" data-secret={secret.name}>
-            <span className="min-w-0">
-              <span className="block text-sm text-foreground">{secret.label[locale]}</span>
-              {!secret.set && (
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  {t("built_in.secret_where")} <Code>{secret.binding}</Code>
-                </span>
-              )}
+    <Card title={t("built_in.jobs_title")} subtitle={t("built_in.jobs_note")} flush>
+      <ul className="divide-y divide-border border-t border-border" data-jobs={extension.key}>
+        {extension.schedules.map((job) => (
+          <li key={job.name} className="space-y-1.5 px-5 py-3.5" data-job={job.name}>
+            <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <Code>{job.name}</Code>
+              <span className="text-sm text-foreground">{timingText(job, locale, t)}</span>
             </span>
-            <Badge tone={secret.set ? "success" : "warning"} dot>
-              {secret.set ? t("built_in.secret_set") : t("built_in.secret_missing")}
-            </Badge>
+            <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span>{job.lastFinishedAt ? t("built_in.job_last", { when: relativeTime(job.lastFinishedAt, locale) }) : t("built_in.job_never")}</span>
+              {job.nextRunAt && extension.state.standing === "on" && <span>{t("built_in.job_next", { when: relativeTime(job.nextRunAt, locale) })}</span>}
+            </span>
+            {job.lastError && (
+              <Alert tone="warning">
+                <span>
+                  {t("built_in.job_failed")}{" "}
+                  <code dir="ltr" className="text-xs [overflow-wrap:anywhere]">{job.lastError}</code>
+                </span>
+              </Alert>
+            )}
           </li>
         ))}
       </ul>
@@ -276,7 +297,9 @@ function ExtensionPage({ extensionKey }: { extensionKey: string }) {
       </>
     );
 
-  const links = (dashboardExtension(extension.key)?.links ?? []).filter((link) => canScope(identity, link.permission));
+  const isAdmin = identity?.role === "admin";
+  const isOn = extension.state.standing === "on";
+  const links = (isOn ? (dashboardExtension(extension.key)?.links ?? []) : []).filter((link) => canScope(identity, link.permission));
 
   return (
     <>
@@ -287,6 +310,7 @@ function ExtensionPage({ extensionKey }: { extensionKey: string }) {
         title={extension.name}
         badges={
           <>
+            <StandingBadge extension={extension} />
             <VerifiedBadge extension={extension} />
             <Badge tone="neutral">{t("built_in.version_badge", { version: extension.version })}</Badge>
           </>
@@ -310,6 +334,7 @@ function ExtensionPage({ extensionKey }: { extensionKey: string }) {
         }
       />
       <div className="space-y-4" data-extension-page={extension.key}>
+        <ExtensionStandingCard extension={extension} isAdmin={isAdmin} onChanged={load} />
         {extension.access.storeDb && (
           <Alert tone="critical">
             <span data-reach="store-db">
@@ -323,6 +348,9 @@ function ExtensionPage({ extensionKey }: { extensionKey: string }) {
             <span data-reach="personal-data">{t("built_in.personal_data_note")}</span>
           </Alert>
         )}
+        {isAdmin && extension.settings.length > 0 && <ExtensionSettingsCard extension={extension} onSaved={(settings) => setExtension({ ...extension, settings })} />}
+        {extension.access.secrets.length > 0 && <ExtensionSecretsCard extension={extension} isAdmin={isAdmin} onSaved={load} />}
+        {extension.schedules.length > 0 && <Jobs extension={extension} />}
         {extension.permissions.length > 0 && (
           <Card title={t("built_in.permissions")} subtitle={t("built_in.permissions_note")} flush>
             <ul className="divide-y divide-border border-t border-border">
@@ -336,9 +364,9 @@ function ExtensionPage({ extensionKey }: { extensionKey: string }) {
           </Card>
         )}
         <Reach extension={extension} />
-        <Secrets extension={extension} />
-        <Agents extension={extension} isAdmin={identity?.role === "admin"} onChanged={load} />
+        <Agents extension={extension} isAdmin={isAdmin} onChanged={load} />
         <Technical extension={extension} />
+        {isAdmin && !isOn && <ExtensionDataCard extension={extension} onChanged={load} />}
       </div>
     </>
   );

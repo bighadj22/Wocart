@@ -7,6 +7,7 @@ import { typeIn, until } from "@/test-utils/until";
 const api = vi.hoisted(() => ({ quickSearch: vi.fn() }));
 const me = vi.hoisted(() => ({ role: "staff", scopes: [] as string[] }));
 vi.mock("@/features/search/api", () => api);
+vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 vi.mock("@/features/push/NotificationBell", () => ({ NotificationBell: () => null }));
 vi.mock("@/features/push/PushKeeper", () => ({ leaveThisBrowser: vi.fn() }));
 vi.mock("@/lib/auth/client", () => ({ authClient: {} }));

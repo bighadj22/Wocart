@@ -20,6 +20,7 @@ const server = vi.hoisted(() => ({
   extensions: [] as unknown[],
   calls: [] as Array<{ method: string; path: string; body?: unknown }>,
   toolsChanged: false,
+  accessChanged: false,
 }));
 const ApiError = vi.hoisted(
   () =>
@@ -44,8 +45,24 @@ vi.mock("@/lib/api", () => ({
       });
       return { success: true, data: {} };
     }
+    const owned = /^\/api\/extensions\/([^/]+)\/(state|settings|data)$/.exec(path);
+    if (owned) {
+      const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
+      Object.assign(server.calls.at(-1)!, body ? { body } : {});
+      if (owned[2] === "data") return { success: true, data: { documents: 3 } };
+      if (server.accessChanged) throw new ApiError("changed", 409, "EXTENSION_ACCESS_CHANGED");
+      const extension = server.extensions.find((item) => (item as { key: string }).key === owned[1]) as { state: Record<string, unknown>; settings: Array<{ name: string; value: unknown }>; access: { secrets: Array<{ name: string; set: boolean }> } };
+      if (owned[2] === "state") {
+        Object.assign(extension.state, { standing: body!.enabled ? "on" : "off", newGrants: [], eventsStopped: false });
+        return { success: true, data: { ...extension.state } };
+      }
+      extension.settings = extension.settings.map((setting) => ({ ...setting, value: (body!.settings as Record<string, unknown> | undefined)?.[setting.name] ?? setting.value }));
+      for (const secret of extension.access.secrets) if (secret.name in ((body!.secrets as object | undefined) ?? {})) secret.set = (body!.secrets as Record<string, unknown>)[secret.name] !== null;
+      return { success: true, data: { settings: extension.settings } };
+    }
+    if (method === "GET" && path === "/api/extensions/active") return { success: true, data: [] };
     if (method === "GET" && path === "/api/apps") return { success: true, data: server.apps };
-    if (method === "GET" && path === "/api/extensions") return { success: true, data: server.extensions };
+    if (method === "GET" && path === "/api/extensions") return { success: true, data: structuredClone(server.extensions) };
     if (method === "GET" && path === "/api/apps/turnstile") return { success: true, data: server.turnstile };
     if (method === "DELETE" && path === "/api/apps/turnstile") {
       server.turnstile = null;
@@ -89,6 +106,7 @@ beforeEach(() => {
   server.extensions = [];
   server.calls = [];
   server.toolsChanged = false;
+  server.accessChanged = false;
   notifications.success.mockClear();
   notifications.error.mockClear();
   host = document.createElement("div");
@@ -119,6 +137,8 @@ const button = (label: string, scope: Pick<Element, "querySelectorAll"> = docume
   Array.from(scope.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.trim() === label);
 const writes = () => server.calls.filter((call) => call.method !== "GET");
 
+const CALM = { state: { standing: "on", grants: [], newGrants: [], problem: null, eventsStopped: false }, settings: [], events: [], schedules: [] };
+
 describe("the Apps page", () => {
   it("shows the store's Apps by category, each with where it stands and a way to its page", async () => {
     await open(<AppsPageApp />, identity("admin", []));
@@ -142,7 +162,7 @@ describe("the Apps page", () => {
 
   it("lists each extension built into the store with what deserves a look, and shows on its own page everything it reaches: store data, personal data, hosts, secrets, its own data, the whole database", async () => {
     const words = (en: string) => ({ ar: en, en, fr: en });
-    const base = { version: "1.0.0", publisher: "Acme", verifiedBy: null, package: null, platform: ">=10.0.0 <11.0.0", about: words("About"), permissions: [], routes: [], tools: [], mcp: null };
+    const base = { version: "1.0.0", publisher: "Acme", verifiedBy: null, package: null, platform: ">=10.0.0 <11.0.0", about: words("About"), permissions: [], routes: [], tools: [], mcp: null, ...CALM };
     const none = { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false, media: null };
     server.extensions = [
       {
@@ -160,8 +180,8 @@ describe("the Apps page", () => {
           personalData: true,
           hosts: ["api.partner.dz"],
           secrets: [
-            { name: "TOKEN", label: words("Partner token"), binding: "EXT_PINGER__TOKEN", set: false },
-            { name: "REGION", label: words("Region"), binding: "EXT_PINGER__REGION", set: true },
+            { name: "TOKEN", label: words("Partner token"), binding: "EXT_PINGER__TOKEN", set: false, byServer: false },
+            { name: "REGION", label: words("Region"), binding: "EXT_PINGER__REGION", set: true, byServer: true },
           ],
           storage: [{ collection: "pings", indexes: [["at"]], unique: [] }],
           storeDb: false,
@@ -180,7 +200,7 @@ describe("the Apps page", () => {
     const row = (key: string) => host.querySelector(`[data-extension="${key}"]`)!;
     expect(button("Extensions4")!.getAttribute("aria-selected")).toBe("true");
     expect(row("pinger").textContent).toContain("Personal data");
-    expect(row("pinger").textContent).toContain("Secret not set");
+    expect(row("pinger").textContent).toContain("Key missing");
     expect(row("pinger").textContent).not.toContain("Whole database");
     expect(row("design").textContent).toContain("Whole database");
     expect(row("quiet").querySelector("[data-signals]")).toBeNull();
@@ -200,8 +220,8 @@ describe("the Apps page", () => {
     const scopes = pinger.querySelector('[data-row="store-data"] dd span')!;
     expect(Array.from(scopes.children).map((badge) => badge.textContent)).toEqual(["Orders · Update", "Orders · Read (personal data)", "Products · Read"]);
     expect(pinger.querySelector('[data-row="hosts"]')!.textContent).toContain("api.partner.dz");
-    expect(pinger.querySelector('[data-secret="TOKEN"]')!.textContent).toBe("Partner tokenSet it as EXT_PINGER__TOKENNot set");
-    expect(pinger.querySelector('[data-secret="REGION"]')!.textContent).toBe("RegionSet");
+    expect(pinger.querySelector('[data-secret="TOKEN"]')!.textContent).toBe("Partner tokenNot setSave");
+    expect(pinger.querySelector('[data-secret="REGION"]')!.textContent).toBe("RegionSet on the store's server, so it is not changed here.Set");
     expect(pinger.querySelector('[data-row="storage"]')!.textContent).toBe("Its own datapings");
     expect(pinger.querySelector('[data-reach="store-db"]')).toBeNull();
     expect(pinger.querySelector('[data-reach="media"]')!.textContent).toBe("It sees the store's images and uploads new ones.");
@@ -221,7 +241,7 @@ describe("the Apps page", () => {
     expect(quiet.querySelector('[data-row="package"]')).toBeNull();
 
     const design = await page("design");
-    expect(design.querySelector('[data-reach="store-db"]')!.textContent).toBe("The whole store databaseIt can read and change everything in the store. Only extensions Wocart trusts are given this.");
+    expect(design.querySelector('[data-reach="store-db"]')!.textContent).toBe("The whole store databaseIt can read and change everything in the store. Only a verified extension, or one the person who built this store vouched for, is given this.");
     expect(design.querySelector('[data-reach="personal-data"]')).toBeNull();
     expect(design.querySelector('[data-reach="own-only"]')).toBeNull();
     expect(host.querySelector('[data-verified="design"]')!.textContent).toBe("Verified by Wocart");
@@ -229,6 +249,184 @@ describe("the Apps page", () => {
 
     await page("gone");
     expect(text()).toContain("This extension is not built into this store.");
+  });
+
+  describe("the owner of an extension", () => {
+    const words = (en: string) => ({ ar: en, en, fr: en });
+    const setting = (name: string, type: string, value: unknown, over: object = {}) => ({ name, type, label: words(name), hint: null, multiline: false, maxLength: null, min: null, max: null, integer: false, options: [], value, ...over });
+    const loyalty = (state: object = {}, over: object = {}) => ({
+      key: "loyalty",
+      name: "Loyalty",
+      version: "1.0.0",
+      publisher: "Acme",
+      verifiedBy: null,
+      package: null,
+      platform: ">=10.0.0",
+      about: words("Points on orders"),
+      permissions: [],
+      access: { scopes: [{ scope: "orders:read", declared: true, personalData: true }], personalData: true, hosts: ["api.partner.dz"], secrets: [], storage: [], storeDb: false, media: null },
+      routes: [],
+      tools: [],
+      mcp: null,
+      ...CALM,
+      ...over,
+      state: { standing: "on", grants: ["host:api.partner.dz", "scope:orders:read"], newGrants: [], problem: null, eventsStopped: false, ...state },
+    });
+    const show = async (extension: unknown, role: "admin" | "staff" = "admin") => {
+      server.extensions = [extension];
+      await open(<ExtensionPageApp extensionKey="loyalty" />, identity(role, ["turnstile:read"]));
+    };
+    const owner = () => host.querySelector("[data-owner]")!;
+    const dialog = () => document.body.querySelector('[role="alertdialog"], [role="dialog"]')!;
+    const press = async (label: string, scope?: Element) => {
+      await act(async () => button(label, scope)!.click());
+      await settle();
+    };
+    const type = async (selector: string, value: string) => {
+      const input = document.body.querySelector<HTMLInputElement>(selector)!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+
+    it("reads what an extension asks for before turning it on, and agrees to exactly that", async () => {
+      await show(loyalty({ standing: "not-turned-on", newGrants: ["host:api.partner.dz", "scope:orders:read"] }));
+      expect(host.querySelector("header [data-standing]")!.textContent).toBe("Waiting for you");
+      expect([...owner().querySelectorAll("[data-grant]")].map((grant) => grant.textContent)).toEqual(["Sends and receives data with api.partner.dz", "Store data: Orders · Read"]);
+      expect(owner().textContent).toContain("Turn on only those from someone you trust.");
+      await press("Turn on");
+      expect(writes()).toEqual([{ method: "PUT", path: "/api/extensions/loyalty/state", body: { enabled: true, grants: ["host:api.partner.dz", "scope:orders:read"] } }]);
+      expect(server.calls.at(-1)!.method).toBe("GET");
+      expect(server.calls.map((call) => call.path)).toContain("/api/extensions/active");
+      expect(notifications.success).toHaveBeenCalledWith("Loyalty is on.");
+      expect(owner().getAttribute("data-owner")).toBe("on");
+    });
+
+    it("sees only what a new version asks for beyond what they agreed to", async () => {
+      await show(loyalty({ standing: "asks-more", newGrants: ["host:api.partner.dz"] }));
+      expect(owner().closest("section")!.querySelector("h2")!.textContent).toBe("Loyalty asks for more");
+      expect([...owner().querySelectorAll("[data-grant]")].map((grant) => grant.getAttribute("data-grant"))).toEqual(["host:api.partner.dz"]);
+      server.accessChanged = true;
+      await press("Agree and turn on");
+      expect(writes()[0]!.body).toEqual({ enabled: true, grants: ["host:api.partner.dz", "scope:orders:read"] });
+      expect(notifications.error).toHaveBeenCalledWith("What it asks for changed while you were reading. Look at it again.");
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    it("turns it off after reading what stops, and only then may delete its data, by typing its name", async () => {
+      await show(loyalty());
+      expect(host.querySelector("[data-delete-data]")).toBeNull();
+      await press("Turn off");
+      expect(dialog().textContent).toContain("Its data, settings and keys are kept.");
+      expect(writes()).toEqual([]);
+      await press("Turn off", dialog());
+      expect(writes()).toEqual([{ method: "PUT", path: "/api/extensions/loyalty/state", body: { enabled: false } }]);
+      expect(host.querySelector("header [data-standing]")!.textContent).toBe("Off");
+      await press("Delete its data");
+      expect(button("Delete its data", dialog())!.disabled).toBe(true);
+      await type('[role="alertdialog"] input, [role="dialog"] input', "Loyalty");
+      await press("Delete its data", dialog());
+      expect(writes()[1]).toEqual({ method: "DELETE", path: "/api/extensions/loyalty/data" });
+      expect(notifications.success).toHaveBeenCalledWith("The data of Loyalty was deleted.");
+    });
+
+    it("is told what went wrong, and starts its events again", async () => {
+      await show(loyalty({ problem: "Two documents share orderId", eventsStopped: true }));
+      expect(host.querySelector("header [data-standing]")!.textContent).toBe("Problem");
+      expect(owner().textContent).toContain("Loyalty is not working");
+      expect(owner().querySelector("code")!.textContent).toBe("Two documents share orderId");
+      await press("Start again");
+      expect(writes()).toEqual([{ method: "PUT", path: "/api/extensions/loyalty/state", body: { enabled: true, grants: ["host:api.partner.dz", "scope:orders:read"] } }]);
+      expect(owner().textContent).not.toContain("Start again");
+    });
+
+    it("alone decides: another member sees where it stands and nothing to press or fill in", async () => {
+      const secrets = [{ name: "TOKEN", label: words("Partner token"), binding: "EXT_LOYALTY__TOKEN", set: false, byServer: false }];
+      const extension = loyalty({ standing: "off" }, { settings: [setting("rate", "number", null)] });
+      await show({ ...extension, access: { ...extension.access, secrets } }, "staff");
+      expect(owner().textContent).toContain("Only an admin can turn it on or off.");
+      for (const gone of ["[data-settings]", "[data-delete-data]", "main input", '[data-secret] input']) expect(host.querySelector(gone), gone).toBeNull();
+      expect(["Turn on", "Save", "Delete its data"].map((label) => button(label))).toEqual([undefined, undefined, undefined]);
+      expect(text()).toContain("An admin can fill in what is missing.");
+    });
+
+    it("fills in the settings form: only what changed is sent, each value in its own type", async () => {
+      await show(
+        loyalty({}, {
+          settings: [
+            setting("rate", "number", 10, { min: 1, max: 50, integer: true }),
+            setting("title", "text", "Points"),
+            setting("site", "url", ""),
+            setting("open", "switch", false),
+            setting("way", "choice", "a", { options: [{ value: "a", label: words("Way A") }, { value: "b", label: words("Way B") }] }),
+          ],
+        }),
+      );
+      const form = host.querySelector('[data-settings="loyalty"]')!;
+      const error = (name: string) => form.querySelector(`[data-setting="${name}"] [role="alert"]`)?.textContent;
+      expect(button("Save", form)!.disabled).toBe(true);
+      await type('[data-setting="rate"] input', "51");
+      await type('[data-setting="site"] input', "http://a.dz");
+      expect(error("rate")).toBeUndefined();
+      await press("Save", form);
+      expect([error("rate"), error("site")]).toEqual(["Enter 50 or less.", "Enter an address starting with https://"]);
+      for (const [typed, problem] of [["", "Enter a number."], ["x", "Enter a number."], ["1.5", "Enter a whole number."], ["0", "Enter 1 or more."]] as const) {
+        await type('[data-setting="rate"] input', typed);
+        expect(error("rate")).toBe(problem);
+      }
+      expect(writes()).toEqual([]);
+      await type('[data-setting="rate"] input', "20");
+      await type('[data-setting="site"] input', "https://a.dz");
+      await act(async () => form.querySelector<HTMLButtonElement>('[data-setting="open"] [role="switch"]')!.click());
+      await press("Save", form);
+      expect(writes()).toEqual([{ method: "PUT", path: "/api/extensions/loyalty/settings", body: { settings: { rate: 20, site: "https://a.dz", open: true } } }]);
+      expect(button("Save", form)!.disabled).toBe(true);
+      expect(form.querySelector<HTMLInputElement>('[data-setting="rate"] input')!.value).toBe("20");
+    });
+
+    it("types a key once, replaces it or removes it, and never sees it again", async () => {
+      const extension = loyalty();
+      const secrets = [{ name: "TOKEN", label: words("Partner token"), binding: "EXT_LOYALTY__TOKEN", set: false, byServer: false }];
+      await show({ ...extension, access: { ...extension.access, secrets } });
+      const row = () => host.querySelector('[data-secret="TOKEN"]')!;
+      expect(button("Save", row())!.disabled).toBe(true);
+      expect(row().querySelector("input")!.type).toBe("password");
+      await type('[data-secret="TOKEN"] input', "  typed-key ");
+      await press("Save", row());
+      expect(writes()).toEqual([{ method: "PUT", path: "/api/extensions/loyalty/settings", body: { secrets: { TOKEN: "typed-key" } } }]);
+      expect(row().textContent).toContain("Set");
+      expect(row().querySelector("input")).toBeNull();
+      expect(document.body.innerHTML).not.toContain("typed-key");
+      await press("Replace", row());
+      await press("Cancel", row());
+      expect(row().querySelector("input")).toBeNull();
+      await press("Remove", row());
+      expect(writes()).toHaveLength(1);
+      await press("Remove", dialog());
+      expect(writes()[1]!.body).toEqual({ secrets: { TOKEN: null } });
+      expect(row().textContent).toContain("Not set");
+    });
+
+    it("sees what the store tells it and runs for it, in words", async () => {
+      const job = { at: null, on: null, nextRunAt: null, lastFinishedAt: null, lastError: null };
+      await show(
+        loyalty({}, {
+          events: ["order.confirmed", "shipment.delivered"],
+          schedules: [
+            { ...job, name: "sync", every: "15m", lastFinishedAt: new Date(Date.now() - 3 * 60_000).toISOString(), nextRunAt: new Date(Date.now() + 12 * 60_000).toISOString() },
+            { ...job, name: "report", every: "day", at: "20:00" },
+            { ...job, name: "week", every: "week", on: "sunday", at: "08:00", lastError: "The sheet is gone" },
+          ],
+        }),
+      );
+      expect([...host.querySelectorAll('[data-row="events"] dd span span')].map((badge) => badge.textContent)).toEqual(["Order confirmed", "Delivered"]);
+      expect([...host.querySelectorAll("[data-job]")].map((row) => row.textContent)).toEqual([
+        "syncEvery 15 minutesLast run: 3 minutes agoNext: in 12 minutes",
+        "reportEvery day at 20:00Not run yet",
+        "weekEvery Sunday at 08:00Not run yetThe last run failed; the store tries again by itself. The sheet is gone",
+      ]);
+    });
   });
 
   describe("an extension's AI tools", () => {
@@ -248,6 +446,7 @@ describe("the Apps page", () => {
       routes: [],
       tools: [{ name: "notes_search", title: "Search notes", route: "POST /api/ext/notes/search", permission: "notes:view", risk: "read" }],
       mcp: { state, fingerprint: FINGERPRINT },
+      ...CALM,
     });
     const agents = () => host.querySelector('[data-agents="notes"]')!;
     const toggle = () => agents().querySelector<HTMLButtonElement>('[role="switch"]')!;

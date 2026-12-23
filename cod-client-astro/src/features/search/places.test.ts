@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Home } from "lucide-react";
+
+vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
+
 import { findPlaces, plain, type Place } from "./places";
 
 const place = (label: string, within?: string): Place => ({ href: `/${label}`, label, within, icon: Home });

@@ -71,7 +71,8 @@
     "meta_title_label": "Titre",
     "meta_title_hint": "Vide : le nom du produit et celui de la boutique.",
     "meta_description_label": "Description",
-    "meta_description_hint": "Vide : la description de la boutique."
+    "meta_description_hint": "Vide : la description de la boutique.",
+    "studio_off": "Les pages de vente se créent dans Studio, qui est désactivé. Un administrateur peut l'activer, dans Applications puis Extensions."
   },
   "tracking": {
     "card_title": "Pixel Meta",

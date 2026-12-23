@@ -29,6 +29,9 @@ function packageOf(file: string): string {
   }
 }
 
+/** The files of an extension's screens and panels. */
+const componentsOf = ({ pages = [], panels = [] }: DashboardExtension): string[] => [...pages, ...panels].map(({ component }) => component);
+
 /** Every import of an extension's screen that the build refuses (`scripts/extension-guard.mjs`). */
 export type ScreenGuard = (screen: string) => Promise<string[]>;
 
@@ -49,7 +52,7 @@ export function extensionsIntegration(extensions: readonly DashboardExtension[],
       "astro:config:setup": async ({ config, createCodegenDir, injectRoute, updateConfig }) => {
         const refusals = checkDashboardExtensions(extensions);
         if (refusals.length === 0) {
-          const screens = [...new Set(extensions.flatMap((extension) => (extension.pages ?? []).map((page) => page.component)))];
+          const screens = [...new Set(extensions.flatMap(componentsOf))];
           for (const screen of screens) refusals.push(...(await guard(screen)));
         }
         const browser = browserList(extensions, lucideIconName);
@@ -77,10 +80,10 @@ export function extensionsIntegration(extensions: readonly DashboardExtension[],
         const read: string[] = [];
         const classes: string[] = [];
         for (const extension of extensions) {
-          const pages = extension.pages ?? [];
-          if (pages.length === 0) continue;
-          const sources = extension.sources ?? [...new Set(pages.map((page) => packageOf(page.component)))];
-          read.push(...pages.map((page) => dirname(page.component)), ...sources);
+          const components = componentsOf(extension);
+          if (components.length === 0) continue;
+          const sources = extension.sources ?? [...new Set(components.map(packageOf))];
+          read.push(...components.map((component) => dirname(component)), ...sources);
           classes.push(...sources);
           const generated = generateExtension(extension, files);
           const folder = join(codegen, generated.key);

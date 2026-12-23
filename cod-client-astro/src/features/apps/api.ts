@@ -1,6 +1,6 @@
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AppKey } from "../../../../cod-shared/apps/catalog";
-import type { AppSummary, BuiltInExtension, ExtensionToolsSwitch } from "./types";
+import type { AppSummary, BuiltInExtension, ExtensionSetting, ExtensionState, ExtensionToolsSwitch } from "./types";
 
 export interface DataEnvelope<T> {
   success: boolean;
@@ -32,6 +32,22 @@ export async function switchExtensionTools(key: string, enabled: boolean, finger
   const body = enabled ? { enabled, fingerprint } : { enabled };
   return (await apiFetch<DataEnvelope<ExtensionToolsSwitch>>(`/api/extensions/${encodeURIComponent(key)}/mcp`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).data;
 }
+
+const extensionRequest = async <T>(key: string, path: "state" | "settings" | "data", method: "PUT" | "DELETE", body?: unknown) =>
+  (await apiFetch<DataEnvelope<T>>(`/api/extensions/${encodeURIComponent(key)}/${path}`, { method, ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) })).data;
+
+/** An admin turns an extension on, agreeing to exactly the access they were shown, or off. */
+export const switchExtension = (key: string, change: { enabled: true; grants: string[] } | { enabled: false }) => extensionRequest<ExtensionState>(key, "state", "PUT", change);
+
+/** The server refused to turn it on because it asks for something else than the admin read. */
+export const accessChangedMeanwhile = (error: unknown) => error instanceof ApiError && error.code === "EXTENSION_ACCESS_CHANGED";
+
+/** Saves the settings and secrets given and keeps the others; a null secret is removed. */
+export const saveExtensionForm = (key: string, form: { settings?: Record<string, string | number | boolean>; secrets?: Record<string, string | null> }) =>
+  extensionRequest<{ settings: ExtensionSetting[] }>(key, "settings", "PUT", form);
+
+/** Deletes everything the extension kept in the store, for good; it must be off. */
+export const deleteExtensionData = (key: string) => extensionRequest<{ documents: number }>(key, "data", "DELETE");
 
 /** Forget an App's setup and every key it holds. Whether the outside service it told stopped too, when the App had one to tell. */
 export async function removeApp(key: AppKey): Promise<{ updatesStopped: boolean }> {

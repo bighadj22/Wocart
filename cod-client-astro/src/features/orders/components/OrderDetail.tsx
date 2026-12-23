@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { OrderTeamCard } from "@/features/confirmation/components/OrderTeamCard";
 import { Archive, ArchiveRestore, Pencil, StickyNote, Trash2 } from "lucide-react";
 import { canScope, useIdentity } from "@/features/auth/components/RequireAuth";
+import { ExtensionPanels } from "@/extensions/panels";
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { Alert, Button, Card, PageHeader, useConfirmDialog } from "@/components/ui";
@@ -230,6 +231,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           <OrderProductsCard order={order} locale={locale} canRecordRefused={may("orders:update") && canRecordRefusedUnits(order.stage)} canOpenProducts={may("products:read")} onChanged={load} onEdit={may("orders:update") && canEditOrder(facts) ? () => setEditingLines(true) : undefined} />
           <OrderPaymentCard order={order} canRefund={may("orders:refund")} onChanged={load} />
           <OrderCustomAnswersCard customFieldsJson={order.customFieldsJson} />
+          <ExtensionPanels place="order" id={order.id} />
           {order.notes && (
             <Card title={t("detail.notes")}>
               <p className="flex gap-2 text-sm">

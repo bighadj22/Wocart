@@ -8,4 +8,4 @@ import type { BrowserExtension } from "./slots";
 
 export const EXTENSIONS: readonly BrowserExtension[] = installed;
 
-export type { BrowserExtension, DashboardExtension, ExtensionFrame, ExtensionLink, ExtensionPage } from "./slots";
+export type { BrowserExtension, BrowserPanel, PanelPlace, PanelProps, DashboardExtension, ExtensionFrame, ExtensionLink, ExtensionPage } from "./slots";

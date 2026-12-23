@@ -10,6 +10,7 @@ import {
   canScope,
   useIdentity,
 } from "@/features/auth/components/RequireAuth";
+import { ExtensionPanels } from "@/extensions/panels";
 import {
   Alert,
   Button,
@@ -216,8 +217,9 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             />
           )}
         </div>
-        <div className="min-w-0 lg:sticky lg:top-5 lg:self-start">
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-5 lg:self-start">
           <CustomerContactCard customer={customer} />
+          <ExtensionPanels place="customer" id={customer.id} />
         </div>
       </div>
     </div>

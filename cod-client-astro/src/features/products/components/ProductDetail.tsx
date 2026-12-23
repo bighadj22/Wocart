@@ -14,6 +14,7 @@ import {
   canScope,
   useIdentity,
 } from "@/features/auth/components/RequireAuth";
+import { ExtensionPanels } from "@/extensions/panels";
 import {
   Button,
   LinkButton,
@@ -273,6 +274,7 @@ export function ProductDetail({ productId }: { productId: string }) {
         </div>
         <div className={`min-w-0 lg:col-start-2 lg:self-start ${(product.images?.length ?? 0) > 0 ? "lg:row-start-2" : "lg:row-start-1"}`}>
           <ProductAboutCard product={product} category={category?.name ?? null} collections={collections.filter((collection) => product.collectionIds?.includes(collection.id))} />
+          <ExtensionPanels place="product" id={product.id} />
         </div>
       </div>
 

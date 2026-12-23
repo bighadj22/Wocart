@@ -8,6 +8,7 @@ import { listApps, listBuiltInExtensions } from "@/features/apps/api";
 import { appsByCategory, mayReadAnApp } from "@/features/apps/model";
 import { AppStatusBadge, AppTile } from "@/features/apps/components/AppMarks";
 import { dashboardExtension, ExtensionSignals, ExtensionTile, VerifiedBadge } from "@/features/apps/components/ExtensionMarks";
+import { StandingBadge } from "@/features/apps/components/ExtensionOwner";
 import type { AppSummary, BuiltInExtension } from "@/features/apps/types";
 
 function AppsList() {
@@ -134,6 +135,7 @@ function ExtensionsList({ extensions, failed, onRetry }: { extensions: BuiltInEx
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-sm font-semibold text-foreground">{extension.name}</span>
+                  <StandingBadge extension={extension} size="sm" />
                   <VerifiedBadge extension={extension} />
                   <span className="text-xs text-muted-foreground">{t("built_in.version", { version: extension.version, publisher: extension.publisher })}</span>
                 </span>

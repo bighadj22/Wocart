@@ -3,4 +3,5 @@
  * (experimental). Everything else in the dashboard is internal.
  */
 export { useExtension, type ExtensionRuntime } from "./runtime";
+export type { PanelProps } from "../slots";
 export { ApiError } from "@/lib/api";

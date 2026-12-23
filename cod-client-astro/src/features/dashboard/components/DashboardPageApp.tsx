@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
+import { ExtensionPanels } from "@/extensions/panels";
 import { useNavSections } from "@/components/layout/nav";
 import { LoadedPart } from "@/components/LoadedPart";
 import { DashboardPage } from "@/components/layout/page";
@@ -103,6 +104,7 @@ function Home() {
           </div>
         )}
       </div>
+      <ExtensionPanels place="home" />
     </div>
   );
 }

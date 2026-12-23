@@ -13,7 +13,7 @@ import {
   permissionGroups,
 } from "./model";
 import { SCOPE_CATEGORIES } from "../../../../cod-shared/rbac/scopes";
-import type { DashboardExtension } from "@/extensions";
+import type { BrowserExtension } from "@/extensions";
 import type { TeamMember } from "./types";
 
 const member = (overrides: Partial<TeamMember> = {}): TeamMember => ({
@@ -109,14 +109,10 @@ describe("a permission's name on the Team page", () => {
 
 describe("the permissions the Team page offers", () => {
   const words = (text: string) => ({ ar: `${text} (ar)`, en: text, fr: `${text} (fr)` });
-  const reports: DashboardExtension = {
+  const reports: BrowserExtension = {
     passport: {
       key: "sales-reports",
       name: "Sales reports",
-      version: "1.2.0",
-      publisher: "A store's own developer",
-      platform: ">=10.0.0 <11.0.0",
-      about: words("Reports on sales"),
       permissions: { view: words("See the reports"), export: words("Export the reports") },
     },
   };

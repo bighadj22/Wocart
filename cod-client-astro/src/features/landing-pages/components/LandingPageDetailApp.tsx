@@ -10,6 +10,7 @@ import { useLoaded } from "@/hooks/use-loaded";
 import { useLocale, useT } from "@/i18n/react";
 import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 import { getLandingPage, getLandingPageTracking } from "../api";
+import { useActiveExtensions } from "@/extensions/active";
 import { designerFor, type Designer } from "../designer";
 import { landingPageHref, landingPagePublicUrl, STATUS_TONE } from "../model";
 import type { LandingPage, LandingPageStatus } from "../types";
@@ -65,10 +66,11 @@ function Gated({ landingPageId }: { landingPageId: string }) {
 function Shown({ first }: { first: LandingPage }) {
   const t = useT("landing-pages");
   const identity = useIdentity();
+  const active = useActiveExtensions();
   const actions = useLandingPageActions();
   const [page, setPage] = useState(first);
   const canManage = canScope(identity, SCOPES.LANDING_PAGES_MANAGE);
-  const designer = designerFor(identity);
+  const designer = designerFor(identity, active);
   const readTracking = useCallback(() => getLandingPageTracking(first.id), [first.id]);
   const tracking = useLoaded(readTracking);
 
@@ -147,8 +149,8 @@ function DesignCard({ page, designer }: { page: LandingPage; designer: Designer 
         page.status !== "archived" && <p className="mt-3 text-sm text-muted-foreground">{t("page.design_hint")}</p>
       ) : (
         <Alert tone="info" className="mt-4">
-          {designer.kind === "forbidden" ? (
-            t("page.studio_forbidden")
+          {designer.kind === "forbidden" || designer.kind === "off" ? (
+            t(`page.studio_${designer.kind}`)
           ) : (
             <span>
               {t("page.studio_missing")}{" "}

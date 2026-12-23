@@ -234,6 +234,10 @@
     "mcp.client_deleted": "Deleted an AI agent's access",
     "extension.tools_enabled": "Opened an extension's tools to AI agents",
     "extension.tools_disabled": "Closed an extension's tools to AI agents",
-    "order.refund_recorded": "Recorded a refund"
+    "order.refund_recorded": "Recorded a refund",
+    "extension.enabled": "Turned on an extension",
+    "extension.disabled": "Turned off an extension",
+    "extension.settings_saved": "Changed an extension's settings",
+    "extension.data_deleted": "Deleted an extension's data"
   }
 }
