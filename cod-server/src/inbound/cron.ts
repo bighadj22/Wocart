@@ -33,7 +33,7 @@ import { connectedCarrier, resolveHandoff } from "@/endpoints/shipments/carrier-
 import { syncShipments } from "@/endpoints/shipments/sync";
 import { drainAndContinue } from "@/events/drain";
 import { SCHEDULED_DRAIN_BUDGET } from "@/events/meter";
-import { sweepPayments } from "@/payments/checkout";
+import { paymentContext, sweepPayments } from "@/payments/checkout";
 import { getStore } from "../../../cod-shared/queries/stores";
 
 export const INBOUND_CRON = "*/5 * * * *";
@@ -137,7 +137,7 @@ const SCHEDULE: Author = { actor: { kind: "system", id: null, name: null }, orig
 async function payments(env: Env, now: Date): Promise<void> {
   const db = getDb(env.DB);
   const store = await getStore(db);
-  if (store) await sweepPayments({ db, storeId: store.id, origin: env.WORKER_SELF_URL, now });
+  if (store) await sweepPayments(paymentContext(env, db, store.id, now));
 }
 
 /** One scheduled run of the inbound pipeline; a failing pass never stops the others. */

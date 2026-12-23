@@ -55,8 +55,9 @@ and the handoff, sync and webhook paths run end to end on a real database.
 ## Online payments
 
 - **Chargily** is verified in its test mode: opening, failing, retrying and
-  closing a payment, and falling back to cash. A real payment and Chargily's
-  own webhook have not been seen live yet.
+  closing a payment, falling back to cash, and its signed webhook for a failed
+  payment. A payment that succeeds has not been seen from Chargily yet, in
+  test mode or live.
 - The whole order is paid online, never a part of it. Refunds are made in
   Chargily and recorded by hand.
 - **Carriers and a parcel with nothing to collect**: E-com Delivery refuses a

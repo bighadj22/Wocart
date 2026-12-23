@@ -17,7 +17,7 @@ import storeRouter from "@/endpoints/store/routes";
 import webhooksRouter from "@/endpoints/webhooks/routes";
 import { fakeChargily, type FakeChargily } from "../../../cod-shared/payments/providers/testing/fake-chargily";
 import { fakeProvider } from "../../../cod-shared/payments/providers/testing/fake-provider";
-import { PAYMENT_LIMITS, paymentStatus, payInCash, retryPayment, sweepPayments, type PaymentContext } from "./checkout";
+import { paymentContext, PAYMENT_LIMITS, paymentStatus, payInCash, retryPayment, sweepPayments, type PaymentContext } from "./checkout";
 
 const STORE = "s1";
 const T = "2026-12-23T10:00:00.000Z";
@@ -93,6 +93,22 @@ async function webhook(reference: string, change: Record<string, string> = {}) {
   return answer;
 }
 const context = (minutes: number, change: Partial<PaymentContext> = {}): PaymentContext => ({ db: d1.db, storeId: STORE, origin: undefined, now: new Date(Date.now() + minutes * 60_000), ...change });
+
+describe("where a provider sends its webhook", () => {
+  it("is this server's own address, unless payments have one of their own", () => {
+    expect(paymentContext({ WORKER_SELF_URL: "https://api.example.com/" }, d1.db, STORE).origin).toBe("https://api.example.com/");
+    expect(paymentContext({ WORKER_SELF_URL: "http://localhost:8787/", PAYMENT_WEBHOOKS_ORIGIN: "https://name.example.com" }, d1.db, STORE).origin).toBe("https://name.example.com");
+  });
+
+  it("is not told of an address the internet cannot reach", async () => {
+    const id = (await checkout()).json.data.orderId;
+    for (const [origin, told] of [["http://localhost:8787/", undefined], [undefined, undefined], ["https://name.example.com", "https://name.example.com/webhooks/payments/chargily"]] as const) {
+      await d1.db.update(schema.payments).set({ state: "failed" });
+      await retryPayment(context(1, { origin }), id, { locale: "fr", returnUrl: "https://boutique.example.com/payment" });
+      expect(checkouts().at(-1)!.webhook_endpoint).toBe(told);
+    }
+  });
+});
 
 describe("what the storefront may offer", () => {
   it("lists the method with who pays its fee, and never its key", async () => {

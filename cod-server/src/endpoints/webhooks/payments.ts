@@ -8,7 +8,7 @@ import type { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
 import { AppError } from "@/lib/errors/classes";
-import { paymentTold, type PaymentContext } from "@/payments/checkout";
+import { paymentContext, paymentTold } from "@/payments/checkout";
 import { paymentSetup } from "@/payments/registry";
 import { ERROR_CATEGORIES, ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { getStore } from "../../../../cod-shared/queries/stores";
@@ -22,7 +22,7 @@ export async function handlePaymentWebhook(c: Context<AppContext>) {
   const told = setup && (await setup.provider.readWebhook(await c.req.text(), c.req.raw.headers));
   if (!told) throw new AppError("The delivery is not signed by this store's payment provider", ERROR_CODES.INVALID_WEBHOOK_PAYLOAD, ERROR_CATEGORIES.VALIDATION, 401, { provider });
 
-  const paying: PaymentContext = { db, storeId: store.id, origin: c.env.WORKER_SELF_URL, now: new Date() };
+  const paying = paymentContext(c.env, db, store.id);
   c.executionCtx.waitUntil(
     paymentTold(paying, provider, told.reference).catch((error: unknown) => console.error(`[payments] a payment ${provider} told of could not be settled: ${(error as Error)?.message}`)),
   );

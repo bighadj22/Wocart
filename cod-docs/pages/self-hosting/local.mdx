@@ -141,6 +141,8 @@ Each of these is off until you configure it, and the store works without it:
 | Review photos and voice notes | Set `REVIEW_UPLOAD_SECRET` in `cod-server/.dev.vars`; without it reviews are text only |
 | Telegram | Telegram cannot call `localhost`: put a tunnel's https origin in `TELEGRAM_UPDATES_ORIGIN` |
 | E-com Delivery's webhook | E-com cannot call `localhost`: put a tunnel's https origin in `CARRIER_WEBHOOKS_ORIGIN`; its parcels are checked every five minutes without it |
+| Chargily's webhook | Chargily cannot call `localhost`: put a tunnel's https origin in `PAYMENT_WEBHOOKS_ORIGIN`; a payment is read when the shopper comes back without it |
+| The five-minute schedule (abandoned orders, unpaid orders, events) | `wrangler dev` never runs it: `curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"` runs it once |
 
 ## Run the tests
 

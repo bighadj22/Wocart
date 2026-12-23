@@ -242,6 +242,20 @@ describe("cash on delivery after all", () => {
     expect(await orderPayments(d1.db, twice, null, false)).toMatchObject({ toRefund: 6800, payments: [{ state: "paid" }, { state: "paid" }] });
     expect(await told("order.paid")).toHaveLength(2);
   });
+
+  it("paid with a test key meanwhile, still collects everything", async () => {
+    const held = await hold({}, T, { ...START, live: false });
+    await placeInCash(d1.db, held.orderId, at(5));
+    await settlePayment(d1.db, held.paymentId, read(held, "paid", { live: false }), at(6));
+    expect(await order(held.orderId)).toMatchObject({ paymentMethod: "chargily", paymentTest: true, paidOnline: 0, codAmount: 6800 });
+  });
+
+  it("a payment read as paid is never closed after", async () => {
+    const held = await hold();
+    await settlePayment(d1.db, held.paymentId, read(held, "paid"), at(4));
+    await paymentClosed(d1.db, held.paymentId, "expired", "never_answered", at(5));
+    expect(await d1.db.select().from(schema.payments).get()).toMatchObject({ state: "paid", problem: null, checkedAt: at(4) });
+  });
 });
 
 describe("money given back", () => {

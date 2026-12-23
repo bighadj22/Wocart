@@ -14,7 +14,7 @@ import { landingDocumentSurface } from "../../../../cod-shared/queries/page-docu
 import { assertOtpVerification } from "./otp-gate";
 import { assertTurnstile } from "./turnstile-gate";
 import { assertOrderable, commitOrder, couponNotApplicable, orderLines, planOnlineOrder, quoteOrder, requestOf } from "./place-order";
-import { assertPayable, giveUpEarlier, payInCash, paymentStatus, providerFailed, retryPayment, returnUrlOf, samePayment, startPayment, unavailable, type Asked, type PaymentContext, type PaymentView } from "@/payments/checkout";
+import { assertPayable, giveUpEarlier, payInCash, paymentContext, paymentStatus, providerFailed, retryPayment, returnUrlOf, samePayment, startPayment, unavailable, type Asked, type PaymentContext, type PaymentView } from "@/payments/checkout";
 import { onlineMethods } from "@/payments/registry";
 import { onlineTotal } from "../../../../cod-shared/payments/pending";
 import { holdOrder, recordAttempt, screenOrderAttempt } from "../../../../cod-shared/order-screening/screening";
@@ -312,7 +312,7 @@ export async function createStoreOrder(c: Context<AppContext>) {
     const placed = await queries.orderPlacedWith(db, submitted.checkoutKey);
     if (placed) return checkoutReplay(c, placed, submitted.phone);
   }
-  const paying = paymentContext(c, db);
+  const paying = payingIn(c, db);
   const method = submitted.paymentMethod;
   const asked: Asked = { phone: submitted.phone, checkoutKey: submitted.checkoutKey, request: method ? await requestOf(submitted) : null };
   if (method) {
@@ -479,7 +479,7 @@ export async function createStoreOrder(c: Context<AppContext>) {
   );
 }
 
-const paymentContext = (c: Context<AppContext>, db: ReturnType<typeof getDb>): PaymentContext => ({ db, storeId: c.get("storeId")!, origin: c.env.WORKER_SELF_URL, now: new Date() });
+const payingIn = (c: Context<AppContext>, db: ReturnType<typeof getDb>): PaymentContext => paymentContext(c.env, db, c.get("storeId")!);
 
 /** The language of the provider's page, and where the shopper comes back to. */
 async function payingBack(c: Context<AppContext>, paying: PaymentContext, returnUrl: string | undefined) {
@@ -506,18 +506,18 @@ function paymentAnswer(c: Context<AppContext>, view: PaymentView | null) {
 }
 
 export async function getStorePayment(c: Context<AppContext>) {
-  return paymentAnswer(c, await paymentStatus(paymentContext(c, getDb(c.env.DB)), c.req.param("orderId")!));
+  return paymentAnswer(c, await paymentStatus(payingIn(c, getDb(c.env.DB)), c.req.param("orderId")!));
 }
 
 export async function retryStorePayment(c: Context<AppContext>) {
-  const paying = paymentContext(c, getDb(c.env.DB));
+  const paying = payingIn(c, getDb(c.env.DB));
   const { paymentReturnUrl } = (c.req as any).valid("json") as { paymentReturnUrl?: string };
   return paymentAnswer(c, await retryPayment(paying, c.req.param("orderId")!, await payingBack(c, paying, paymentReturnUrl)));
 }
 
 export async function payStoreOrderInCash(c: Context<AppContext>) {
   try {
-    return paymentAnswer(c, await payInCash(paymentContext(c, getDb(c.env.DB)), c.req.param("orderId")!));
+    return paymentAnswer(c, await payInCash(payingIn(c, getDb(c.env.DB)), c.req.param("orderId")!));
   } catch (error) {
     if (error instanceof queries.CouponNotApplicableError) throw couponNotApplicable(error.refusal);
     throw error;

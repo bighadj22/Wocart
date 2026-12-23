@@ -5,6 +5,7 @@
  * written, and that it is written once, is `cod-shared/payments/pending`.
  */
 import type { AppDb } from "@/db";
+import type { Env } from "@/types";
 import { and, asc, eq, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { payments, pendingOrders, stores } from "@/db/schema";
 import { AppError, BusinessLogicError, ConflictError } from "@/lib/errors/classes";
@@ -26,6 +27,8 @@ export interface PaymentContext {
   /** Tests give their own. */
   setups?: PaymentSetups;
 }
+
+export const paymentContext = (env: Pick<Env, "WORKER_SELF_URL" | "PAYMENT_WEBHOOKS_ORIGIN">, db: AppDb, storeId: string, now = new Date()): PaymentContext => ({ db, storeId, origin: env.PAYMENT_WEBHOOKS_ORIGIN || env.WORKER_SELF_URL, now });
 
 const iso = (ctx: PaymentContext) => ctx.now.toISOString();
 const setupOf = (ctx: PaymentContext, key: string) => (ctx.setups ?? paymentSetup)(ctx.db, ctx.storeId, key);
