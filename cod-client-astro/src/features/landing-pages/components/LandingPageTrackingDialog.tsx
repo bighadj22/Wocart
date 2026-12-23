@@ -17,13 +17,9 @@ import type { LandingPageTracking } from "@/features/landing-pages/types";
 /**
  * Give one landing page its own Meta pixel.
  *
- * A dialog rather than a fourth pane in the Studio: a pixel id, a credential
- * and a four-option conversion picker do not fit a 240px column, and they are
- * not something a merchant adjusts while looking at the preview. The Studio
- * keeps its three panes about how the page looks.
- *
  * The token is write-only everywhere — the field starts empty on an edit and
- * an untouched field keeps what is stored.
+ * an untouched field keeps what is stored. Saving a pixel puts it to use, so
+ * one that was switched off reports again.
  */
 export function LandingPageTrackingDialog({
   landingPageId,
@@ -36,7 +32,7 @@ export function LandingPageTrackingDialog({
   existing: LandingPageTracking | null;
   open: boolean;
   onClose: () => void;
-  onSaved: (tracking: LandingPageTracking | null) => void;
+  onSaved: () => void;
 }) {
   const t = useT("landing-pages");
   const meta = useT("apps");
@@ -90,16 +86,17 @@ export function LandingPageTrackingDialog({
 
     setSaving(true);
     try {
-      const saved = await saveLandingPageTracking(landingPageId, {
+      await saveLandingPageTracking(landingPageId, {
         pixelId: pixelId.trim(),
         adAccountName: adAccountName.trim() || null,
         accessToken: accessToken.trim() || undefined,
         conversionEvent,
         testMode,
         testEventCode: testEventCode.trim() || null,
+        enabled: true,
       });
       notify.success(common("feedback.saved"));
-      onSaved(saved);
+      onSaved();
       onClose();
     } catch (cause) {
       notify.error(landingPageErrorMessage(cause, t));
@@ -113,7 +110,7 @@ export function LandingPageTrackingDialog({
     try {
       await deleteLandingPageTracking(landingPageId);
       notify.success(common("feedback.saved"));
-      onSaved(null);
+      onSaved();
       onClose();
     } catch (cause) {
       notify.error(landingPageErrorMessage(cause, t));
@@ -127,6 +124,7 @@ export function LandingPageTrackingDialog({
       open={open}
       onClose={onClose}
       preventClose={busy}
+      placement="end"
       icon={<BarChart2 size={18} aria-hidden="true" />}
       title={t("tracking.dialog_title")}
       description={t("tracking.dialog_description")}
@@ -149,7 +147,7 @@ export function LandingPageTrackingDialog({
           </Button>
           <Button onClick={handleSave} disabled={busy}>
             {saving && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-            {t("studio.save")}
+            {common("save")}
           </Button>
         </>
       }

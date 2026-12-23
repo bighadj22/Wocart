@@ -6,10 +6,12 @@ import { Alert, Button, PageHeader, SearchInput, Skeleton } from "@/components/u
 import { useLocale, useT } from "@/i18n/react";
 import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 import { listProducts } from "@/features/products/api";
+import { ProductThumbnail } from "@/features/products/components/ProductThumbnail";
 import { formatMoneyValue } from "@/features/products/model";
 import type { Product } from "@/features/products/types";
 import { createLandingPage } from "@/features/landing-pages/api";
-import { landingPageErrorMessage } from "@/features/landing-pages/model";
+import { designerFor } from "@/features/landing-pages/designer";
+import { landingPageErrorMessage, landingPageHref } from "@/features/landing-pages/model";
 import { notify } from "@/lib/notify";
 import { usePagedSearch } from "@/lib/use-paged-search";
 
@@ -50,9 +52,8 @@ function Gated() {
         name: product.name,
         productId: product.id,
       });
-      window.location.assign(
-        `/landing-pages/${encodeURIComponent(created.data.id)}/studio`,
-      );
+      const designer = designerFor(identity);
+      window.location.assign(designer.kind === "ready" ? designer.href(created.data.id) : landingPageHref(created.data.id));
     } catch (cause) {
       const message = landingPageErrorMessage(cause, t);
       setActionError(message);
@@ -95,17 +96,7 @@ function Gated() {
               onClick={() => void onPick(product)}
               className="flex items-center gap-3 rounded-xl bg-card p-3 text-start transition hover:border-brand/40 disabled:opacity-60 shadow-card"
             >
-              {product.images?.[0]?.url ? (
-                <img
-                  src={product.images[0].url}
-                  alt={product.name}
-                  className="size-14 shrink-0 rounded-lg object-cover"
-                />
-              ) : (
-                <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">
-                  —
-                </span>
-              )}
+              <ProductThumbnail image={product.primaryImage} size="lg" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{product.name}</span>
                 <span className="mt-0.5 block text-sm tabular-nums text-muted-foreground">

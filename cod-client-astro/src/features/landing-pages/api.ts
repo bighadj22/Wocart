@@ -2,11 +2,9 @@ import { apiFetch } from "@/lib/api";
 import type {
   CreateLandingPageInput,
   LandingPage,
-  LandingPageImage,
   LandingPageListItem,
   LandingPageTracking,
   LandingPageTrackingState,
-  SaveLandingPageImageInput,
   SaveLandingPageTrackingInput,
   UpdateLandingPageInput,
 } from "./types";
@@ -72,24 +70,9 @@ export function unpublishLandingPage(lpId: string) {
   return apiFetch<DataEnvelope<LandingPage>>(`/api/landing-pages/${id(lpId)}/unpublish`, { method: "POST" });
 }
 
-export async function saveLandingPageImage(lpId: string, body: SaveLandingPageImageInput) {
-  return (await apiFetch<ListEnvelope<LandingPageImage>>(`/api/landing-pages/${id(lpId)}/images`, json({ method: "POST", body: JSON.stringify(body) }))).data;
-}
-
-export async function reorderLandingPageImages(lpId: string, imageIds: string[]) {
-  return (
-    await apiFetch<ListEnvelope<LandingPageImage>>(
-      `/api/landing-pages/${id(lpId)}/images/reorder`,
-      json({ method: "PATCH", body: JSON.stringify({ imageIds }) }),
-    )
-  ).data;
-}
-
-export function deleteLandingPageImage(lpId: string, imageId: string) {
-  return apiFetch<DataEnvelope<null>>(
-    `/api/landing-pages/${id(lpId)}/images/${id(imageId)}`,
-    { method: "DELETE" },
-  );
+/** Puts the page away: its link stops, its orders keep it. */
+export function archiveLandingPage(lpId: string) {
+  return apiFetch<DataEnvelope<null>>(`/api/landing-pages/${id(lpId)}/archive`, { method: "POST" });
 }
 
 // ─── Tracking override ────────────────────────────────────────────────────────

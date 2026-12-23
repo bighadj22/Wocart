@@ -1686,7 +1686,7 @@ export const landingPages = sqliteTable("landing_pages", {
     .notNull()
     .default("draft"),
 
-  // ── Spacing settings (the entire Studio right sidebar) ────────────────────
+  // ── Spacing settings ──────────────────────────────────────────────────────
   /** Pixels between stacked images. 0 = flush stack. */
   imageGap: integer("image_gap").notNull().default(0),
   /** Pixels of page side padding. 0 = full-bleed. */

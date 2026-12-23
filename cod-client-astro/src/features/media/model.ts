@@ -42,7 +42,7 @@ export function hrefOfUse({ place, id }: MediaUse): string | null {
     case "category":
       return "/product-groups";
     case "landingPage":
-      return of("/landing-pages/*/studio");
+      return of("/landing-pages/*");
     case "page":
       return of("/pages?page=*");
     case "logo":

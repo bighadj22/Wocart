@@ -115,7 +115,7 @@ const PAGE_OF: Partial<Record<ActivityEntityType, (id: string) => string>> = {
   shipping_profile: (id) => `/delivery/shipping-profiles/${id}`,
   store_page: (id) => `/pages?page=${id}`,
   menu: (id) => `/navigation?menu=${id}`,
-  landing_page: (id) => `/landing-pages/${id}/studio`,
+  landing_page: (id) => `/landing-pages/${id}`,
   user: (id) => `/team/${id}`,
 };
 

@@ -736,7 +736,7 @@
       "collection": "مجموعة · {name}",
       "product": "منتج · {name}",
       "page": "صفحة · {name}",
-      "landing": "صفحة بيع · {name}",
+      "landing": "صفحة هبوط · {name}",
       "checkout": "إتمام الطلب",
       "thankYou": "صفحة الشكر",
       "trackOrder": "تتبع الطلب",

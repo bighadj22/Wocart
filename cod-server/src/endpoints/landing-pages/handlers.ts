@@ -17,6 +17,7 @@ import {
   deleteLandingPageTracking,
   lastCapiEventForLandingPage,
 } from "../../../../cod-shared/queries/landing-page-tracking";
+import { storeTrackingSwitches, trackingStanding } from "../../../../cod-shared/queries/tracking-config";
 import { NotFoundError, SystemError, ValidationError } from "@/lib/errors/classes";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { logActivity, ACTIONS } from "@/lib/activity";
@@ -60,6 +61,7 @@ export async function listLandingPages(c: Context<AppContext>) {
       : undefined);
   const data = await queries.listLandingPages(
     db,
+    mediaDeliveryOf(c.env),
     {
       ...(productId ? { productId } : {}),
       ...(status === "draft" || status === "published" || status === "archived"
@@ -123,9 +125,10 @@ async function requireLandingPage(c: Context<AppContext>, db: ReturnType<typeof 
 export async function getLandingPageTrackingConfig(c: Context<AppContext>) {
   const db = getDb(c.env.DB);
   const { id } = await requireLandingPage(c, db);
-  const [row, lastEvent] = await Promise.all([
+  const [row, lastEvent, switches] = await Promise.all([
     getLandingPageTracking(db, id),
     lastCapiEventForLandingPage(db, id),
+    storeTrackingSwitches(db),
   ]);
   return c.json(
     {
@@ -133,6 +136,8 @@ export async function getLandingPageTrackingConfig(c: Context<AppContext>) {
       data: {
         config: row ? trackingResponse(row) : null,
         lastEvent: lastEvent ?? null,
+        standing: trackingStanding(switches, row),
+        ownPixelAllowed: Boolean(switches?.enabled && switches.perPageTrackingEnabled),
       },
     },
     200,

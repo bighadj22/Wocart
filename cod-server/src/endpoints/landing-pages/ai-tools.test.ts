@@ -282,7 +282,7 @@ describe("listLandingPages — strict layer-2 + pagination (F5, Slice 5)", () =>
 
     expect(res.success).toBe(true);
     expect(res.count).toBe(0);
-    expect(landingQueries.listLandingPages).toHaveBeenCalledWith(db, {}, { limit: 50, offset: 0 });
+    expect(landingQueries.listLandingPages).toHaveBeenCalledWith(db, expect.anything(), {}, { limit: 50, offset: 0 });
     expect(sharedLandingQueries.resolveStorefrontBaseUrl).toHaveBeenCalledWith(
       db,
       "https://fallback.example.com",
@@ -296,6 +296,7 @@ describe("listLandingPages — strict layer-2 + pagination (F5, Slice 5)", () =>
 
     expect(landingQueries.listLandingPages).toHaveBeenCalledWith(
       db,
+      expect.anything(),
       { status: "published" },
       { limit: 20, offset: 40 },
     );

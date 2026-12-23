@@ -7,7 +7,8 @@
  * (`orders.landing_page_id`), and reporting reads that, nowhere else.
  */
 import type { MediaDelivery } from "../media/delivery";
-import { landingImageViews } from "../media/views";
+import type { MediaImage } from "../media/model";
+import { firstImage, landingImageViews } from "../media/views";
 import { storefrontPath } from "../storefront/routes";
 import { eq, desc, and, sql, isNull, count, gte } from "drizzle-orm";
 import {
@@ -23,8 +24,12 @@ import {
 import type { AppDb, BatchStoreDb, StoreDb } from "../db/client";
 import { insertSelectRow } from "../db/insert-select";
 import { landingDocumentSurface } from "./page-document-surface";
+import { primaryImageSql } from "./products";
 import {
   publicTrackingFrom,
+  storeTrackingSwitches,
+  trackingStanding,
+  type TrackingStanding,
   type StoreConfigRow,
   type PageConfigRow,
 } from "./tracking-config";
@@ -37,6 +42,8 @@ export interface LandingPageListItem {
   productId: string;
   productName: string | null;
   productHandle: string | null;
+  /** The product's first picture. */
+  productImage: MediaImage | null;
   imageCount: number;
   publishedAt: string | null;
   createdAt: string;
@@ -48,6 +55,8 @@ export interface LandingPageListItem {
     enabled: boolean;
     testMode: boolean;
   } | null;
+  /** Where its visits and sales are reported, or why its own pixel is not used. */
+  trackingStanding: TrackingStanding;
 }
 
 export interface CreateLandingPageData {
@@ -88,6 +97,7 @@ export interface LandingPageListPagination {
 
 async function resolveListRow(
   db: AppDb,
+  delivery: MediaDelivery,
   filters: { productId?: string; status?: "draft" | "published" | "archived" } = {},
   pagination: LandingPageListPagination = {},
 ): Promise<LandingPageListItem[]> {
@@ -105,6 +115,7 @@ async function resolveListRow(
       productId: landingPages.productId,
       productName: products.name,
       productHandle: products.handle,
+      productImageJson: primaryImageSql(),
       imageCount: sql<number>`(
         SELECT COUNT(*) FROM landing_page_images
         WHERE landing_page_images.landing_page_id = landing_pages.id
@@ -134,37 +145,42 @@ async function resolveListRow(
   let query = baseQuery.$dynamic();
   if (pagination.limit !== undefined) query = query.limit(pagination.limit);
   if (pagination.offset !== undefined) query = query.offset(pagination.offset);
-  const rows = await query.all();
+  const [rows, switches] = await Promise.all([query.all(), storeTrackingSwitches(db)]);
 
   return rows.map((row) => {
     const {
+      productImageJson,
       trackingPixelId,
       trackingConversionEvent,
       trackingEnabled,
       trackingTestMode,
       ...rest
     } = row;
+    const tracking = trackingPixelId
+      ? {
+          pixelId: trackingPixelId,
+          conversionEvent: trackingConversionEvent!,
+          enabled: Boolean(trackingEnabled),
+          testMode: Boolean(trackingTestMode),
+        }
+      : null;
     return {
       ...rest,
+      productImage: firstImage(productImageJson, delivery),
       imageCount: Number(rest.imageCount),
-      tracking: trackingPixelId
-        ? {
-            pixelId: trackingPixelId,
-            conversionEvent: trackingConversionEvent!,
-            enabled: Boolean(trackingEnabled),
-            testMode: Boolean(trackingTestMode),
-          }
-        : null,
+      tracking,
+      trackingStanding: trackingStanding(switches, tracking),
     };
   });
 }
 
 export async function listLandingPages(
   db: AppDb,
+  delivery: MediaDelivery,
   filters: { productId?: string; status?: "draft" | "published" | "archived" } = {},
   pagination: LandingPageListPagination = {},
 ) {
-  return resolveListRow(db, filters, pagination);
+  return resolveListRow(db, delivery, filters, pagination);
 }
 
 /** Generate the default slug: lp-<8 lowercase hex chars> — collision-checked by the caller. */
@@ -199,20 +215,18 @@ export async function getLandingPageById(db: AppDb, id: string, delivery: MediaD
       .where(eq(landingPageImages.landingPageId, id))
       .orderBy(landingPageImages.position),
     db
-      .select({ id: products.id, name: products.name, handle: products.handle, price: products.price })
+      .select({ id: products.id, name: products.name, handle: products.handle, price: products.price, image: primaryImageSql().as("image") })
       .from(products)
       .where(eq(products.id, row.productId)),
   ] as [BatchStatement, ...BatchStatement[]]);
 
   const images = (results[0] as unknown as typeof landingPageImages.$inferSelect[]) ?? [];
-  const productRow = ((results[1] as unknown as Array<Record<string, unknown>>) ?? [])[0];
+  const [found] = results[1] as unknown as Array<{ id: string; name: string; handle: string; price: number; image: string | null }>;
 
   return {
     ...row,
     images: landingImageViews(images, delivery),
-    product: productRow
-      ? (productRow as unknown as { id: string; name: string; handle: string; price: number })
-      : null,
+    product: found ? { ...found, image: firstImage(found.image, delivery) } : null,
   };
 }
 

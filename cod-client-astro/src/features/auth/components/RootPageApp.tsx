@@ -15,7 +15,7 @@ import ProductFormPageApp from "@/features/products/components/ProductFormPageAp
 import ProductGroupFormPageApp from "@/features/product-groups/components/ProductGroupFormPageApp";
 import OfferFormPageApp from "@/features/offers/components/OfferFormPageApp";
 import CouponFormPageApp from "@/features/coupons/components/CouponFormPageApp";
-import LandingPageStudioApp from "@/features/landing-pages/components/LandingPageStudioApp";
+import LandingPageDetailApp from "@/features/landing-pages/components/LandingPageDetailApp";
 import DriverProfilePageApp from "@/features/delivery/components/DriverProfilePageApp";
 import DriverFormPageApp from "@/features/delivery/components/DriverFormPageApp";
 import DriverCompensationsPageApp from "@/features/delivery/components/DriverCompensationsPageApp";
@@ -55,7 +55,7 @@ export function RootGate() {
   const orderId = pathname.startsWith("/orders/") && pathname !== "/orders/new" && pathname !== "/orders/abandoned" && pathname !== "/orders/spam" && pathname !== "/orders/team"
     ? pathname.slice("/orders/".length)
     : null;
-  const dynamicRoute = orderId || customerRoute.kind === "detail" || customerRoute.kind === "edit" || customerGroupRoute.kind === "detail" || customerGroupRoute.kind === "edit" || customerTagRoute.kind === "detail" || customerTagRoute.kind === "edit" || productRoute.kind === "detail" || productRoute.kind === "edit" || productGroupRoute.kind === "edit" || offerRoute.kind === "edit" || couponRoute.kind === "edit" || driverRoute.kind === "detail" || driverRoute.kind === "edit" || driverRoute.kind === "compensations" || companyRoute.kind === "detail" || companyRoute.kind === "credentials" || companyRoute.kind === "stopDesks" || shippingProfileRoute.kind === "detail" || shippingProfileRoute.kind === "edit" || teamRoute.kind === "detail" || landingPageRoute.kind === "studio";
+  const dynamicRoute = orderId || customerRoute.kind === "detail" || customerRoute.kind === "edit" || customerGroupRoute.kind === "detail" || customerGroupRoute.kind === "edit" || customerTagRoute.kind === "detail" || customerTagRoute.kind === "edit" || productRoute.kind === "detail" || productRoute.kind === "edit" || productGroupRoute.kind === "edit" || offerRoute.kind === "edit" || couponRoute.kind === "edit" || driverRoute.kind === "detail" || driverRoute.kind === "edit" || driverRoute.kind === "compensations" || companyRoute.kind === "detail" || companyRoute.kind === "credentials" || companyRoute.kind === "stopDesks" || shippingProfileRoute.kind === "detail" || shippingProfileRoute.kind === "edit" || teamRoute.kind === "detail" || landingPageRoute.kind === "detail";
 
   useEffect(() => {
     if (dynamicRoute) return;
@@ -100,7 +100,7 @@ export function RootGate() {
   if (shippingProfileRoute.kind === "detail") return <ShippingProfileDetailPageApp profileId={shippingProfileRoute.id} />;
   if (shippingProfileRoute.kind === "edit") return <ShippingProfileFormPageApp profileId={shippingProfileRoute.id} />;
   if (teamRoute.kind === "detail") return <TeamMemberPageApp memberId={teamRoute.id} />;
-  if (landingPageRoute.kind === "studio") return <LandingPageStudioApp landingPageId={landingPageRoute.id} />;
+  if (landingPageRoute.kind === "detail") return <LandingPageDetailApp landingPageId={landingPageRoute.id} />;
   return (
     <div data-auth-state={done ? "routing" : "pending"} className="flex justify-center py-24" aria-busy="true">
       <GateSpinner />

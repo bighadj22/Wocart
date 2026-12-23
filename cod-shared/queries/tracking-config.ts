@@ -126,6 +126,32 @@ export function overrideApplies(
 }
 
 /**
+ * Where a landing page's visits and sales are reported, in one word: `own`
+ * (its own pixel), `store` (the store's), `none` (the Meta App is off, so
+ * nowhere), or why the pixel it was given is not used: `tracking_off`,
+ * `master_switch` or `switched_off`.
+ */
+export const TRACKING_STANDINGS = ["own", "store", "none", "tracking_off", "master_switch", "switched_off"] as const;
+export type TrackingStanding = (typeof TRACKING_STANDINGS)[number];
+
+export function trackingStanding(store: StoreTrackingSwitches | null | undefined, page: PageTrackingSwitches | null | undefined): TrackingStanding {
+  if (overrideApplies(store, page)) return "own";
+  if (!page?.pixelId) return store?.enabled ? "store" : "none";
+  if (!store?.enabled) return "tracking_off";
+  return store.perPageTrackingEnabled ? "switched_off" : "master_switch";
+}
+
+/** The store's switches a landing page's own pixel depends on; null while the Meta App is not set up. */
+export async function storeTrackingSwitches(db: AppDb): Promise<StoreTrackingSwitches | null> {
+  const row = await db
+    .select({ enabled: storePixelConfig.enabled, perPageTrackingEnabled: storePixelConfig.perPageTrackingEnabled })
+    .from(storePixelConfig)
+    .limit(1)
+    .get();
+  return row ?? null;
+}
+
+/**
  * Precedence, in the one place it is allowed to live:
  *
  *   store has no tracking row      → null              (nothing to send with)

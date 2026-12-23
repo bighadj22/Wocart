@@ -371,6 +371,7 @@ export const getLandingPageTools = (
 
         const pages = await queries.listLandingPages(
           db,
+          mediaDeliveryOf(env),
           {
             ...(parsed.data.productId ? { productId: parsed.data.productId } : {}),
             ...(parsed.data.status ? { status: parsed.data.status } : {}),

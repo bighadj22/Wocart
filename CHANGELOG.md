@@ -413,6 +413,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Landing pages are designed in Studio only, and managed on one screen** (no
+  migration). The list shows each page's product with its picture, whether it
+  is published, and which pixel its orders reach. Choosing a product, shown
+  with its picture, creates the page and opens Studio on it. Each page has its
+  own screen: its product, the way into Studio, publishing, its name, link and
+  SEO words, and its pixel with the last event sent. The dashboard's own image
+  editor is gone: the images and the gap between them are changed in Studio
+  (`@wocart/studio` 0.2.8 opens on the chosen page), and the old editor's
+  address opens the page's screen. A store built without Studio keeps its pages
+  as they are and the page's screen says how to add it.
+  `GET /api/landing-pages` adds `productImage` and `trackingStanding` to each
+  page, `GET /api/landing-pages/{id}` adds `product.image`, and
+  `GET /api/landing-pages/{id}/tracking` adds `standing` and `ownPixelAllowed`.
 - **Sign-in runs on the API server** (migration 0093; self-hosters change
   their configuration, see the upgrading guide). The browser still signs in
   at the dashboard's address, which forwards `/api/auth/*` and

@@ -4,7 +4,7 @@ const seam = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock("@/lib/api", () => ({ apiFetch: seam.apiFetch }));
 
 import { listApps, removeApp } from "./api";
-import { getMetaApp, metaSwitches, saveMetaApp } from "./meta/api";
+import { getMetaApp, saveMetaApp } from "./meta/api";
 import { getDZVerifyApp, saveDZVerifyApp, testDZVerifyKey } from "./dzverify/api";
 import { getTurnstileApp, saveTurnstileApp } from "./turnstile/api";
 import { getSendiliApp, saveSendiliApp, testSendiliKey } from "./sendili/api";
@@ -42,18 +42,6 @@ describe("the Apps API", () => {
     seam.apiFetch.mockResolvedValue({ success: true, data: setup });
     await expect(saveMetaApp({ pixelId: "123", accessToken: "EAAG", conversionEvent: "Purchase", enabled: true })).resolves.toEqual(setup);
     expect(seam.apiFetch).toHaveBeenCalledWith("/api/apps/meta", put({ pixelId: "123", accessToken: "EAAG", conversionEvent: "Purchase", enabled: true }));
-  });
-
-  it("gives a landing page the Meta App's switches, asking nothing for a member who may not see the App", async () => {
-    await expect(metaSwitches(false)).resolves.toBeNull();
-    expect(seam.apiFetch).not.toHaveBeenCalled();
-
-    seam.apiFetch.mockResolvedValue({ success: true, data: { pixelId: "1", enabled: true, perPageTrackingEnabled: false, accessTokenMasked: "••••" } });
-    await expect(metaSwitches(true)).resolves.toEqual({ enabled: true, perPageTrackingEnabled: false });
-    expect(seam.apiFetch).toHaveBeenCalledWith("/api/apps/meta");
-
-    seam.apiFetch.mockResolvedValue({ success: true, data: null });
-    await expect(metaSwitches(true)).resolves.toBeNull();
   });
 
   it("reads, saves and tests the DZVerify App, sending a key to test only when one is typed", async () => {

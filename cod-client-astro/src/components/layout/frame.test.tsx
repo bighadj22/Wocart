@@ -102,13 +102,13 @@ describe("the dashboard frame", () => {
     expect(current()).toEqual(["/customer-groups"]);
   });
 
-  it("hides itself on the root and in the landing-page studio, and comes back after", async () => {
+  it("hides itself on the root, and comes back after", async () => {
     await mount(
       <>
         <FrameSidebar />
         <FrameTopbar />
       </>,
-      "/landing-pages/lp_1/studio",
+      "/",
     );
     expect(host.innerHTML).toBe("");
 

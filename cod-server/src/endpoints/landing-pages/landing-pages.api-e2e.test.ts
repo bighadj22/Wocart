@@ -337,7 +337,22 @@ describe("Slice 2 — landing pages management API (real D1 + real routes)", () 
     ).json()) as any;
     expect(detail.data.id).toBe(created.data.id);
     expect(Array.isArray(detail.data.images)).toBe(true);
-    expect(detail.data.product).toMatchObject({ id: productId, price: expect.any(Number) });
+    expect(detail.data.product).toMatchObject({ id: productId, price: expect.any(Number), image: null });
+  });
+
+  it("shows the product's first picture in the list and on the page, one product's never on another's", async () => {
+    const pictured = await seedProduct();
+    const plain = await seedProduct();
+    const picture = (productId: string, position: number, name: string) => ({ id: `${productId}-${name}`, productId, mediaKey: `products/${productId}/${name}.webp`, width: 800, height: 600, position, type: 1, createdAt: NOW(), updatedAt: NOW() });
+    await db.insert(schema.productImages).values([picture(pictured, 2, "back"), picture(pictured, 1, "front")] as never);
+    const ids = await Promise.all([pictured, plain].map(async (productId) => ((await (await createLp({ name: "Pictured", productId })).json()) as any).data.id as string));
+
+    const list = (await (await app.request("/api/landing-pages")).json()) as any;
+    const shown = ids.map((id) => list.data.find((row: any) => row.id === id).productImage);
+    expect(shown).toEqual([{ key: `products/${pictured}/front.webp`, url: expect.stringContaining(`products/${pictured}/front.webp`), width: 800, height: 600 }, null]);
+
+    const detail = (await (await app.request(`/api/landing-pages/${ids[0]}`)).json()) as any;
+    expect(detail.data.product.image).toEqual(shown[0]);
   });
 
   it("invalid slug format is a 400 validation error (not a 500)", async () => {

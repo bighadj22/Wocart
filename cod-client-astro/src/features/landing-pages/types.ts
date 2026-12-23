@@ -1,3 +1,6 @@
+import type { MediaImage } from "../../../../cod-shared/media/model";
+import type { TrackingStanding } from "../../../../cod-shared/queries/tracking-config";
+
 /**
  * The part of a page's tracking that a list row or a badge needs — everything
  * except the credential. Widened by `LandingPageTracking` for the edit dialog.
@@ -29,6 +32,8 @@ export interface LandingPageProductRef {
   name: string;
   handle: string;
   price: number;
+  /** Its first picture. */
+  image: MediaImage | null;
 }
 
 export interface LandingPage {
@@ -57,6 +62,7 @@ export interface LandingPageListItem {
   productId: string;
   productName: string | null;
   productHandle: string | null;
+  productImage: MediaImage | null;
   imageCount: number;
   publicUrl: string;
   publishedAt: string | null;
@@ -64,6 +70,7 @@ export interface LandingPageListItem {
   updatedAt: string;
   /** This page's own pixel, or null when it inherits the store's. Never the token. */
   tracking: LandingPageTrackingSummary | null;
+  trackingStanding: TrackingStanding;
 }
 
 export interface CreateLandingPageInput {
@@ -78,13 +85,6 @@ export interface UpdateLandingPageInput {
   imageGap?: number;
   metaTitle?: string | null;
   metaDescription?: string | null;
-}
-
-/** A completed upload, by its Media Key; its size comes from the upload. */
-export interface SaveLandingPageImageInput {
-  mediaKey: string;
-  altText?: string | null;
-  position?: number;
 }
 
 /**
@@ -132,4 +132,7 @@ export interface LandingPageTrackingActivity {
 export interface LandingPageTrackingState {
   config: LandingPageTracking | null;
   lastEvent: LandingPageTrackingActivity | null;
+  standing: TrackingStanding;
+  /** Whether the Meta App lets landing pages have their own pixel. */
+  ownPixelAllowed: boolean;
 }

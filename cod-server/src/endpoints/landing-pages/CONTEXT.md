@@ -18,13 +18,21 @@ _Avoid_: Banner, hero section, content block
 The public URL `/lp/<slug>` — the thing the merchant pastes into the ad set. The attribution identity of the page. Server-resolved per deployment from the store's own domain (Store Settings), falling back to the storefront deployment URL, then to a relative path.
 _Avoid_: Campaign URL, tracking link, hardcoded domain
 
-**Landing Page Studio**:
-The two-sidebar builder: left sidebar uploads and organizes the stack, center shows a live phone-width preview, right sidebar holds the spacing settings. The form is never studio content.
-_Avoid_: Page editor, block builder, designer
+**Studio**:
+The one place a landing page is designed: its images, the gap between them, and the sections around them. It is an extension (`@wocart/studio`), opened on the page at `/ext/design?landing=<id>`; the dashboard has no editor of its own.
+_Avoid_: Landing page studio, page editor
 
-**Spacing Settings**:
-The only adjustable page aesthetic: the gap between stacked images. Cosmetic, per page, deliberately singular.
-_Avoid_: Layout options, design settings
+**Page Screen**:
+The dashboard's screen for one page (`/landing-pages/<id>`): its product, the way into Studio, its status, its name, link and SEO words, and its pixel. It never changes the design.
+_Avoid_: Studio, builder
+
+**Image Gap**:
+The pixels between stacked images, kept on the page (`imageGap`) and set in Studio.
+_Avoid_: Spacing settings, layout options
+
+**Tracking Standing**:
+Which pixel a page's visits and orders reach, in one word: its own, the store's, none, or why nothing is sent (`trackingStanding`). The list and the Page Screen show the same answer.
+_Avoid_: Tracking status, pixel state
 
 **Attribution**:
 The landing page an order was placed from, kept on the order. It is the page's only link to what it sold: a landing page counts nothing of its own — no visits, no orders, no revenue — and reporting reads the orders' attribution.
@@ -33,7 +41,7 @@ _Avoid_: Stats, scoreboard, views
 ### Lifecycle
 
 **Draft**:
-The page exists but has no public link; the public endpoint answers 404. The Studio's default state.
+The page exists but has no public link; the public endpoint answers 404. Every new page starts here, and publishing its design in Studio does not change it: the page itself is published on its Page Screen.
 _Avoid_: Unpublished, hidden
 
 **Published**:
