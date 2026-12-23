@@ -11,6 +11,8 @@ import type { FeePayer, PaymentProviderKey } from "./model";
 
 export interface PaymentCapabilities {
   currencies: readonly string[];
+  /** The cards its page takes, by the names shoppers know. */
+  accepts: readonly string[];
   /** The least it takes, in the currency's smallest unit. */
   minimumMinor: number;
   /** The merchant chooses who pays its fee. */

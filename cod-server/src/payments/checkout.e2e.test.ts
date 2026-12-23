@@ -97,7 +97,7 @@ const context = (minutes: number, change: Partial<PaymentContext> = {}): Payment
 describe("what the storefront may offer", () => {
   it("lists the method with who pays its fee, and never its key", async () => {
     const answer = await call("GET", "/store/config");
-    expect(answer.json.data.payments).toEqual([{ method: "chargily", name: "Chargily", feePayer: "shopper", minimum: 50, test: false }]);
+    expect(answer.json.data.payments).toEqual([{ method: "chargily", name: "Chargily", accepts: ["Edahabia", "CIB"], feePayer: "shopper", minimum: 50, test: false }]);
     expect(JSON.stringify(answer.json)).not.toContain("_sk_");
   });
 

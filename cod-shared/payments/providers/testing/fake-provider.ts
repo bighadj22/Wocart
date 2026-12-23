@@ -28,7 +28,7 @@ export function fakeProvider(options: { live?: boolean } = {}): FakeProvider {
   return {
     key: "fake",
     live,
-    capabilities: { currencies: ["DZD"], minimumMinor: 100, feeChoice: false, closes: false },
+    capabilities: { currencies: ["DZD"], accepts: ["Edahabia", "CIB"], minimumMinor: 100, feeChoice: false, closes: false },
     payments,
     async create(request) {
       reached();

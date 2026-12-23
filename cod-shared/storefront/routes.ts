@@ -21,6 +21,8 @@ export const STOREFRONT_PAGE_PATHS = {
   page: "/pages/:slug",
   landing: "/lp/:slug",
   checkout: "/checkout",
+  /** Where a shopper comes back from paying online; `?order=<id>` is their order's id. */
+  payment: "/payment",
   thankYou: "/thank-you",
   /** Where a shopper follows an order by its number and phone; `?order=<number>` fills the number in. */
   trackOrder: "/track-order",

@@ -100,7 +100,7 @@ export function chargily(secretKey: string, send: typeof fetch = (input, init) =
   return {
     key: "chargily",
     live,
-    capabilities: { currencies: ["DZD"], minimumMinor: 50_00, feeChoice: true, closes: true },
+    capabilities: { currencies: ["DZD"], accepts: ["Edahabia", "CIB"], minimumMinor: 50_00, feeChoice: true, closes: true },
 
     async create(request: PaymentRequest) {
       if (request.amountMinor % 100 !== 0) throw fail("refused", "Chargily takes whole dinars");

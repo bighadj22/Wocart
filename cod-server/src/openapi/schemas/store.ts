@@ -560,6 +560,7 @@ export const StoreConfigSchema = z
         z.object({
           method: z.string().openapi({ description: "Sent back as `paymentMethod` on the order", example: "chargily" }),
           name: z.string().openapi({ example: "Chargily" }),
+          accepts: z.array(z.string()).openapi({ description: "The cards it takes, by the names shoppers know", example: ["Edahabia", "CIB"] }),
           feePayer: z.enum(FEE_PAYERS).openapi({ description: "Who pays the provider's fee; `shopper` and `shared` are added on the provider's page, beside the order's total" }),
           minimum: z.number().openapi({ description: "The least total it takes (DZD)", example: 50 }),
           test: z.boolean().openapi({ description: "Set up with a test key: no money moves" }),

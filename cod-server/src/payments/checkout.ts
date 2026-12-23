@@ -14,6 +14,7 @@ import { PAYMENT_WAIT_MS, paymentProviderName } from "../../../cod-shared/paymen
 import { PaymentProviderError } from "../../../cod-shared/payments/provider";
 import { AlreadyWaitingError, endPendingOrder, holdForPayment, payAgain, paymentClosed, paymentOpened, paymentsOf, pendingOrder, placeInCash, settlePayment, waitingOf, type Payment, type PendingOrder } from "../../../cod-shared/payments/pending";
 import type { StoreOrderPlan } from "../../../cod-shared/queries/store";
+import { storefrontPath } from "../../../cod-shared/storefront/routes";
 import { paymentSetup, type PaymentSetup, type PaymentSetups } from "./registry";
 
 export interface PaymentContext {
@@ -62,7 +63,7 @@ export async function returnUrlOf(db: AppDb, storeId: string, given: string | un
   if (given) return given;
   const store = await db.select({ domain: stores.domain }).from(stores).where(eq(stores.id, storeId)).get();
   if (!store?.domain) throw new BusinessLogicError("The storefront gave no address to come back to after paying, and the store has no domain", ERROR_CODES.REQUIRED_FIELD_MISSING, { field: "paymentReturnUrl" });
-  return `https://${store.domain.replace(/^https?:\/\//, "").replace(/\/.*$/, "")}/payment`;
+  return `https://${store.domain.replace(/^https?:\/\//, "").replace(/\/.*$/, "")}${storefrontPath("payment")}`;
 }
 
 interface Opening {

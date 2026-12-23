@@ -31,6 +31,6 @@ export const paymentSetup: PaymentSetups = async (db, storeId, key) => (isPaymen
 export async function onlineMethods(db: AppDb, storeId: string) {
   const setups = await Promise.all(PAYMENT_PROVIDERS.map(async (key) => ({ key, setup: await SETUPS[key](db, storeId) })));
   return setups.flatMap(({ key, setup }) =>
-    setup?.enabled ? [{ method: key, name: paymentProviderName(key), feePayer: setup.feePayer, minimum: setup.provider.capabilities.minimumMinor / 100, test: !setup.provider.live }] : [],
+    setup?.enabled ? [{ method: key, name: paymentProviderName(key), accepts: [...setup.provider.capabilities.accepts], feePayer: setup.feePayer, minimum: setup.provider.capabilities.minimumMinor / 100, test: !setup.provider.live }] : [],
   );
 }
