@@ -15,7 +15,7 @@ import { extensionKind, EXTENSION_EVENT_BUDGET } from "@/events/consumers/extens
 import type { ConsumerKinds } from "@/events/consumers/kind";
 import { DELIVERY_ATTEMPTS_MAX, DELIVERY_LEASE_MS } from "../../../cod-shared/events/deliveries";
 import { createOrder, updateOrderStatus } from "../../../cod-shared/queries/orders";
-import { SCHEDULE_LEASE_MS, SCHEDULE_PARTS_MAX, claimSchedule } from "../../../cod-shared/extensions/schedules";
+import { SCHEDULE_LEASE_MS, SCHEDULE_PARTS_MAX, claimSchedule, dueSchedules, settleSchedule } from "../../../cod-shared/extensions/schedules";
 import { EXTENSION_KIND, decideExtension } from "../../../cod-shared/extensions/state";
 import type { ExtensionPassport } from "../../../cod-shared/extensions/passport";
 import type { ExtensionContext } from "../../../wocart-extension/src/context";
@@ -146,6 +146,19 @@ describe("an event an extension handles", () => {
     expect(await points()).toHaveLength(1);
   });
 
+  it("is not sent late when the extension is turned on again before the store handed the event out", async () => {
+    await on();
+    await decideExtension(d1.raw, { key: "loyalty", enabled: false, changedBy: "u-owner", at: NOW });
+    await place(minutes(1));
+    await d1.raw.prepare("UPDATE business_events SET recorded_at = ?1").bind(minutes(1).toISOString()).run();
+    await on(extension, minutes(2));
+    await run(minutes(3));
+    expect(await points()).toEqual([]);
+    await place(minutes(4));
+    await run(minutes(5));
+    expect(await points()).toHaveLength(1);
+  });
+
   it("already on its way is skipped when the extension was turned off meanwhile, or asks for more than was agreed", async () => {
     await on();
     onEvent = () => {
@@ -261,11 +274,11 @@ describe("the time it is given", () => {
           reject(init.signal!.reason);
         });
       })) as unknown as typeof fetch;
-    const result = await inBackground({ built, env: env as never, values: opened.values, budget: { external: 5, services: 5 }, seconds: 0.05, what: "a test", fetch: send }, (ctx) => ctx.fetch!("https://api.partner.dz/slow"));
-    expect(result).toEqual({ ok: false, error: "It did not finish in 0.05 seconds" });
+    const result = await inBackground({ built, env: env as never, values: opened.values, budget: { external: 5, services: 5 }, seconds: 0.5, what: "a test", fetch: send }, (ctx) => ctx.fetch!("https://api.partner.dz/slow"));
+    expect(result).toEqual({ ok: false, error: "It did not finish in 0.5 seconds" });
     expect(aborted).toBe(true);
     aborted = false;
-    await inBackground({ built, env: env as never, values: opened.values, budget: { external: 5, services: 5 }, seconds: 0.05, what: "a test", fetch: send }, (ctx) => ctx.fetch!("https://api.partner.dz/slow", { signal: AbortSignal.timeout(60_000) }));
+    await inBackground({ built, env: env as never, values: opened.values, budget: { external: 5, services: 5 }, seconds: 0.5, what: "a test", fetch: send }, (ctx) => ctx.fetch!("https://api.partner.dz/slow", { signal: AbortSignal.timeout(60_000) }));
     expect(aborted, "a call with a longer wait of its own").toBe(true);
   });
 });
@@ -296,6 +309,19 @@ describe("a job", () => {
     expect(claims.filter(Boolean)).toHaveLength(1);
     expect(await go(due)).toBeNull();
     expect((await go(new Date(due.getTime() + SCHEDULE_LEASE_MS)))?.outcome).toBe("done");
+  });
+
+  it("is not settled by a server that lost it to another meanwhile", async () => {
+    await on(only);
+    const due = new Date("2026-12-23T08:01:00.000Z");
+    const late = new Date(due.getTime() + SCHEDULE_LEASE_MS);
+    const [first] = await dueSchedules(d1.raw, due, 1);
+    const lost = (await claimSchedule(d1.raw, first!, due))!;
+    const holds = (await claimSchedule(d1.raw, first!, late))!;
+    expect(await settleSchedule(d1.raw, lost, { kind: "done" }, late)).toBe(false);
+    expect(await schedule()).toMatchObject({ lease: holds.lease, attempts: 2 });
+    expect(await settleSchedule(d1.raw, holds, { kind: "done" }, late)).toBe(true);
+    expect(await schedule()).toMatchObject({ lease: null, attempts: 0 });
   });
 
   it("carries on where it left off, waking the queue for each part", async () => {

@@ -18,11 +18,11 @@ function SizeTable({ head, rows }: Pick<Guide, "head" | "rows">) {
     <div className="overflow-x-auto rounded-lg border border-border">
       <Table>
         <TableHeader>
-          <TableRow>{head.map((cell, column) => <TableHead key={column}>{cell}</TableHead>)}</TableRow>
+          <TableRow>{head.map((cell, column) => <TableHead key={column}><bdi>{cell}</bdi></TableHead>)}</TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((row, index) => (
-            <TableRow key={index}>{row.map((cell, column) => <TableCell key={column}>{cell}</TableCell>)}</TableRow>
+            <TableRow key={index}>{row.map((cell, column) => <TableCell key={column}><bdi>{cell}</bdi></TableCell>)}</TableRow>
           ))}
         </TableBody>
       </Table>

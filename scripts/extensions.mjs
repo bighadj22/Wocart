@@ -328,7 +328,7 @@ async function check({ quiet = false } = {}) {
   const where = localStore ? `${shown(LOCAL_SECRETS)}, which npm run store:start reads` : shown(DEV_VARS);
   for (const extension of loaded.extensions) {
     const missing = extension.secrets.filter((binding) => !set.has(binding));
-    if (missing.length > 0) notes.push(`${extension.key}: not set in ${where}: ${missing.join(", ")} (for the live store: wrangler secret put <NAME>)`);
+    if (missing.length > 0) notes.push(`${extension.key}: not set in ${where}: ${missing.join(", ")} (an admin can type it on the extension's page instead; for the live store: wrangler secret put <NAME>)`);
   }
   if (!quiet) {
     say(`Platform ${loaded.platform}, contract ${readJson(CONTRACT).version}.`);

@@ -26,6 +26,7 @@ import loyalty from "../../../wocart-extension/examples/loyalty/src/server";
 import sheets, { BATCH } from "../../../wocart-extension/examples/sheets-orders/src/server";
 import sizes from "../../../wocart-extension/examples/size-guide/src/server";
 import type { BlockNode } from "../../../wocart-extension/src/storefront";
+import { extensionContext } from "./context";
 import { builtExtension, openExtension } from "./gate";
 import { runDueSchedule, tendExtensions } from "./schedules";
 import { checkServerExtensions, mountExtensionRoutes } from "./slots";
@@ -225,6 +226,24 @@ describe("loyalty points", () => {
   it("lose nothing when orders and members change them at the same moment", async () => {
     await Promise.all(["gift-0001", "gift-0002", "gift-0003", "gift-0004"].map((id) => entry(id, "given", 10)));
     expect((await points()).points).toBe(40);
+  });
+
+  it("lose nothing when a member gives some while an order is being counted", async () => {
+    const { id } = await delivered();
+    const opened = await openExtension(installed.get("loyalty")!, env as never, NOW);
+    if (!opened.ok) throw new Error(opened.standing);
+    const ctx = await extensionContext({ passport: loyalty.passport, env: env as never, member: null, origin: "schedule", values: opened.values });
+    const orders = ctx.data!.orders!;
+    let counted = 0;
+    const shipment = async (order: string) => {
+      const found = await orders.shipment(order);
+      if ((counted += 1) === 1) expect((await entry("gift-0001", "given", 10)).status).toBe(200);
+      return found;
+    };
+    const handle = loyalty.events!["shipment.delivered"] as (event: unknown, ctx: unknown) => Promise<void>;
+    await handle({ data: { order: { id } } }, { ...ctx, data: { ...ctx.data, orders: { ...orders, shipment } } });
+    expect(counted, "counted again from the points as they became").toBe(2);
+    expect((await points()).points).toBe(35);
   });
 
   it("are changed only by a member allowed to, and seen only by one allowed to see them", async () => {

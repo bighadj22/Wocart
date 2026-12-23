@@ -148,6 +148,17 @@ describe("turning an extension on", () => {
   });
 });
 
+describe("turning an extension off", () => {
+  it("keeps what was agreed, so turning it on again shows only the access that is new", async () => {
+    const call = store();
+    await turnOnAsShown(call);
+    await call("PUT", "/api/extensions/loyalty/state", { enabled: false });
+    expect((await listed(call)).state).toMatchObject({ standing: "off", newGrants: [] });
+    const more = store({ ...extension, passport: { ...passport, version: "1.2.0", scopes: ["orders:update"] } });
+    expect((await listed(more)).state).toMatchObject({ standing: "off", newGrants: ["scope:orders:update"] });
+  });
+});
+
 describe("what the platform prepares", () => {
   it("is ready on an extension's first call: a search by a declared field answers, and a unique one is kept unique", async () => {
     const call = store();
