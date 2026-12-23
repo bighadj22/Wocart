@@ -272,7 +272,7 @@
   },
   "list": {
     "filter": "Attribuée à",
-    "anyone": "Tout le monde",
+    "anyone": "Tous les membres",
     "nobody": "Non attribuée",
     "give_one": "Attribuer {count} commande à…",
     "give_many": "Attribuer {count} commandes à…",
