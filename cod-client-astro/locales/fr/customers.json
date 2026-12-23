@@ -20,7 +20,13 @@
   },
   "filters": {
     "wilaya": "Wilaya",
-    "all_wilayas": "Toutes les wilayas"
+    "all_wilayas": "Toutes les wilayas",
+    "group": "Groupe",
+    "all_groups": "Tous les groupes",
+    "tag": "Étiquette",
+    "all_tags": "Toutes les étiquettes",
+    "returns": "Retours",
+    "any_returns": "Tous les retours"
   },
   "empty_state": {
     "title": "Aucun client pour le moment",
@@ -34,11 +40,14 @@
     "wilaya": "Wilaya",
     "orders": "Commandes",
     "total_spent": "Total dépensé",
+    "return_rate": "Taux de retour",
     "last_order": "Dernière commande",
     "joined": "Inscrit le",
     "actions": "Actions"
   },
   "profile": {
+    "call": "Appeler le {phone}",
+    "whatsapp": "Écrire au {phone} sur WhatsApp",
     "customer_since": "Client depuis",
     "orders": "Commandes",
     "total_spent": "Total dépensé",
@@ -108,5 +117,17 @@
   "count_other": "{count} clients",
   "orders_count_one": "{count} commande",
   "orders_count_many": "{count} commandes",
-  "orders_count_other": "{count} commandes"
+  "orders_count_other": "{count} commandes",
+  "returns": {
+    "often": "Retours fréquents",
+    "record": "Retournés : {returned} · Livrés : {delivered}"
+  },
+  "order": {
+    "label": "Trier par",
+    "created_desc": "Plus récents",
+    "created_asc": "Plus anciens",
+    "orders_desc": "Plus de commandes",
+    "spent_desc": "Plus dépensé",
+    "name_asc": "Nom, A à Z"
+  }
 }

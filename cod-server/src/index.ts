@@ -78,6 +78,8 @@ import { recordMcpLastUsed } from "@/mcp/last-used";
 import { mcpResourceMetadata } from "@/mcp/resource-metadata";
 import { EXTENSIONS, PERMISSIONS, mountExtensionRoutes } from "@/extensions";
 import extensionsRoutes from "@/endpoints/extensions/routes";
+import profileRoutes from "@/endpoints/profile/routes";
+import searchRoutes from "@/endpoints/search/routes";
 
 // OpenAPIHono extends Hono: existing routes/middleware keep working, and
 // routes registered via app.openapi() validate requests and feed the
@@ -138,6 +140,8 @@ app.route("/api/events", eventsRoutes);
 app.route("/api/event-consumers", eventConsumersRoutes);
 app.route("/api/event-deliveries", eventDeliveriesRoutes);
 app.route("/api/push", pushRoutes);
+app.route("/api/profile", profileRoutes);
+app.route("/api/search", searchRoutes);
 app.route("/api/orders", ordersRoutes);
 app.route("/api/shipments", shipmentsRoutes);
 app.route("/api/users", usersRoutes);
@@ -246,9 +250,9 @@ export default {
   ): Promise<void> {
     if (event.cron === INBOUND_CRON) {
       ctx.waitUntil(runInboundCron(env));
+      ctx.waitUntil(sweepAbandonedOrders(env));
       return;
     }
-    ctx.waitUntil(sweepAbandonedOrders(env));
     ctx.waitUntil(getOAuthProvider(env).purgeExpiredData(env, { batchSize: 50 }));
     ctx.waitUntil(pruneEventLog(getDb(env.DB), new Date()));
     ctx.waitUntil(pruneGoneDevices(getDb(env.DB), new Date()));

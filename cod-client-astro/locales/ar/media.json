@@ -5,7 +5,7 @@
   "folders": {
     "all": "الكل",
     "products": "المنتجات والمتجر",
-    "landing": "صفحات البيع"
+    "landing": "صفحات الهبوط"
   },
   "upload": "رفع صور",
   "load_more": "عرض المزيد",
@@ -116,11 +116,12 @@
   "places": {
     "product": "منتج",
     "category": "فئة",
-    "landingPage": "صفحة بيع",
+    "landingPage": "صفحة هبوط",
     "page": "صفحة",
     "logo": "شعار المتجر",
     "shareImage": "الصورة التي تظهر عند مشاركة متجرك",
     "whatsapp": "زر واتساب",
+    "member": "عضو في الفريق",
     "review": "تقييم زبون",
     "theme": "تصميم المتجر",
     "themeDraft": "مسودة تصميم",

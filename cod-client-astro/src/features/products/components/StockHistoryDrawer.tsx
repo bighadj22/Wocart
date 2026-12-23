@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import { useLocale, useT } from "@/i18n/react";
 import { getStockHistory } from "@/features/products/api";
-import { movementIsStockIn } from "@/features/products/model";
 import type {
   StockMovement,
   StockMovementType,
@@ -10,16 +9,9 @@ import type {
 import { Alert, Button, Dialog, EmptyState } from "@/components/ui";
 
 const PAGE_SIZE = 20;
-const STOCK_IN_TYPES: StockMovementType[] = [
-  "PURCHASE",
-  "ADJUSTMENT_ADD",
-  "ORDER_CANCELLED",
-  "ORDER_RETURNED",
-];
 
-function MovementTypeBadge({ type }: { type: StockMovementType }) {
+function MovementTypeBadge({ type, isIn }: { type: StockMovementType; isIn: boolean }) {
   const t = useT("products");
-  const isIn = STOCK_IN_TYPES.includes(type);
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold ${isIn ? "bg-tone-success-bg text-tone-success-text" : "bg-destructive/10 text-destructive"}`}
@@ -31,11 +23,11 @@ function MovementTypeBadge({ type }: { type: StockMovementType }) {
 
 function MovementRow({ movement }: { movement: StockMovement }) {
   const locale = useLocale();
-  const isIn = movementIsStockIn(movement.type);
+  const isIn = movement.delta > 0;
   return (
     <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
       <div className="flex items-start justify-between gap-2">
-        <MovementTypeBadge type={movement.type} />
+        <MovementTypeBadge type={movement.type} isIn={isIn} />
         <div className="flex shrink-0 items-center gap-2">
           <span
             dir="ltr"

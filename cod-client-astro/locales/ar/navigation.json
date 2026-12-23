@@ -20,7 +20,7 @@
     "offers": "العروض",
     "coupons": "الكوبونات",
     "media": "مكتبة الصور",
-    "landing_pages": "صفحات البيع",
+    "landing_pages": "صفحات الهبوط",
     "stock_management": "المخزون",
     "mcp": "وكلاء الذكاء الاصطناعي",
     "store_pages": "الصفحات",
@@ -28,15 +28,17 @@
     "checkout_form": "نموذج الطلب",
     "online_store": "المتجر الإلكتروني",
     "delivery_labels": "الملصقات",
+    "delivery_results": "النتائج",
     "integrations": "التكاملات",
     "apps": "التطبيقات",
     "orders_spam": "السبام",
     "orders_team": "فريق التأكيد",
     "costs": "المصاريف",
-    "ads": "الإعلانات"
+    "ads": "الإعلانات",
+    "activity": "النشاط"
   },
   "navbar": {
-    "search_placeholder": "ابحث عن طلب، عميل أو رقم تتبع…"
+    "search_placeholder": "ابحث عن طلب أو عميل أو منتج…"
   },
   "theme": {
     "label": "المظهر",
@@ -79,10 +81,17 @@
     "order_created": "طلب جديد",
     "order_assigned": "طلب أصبح لك",
     "order_callback": "حان وقت الاتصال",
+    "delivery_failed": "فشل التوصيل",
+    "parcel_returned": "عاد الطرد إلى المتجر",
+    "review": "تقييم جديد",
+    "stock_low": "مخزون منخفض",
+    "stock_out": "نفد المخزون",
+    "stock_left": "المتبقي {units}",
+    "abandoned_order": "طلب متروك",
     "close": "إغلاق",
     "test": "إشعار تجريبي",
     "test_detail": "هكذا تظهر الإشعارات.",
-    "empty": "لا شيء بعد. ستظهر هنا الطلبات الجديدة والزبائن الذين يجب الاتصال بهم.",
+    "empty": "لا شيء بعد. سيظهر هنا ما يحدث في متجرك.",
     "sound_on": "الصوت مفعّل",
     "sound_off": "الصوت متوقف",
     "settings": "إعدادات الإشعارات",
@@ -103,5 +112,24 @@
   },
   "badge": {
     "new": "جديد"
+  },
+  "search": {
+    "open": "بحث",
+    "close": "إغلاق البحث",
+    "results": "نتائج البحث",
+    "pages": "الصفحات",
+    "see_all": "عرض كل النتائج",
+    "searching": "جارٍ البحث…",
+    "failed": "لم يستجب البحث. اكتب من جديد لإعادة المحاولة.",
+    "nothing": "لا شيء يطابق «{typed}».",
+    "count_zero": "لا نتائج",
+    "count_one": "نتيجة واحدة",
+    "count_two": "نتيجتان",
+    "count_few": "{count} نتائج",
+    "count_many": "{count} نتيجة",
+    "count_other": "{count} نتيجة",
+    "new_order": "طلب جديد",
+    "new_product": "منتج جديد",
+    "new_customer": "عميل جديد"
   }
 }

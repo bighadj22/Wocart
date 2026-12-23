@@ -14,6 +14,11 @@ const USUAL: Readonly<Record<PushEvent, Sound>> = {
   "order.created": "money",
   "order.assigned": "pop",
   "order.callback_due": "phone",
+  "shipment.delivery_failed": "pop",
+  "shipment.returned": "pop",
+  "review.submitted": "pop",
+  "stock.low": "pop",
+  "checkout.abandoned": "none",
 };
 
 export const OWN_MAX_SECONDS = 5;

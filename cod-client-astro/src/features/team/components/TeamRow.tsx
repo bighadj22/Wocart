@@ -10,8 +10,8 @@ import {
   TableRow,
   openRowOnClick,
 } from "@/components/ui";
-import { useT } from "@/i18n/react";
-import { teamScopeCount } from "@/features/team/model";
+import { useLocale, useT } from "@/i18n/react";
+import { formatTeamDate, teamScopeCount } from "@/features/team/model";
 import type { TeamMember } from "@/features/team/types";
 
 function StatusBadge({ status }: { status: TeamMember["status"] }) {
@@ -90,10 +90,11 @@ function memberHref(member: TeamMember) {
 
 export function TeamDesktopRow({ member, ...menu }: TeamRowProps) {
   const common = useT("common");
+  const locale = useLocale();
   return (
     <TableRow onClick={openRowOnClick(memberHref(member))} className="cursor-pointer">
       <TableCell className="max-w-64">
-        <RowTitle href={memberHref(member)} media={<Initial name={member.name} />}>
+        <RowTitle href={memberHref(member)} media={<Initial name={member.name} photo={member.image} />}>
           {member.name}
         </RowTitle>
       </TableCell>
@@ -105,6 +106,7 @@ export function TeamDesktopRow({ member, ...menu }: TeamRowProps) {
         <StatusBadge status={member.status} />
       </TableCell>
       <TableCell numeric>{teamScopeCount(member)}</TableCell>
+      <TableCell className="whitespace-nowrap text-muted-foreground">{formatTeamDate(member.createdAt, locale)}</TableCell>
       <TableCell className="w-px">
         <RowActions>
           <MemberActionsMenu member={member} {...menu} />
@@ -121,7 +123,7 @@ export function TeamMobileCard({ member, ...menu }: TeamRowProps) {
       onClick={openRowOnClick(memberHref(member))}
       className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors active:bg-subtle"
     >
-      <Initial name={member.name} className="size-9" />
+      <Initial name={member.name} photo={member.image} className="size-9" />
       <div className="min-w-0 flex-1">
         <a href={memberHref(member)} className="block truncate text-sm font-medium text-foreground">
           {member.name}

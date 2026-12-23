@@ -16,15 +16,12 @@ export function LinkButton({
   );
 }
 
-export function IconButton({
-  variant = "ghost",
-  size = "default",
-  className = "",
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+interface IconLook {
   variant?: "ghost" | "solid" | "secondary" | "danger";
   size?: "default" | "sm";
-}) {
+}
+
+function iconLook({ variant = "ghost", size = "default", className = "" }: IconLook & { className?: string }) {
   const variants = {
     ghost: "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/[0.09]",
     solid: "bg-primary text-primary-foreground hover:bg-primary/85",
@@ -35,10 +32,14 @@ export function IconButton({
     default: "size-9 rounded-full pointer-coarse:size-10",
     sm: "size-8 rounded-full pointer-coarse:size-9",
   };
-  return (
-    <button
-      {...props}
-      className={`grid shrink-0 place-items-center transition-[background-color,color,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-45 select-none outline-none focus-visible:ring-2 focus-visible:ring-ring ${sizeClasses[size]} ${variants[variant]} ${className}`}
-    />
-  );
+  return `grid shrink-0 place-items-center transition-[background-color,color,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-45 select-none outline-none focus-visible:ring-2 focus-visible:ring-ring ${sizeClasses[size]} ${variants[variant]} ${className}`;
+}
+
+export function IconButton({ variant, size, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & IconLook) {
+  return <button {...props} className={iconLook({ variant, size, className })} />;
+}
+
+/** An icon that goes somewhere, looking as an `IconButton` does. */
+export function IconLink({ variant, size, className, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string } & IconLook) {
+  return <a {...props} className={iconLook({ variant, size, className })} />;
 }

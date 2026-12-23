@@ -1,4 +1,5 @@
 import type { MessageLanguage } from "./language";
+import { itemName } from "./text";
 import { storeTime } from "./time";
 
 const calls = (count: number) => (count <= 1 ? `${count} appel` : `${count} appels`);
@@ -45,6 +46,8 @@ export const fr: MessageLanguage = {
     "shipment.cancelled": (e) => `❌ L'expédition de la commande n° ${e.data.order.number} a été annulée`,
     "shipment.voided": (e) => `⏪ La remise à la livraison de la commande n° ${e.data.order.number} a été annulée`,
     "review.submitted": (e) => `⭐ Nouvel avis, ${e.data.review.rating}/5 — commande n° ${e.data.order.number}`,
+    "stock.low": (e) => (e.data.stock.inventory > 0 ? `📉 Stock faible : ${itemName(e.data.stock)} — il en reste ${e.data.stock.inventory}` : `🚫 Rupture de stock : ${itemName(e.data.stock)}`),
+    "checkout.abandoned": () => "🕗 Un client a quitté le formulaire sans commander",
   },
   words: {
     total: "Total",
@@ -63,6 +66,7 @@ export const fr: MessageLanguage = {
     voiceNote: "note vocale",
     reviewPublished: "Publié sur votre boutique",
     reviewPending: "En attente de votre validation",
+    takenBy: "Pris par la commande n° ",
   },
   fields: {
     customerName: "nom du client",

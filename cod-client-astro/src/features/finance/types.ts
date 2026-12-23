@@ -55,6 +55,7 @@ export interface CostInput {
 /** One cost over a period. */
 export interface CostLine {
   id: string;
+  category: CostCategory;
   /** In dinars. */
   amount: number;
   /** In its own currency, every day included; null when it counted nothing or changed currency in the period. */
@@ -70,15 +71,36 @@ export interface MissingRate {
   costIds: string[];
 }
 
-export interface CostsSummary {
-  from: string;
-  to: string;
-  total: number;
+/** The three parts of the costs, in dinars. */
+export interface CostParts {
   ads: number;
   running: number;
   perOrder: number;
+}
+
+export interface CostDay extends CostParts {
+  date: string;
+}
+
+export interface CostsSummary extends CostParts {
+  from: string;
+  to: string;
+  total: number;
+  /** The days that count something: added up, exactly the parts. */
+  days: CostDay[];
   costs: CostLine[];
   missing: MissingRate[];
+}
+
+/** One of the months the costs are followed over, exactly its own summary. */
+export interface MonthCosts extends CostParts {
+  /** YYYY-MM. */
+  month: string;
+  from: string;
+  to: string;
+  total: number;
+  /** Some of its days have no rate, and are left out. */
+  leftOut: boolean;
 }
 
 export interface ExchangeRate {

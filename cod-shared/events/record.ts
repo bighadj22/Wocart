@@ -12,24 +12,39 @@ import { businessEvents } from "../db/schema";
 import { EVENT_CATALOGUE, type BusinessEventDraft } from "./catalogue";
 import { SqlJson } from "./snapshots";
 
+/** Stored for an event about no order: the column takes no null, and Deliveries reference the table, so it is never rebuilt. */
+export const NO_ORDER = "";
+
 type BatchStatement = Parameters<AppDb["batch"]>[0][number];
+
+/** A random UUID made by D1, one for each row a statement writes. */
+const UUID = sql`lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`;
 
 /**
  * The statement that records `event`. With `when`, it writes only while that
  * condition holds as the batch runs — pass the writer's own claim.
  */
 export function recordEvent(db: AppDb, event: BusinessEventDraft, when?: SQL): BatchStatement {
+  return insertEvents(db, event, sql`${crypto.randomUUID()}`, sql`(select 1)`, when ?? sql`1`);
+}
+
+/** The statement that records `event` once for each row of `from` that `when` holds for; the event reads what differs from the row. */
+export function recordEventForEach(db: AppDb, event: BusinessEventDraft, from: SQL, when: SQL): BatchStatement {
+  return insertEvents(db, event, UUID, from, when);
+}
+
+function insertEvents(db: AppDb, event: BusinessEventDraft, id: SQL, from: SQL, when: SQL): BatchStatement {
   const { subject, version } = EVENT_CATALOGUE[event.type];
   return db.insert(businessEvents).select(
     db
       .select(
         insertSelectRow(businessEvents, {
-          id: sql`${crypto.randomUUID()}`,
+          id,
           type: sql`${event.type}`,
           version: sql`${version}`,
           subjectType: sql`${subject}`,
           subjectId: sql`${event.subjectId}`,
-          orderId: sql`${event.orderId}`,
+          orderId: sql`${event.orderId ?? NO_ORDER}`,
           actorKind: sql`${event.actor.kind}`,
           actorId: sql`${event.actor.id}`,
           actorName: sql`${event.actor.name}`,
@@ -41,8 +56,8 @@ export function recordEvent(db: AppDb, event: BusinessEventDraft, when?: SQL): B
           extensionKey: sql`${event.extension ?? null}`,
         }) as never,
       )
-      .from(sql`(select 1)`)
-      .where(when ?? sql`1`),
+      .from(from)
+      .where(when),
   );
 }
 

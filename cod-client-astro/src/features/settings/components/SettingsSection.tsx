@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { Check, Loader2, type LucideIcon } from "lucide-react";
+import { SectionHeading } from "@/components/layout/SectionCard";
 import { Button, InfoTip } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 
 /** Section card with icon header and a save action that reports inline status. */
 export function SettingsSection({
-  icon: Icon,
+  icon,
   title,
   subtitle,
   children,
@@ -54,15 +55,7 @@ export function SettingsSection({
 
   return (
     <section className="rounded-xl bg-card shadow-card">
-      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
-          <Icon size={18} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
-        </div>
-      </div>
+      <SectionHeading icon={icon} title={title} subtitle={subtitle} />
       <fieldset disabled={readOnly} className="min-w-0 space-y-5 px-5 py-5">{children}</fieldset>
       <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">
         {savedAt && status === "idle" && (

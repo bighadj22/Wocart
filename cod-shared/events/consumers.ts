@@ -15,6 +15,7 @@ import { maskSecret } from "../carriers/providers";
 import type { EventType } from "./catalogue";
 import { reopenDeliveries } from "./deliveries";
 import type { AttemptOutcomeKind, ConsumerDisabledReason, DeliveryState } from "./deliveries-model";
+import { NO_ORDER } from "./record";
 import { isSubscriptionPattern, readSubscription, type SubscriptionPattern } from "./subscription";
 import { PREVIOUS_SECRET_SIGNS_FOR_MS, WEBHOOK_CONSUMERS_MAX, WEBHOOK_KIND, newSigningSecret, previousSecretSignsUntil, readWebhookSettings, webhookUrlProblem } from "./webhooks";
 
@@ -276,7 +277,7 @@ export interface DeliveryView {
   lastError: string | null;
   createdAt: string;
   settledAt: string | null;
-  event: { id: string; sequence: number; type: EventType; orderId: string; occurredAt: string };
+  event: { id: string; sequence: number; type: EventType; orderId: string | null; occurredAt: string };
 }
 
 export interface AttemptView {
@@ -308,7 +309,7 @@ const deliveryView = {
 type DeliveryRow = Omit<DeliveryView, "event"> & { eventId: string; sequence: number; type: EventType; orderId: string; occurredAt: string };
 
 function toDeliveryView({ eventId, sequence, type, orderId, occurredAt, ...delivery }: DeliveryRow): DeliveryView {
-  return { ...delivery, event: { id: eventId, sequence, type, orderId, occurredAt } };
+  return { ...delivery, event: { id: eventId, sequence, type, orderId: orderId === NO_ORDER ? null : orderId, occurredAt } };
 }
 
 export const DELIVERY_PAGE_MAX = 100;

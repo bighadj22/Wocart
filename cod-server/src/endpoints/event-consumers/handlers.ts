@@ -60,7 +60,7 @@ export async function updateEventConsumer(c: Context<AppContext>) {
   const updated = await updateConsumer(db, id, { enabled, ...edits }, new Date());
   if (!updated.ok) refused(updated.reason, id, "This Consumer is kept by its App: it can only be started or stopped");
   const { consumer } = updated;
-  const target = { type: "event_consumer", id, label: consumer.name };
+  const target = { type: "event_consumer", id, label: consumer.name } as const;
   const edited = Object.fromEntries(Object.entries(edits).filter(([, value]) => value !== undefined));
   if (Object.keys(edited).length > 0) await logActivity(db, c.get("user"), ACTIONS.EVENT_CONSUMER_UPDATED, target, edited);
   if (enabled !== undefined) await logActivity(db, c.get("user"), enabled ? ACTIONS.EVENT_CONSUMER_ENABLED : ACTIONS.EVENT_CONSUMER_DISABLED, target);

@@ -20,7 +20,13 @@
   },
   "filters": {
     "wilaya": "Wilaya",
-    "all_wilayas": "All wilayas"
+    "all_wilayas": "All wilayas",
+    "group": "Group",
+    "all_groups": "All groups",
+    "tag": "Tag",
+    "all_tags": "All tags",
+    "returns": "Returns",
+    "any_returns": "Any returns"
   },
   "empty_state": {
     "title": "No customers yet",
@@ -34,11 +40,14 @@
     "wilaya": "Wilaya",
     "orders": "Orders",
     "total_spent": "Total spent",
+    "return_rate": "Return rate",
     "last_order": "Last order",
     "joined": "Joined",
     "actions": "Actions"
   },
   "profile": {
+    "call": "Call {phone}",
+    "whatsapp": "Write to {phone} on WhatsApp",
     "customer_since": "Customer since",
     "orders": "Orders",
     "total_spent": "Total spent",
@@ -106,5 +115,17 @@
   "count_one": "{count} customer",
   "count_other": "{count} customers",
   "orders_count_one": "{count} order",
-  "orders_count_other": "{count} orders"
+  "orders_count_other": "{count} orders",
+  "returns": {
+    "often": "Often returns",
+    "record": "Returned: {returned} · Delivered: {delivered}"
+  },
+  "order": {
+    "label": "Sort by",
+    "created_desc": "Newest first",
+    "created_asc": "Oldest first",
+    "orders_desc": "Most orders",
+    "spent_desc": "Most spent",
+    "name_asc": "Name, A to Z"
+  }
 }

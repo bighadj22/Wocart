@@ -5,7 +5,7 @@ import { useLocale, useT } from "@/i18n/react";
 import type { Locale } from "@/i18n/config";
 import { COLUMN_GROUPS, COLUMNS, commonKind, groupOf, metaCostPerResult, metaSays, perUnit, resultPending, sortRows, totalsOf, type ColumnGroup, type ColumnKey, type ResultKind } from "../report-model";
 import type { ReportPart } from "../types";
-import { formatIn } from "./RealCostSheet";
+import { formatIn } from "@/lib/money";
 import { formatAdDinars, formatRoas, formatSpend, MiniStats, numberLocale, percent } from "./table-parts";
 
 type T = ReturnType<typeof useT>;

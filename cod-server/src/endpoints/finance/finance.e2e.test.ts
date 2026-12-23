@@ -440,6 +440,60 @@ describe("who may see and change the costs", () => {
   });
 });
 
+describe("the days and months of the costs", () => {
+  const months = async (to: string) => (await owner().get(`/api/finance/costs/months?to=${to}`)).body.data as { month: string; from: string; to: string; total: number; ads: number; running: number; perOrder: number; leftOut: boolean }[];
+  const part = ({ total, ads, running, perOrder }: { total: number; ads: number; running: number; perOrder: number }) => ({ total, ads, running, perOrder });
+  const parcel = async (id: string, sentAt: string) => {
+    await run("INSERT INTO orders (id, order_number, customer_id, customer_name, phone, price, delivery_fee, status, created_at, updated_at) VALUES (?, ?, 'c1', 'Amel', '0551234567', 3000, 400, 'ready', ?, ?)", id, id, sentAt, T);
+    await run("INSERT INTO shipments (id, order_id, kind, company_id, handoff_state, carrier_parcel_id, delivery_type, cod_amount, revision, created_at, updated_at) VALUES (?, ?, 'carrier', 'zr', 'accepted', ?, 'home', 3400, ?, ?, ?)", `s-${id}`, id, id, id, sentAt, T);
+  };
+  const seed = async () => {
+    await add({ ...RENT, amount: 31_000 });
+    await add({ name: "Ads", category: "ads", charge: "daily", amount: 10, currency: "USD", startsOn: "2026-10-30" });
+    await add({ name: "Shoot", category: "content", charge: "once", amount: 25_000, currency: "DZD", startsOn: "2026-11-03" });
+    await add({ name: "Boxes", category: "packaging", charge: "per_shipped", amount: 80, currency: "DZD", startsOn: "2026-07-01" });
+    for (const [id, at] of [["a", "2026-08-05T10:00:00.000Z"], ["b", "2026-10-31T22:59:59.000Z"], ["c", "2026-10-31T23:00:00.000Z"], ["d", "2026-12-15T09:00:00.000Z"], ["e", "2026-12-16T09:00:00.000Z"]]) await parcel(id!, at!);
+    await owner().post("/api/finance/rates", { currency: "USD", dzdPerUnit: 250, validFrom: "2026-11-01" });
+  };
+
+  it("give a summary's days, which add up to it, and each cost its category", async () => {
+    await seed();
+    const december = await summary("2026-12-01", "2026-12-15");
+    expect(december.days).toHaveLength(15);
+    expect(december.days[0]).toEqual({ date: "2026-12-01", ads: 2_500, running: 1_000, perOrder: 0 });
+    expect(december.days[14]).toEqual({ date: "2026-12-15", ads: 2_500, running: 1_000, perOrder: 80 });
+    for (const group of ["ads", "running", "perOrder"]) expect(december.days.reduce((sum: number, day: Record<string, number>) => sum + day[group]!, 0)).toBe(december[group]);
+    expect(december.costs.map(({ category, amount }: { category: string; amount: number }) => [category, amount]).sort()).toEqual([["ads", 37_500], ["packaging", 80], ["rent", 15_000]]);
+    expect((await summary("2026-07-01", "2026-07-31")).days).toEqual([]);
+  });
+
+  it("give six months ending on a day, the last up to it, each exactly its own summary", async () => {
+    await seed();
+    const answer = await months("2026-12-15");
+    expect(answer.map(({ month, from, to }) => [month, from, to])).toEqual([
+      ["2026-07", "2026-07-01", "2026-07-31"],
+      ["2026-08", "2026-08-01", "2026-08-31"],
+      ["2026-09", "2026-09-01", "2026-09-30"],
+      ["2026-10", "2026-10-01", "2026-10-31"],
+      ["2026-11", "2026-11-01", "2026-11-30"],
+      ["2026-12", "2026-12-01", "2026-12-15"],
+    ]);
+    expect(answer.map(({ total }) => total)).toEqual([0, 80, 31_000, 31_080, 131_080, 52_580]);
+    expect(answer.map(({ leftOut }) => leftOut)).toEqual([false, false, false, true, false, false]);
+    for (const month of answer) expect(part(month)).toEqual(part(await summary(month.from, month.to)));
+  });
+
+  it("cross a year's end", async () => {
+    expect((await months("2027-02-10")).map(({ month }) => month)).toEqual(["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"]);
+  });
+
+  it("are for who may see the costs, and end on a real day", async () => {
+    expect((await as([SCOPES.FINANCE_READ]).get("/api/finance/costs/months?to=2026-12-15")).status).toBe(200);
+    expect((await as([SCOPES.ORDERS_READ]).get("/api/finance/costs/months?to=2026-12-15")).status).toBe(403);
+    for (const query of ["", "?to=2026-02-30", "?to=2026-12"]) expect((await owner().get(`/api/finance/costs/months${query}`)).status, query).toBe(400);
+  });
+});
+
 describe("the summary's reads", () => {
   it("count orders and parcels through indexes, never by reading every order or shipment", async () => {
     for (const charge of ["per_confirmed", "per_shipped", "per_delivered", "per_returned"]) {

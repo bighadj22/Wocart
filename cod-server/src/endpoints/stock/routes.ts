@@ -20,11 +20,16 @@ import {
   updateThresholdSchema,
   stockHistoryFiltersSchema,
   stockAlertsFiltersSchema,
+  stockCountsSchema,
+  stockExportSchema,
+  stockListSchema,
 } from "./validation";
 import {
   StockMovementSchema,
   StockAlertItemSchema,
+  StockListItemSchema,
   StockOverviewSchema,
+  StockSummarySchema,
   SuccessResponseSchema,
 } from "@/openapi/schemas";
 
@@ -55,6 +60,78 @@ const adjustResponse = jsonContent(
 );
 
 // ─── /api/stock/* ─────────────────────────────────────────────────────────────
+
+const listStockRoute = defineRoute({
+  method: "get",
+  path: "/",
+  auth: { scope: SCOPES.PRODUCTS_READ },
+  tags: ["Stock"],
+  summary: "List the stock",
+  description:
+    "Every product whose stock is counted, or each active variant of one that has variants, a page at a time: searched, narrowed to what is low or out, and ordered. `total` is how many rows the search and level leave; `summary` is about the whole stock, whatever the filters.",
+  operationId: "listStock",
+  query: stockListSchema,
+  responses: {
+    200: {
+      description: "A page of the stock",
+      content: jsonContent(
+        z.object({
+          success: z.boolean().openapi({ example: true }),
+          data: z.array(StockListItemSchema),
+          count: z.number().int().openapi({ description: "Rows on this page", example: 25 }),
+          total: z.number().int().openapi({ description: "Rows on every page together", example: 120 }),
+          summary: StockSummarySchema,
+        })
+      ),
+    },
+  },
+  handler: h.getStock,
+});
+
+const exportStockRoute = defineRoute({
+  method: "get",
+  path: "/export",
+  auth: { scope: SCOPES.PRODUCTS_READ },
+  tags: ["Stock"],
+  summary: "The whole stock, for a file",
+  description: "Every row the list's search and level leave, in the list's order, in one answer.",
+  operationId: "exportStock",
+  query: stockExportSchema,
+  responses: { 200: { description: "Every row", content: jsonContent(SuccessResponseSchema(z.array(StockAlertItemSchema))) } },
+  handler: h.getStockForFile,
+});
+
+const saveCountsRoute = defineRoute({
+  method: "post",
+  path: "/counts",
+  auth: { scope: SCOPES.PRODUCTS_MANAGE },
+  tags: ["Stock"],
+  summary: "Save counted quantities",
+  description:
+    "Writes what was counted over the stock it was counted against, for up to 100 products or variants at once, each with a `COUNT` movement. A row whose stock is no longer the one `seen`, because an order took some meanwhile, is not written: `moved` gives back what it holds now, to be counted again.",
+  operationId: "saveStockCounts",
+  body: stockCountsSchema,
+  responses: {
+    200: {
+      description: "What was written, and what was not",
+      content: jsonContent(
+        SuccessResponseSchema(
+          z.object({
+            written: z.number().int().openapi({ description: "Rows whose quantity changed", example: 3 }),
+            moved: z.array(
+              z.object({
+                productId: z.string(),
+                variantId: z.string().nullable(),
+                inventory: z.number().int().nullable().openapi({ description: "What it holds now; null once it is gone, or its stock no longer counted", example: 9 }),
+              })
+            ),
+          })
+        )
+      ),
+    },
+  },
+  handler: h.saveCounts,
+});
 
 const getStockOverviewRoute = defineRoute({
   method: "get",
@@ -105,6 +182,9 @@ const getStockAlertsRoute = defineRoute({
 });
 
 export const stockRouter = new OpenAPIHono<AppContext>();
+stockRouter.openapi(listStockRoute.route, listStockRoute.handler);
+stockRouter.openapi(exportStockRoute.route, exportStockRoute.handler);
+stockRouter.openapi(saveCountsRoute.route, saveCountsRoute.handler);
 stockRouter.openapi(getStockOverviewRoute.route, getStockOverviewRoute.handler);
 stockRouter.openapi(getStockAlertsRoute.route, getStockAlertsRoute.handler);
 

@@ -18,6 +18,7 @@ describe("the dashboard's detail addresses", () => {
       "/delivery/companies/yalidine/stop-desks",
       "/delivery/shipping-profiles/s1/edit",
       "/team/u1",
+      "/landing-pages/lp1",
       "/landing-pages/lp1/studio",
     ]) {
       expect(isDetailPath(path), path).toBe(true);
@@ -25,7 +26,7 @@ describe("the dashboard's detail addresses", () => {
   });
 
   it("leave real pages and other addresses alone", () => {
-    for (const path of ["/", "/orders", "/orders/new", "/orders/abandoned", "/orders/spam/", "/orders/team", "/products/stock", "/products/new", "/customers/new", "/delivery/drivers/new", "/orders/a/b", "/api/auth/get-session", "/product-groups/pg1", "/landing-pages/lp1"]) {
+    for (const path of ["/", "/orders", "/orders/new", "/orders/abandoned", "/orders/spam/", "/orders/team", "/products/stock", "/products/new", "/customers/new", "/delivery/drivers/new", "/orders/a/b", "/api/auth/get-session", "/product-groups/pg1", "/landing-pages", "/landing-pages/new", "/landing-pages/lp1/studio/x"]) {
       expect(isDetailPath(path), path).toBe(false);
     }
   });

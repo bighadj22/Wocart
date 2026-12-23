@@ -26,6 +26,7 @@ import {
   resolveTrackingConfig,
   resolvePublicTracking,
   overrideApplies,
+  trackingStanding,
 } from "./tracking-config";
 
 let harness: TestD1;
@@ -442,3 +443,23 @@ describe("the public projection under an override", () => {
   });
 })
 ;
+
+describe("trackingStanding: where a page's sales are reported, in one word", () => {
+  const on = { enabled: true, perPageTrackingEnabled: true };
+  const page = { enabled: true, pixelId: "8888888888" };
+
+  it.each([
+    ["its own pixel, in use", on, page, "own"],
+    ["no pixel of its own", on, null, "store"],
+    ["a blank one", on, { enabled: true, pixelId: "" }, "store"],
+    ["none, before landing pages may have one", { enabled: true, perPageTrackingEnabled: false }, null, "store"],
+    ["none, with the Meta App off", { enabled: false, perPageTrackingEnabled: true }, null, "none"],
+    ["none, on a store without the Meta App", null, null, "none"],
+    ["one, with the Meta App off", { enabled: false, perPageTrackingEnabled: true }, page, "tracking_off"],
+    ["one, on a store without the Meta App", null, page, "tracking_off"],
+    ["one, before landing pages may have one", { enabled: true, perPageTrackingEnabled: false }, page, "master_switch"],
+    ["one that is switched off", on, { ...page, enabled: false }, "switched_off"],
+  ] as const)("%s", (_, store, own, expected) => {
+    expect(trackingStanding(store, own)).toBe(expected);
+  });
+});

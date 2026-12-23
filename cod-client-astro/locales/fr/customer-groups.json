@@ -35,8 +35,7 @@
     "member_removed": "Client retiré du groupe",
     "search_add": "Rechercher un client...",
     "no_available": "Aucun client disponible à ajouter",
-    "search_members": "Rechercher des membres...",
-    "orders_label": "commandes"
+    "search_members": "Rechercher des membres..."
   },
   "form": {
     "title_add": "Ajouter un groupe",

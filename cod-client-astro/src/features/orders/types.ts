@@ -2,12 +2,14 @@ import type { OrderAttributionView, OrderSourceSummary } from "../../../../cod-s
 import type { RuleMatch } from "../../../../cod-shared/order-screening/rules";
 import type { OrderStatus } from "../../../../cod-shared/orders/lifecycle";
 import type { OrderStage } from "../../../../cod-shared/orders/stage";
+import type { StoreLocale } from "../../../../cod-shared/i18n/locales";
 import type { HandoffState, ShipmentEventSource, ShipmentKind } from "../../../../cod-shared/shipments/model";
 import type { ShipmentAction } from "../../../../cod-shared/shipments/actions";
 import type { InterpretationKind, Milestone } from "../../../../cod-shared/shipments/interpretation";
 import type { MediaImage } from "../../../../cod-shared/media/model";
 import type { DeliveryRecord } from "../../../../cod-shared/orders/delivery-record";
 import type { OrderMargin } from "../../../../cod-shared/orders/margin";
+import type { CheckoutStatus, ContactChannel, RecoveryView } from "../../../../cod-shared/queries/checkout-recovery";
 
 export type { OrderStatus, OrderStage, ShipmentAction, ShipmentKind, HandoffState, Milestone };
 export type DeliveryType = "home" | "stop_desk";
@@ -121,6 +123,15 @@ export interface OrderListItem extends OrderBase {
   source?: OrderSourceSummary | null;
 }
 
+/** A product line as an export gives it. */
+export type SoldLine = Pick<OrderProduct, "productName" | "variantLabel" | "quantity" | "returnedQuantity" | "pricePerUnit" | "lineTotal"> & { sku: string | null };
+
+/** An order as an export gives it: the list's row, with what it sold. */
+export interface ExportedOrder extends OrderListItem {
+  deliveredAt: string | null;
+  lines: SoldLine[];
+}
+
 export interface ShipmentEvent {
   id: string;
   source: ShipmentEventSource;
@@ -180,6 +191,8 @@ export interface Shipment {
 }
 
 export interface OrderDetail extends OrderBase {
+  /** The language it was placed in; null for one placed before that was recorded. */
+  locale: StoreLocale | null;
   /** Where the order came from (ADR 0026); null when nothing is known. */
   attribution?: OrderAttributionView | null;
   /** The code the order was placed with; null without one. */
@@ -366,6 +379,7 @@ export interface ProductVariant {
 export interface Product {
   id: string;
   name: string;
+  status: "DRAFT" | "ACTIVE" | "ARCHIVED";
   price: number;
   hasVariants: boolean;
   variants: ProductVariant[];
@@ -389,14 +403,7 @@ export interface ShippingRule {
 
 export type { Commune, Wilaya } from "@/features/geography/types";
 
-export const ABANDONED_STATUSES = [
-  "pending",
-  "abandoned",
-  "contacted",
-  "converted",
-] as const;
-
-export type AbandonedOrderStatus = (typeof ABANDONED_STATUSES)[number];
+export type { CheckoutStatus, ContactChannel, RecoveryView };
 
 /** One line of an abandoned basket, as the storefront captured it. */
 export interface AbandonedOrderItem {
@@ -429,15 +436,32 @@ export interface AbandonedOrder {
   /** Distinct lines in the basket. Null for a single-product checkout. */
   itemCount: number | null;
   deliveryType: DeliveryType | null;
-  status: AbandonedOrderStatus;
+  status: CheckoutStatus;
+  /** The order it became; the number alone once that order was deleted. */
   convertedOrderId: string | null;
   convertedOrderNumber: string | null;
+  /** How many times the store called or wrote, and the last time. */
   recoveryAttempts: number;
+  lastRecoveryAt: string | null;
+  lastRecoveryChannel: ContactChannel | null;
+  lastRecoveryByName: string | null;
+  abandonedAt: string | null;
+  /** The member following it up. */
+  assigneeId: string | null;
+  assigneeName: string | null;
+  note: string | null;
+  /** An order the same phone placed since, another way. */
+  orderedSince: { id: string; orderNumber: string } | null;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface AbandonedStats {
-  totalAbandoned: number;
-  totalConverted: number;
+  views: Record<RecoveryView, number>;
+  recoveredLately: { days: number; orders: number; value: number };
+}
+
+export interface FollowUpMember {
+  userId: string;
+  name: string;
 }

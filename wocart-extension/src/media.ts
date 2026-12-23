@@ -9,10 +9,10 @@
  */
 
 /** The folders a store keeps files in. */
-export const MEDIA_FOLDERS = ["products", "landing", "reviews"] as const;
+export const MEDIA_FOLDERS = ["products", "landing", "reviews", "team"] as const;
 export type MediaFolder = (typeof MEDIA_FOLDERS)[number];
 
-/** The folders a browser uploads into; `reviews/` is written by the store's server alone. */
+/** The folders a browser uploads into; `reviews/` and `team/` are written by the store's server alone. */
 export const UPLOAD_FOLDERS = ["products", "landing"] as const satisfies readonly MediaFolder[];
 export type UploadFolder = (typeof UPLOAD_FOLDERS)[number];
 

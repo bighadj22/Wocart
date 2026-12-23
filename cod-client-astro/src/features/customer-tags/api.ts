@@ -1,5 +1,4 @@
 import { apiFetch } from "@/lib/api";
-import type { Customer } from "@/features/customers/types";
 import type { CustomerTag, CustomerTagWithCustomers } from "./types";
 
 interface ListEnvelope<T> {
@@ -74,8 +73,4 @@ export function assignCustomerTag(tagId: string, customerId: string) {
 
 export function unassignCustomerTag(tagId: string, customerId: string) {
   return apiFetch<DataEnvelope<null>>(`/api/customer-tags/${encodeURIComponent(tagId)}/assignments/${encodeURIComponent(customerId)}`, { method: "DELETE" });
-}
-
-export async function listCustomers() {
-  return (await apiFetch<ListEnvelope<Customer>>("/api/customers?limit=100&offset=0")).data;
 }

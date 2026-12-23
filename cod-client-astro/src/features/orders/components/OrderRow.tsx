@@ -1,8 +1,9 @@
-import { Flag, EyeOff, PhoneCall, Star, UserRound } from "lucide-react";
+import { Flag, EyeOff, PhoneCall, Star } from "lucide-react";
 import { useLocale, useT } from "@/i18n/react";
+import { MemberAvatar } from "@/features/team/components/MemberAvatar";
 import { listOf, useMatchName } from "@/features/apps/order-protection/words";
 import { relativeTime } from "@/lib/relative-time";
-import { Badge, CellEmpty, Initial, RowActions, TableCell, TableRow, openRowOnClick } from "@/components/ui";
+import { Badge, CellEmpty, RowActions, TableCell, TableRow, openRowOnClick } from "@/components/ui";
 import { formatMoney, orderTotal } from "@/features/orders/model";
 import type { DeliveryCompany, Driver, OrderListItem } from "@/features/orders/types";
 import { OrderStatusCard } from "@/features/orders/components/OrderStatusCard";
@@ -39,8 +40,8 @@ function OrderAssignee({ order }: { order: OrderListItem }) {
   const team = useT("confirmation");
   if (order.assigneeName) {
     return (
-      <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-        <UserRound size={12} className="shrink-0" aria-hidden="true" />
+      <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <MemberAvatar userId={order.assigneeId} name={order.assigneeName} className="size-5 text-[10px]" />
         <span className="truncate">{team("order.with", { name: order.assigneeName })}</span>
       </span>
     );
@@ -49,13 +50,13 @@ function OrderAssignee({ order }: { order: OrderListItem }) {
   return <span className="block shrink-0 text-xs font-medium text-[var(--tone-warning-text)]">{team("order.nobody")}</span>;
 }
 
-/** The team member who has the order, under the "Assigned to" column: their initial and name. */
+/** The team member who has the order, under the "Assigned to" column: their photo and name. */
 function AssigneeCell({ order }: { order: OrderListItem }) {
   const team = useT("confirmation");
   if (order.assigneeName) {
     return (
       <span className="flex min-w-0 items-center gap-2" title={order.assigneeName}>
-        <Initial name={order.assigneeName} className="size-6 text-[11px]" />
+        <MemberAvatar userId={order.assigneeId} name={order.assigneeName} className="size-6 text-[11px]" />
         <span className="sr-only min-w-0 xl:not-sr-only">
           <span className="block truncate text-sm text-foreground">{order.assigneeName}</span>
         </span>

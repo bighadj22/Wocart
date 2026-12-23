@@ -369,6 +369,7 @@ export function userRow(overrides: Record<string, unknown> = {}): Record<string,
     // timestamp_ms columns return numbers (ms since epoch), not strings
     created_at: 1735689600000,
     updated_at: 1735689600000,
+    language: "en",
     ...overrides,
   };
 }

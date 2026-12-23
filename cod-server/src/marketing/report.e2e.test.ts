@@ -316,7 +316,7 @@ describe("the ads report", () => {
       expect(removed.status).toBe(200);
       expect((await ad()).metrics.spendDzd).toBeCloseTo(720 + 1_800, 6);
       expect((await financeManager().delete(`/api/marketing/meta/accounts/777/real-costs/${list.body.data[0].id}`)).status).toBe(404);
-      const logged = await d1.raw.prepare("SELECT action FROM activity_logs WHERE entity_id = '777' ORDER BY created_at").all<{ action: string }>();
+      const logged = await d1.raw.prepare("SELECT action FROM activity_logs WHERE entity_id = '777' ORDER BY rowid").all<{ action: string }>();
       expect(logged.results.map((r) => r.action)).toEqual(["ads.real_cost_set", "ads.real_cost_set", "ads.real_cost_set", "ads.real_cost_removed"]);
     } finally {
       await run("DELETE FROM marketing_account_rates");

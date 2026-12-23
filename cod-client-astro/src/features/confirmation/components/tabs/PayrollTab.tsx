@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Banknote, Coins, Pencil, Wallet } from "lucide-react";
 import { useLocale, useT } from "@/i18n/react";
+import { MemberAvatar } from "@/features/team/components/MemberAvatar";
 import {
   Card,
   CellEmpty,
   EmptyState,
   IconButton,
   InfoTip,
-  Initial,
   Pagination,
   RowActions,
   StatStrip,
@@ -22,7 +22,7 @@ import {
 } from "@/components/ui";
 import { formatMoney } from "@/features/orders/model";
 import { getPayroll } from "@/features/confirmation/api";
-import { formatStoreDayShort, storeMonth } from "@/lib/store-time";
+import { dayText, storeMonth } from "@/lib/store-time";
 import { MonthSwitcher } from "@/components/period/MonthSwitcher";
 import { orderPayroll, pageOf, PAGE_SIZE, payrollTotals } from "@/features/confirmation/views";
 import { MemberPayDialog } from "@/features/confirmation/components/MemberPayDialog";
@@ -104,7 +104,7 @@ export function PayrollTab({ version, canManage, onChanged }: { version: number;
               {shown.rows.map((line) => (
                 <li key={line.userId}>
                   <button type="button" onClick={() => setEditing(line)} aria-label={openLabel(line)} className="flex w-full items-start gap-3 px-4 py-3 text-start transition-colors active:bg-subtle">
-                    <Initial name={line.name} className="size-9" />
+                    <MemberAvatar userId={line.userId} name={line.name} className="size-9" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-foreground">{line.name}</span>
                       <PersonMeta line={line} month={month} />
@@ -158,7 +158,7 @@ export function PayrollTab({ version, canManage, onChanged }: { version: number;
                     <TableRow key={line.userId} onClick={showRowOnClick(() => setEditing(line))} className="cursor-pointer">
                       <TableCell className="w-full max-w-80">
                         <span className="flex min-w-0 items-center gap-3">
-                          <Initial name={line.name} />
+                          <MemberAvatar userId={line.userId} name={line.name} />
                           <span className="min-w-0">
                             <span className="block truncate font-medium text-foreground">{line.name}</span>
                             <PersonMeta line={line} month={month} />
@@ -211,8 +211,8 @@ function PersonMeta({ line, month }: { line: PayrollLine; month: string }) {
   const locale = useLocale();
   const joinedOn = line.joinedOn && line.joinedOn > `${month}-01` ? line.joinedOn : null;
   const facts = [
-    joinedOn && t("pay.joined_on", { date: formatStoreDayShort(joinedOn, locale) }),
-    line.leftOn && t("pay.left_on", { date: formatStoreDayShort(line.leftOn, locale) }),
+    joinedOn && t("pay.joined_on", { date: dayText(joinedOn, locale, "short") }),
+    line.leftOn && t("pay.left_on", { date: dayText(line.leftOn, locale, "short") }),
     !line.onTeam && t("pay.not_on_team"),
   ].filter(Boolean);
   const missing = line.incomplete ? (!line.paySet ? t("pay.not_set") : t("pay.unpriced", { count: line.confirmed.unpriced + line.delivered.unpriced })) : null;

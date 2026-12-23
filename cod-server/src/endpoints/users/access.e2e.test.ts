@@ -219,11 +219,11 @@ describe("a member's permissions", () => {
 });
 
 describe("the store as every member sees it", () => {
-  it("is its name, domain and logo for a member with no permission at all, and the rest stays the admin's", async () => {
+  it("is its name, language, domain and logo for a member with no permission at all, and the rest stays the admin's", async () => {
     const nour = withKey("cod_nour");
     const summary = await nour("/api/stores/me/summary");
     expect(summary.status).toBe(200);
-    expect(summary.body.data).toEqual({ name: "Boutique Amel", domain: "amel.shop", logo: null });
+    expect(summary.body.data).toEqual({ name: "Boutique Amel", domain: "amel.shop", lang: "ar", logo: null });
     const logoKey = `products/${"a".repeat(32)}.webp`;
     await d1.db.update(schema.stores).set({ logoKey });
     expect((await nour("/api/stores/me/summary")).body.data.logo).toMatchObject({ key: logoKey, url: expect.stringContaining(logoKey) });

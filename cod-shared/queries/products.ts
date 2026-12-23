@@ -1,8 +1,8 @@
-import { eq, and, ne, like, or, sum, sql, inArray, getTableColumns } from "drizzle-orm";
+import { eq, and, ne, or, sum, sql, inArray, getTableColumns, type SQL } from "drizzle-orm";
 import { products, productCategories, productVariants, productImages, reviews, reviewMedia, stockMovements, landingPages, landingPageImages } from "../db/schema";
 import type { AppDb } from "../db/client";
 import { toPlainText } from "../lib/rich-text";
-import { safeLikeTerm } from "./search";
+import { safeLikeTerm, searchIn } from "./search";
 import type { MediaDelivery } from "../media/delivery";
 import { mediaKeysIn, storedRichText } from "../media/rich-text";
 import { categoryView, firstImage, productImageViews, servedDescription } from "../media/views";
@@ -163,6 +163,23 @@ function chunkIds(ids: string[]): string[][] {
   return chunks;
 }
 
+/** What a product is sold at, before it is changed. */
+export const priceOf = async (db: AppDb, id: string): Promise<number | null> => (await db.select({ price: products.price }).from(products).where(eq(products.id, id)).get())?.price ?? null;
+
+/** The products a search finds: by their name, handle or SKU, or a variant's SKU. */
+export function productMatches(search: string): SQL | undefined {
+  const typed = search.trim();
+  if (!typed) return undefined;
+  return or(
+    searchIn(typed, { text: [products.name, products.handle, products.sku] }),
+    sql`exists (select 1 from product_variants v where v.product_id = ${products.id} and v.sku like ${`%${safeLikeTerm(typed)}%`})`,
+  );
+}
+
+/** A product's first picture, as `firstImage` reads it. */
+export const primaryImageSql = () =>
+  sql<string | null>`(SELECT json_object('key', media_key, 'width', width, 'height', height) FROM product_images WHERE product_images.product_id = products.id AND media_key IS NOT NULL ORDER BY product_images.position LIMIT 1)`;
+
 export async function getAllProducts(db: AppDb, delivery: MediaDelivery, filters?: ProductFilters) {
   const conditions: ReturnType<typeof eq>[] = [];
 
@@ -170,11 +187,7 @@ export async function getAllProducts(db: AppDb, delivery: MediaDelivery, filters
   if (filters?.status) conditions.push(eq(products.status, filters.status) as any);
   if (filters?.visibility !== undefined) conditions.push(eq(products.visibility, filters.visibility) as any);
   if (filters?.search) {
-    const term = `%${safeLikeTerm(filters.search)}%`;
-    conditions.push(or(
-      like(products.name, term),
-      like(products.handle, term),
-    ) as any);
+    conditions.push(productMatches(filters.search) as any);
   }
 
   const rows = await db
@@ -182,7 +195,7 @@ export async function getAllProducts(db: AppDb, delivery: MediaDelivery, filters
       ...getTableColumns(products),
       reviewCount: sql<number>`(SELECT COUNT(*) FROM reviews WHERE reviews.product_id = products.id AND reviews.status = 'approved')`,
       avgRating: sql<number | null>`(SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.product_id = products.id AND r.status = 'approved')`,
-      primaryImageJson: sql<string | null>`(SELECT json_object('key', media_key, 'width', width, 'height', height) FROM product_images WHERE product_images.product_id = products.id AND media_key IS NOT NULL ORDER BY product_images.position LIMIT 1)`,
+      primaryImageJson: primaryImageSql(),
     })
     .from(products)
     .where(conditions.length ? and(...conditions) : undefined)

@@ -92,6 +92,10 @@
     "active_orders": "Commandes en cours"
   },
   "assign_dialog": {
+    "search": "Commande, client ou téléphone…",
+    "no_match": "Aucune commande prête ne correspond",
+    "more": "Afficher plus de commandes",
+    "select_all_shown": "Tout sélectionner (affichées)",
     "title": "Assigner des commandes",
     "cancel": "Annuler",
     "done": "Terminé",

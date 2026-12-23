@@ -1,5 +1,5 @@
-/** Routes that fill the screen on their own: the root, which only redirects, and the landing-page studio. */
-export const FRAMELESS_PATH = /^\/(?:landing-pages\/[^/]+\/studio\/?)?$/;
+/** The one route that fills the screen on its own: the root, which only redirects. */
+export const FRAMELESS_PATH = /^\/$/;
 
 export function isFramelessPath(pathname: string): boolean {
   return FRAMELESS_PATH.test(pathname);

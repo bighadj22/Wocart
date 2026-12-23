@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { AlarmClock, AlertTriangle, Plus, Trash2, Users } from "lucide-react";
+import { MemberAvatar } from "@/features/team/components/MemberAvatar";
 import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
-import { Badge, Button, Card, EmptyState, IconButton, Initial, Pagination, RowActions, SearchInput, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useConfirmDialog } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, IconButton, Pagination, RowActions, SearchInput, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useConfirmDialog } from "@/components/ui";
 import { removeTeamMember, setMemberReceiving } from "@/features/confirmation/api";
 import { memberWarning } from "@/features/confirmation/model";
 import { findMembers, pageOf, PAGE_SIZE } from "@/features/confirmation/views";
@@ -141,7 +142,7 @@ export function TeamMembersCard({ members, config, meId, canManage, onAdd, onCha
           <ul className="divide-y divide-border border-t border-border @2xl:hidden">
             {shown.rows.map((member) => (
               <li key={member.userId} className="flex items-start gap-3 px-4 py-3">
-                <Initial name={member.name} className="size-9" />
+                <MemberAvatar userId={member.userId} name={member.name} className="size-9" />
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex items-start justify-between gap-3">
                     <MemberName member={member} me={member.userId === meId} />
@@ -178,7 +179,7 @@ export function TeamMembersCard({ members, config, meId, canManage, onAdd, onCha
                   <TableRow key={member.userId}>
                     <TableCell className="max-w-96">
                       <span className="flex min-w-0 items-center gap-3">
-                        <Initial name={member.name} />
+                        <MemberAvatar userId={member.userId} name={member.name} />
                         <MemberName member={member} me={member.userId === meId} />
                       </span>
                     </TableCell>

@@ -23,8 +23,12 @@ export const RETURNED_STAGES: readonly OrderStage[] = ["returning", "returned"];
 /** How far back a commune's deliveries are counted. */
 export const COMMUNE_RECORD_DAYS = 180;
 
-/** Below this many finished parcels a commune's rate says nothing yet. */
-export const COMMUNE_RECORD_MIN_PARCELS = 5;
+/** Below this many finished parcels a rate says nothing yet: of a commune, a carrier or a wilaya. */
+export const COMPARED_FROM_PARCELS = 5;
+
+/** How far back carriers and wilayas can be compared, in days: long enough for most of the parcels to have ended. */
+export const RESULT_WINDOWS = [30, 90, 180] as const;
+export type ResultWindow = (typeof RESULT_WINDOWS)[number];
 
 /** The record, from the number of orders at each stage. */
 export function deliveryRecordOf(counts: Iterable<{ stage: OrderStage; count: number }>): DeliveryRecord {
@@ -48,4 +52,15 @@ export function deliveredRateOf(record: Pick<DeliveryRecord, "delivered" | "retu
 export function returnedRateOf(record: Pick<DeliveryRecord, "delivered" | "returned">): number | null {
   const delivered = deliveredRateOf(record);
   return delivered === null ? null : 100 - delivered;
+}
+
+/** A customer is risky from this many returned parcels: one can happen to anybody. */
+export const RISKY_RETURNED_PARCELS = 2;
+
+/** And when at least this share of their finished parcels came back, in percent. */
+export const RISKY_RETURNED_RATE = 50;
+
+/** Whether a customer sends back so many parcels that the merchant should think before shipping another. `riskyCustomers` (queries/delivery-records.ts) says the same in SQL. */
+export function isRiskyRecord({ delivered, returned }: Pick<DeliveryRecord, "delivered" | "returned">): boolean {
+  return returned >= RISKY_RETURNED_PARCELS && returned * 100 >= RISKY_RETURNED_RATE * (delivered + returned);
 }

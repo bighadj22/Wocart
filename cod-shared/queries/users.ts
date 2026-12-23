@@ -6,8 +6,8 @@
  * cod-server so they can invoke the scope cache.
  */
 
-import { eq, and, like, or } from "drizzle-orm";
-import { users, userScopes } from "../db/schema";
+import { and, asc, eq, getTableColumns, like, or, sql } from "drizzle-orm";
+import { users } from "../db/schema";
 import type { AppDb } from "../db/client";
 
 export interface UserFilters {
@@ -18,15 +18,18 @@ export interface UserFilters {
   offset?: number;
 }
 
+/** The permissions given to the member of the row, as a JSON list. */
+const heldScopes = sql<string>`(select json_group_array(held.scope) from (select s.scope from user_scopes s where s.user_id = users.id order by s.scope) held)`;
+
 /**
- * Strip the API key from a user record before returning it in any response.
- * The key is only ever returned by rotateApiKey(), which is the one-time reveal.
+ * A member as any response may show them: every permission for an admin, and
+ * never the API key, which only rotateApiKey() reveals, once.
  */
-function sanitize<T extends { apiKey: string | null }>(user: T): Omit<T, "apiKey"> {
-  const { apiKey: _, ...safe } = user;
-  return safe as Omit<T, "apiKey">;
+function withScopes<T extends { apiKey: string | null; role: "admin" | "staff"; held: string }>({ apiKey: _, held, ...user }: T) {
+  return { ...user, scopes: user.role === "admin" ? ["*"] : (JSON.parse(held) as string[]) };
 }
 
+/** The members, oldest first: a fixed order, so reading page after page meets each one once. */
 export async function getAllUsers(db: AppDb, filters?: UserFilters) {
   const conditions = [];
 
@@ -47,72 +50,24 @@ export async function getAllUsers(db: AppDb, filters?: UserFilters) {
     );
   }
 
-  const limit = filters?.limit || 50;
-  const offset = filters?.offset || 0;
-
-  let allUsers;
-  if (conditions.length > 0) {
-    allUsers = await db
-      .select()
-      .from(users)
-      .where(and(...conditions))
-      .limit(limit)
-      .offset(offset)
-      .all();
-  } else {
-    allUsers = await db
-      .select()
-      .from(users)
-      .limit(limit)
-      .offset(offset)
-      .all();
-  }
-
-  const usersWithScopes = await Promise.all(
-    allUsers.map(async (user) => {
-      if (user.role === "admin") {
-        return sanitize({ ...user, scopes: ["*"] });
-      }
-
-      const scopeRecords = await db
-        .select({ scope: userScopes.scope })
-        .from(userScopes)
-        .where(eq(userScopes.userId, user.id));
-
-      return sanitize({
-        ...user,
-        scopes: scopeRecords.map((r) => r.scope),
-      });
-    }),
-  );
-
-  return usersWithScopes;
+  const rows = await db
+    .select({ ...getTableColumns(users), held: heldScopes })
+    .from(users)
+    .where(and(...conditions))
+    .orderBy(asc(users.createdAt), asc(users.id))
+    .limit(filters?.limit || 50)
+    .offset(filters?.offset || 0)
+    .all();
+  return rows.map(withScopes);
 }
 
 export async function getUserById(db: AppDb, userId: string) {
-  const user = await db
-    .select()
+  const row = await db
+    .select({ ...getTableColumns(users), held: heldScopes })
     .from(users)
     .where(eq(users.id, userId))
     .get();
-
-  if (!user) {
-    return null;
-  }
-
-  if (user.role === "admin") {
-    return sanitize({ ...user, scopes: ["*"] });
-  }
-
-  const scopeRecords = await db
-    .select({ scope: userScopes.scope })
-    .from(userScopes)
-    .where(eq(userScopes.userId, user.id));
-
-  return sanitize({
-    ...user,
-    scopes: scopeRecords.map((r) => r.scope),
-  });
+  return row ? withScopes(row) : null;
 }
 
 /**

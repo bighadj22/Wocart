@@ -1,18 +1,25 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Package, Printer } from "lucide-react";
-import { Button, Dialog, LinkButton } from "@/components/ui";
+import { Button, Dialog, LinkButton, SearchInput } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import { handOffToDriver, listOrders } from "@/features/orders/api";
 import { driverHandoffPlan } from "@/features/orders/model";
 import { printLabelsHref } from "@/features/shipping-labels/model";
 import { driverErrorMessage, driverFullName } from "@/features/delivery/model";
 import type { Driver } from "@/features/delivery/types";
-import type { BulkHandoff, OrderListItem } from "@/features/orders/types";
+import type { BulkHandoff } from "@/features/orders/types";
 import { notify } from "@/lib/notify";
+import { usePagedSearch } from "@/lib/use-paged-search";
+
+async function readReady(search: string, cursor: string | null) {
+  const { orders, nextCursor } = await listOrders({ stages: ["ready_to_ship"], limit: 50, search, cursor: cursor ?? undefined });
+  return { rows: orders, next: nextCursor };
+}
 
 /**
  * Giving ready orders to one driver at once: every order waiting to be
- * shipped, picked with a checkbox, handed over in one request. The driver
+ * shipped, found by searching or read page by page, picked with a checkbox;
+ * those picked stay picked while the search changes. The driver
  * brings each parcel to the customer's address, so an order with no address
  * cannot be picked, and one whose customer chose a stop desk says it goes to
  * the door instead. Each order ends on its own — the result names any the
@@ -20,20 +27,12 @@ import { notify } from "@/lib/notify";
  */
 export function AssignOrdersDialog({ driver, onClose, onDone }: { driver: Driver; onClose: () => void; onDone: () => void | Promise<void> }) {
   const t = useT("delivery");
-  const [orders, setOrders] = useState<OrderListItem[] | null>(null);
+  const ready = usePagedSearch(readReady);
+  const orders = ready.rows;
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BulkHandoff | null>(null);
-
-  useEffect(() => {
-    listOrders({ stages: ["ready_to_ship"], limit: 100 })
-      .then((page) => setOrders(page.orders))
-      .catch((cause) => {
-        setOrders([]);
-        setError(driverErrorMessage(cause, t));
-      });
-  }, []);
 
   async function give() {
     setLoading(true);
@@ -56,6 +55,7 @@ export function AssignOrdersDialog({ driver, onClose, onDone }: { driver: Driver
   const plan = driverHandoffPlan(orders ?? []);
   const pickable = plan.deliverable.map((order) => order.id);
   const allPicked = pickable.length > 0 && pickable.every((id) => selected.includes(id));
+  const problem = error ?? (ready.error ? driverErrorMessage(ready.error, t) : null);
   const refused = result?.results.filter((item) => item.outcome === "refused") ?? [];
   const printable = result?.results.flatMap((item) => (item.outcome === "accepted" && item.shipment ? [item.shipment.id] : [])) ?? [];
 
@@ -85,7 +85,7 @@ export function AssignOrdersDialog({ driver, onClose, onDone }: { driver: Driver
               {t("assign_dialog.cancel")}
             </Button>
             <Button type="button" onClick={() => void give()} disabled={loading || selected.length === 0}>
-              {t("assign_dialog.assign", { count: selected.length })}
+              {selected.length === 0 ? t("assign_dialog.title") : t("assign_dialog.assign", { count: selected.length })}
             </Button>
           </>
         )
@@ -109,13 +109,16 @@ export function AssignOrdersDialog({ driver, onClose, onDone }: { driver: Driver
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">{t("assign_dialog.select_orders")}</p>
           <p className="text-xs font-medium text-muted-foreground">{t("assign_dialog.driver_to_door")}</p>
-          {error && <p className="text-sm font-semibold text-destructive">{error}</p>}
+          {problem && <p role="alert" className="text-sm font-semibold text-destructive">{problem}</p>}
+          {(ready.query || ready.answered || Boolean(orders?.length)) && <SearchInput value={ready.query} onChange={ready.setQuery} placeholder={t("assign_dialog.search")} />}
           {orders === null ? (
+            !problem && (
             <p role="status" className="py-8 text-center text-sm text-muted-foreground">
               {t("assign_dialog.loading")}
             </p>
+            )
           ) : orders.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">{t("assign_dialog.no_ready_orders")}</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t(ready.answered ? "assign_dialog.no_match" : "assign_dialog.no_ready_orders")}</p>
           ) : (
             <div className="space-y-1.5">
               {pickable.length > 1 && (
@@ -123,11 +126,14 @@ export function AssignOrdersDialog({ driver, onClose, onDone }: { driver: Driver
                   <input
                     type="checkbox"
                     checked={allPicked}
-                    onChange={(event) => setSelected(event.currentTarget.checked ? pickable : [])}
+                    onChange={(event) => {
+                      const others = selected.filter((id) => !pickable.includes(id));
+                      setSelected(event.currentTarget.checked ? [...others, ...pickable] : others);
+                    }}
                     disabled={loading}
                     className="size-4 accent-primary"
                   />
-                  {t("assign_dialog.select_all")}
+                  {t(ready.answered || ready.more ? "assign_dialog.select_all_shown" : "assign_dialog.select_all")}
                 </label>
               )}
               <div className="space-y-1.5">
@@ -163,6 +169,11 @@ export function AssignOrdersDialog({ driver, onClose, onDone }: { driver: Driver
                   );
                 })}
               </div>
+              {ready.more && (
+                <Button type="button" variant="secondary" className="w-full" onClick={ready.more} disabled={ready.loading}>
+                  {t("assign_dialog.more")}
+                </Button>
+              )}
             </div>
           )}
         </div>

@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { House, Mail, MapPin, Phone, Store } from "lucide-react";
-import { Card, InfoTip } from "@/components/ui";
+import { House, Mail, MapPin, MessageCircle, Phone, Store } from "lucide-react";
+import { Card, InfoTip, LinkButton } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
 import { communeLabel, wilayaLabel } from "@/lib/places";
+import { OftenReturns } from "@/features/customers/components/OftenReturns";
 import type { OrderDetail } from "@/features/orders/types";
-import { COMMUNE_RECORD_MIN_PARCELS, deliveredRateOf } from "../../../../../cod-shared/orders/delivery-record";
+import { COMPARED_FROM_PARCELS, deliveredRateOf } from "../../../../../cod-shared/orders/delivery-record";
 
 interface OrderCustomerCardProps {
   order: Pick<
@@ -13,6 +14,8 @@ interface OrderCustomerCardProps {
   > &
     Partial<Pick<OrderDetail, "wilayaId" | "communeId" | "customerId" | "customerRecord" | "communeRecord">
   >;
+  /** Opens a chat with the customer; none when their number is on no WhatsApp. */
+  chat?: string | null;
   /** Whether the name opens the customer's profile. */
   canOpenCustomer?: boolean;
 }
@@ -58,7 +61,7 @@ function CustomerHistory({ record }: { record: NonNullable<OrderDetail["customer
 /** How deliveries to the commune went lately, once enough parcels finished to say. */
 function CommuneRecord({ record }: { record: NonNullable<OrderDetail["communeRecord"]> }) {
   const t = useT("orders");
-  const rate = deliveredRateOf(record, COMMUNE_RECORD_MIN_PARCELS);
+  const rate = deliveredRateOf(record, COMPARED_FROM_PARCELS);
   if (rate === null) return null;
   return (
     <span className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground" data-commune-rate={rate}>
@@ -88,8 +91,8 @@ function initials(name: string): string {
   return words.slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase() || "?";
 }
 
-/** Who the order is for, with their number one tap away; then where it goes: home or a stop desk, wilaya, commune and address. */
-export function OrderCustomerCard({ order, canOpenCustomer = false }: OrderCustomerCardProps) {
+/** Who the order is for, a call or a WhatsApp message one tap away; then where it goes: home or a stop desk, wilaya, commune and address. */
+export function OrderCustomerCard({ order, chat = null, canOpenCustomer = false }: OrderCustomerCardProps) {
   const t = useT("orders");
   const locale = useLocale();
   const wilaya = wilayaLabel(order.wilayaId, order.wilaya, locale);
@@ -105,7 +108,7 @@ export function OrderCustomerCard({ order, canOpenCustomer = false }: OrderCusto
           {initials(order.customerName)}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-base font-semibold leading-6">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold leading-6">
             {canOpenCustomer && order.customerId ? (
               <a href={`/customers/${encodeURIComponent(order.customerId)}`} className="underline-offset-4 hover:text-link hover:underline" aria-label={t("customer_record.open_customer", { name: order.customerName })}>
                 <bdi>{order.customerName}</bdi>
@@ -113,6 +116,7 @@ export function OrderCustomerCard({ order, canOpenCustomer = false }: OrderCusto
             ) : (
               <bdi>{order.customerName}</bdi>
             )}
+            <OftenReturns record={order.customerRecord} />
           </p>
           {order.customerRecord && <CustomerHistory record={order.customerRecord} />}
           {order.customerEmail && (
@@ -122,15 +126,23 @@ export function OrderCustomerCard({ order, canOpenCustomer = false }: OrderCusto
             </a>
           )}
         </div>
-        <a
-          href={`tel:${order.phone}`}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-card px-4 text-base font-semibold tabular-nums tracking-wide text-foreground transition-colors hover:bg-subtle max-sm:w-full"
-          dir="ltr"
-          aria-label={t("detail.call", { phone: order.phone })}
-        >
-          <Phone size={15} aria-hidden="true" className="text-link" />
-          {order.phone}
-        </a>
+        <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+          <a
+            href={`tel:${order.phone}`}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-card px-4 text-base font-semibold tabular-nums tracking-wide text-foreground transition-colors hover:bg-subtle"
+            dir="ltr"
+            aria-label={t("detail.call", { phone: order.phone })}
+          >
+            <Phone size={15} aria-hidden="true" className="text-link" />
+            {order.phone}
+          </a>
+          {chat && (
+            <LinkButton variant="secondary" className="h-10" href={chat} target="_blank" rel="noopener noreferrer">
+              <MessageCircle size={15} aria-hidden="true" className="text-link" />
+              {t("detail.whatsapp")}
+            </LinkButton>
+          )}
+        </div>
       </div>
 
       <div className="mt-4 rounded-[16px] bg-muted/60 p-4">

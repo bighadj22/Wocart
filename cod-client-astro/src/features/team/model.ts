@@ -2,7 +2,7 @@ import { SCOPE_CATEGORIES } from "../../../../cod-shared/rbac/scopes";
 import { EXTENSIONS, type BrowserExtension } from "@/extensions";
 import type { Locale } from "@/i18n/config";
 import { isAppKey } from "../../../../cod-shared/apps/catalog";
-import type { ActivityLogMeta, TeamMember, TeamRole, TeamStatus } from "./types";
+import type { TeamMember, TeamRole, TeamStatus } from "./types";
 
 export type TeamRoute =
   | { kind: "list" }
@@ -23,7 +23,12 @@ export function parseTeamRoute(pathname: string): TeamRoute {
   }
 }
 
-export type TeamSortKey = "name" | "email" | "role" | "status" | "createdAt";
+export const TEAM_SORTS = ["name", "createdAt", "role", "status", "permissions", "email"] as const;
+export type TeamSortKey = (typeof TEAM_SORTS)[number];
+export type SortDirection = "asc" | "desc";
+
+/** The direction meant by choosing a sort: the newest member and the most permissions first, everything else from A. */
+export const firstDirection = (key: TeamSortKey): SortDirection => (key === "createdAt" || key === "permissions" ? "desc" : "asc");
 
 export interface TeamFilters {
   query: string;
@@ -41,13 +46,16 @@ export function filterTeamMembers(users: TeamMember[], filters: TeamFilters) {
   });
 }
 
-export function sortTeamMembers(users: TeamMember[], key: TeamSortKey, direction: "asc" | "desc") {
-  return [...users].sort((left, right) => {
-    const leftValue = left[key] ?? "";
-    const rightValue = right[key] ?? "";
-    const comparison = String(leftValue).localeCompare(String(rightValue), undefined, { numeric: true, sensitivity: "base" });
-    return direction === "asc" ? comparison : -comparison;
-  });
+/** Members in the order of a column, words as the reader's language orders them; equal ones by name, from A. */
+export function sortTeamMembers(users: TeamMember[], key: TeamSortKey, direction: SortDirection, locale?: Locale) {
+  const sign = direction === "asc" ? 1 : -1;
+  const words = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+  const compare = (left: TeamMember, right: TeamMember) => {
+    if (key === "permissions") return teamScopeCount(left) - teamScopeCount(right);
+    if (key === "createdAt") return Date.parse(left.createdAt) - Date.parse(right.createdAt);
+    return words.compare(left[key], right[key]);
+  };
+  return [...users].sort((left, right) => sign * compare(left, right) || words.compare(left.name, right.name));
 }
 
 export function paginateTeamMembers(users: TeamMember[], page: number, pageSize: number) {
@@ -110,45 +118,8 @@ export function teamErrorMessage(cause: unknown, t: (key: string) => string) {
   return t("error_generic");
 }
 
-export function parseActivityMeta(raw: string | null): ActivityLogMeta | null {
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as ActivityLogMeta;
-  } catch {
-    return null;
-  }
-}
-
-/** Dot-path action label with raw-key fallback. */
-export function activityActionLabel(action: string, t: (key: string) => string) {
-  const label = t(`activity_log.actions.${action}`);
-  return label.startsWith("activity_log.actions.") ? action : label;
-}
-
-/** Entity-type label with raw fallback. */
-export function activityEntityLabel(entityType: string, t: (key: string) => string) {
-  const label = t(`activity_log.filters.${entityType}`);
-  return label.startsWith("activity_log.filters.") ? entityType : label;
-}
-
 export function formatTeamDate(value: string, locale: "ar" | "en" | "fr") {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat(locale === "ar" ? "ar-DZ" : `${locale}-DZ`).format(date);
-}
-
-/** Short relative time ("3 min ago") — falls back to the raw date. */
-export function formatRelativeTime(value: string, locale: "ar" | "en" | "fr") {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  const rtf = new Intl.RelativeTimeFormat(locale === "ar" ? "ar" : "en", { numeric: "auto" });
-  if (seconds < 60) return rtf.format(-seconds, "second");
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return rtf.format(-minutes, "minute");
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return rtf.format(-hours, "hour");
-  const days = Math.floor(hours / 24);
-  if (days < 30) return rtf.format(-days, "day");
-  return formatTeamDate(value, locale);
 }

@@ -44,6 +44,7 @@
     "quantity_price": "Prix par quantité"
   },
   "form": {
+    "product_empty": "Aucun produit actif ne correspond",
     "title_add": "Créer une nouvelle offre",
     "title_edit": "Modifier l'offre",
     "name_label": "Nom de l'offre",

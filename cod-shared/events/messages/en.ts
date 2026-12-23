@@ -1,4 +1,5 @@
 import type { MessageLanguage } from "./language";
+import { itemName } from "./text";
 import { storeTime } from "./time";
 
 const calls = (count: number) => (count === 1 ? "1 call" : `${count} calls`);
@@ -45,6 +46,8 @@ export const en: MessageLanguage = {
     "shipment.cancelled": (e) => `❌ The shipment of order #${e.data.order.number} was cancelled`,
     "shipment.voided": (e) => `⏪ The handoff of order #${e.data.order.number} was undone`,
     "review.submitted": (e) => `⭐ New review, ${e.data.review.rating}/5 — order #${e.data.order.number}`,
+    "stock.low": (e) => (e.data.stock.inventory > 0 ? `📉 Low stock: ${itemName(e.data.stock)} — ${e.data.stock.inventory} left` : `🚫 Out of stock: ${itemName(e.data.stock)}`),
+    "checkout.abandoned": () => "🕗 A shopper left the checkout without ordering",
   },
   words: {
     total: "Total",
@@ -63,6 +66,7 @@ export const en: MessageLanguage = {
     voiceNote: "voice note",
     reviewPublished: "Published on your store",
     reviewPending: "Waiting for your approval",
+    takenBy: "Taken by order #",
   },
   fields: {
     customerName: "customer name",

@@ -8,6 +8,7 @@ import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { guardOrderId } from "@/lib/order-visibility";
+import { EXPORT_PAGE } from "../../../../cod-shared/queries/exports";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 
 import * as handlers from "./handlers";
@@ -24,6 +25,7 @@ import {
   updateOrderStatusSchema,
   returnOrderProductSchema,
   orderFiltersSchema,
+  orderExportSchema,
   orderLinesSchema,
   editOrderLinesSchema,
 } from "./validation";
@@ -35,6 +37,8 @@ import {
   ListResponseSchema,
   IdParamSchema,
   OrderListItemSchema,
+  OrderExportItemSchema,
+  ExportPageSchema,
   OrderDetailSchema,
   OrderCreatedDataSchema,
   ReturnProductDataSchema,
@@ -65,6 +69,24 @@ const listOrdersRoute = defineRoute({
     },
   },
   handler: handlers.listOrders,
+});
+
+const exportOrdersRoute = defineRoute({
+  method: "get",
+  path: "/export",
+  auth: { scope: SCOPES.ORDERS_READ },
+  tags: ["Orders"],
+  summary: "Export orders",
+  description: `Every order the filters leave, ${EXPORT_PAGE} at a time, to build a file from: the orders as the list answers them, each with the products it sold (\`lines\`) and when it was delivered. Pass \`nextCursor\` as \`cursor\` until it is null. \`total\` counts them, on the first page only; that first page is recorded in the Activity Log. For members who see every order.`,
+  operationId: "exportOrders",
+  query: orderExportSchema,
+  responses: {
+    200: {
+      description: "The next orders of the export",
+      content: jsonContent(ExportPageSchema(OrderExportItemSchema)),
+    },
+  },
+  handler: handlers.exportOrders,
 });
 
 const getOrderRoute = defineRoute({
@@ -113,11 +135,13 @@ const createOrderRoute = defineRoute({
 
 **Auto-customer creation:** If \`customerId\` is not found in the customers table (e.g. walk-in / manual entry), the customer is automatically created using \`customerName\`, \`phone\`, \`wilayaId\`, and \`address\`. Pass a client-generated UUID (e.g. \`crypto.randomUUID()\`) as \`customerId\` in this case.
 
-**Inventory:** Products with \`trackInventory\` enabled will have their stock decremented automatically.
+**Inventory:** Products with \`trackInventory\` enabled will have their stock decremented automatically. An order asking for more than there is is refused (422 INSUFFICIENT_STOCK, \`context.shortfalls\`) and nothing is saved.
 
 **Delivery fee:** decided as the storefront checkout decides it (\`POST /orders/delivery-quote\` shows it): every product's shipping profile, the dearest winning; a commune's own price; free at the store's free-delivery amount; free by an offer for a basket of its product alone, which the order records (\`deliveryOfferId\`). An offline order may pass an explicit \`deliveryFee\`, which is then kept as typed. Where the store does not deliver, an online order is refused (422 DELIVERY_NOT_AVAILABLE).
 
-**Delivery** is chosen later, when the ready order is handed to a carrier or a driver (\`POST /orders/{id}/shipment\`).`,
+**Delivery** is chosen later, when the ready order is handed to a carrier or a driver (\`POST /orders/{id}/shipment\`).
+
+**From an abandoned checkout:** \`abandonedOrderId\` closes the checkout with this order, in the same write. One checkout makes one order: a second is refused (409 CHECKOUT_ALREADY_ORDERED).`,
   operationId: "createOrder",
   body: createOrderSchema,
   responses: {
@@ -125,6 +149,9 @@ const createOrderRoute = defineRoute({
       description: "Order created successfully",
       content: jsonContent(SuccessWithMessageSchema(OrderCreatedDataSchema)),
     },
+    404: { description: "The abandoned checkout does not exist (ABANDONED_ORDER_NOT_FOUND)" },
+    409: { description: "The abandoned checkout already became an order (CHECKOUT_ALREADY_ORDERED)" },
+    422: { description: "The stock cannot cover the order (INSUFFICIENT_STOCK), or the store does not deliver there (DELIVERY_NOT_AVAILABLE)" },
   },
   handler: handlers.createOrder,
 });
@@ -427,6 +454,7 @@ const router = new OpenAPIHono<AppContext>();
 router.use("/:id/*", guardOrderId());
 
 router.openapi(listOrdersRoute.route, listOrdersRoute.handler);
+router.openapi(exportOrdersRoute.route, exportOrdersRoute.handler);
 
 router.openapi(deliveryQuoteRoute.route, deliveryQuoteRoute.handler);
 router.openapi(getOrderRoute.route, getOrderRoute.handler);

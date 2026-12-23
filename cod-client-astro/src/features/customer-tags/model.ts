@@ -42,16 +42,6 @@ export function filterAssigned(customers: CustomerTagAssigned[], query: string) 
   return customers.filter((customer) => `${customer.name} ${customer.phone}`.toLocaleLowerCase().indexOf(q) !== -1);
 }
 
-export function filterAvailableCustomers(assigned: CustomerTagAssigned[], customers: Array<{ id: string; name: string; phone: string }>, query: string) {
-  const assignedIds = new Set(assigned.map((customer) => customer.id));
-  const q = query.trim().toLocaleLowerCase();
-  return customers.filter((customer) => {
-    if (assignedIds.has(customer.id)) return false;
-    if (!q) return true;
-    return `${customer.name} ${customer.phone}`.toLocaleLowerCase().indexOf(q) !== -1;
-  });
-}
-
 export function parseCustomerTagRoute(pathname: string): CustomerTagRoute {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path === "/customer-tags") return { kind: "list" };

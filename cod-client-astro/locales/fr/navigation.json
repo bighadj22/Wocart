@@ -20,7 +20,7 @@
     "offers": "Offres",
     "coupons": "Codes promo",
     "media": "Médiathèque",
-    "landing_pages": "Pages de vente",
+    "landing_pages": "Pages d'atterrissage",
     "stock_management": "Stock",
     "mcp": "Agents IA",
     "store_pages": "Pages",
@@ -28,15 +28,17 @@
     "checkout_form": "Formulaire de commande",
     "online_store": "Boutique en ligne",
     "delivery_labels": "Étiquettes",
+    "delivery_results": "Résultats",
     "integrations": "Intégrations",
     "apps": "Applications",
     "orders_spam": "Spam",
     "orders_team": "Équipe de confirmation",
     "costs": "Dépenses",
-    "ads": "Publicités"
+    "ads": "Publicités",
+    "activity": "Activité"
   },
   "navbar": {
-    "search_placeholder": "Rechercher commandes, clients, suivi…"
+    "search_placeholder": "Rechercher commandes, clients, produits…"
   },
   "theme": {
     "label": "Apparence",
@@ -79,10 +81,17 @@
     "order_created": "Nouvelle commande",
     "order_assigned": "Une commande est à vous",
     "order_callback": "À rappeler maintenant",
+    "delivery_failed": "Livraison échouée",
+    "parcel_returned": "Colis revenu à la boutique",
+    "review": "Nouvel avis",
+    "stock_low": "Stock faible",
+    "stock_out": "Rupture de stock",
+    "stock_left": "il en reste {units}",
+    "abandoned_order": "Commande abandonnée",
     "close": "Fermer",
     "test": "Notification de test",
     "test_detail": "Voici à quoi ressemble une notification.",
-    "empty": "Rien pour le moment. Les nouvelles commandes et les clients à rappeler s'afficheront ici.",
+    "empty": "Rien pour le moment. Ce qui se passe dans votre boutique s'affichera ici.",
     "sound_on": "Son activé",
     "sound_off": "Son coupé",
     "settings": "Réglages des notifications",
@@ -103,5 +112,21 @@
   },
   "badge": {
     "new": "Nouveau"
+  },
+  "search": {
+    "open": "Rechercher",
+    "close": "Fermer la recherche",
+    "results": "Résultats de la recherche",
+    "pages": "Pages",
+    "see_all": "Voir tous les résultats",
+    "searching": "Recherche…",
+    "failed": "La recherche n'a pas répondu. Tapez à nouveau pour réessayer.",
+    "nothing": "Rien ne correspond à « {typed} ».",
+    "count_one": "{count} résultat",
+    "count_many": "{count} résultats",
+    "count_other": "{count} résultats",
+    "new_order": "Nouvelle commande",
+    "new_product": "Nouveau produit",
+    "new_customer": "Nouveau client"
   }
 }

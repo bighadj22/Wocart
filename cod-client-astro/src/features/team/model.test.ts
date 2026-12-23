@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  activityActionLabel,
-  activityEntityLabel,
   filterTeamMembers,
-  formatRelativeTime,
+  firstDirection,
   formatTeamDate,
   paginateTeamMembers,
-  parseActivityMeta,
   parseTeamRoute,
   sortTeamMembers,
   teamErrorMessage,
@@ -50,6 +47,28 @@ describe("team model", () => {
     expect(paginateTeamMembers(rows, 2, 2).map((item) => item.id)).toEqual(["3"]);
   });
 
+  it("puts the newest member first by when they joined, the most permissions first with admins above all", () => {
+    const rows = [
+      member({ id: "old", createdAt: "2025-12-31T23:00:00.000Z", scopes: ["a", "b", "c"] }),
+      member({ id: "boss", role: "admin", createdAt: "2026-01-02T00:00:00.000Z", scopes: ["*"] }),
+      member({ id: "new", createdAt: "2026-11-01T00:00:00+01:00", scopes: ["a"] }),
+    ];
+    const by = (key: "createdAt" | "permissions") => sortTeamMembers(rows, key, firstDirection(key)).map((item) => item.id);
+    expect(by("createdAt")).toEqual(["new", "boss", "old"]);
+    expect(by("permissions")).toEqual(["boss", "old", "new"]);
+    expect(firstDirection("name")).toBe("asc");
+  });
+
+  it("orders names as the reader's language does, and keeps equal members by name from A either way", () => {
+    const rows = [member({ id: "z", name: "Zineb" }), member({ id: "e", name: "Élodie" }), member({ id: "f", name: "Farid", status: "inactive" }), member({ id: "a", name: "amel" })];
+    expect(sortTeamMembers(rows, "name", "asc", "fr").map((item) => item.id)).toEqual(["a", "e", "f", "z"]);
+    const both = [member({ id: "latin", name: "Ahmed" }), member({ id: "arabic", name: "أحمد" })];
+    expect(sortTeamMembers(both, "name", "asc", "ar").map((item) => item.id)).toEqual(["arabic", "latin"]);
+    expect(sortTeamMembers(both, "name", "asc", "en").map((item) => item.id)).toEqual(["latin", "arabic"]);
+    expect(sortTeamMembers(rows, "status", "asc", "fr").map((item) => item.id)).toEqual(["a", "e", "z", "f"]);
+    expect(sortTeamMembers(rows, "status", "desc", "fr").map((item) => item.id)).toEqual(["f", "a", "e", "z"]);
+  });
+
   it("counts effective scopes", () => {
     expect(teamScopeCount(member())).toBe(2);
     expect(teamScopeCount(member({ role: "admin", scopes: ["*"] }))).toBeGreaterThan(0);
@@ -70,20 +89,9 @@ describe("team model", () => {
     expect(teamErrorMessage(new Error("boom"), t)).toBe("error_generic");
   });
 
-  it("labels activity actions and entity types with fallbacks", () => {
-    expect(activityActionLabel("order.status_changed", t)).toBe("order.status_changed");
-    expect(activityActionLabel("order.status_changed", () => "Changed order status")).toBe("Changed order status");
-    expect(activityEntityLabel("order", () => "Orders")).toBe("Orders");
-    expect(activityEntityLabel("mcp", t)).toBe("mcp");
-  });
-
-  it("parses activity metadata and formats values", () => {
-    expect(parseActivityMeta('{"role":"admin"}')).toEqual({ role: "admin" });
-    expect(parseActivityMeta("not-json")).toBeNull();
-    expect(parseActivityMeta(null)).toBeNull();
+  it("writes the day a member joined", () => {
     expect(formatTeamDate("2026-08-26T00:00:00.000Z", "en")).toBe("8/26/2026");
     expect(formatTeamDate("not-a-date", "en")).toBe("-");
-    expect(formatRelativeTime("not-a-date", "en")).toBe("-");
   });
 });
 

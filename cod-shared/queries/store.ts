@@ -6,7 +6,7 @@
  */
 
 import { servedCurrencySymbol } from "../i18n/currency";
-import { MAX_ORDER_NUMBER_DRAWS, drawOrderNumber, isOrderNumberCollision } from "../lib/order-number";
+import { MAX_ORDER_NUMBER_DRAWS, drawOrderNumber, isCheckoutKeyCollision, isOrderNumberCollision } from "../lib/order-number";
 import { safeLikeTerm } from "./search";
 import {
   eq,
@@ -60,6 +60,7 @@ import {
 import type { AppDb } from "../db/client";
 import type { Author } from "../events/actor";
 import { recordEvent } from "../events/record";
+import { recordLowStock } from "../inventory/low-stock";
 import { assignedOnCreate, assignmentOnCreate } from "../team/assign";
 import { orderSnapshot } from "../events/snapshots";
 import { deriveDescriptionPlain } from "./products";
@@ -159,9 +160,6 @@ export class CheckoutAlreadyPlacedError extends Error {
     this.name = "CheckoutAlreadyPlacedError";
   }
 }
-
-const isCheckoutKeyCollision = (error: unknown) =>
-  /UNIQUE constraint failed: orders\.checkout_key/.test(`${error instanceof Error ? error.message : String(error)} ${error instanceof Error ? String((error as { cause?: unknown }).cause ?? "") : ""}`);
 
 /** What a checkout attempt placed, as its answer reported it, or null when nothing was. */
 export async function orderPlacedWith(db: AppDb, checkoutKey: string) {
@@ -1234,6 +1232,7 @@ export async function createStoreOrder(
 
     statements.push(recordEvent(db, { type: "order.created", subjectId: id, orderId: id, occurredAt: now, ...CHECKOUT, data: { order: orderSnapshot(id) } }));
     statements.push(assignedOnCreate(db, id, now, CHECKOUT));
+    if (deductions.length > 0) statements.push(recordLowStock(db, id, now, CHECKOUT));
     if (data.checkoutSession) statements.push(abandonedCheckoutConverted(db, data.checkoutSession, { id, orderNumber }, now));
 
     try {

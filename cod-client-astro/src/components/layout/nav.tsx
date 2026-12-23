@@ -5,6 +5,7 @@ import {
   ListTree,
   FolderOpen,
   Gift,
+  History,
   Home,
   Images,
   Inbox,
@@ -190,6 +191,13 @@ export function useNavSections(): NavSection[] {
           children: [
             {
               kind: "leaf",
+              href: "/delivery/results",
+              label: tN("sidebar.delivery_results"),
+              icon: BarChart3,
+              scope: "delivery:read",
+            },
+            {
+              kind: "leaf",
               href: "/delivery/drivers",
               label: tN("sidebar.delivery_drivers"),
               icon: Building2,
@@ -308,6 +316,13 @@ export function useNavSections(): NavSection[] {
           href: "/team",
           label: tN("sidebar.team"),
           icon: Shield,
+          scope: "admin",
+        },
+        {
+          kind: "leaf",
+          href: "/activity",
+          label: tN("sidebar.activity"),
+          icon: History,
           scope: "admin",
         },
         {

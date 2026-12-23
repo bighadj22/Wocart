@@ -55,7 +55,7 @@ export function fetchIdentity(): Promise<Identity | null> {
     if (jwt) cachedJwt = jwt;
     const body = (await res.json()) as
       | {
-          user?: { id: string; name?: string | null; email: string; role?: string; language?: string } | null;
+          user?: { id: string; name?: string | null; email: string; role?: string; language?: string; image?: string | null } | null;
           scopes?: string[];
         }
       | null;
@@ -66,6 +66,7 @@ export function fetchIdentity(): Promise<Identity | null> {
         name: body.user.name ?? null,
         email: body.user.email,
         language: body.user.language,
+        image: body.user.image ?? null,
       },
       role: body.user.role === "admin" ? "admin" : "staff",
       scopes: body.scopes ?? [],
@@ -117,4 +118,10 @@ export async function refreshJwt(): Promise<string | null> {
   answered = undefined;
   await fetchIdentity();
   return cachedJwt;
+}
+
+/** Asks who is signed in once more, after the member changed their own name or photo: every screen that watches shows it. The current token stays good meanwhile. */
+export function renewIdentity(): Promise<Identity | null> {
+  inflight = null;
+  return fetchIdentity();
 }

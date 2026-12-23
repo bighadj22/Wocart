@@ -143,6 +143,7 @@ export const STOCK_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
  *   ORDER_CANCELLED   → auto-restored when order cancelled (system use, delta > 0)
  *   ORDER_RETURNED    → stock returned after delivery (delta > 0)
  *   OFFLINE_SALE      → sale recorded outside the platform (delta < 0, reason REQUIRED)
+ *   COUNT             → what was counted replaces what was stored (either sign, no reason required)
  *
  * Delta sign convention: positive = stock arriving, negative = stock leaving.
  * Delta must be non-zero. The server rejects adjustments that would result in

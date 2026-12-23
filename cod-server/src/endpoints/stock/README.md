@@ -25,13 +25,24 @@ Stock is tracked at the SKU level:
 
 ### 2. Stock Movements
 Every change to inventory is logged in the `stock_movements` table.
-- **Types:** `PURCHASE`, `ADJUSTMENT_ADD`, `ADJUSTMENT_REMOVE`, `ORDER_DEDUCTED`, `ORDER_CANCELLED`, `ORDER_RETURNED`, `OFFLINE_SALE`.
+- **Types:** `PURCHASE`, `ADJUSTMENT_ADD`, `ADJUSTMENT_REMOVE`, `ORDER_DEDUCTED`, `ORDER_CANCELLED`, `ORDER_RETURNED`, `OFFLINE_SALE`, `COUNT` (what was counted replaces what was stored, up or down).
 - **Audit Trail:** Each log records `qtyBefore`, `qtyAfter`, and the `actor` (user) who performed the change.
 
 ### 3. Stock Health (Alerts)
 The system monitors "Low Stock" based on a configurable `lowStockThreshold` per product/variant.
 
 ## API Endpoints
+
+### GET /api/stock
+One page of the stock: every counted product or active variant, with its picture. Searched by name, options or SKU (`search`), narrowed to `level=low` or `level=out`, ordered by `sort` and `direction`. `total` counts what the filters leave; `summary` is about the whole stock.
+
+### GET /api/stock/export
+Every row the same filters leave, in one answer, for a file.
+
+### POST /api/stock/counts
+Writes up to 100 counted quantities at once.
+- **Request:** `{ "counts": [{ "productId": "p1", "variantId": null, "seen": 10, "inventory": 12 }] }`
+- **Guard:** each is written only while the stock is still the one `seen`. The others come back in `moved` with what they hold now (`null` once gone, or no longer counted), and nothing is written for them.
 
 ### GET /api/stock/overview
 Returns a high-level summary of warehouse health.

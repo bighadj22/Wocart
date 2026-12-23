@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { BellRing, Smartphone, X } from "lucide-react";
+import { SectionCard } from "@/components/layout/SectionCard";
 import { useIdentity } from "@/features/auth/components/RequireAuth";
 import { Alert, Button, Skeleton } from "@/components/ui";
 import { SwitchField } from "@/components/ui/switch";
@@ -9,16 +10,11 @@ import { notify } from "@/lib/notify";
 import { PUSH_DEVICES_MAX, PUSH_EVENTS } from "../../../../cod-shared/push/model";
 import { chooseEvents, myDevices, removeDevice, sendTest, type MyDevices, type PushDeviceView, type PushEvent } from "./api";
 import { currentSubscription, pushSupport, type PushSupport } from "./browser";
+import { EVENT_KEYS, useMyEvents } from "./my-events";
 import { receiveTest } from "./notices";
 import { deviceRings } from "./sound";
 import { SoundChoices } from "./SoundChoices";
 import { turnOff, turnOn } from "./this-device";
-
-const EVENT_KEYS = {
-  "order.created": "notifications_event_created",
-  "order.assigned": "notifications_event_assigned",
-  "order.callback_due": "notifications_event_callback",
-} as const satisfies Record<PushEvent, string>;
 
 const SUPPORT_KEYS = {
   install_first: "notifications_install_first",
@@ -36,6 +32,7 @@ export function NotificationsCard() {
   const t = useT("profile");
   const locale = useLocale();
   const userId = useIdentity()?.user.id;
+  const events = useMyEvents();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -110,20 +107,8 @@ export function NotificationsCard() {
     });
 
   return (
-    <section id="notifications" aria-labelledby="notifications-title" className="scroll-mt-6 rounded-xl bg-card shadow-card">
-      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
-          <BellRing size={18} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 id="notifications-title" className="text-sm font-semibold text-foreground">
-            {t("notifications_title")}
-          </h2>
-          <p className="text-xs text-muted-foreground">{t("notifications_subtitle")}</p>
-        </div>
-      </div>
-
-      <div className="space-y-5 px-5 py-5" aria-busy={busy}>
+    <SectionCard icon={BellRing} title={t("notifications_title")} subtitle={t("notifications_subtitle")} busy={busy}>
+      <div className="space-y-5 px-5 py-5">
         {failed ? (
           <Alert role="alert" tone="critical">
             <span className="flex-1">{t("notifications_load_failed")}</span>
@@ -136,7 +121,7 @@ export function NotificationsCard() {
         ) : thisDevice ? (
           <>
             <div className="space-y-4">
-              {PUSH_EVENTS.map((event) => (
+              {events.map((event) => (
                 <SwitchField key={event} label={t(EVENT_KEYS[event])} help={t(`${EVENT_KEYS[event]}_help`)} checked={thisDevice.events.includes(event)} disabled={busy} onChange={(on) => void choose(thisDevice, event, on)} />
               ))}
             </div>
@@ -192,6 +177,6 @@ export function NotificationsCard() {
           </div>
         )}
       </div>
-    </section>
+    </SectionCard>
   );
 }

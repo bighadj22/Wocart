@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Gift, Minus, Package, Plus, Trash2 } from "lucide-react";
+import { Gift, Package, Plus, Trash2 } from "lucide-react";
 import { Alert, Button, Dialog, Field, Input, SearchPicker, Select, type PickerOption } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { editOrderLines, productsByIds, quoteOrderLines, searchProducts, type LineEditRequest, type LinesQuote } from "@/features/orders/api";
 import { formatMoney } from "@/features/orders/model";
 import { addToDraft, draftOf, linesEditError, linesRequest, removeFromDraft, setQuantity, swapVariant, type DraftLine } from "@/features/orders/line-draft";
+import { LineQuantity } from "@/features/orders/components/LineQuantity";
 import type { OrderDetail, Product } from "@/features/orders/types";
 import type { Locale } from "@/i18n/config";
-import { MAX_LINE_UNITS } from "../../../../../cod-shared/orders/line-edit";
 
 const variantName = (variations: Record<string, string>) => Object.values(variations).join(" / ");
 
@@ -211,19 +211,7 @@ export function EditOrderLinesDialog({
                         ))}
                       </Select>
                     )}
-                    <div className="ms-auto flex shrink-0 items-center gap-1 [&_input]:w-16">
-                      <Button type="button" size="sm" variant="ghost" className="size-8 px-0" aria-label={t("lines_edit.less")} disabled={line.quantity <= 1} onClick={() => setDraft((current) => setQuantity(current, line.key, line.quantity - 1))}>
-                        <Minus size={14} />
-                      </Button>
-                      <QuantityInput
-                        quantity={line.quantity}
-                        label={t("lines_edit.quantity", { product: line.productName })}
-                        onChange={(quantity) => setDraft((current) => setQuantity(current, line.key, quantity))}
-                      />
-                      <Button type="button" size="sm" variant="ghost" className="size-8 px-0" aria-label={t("lines_edit.more")} onClick={() => setDraft((current) => setQuantity(current, line.key, line.quantity + 1))}>
-                        <Plus size={14} />
-                      </Button>
-                    </div>
+                    <LineQuantity className="ms-auto" quantity={line.quantity} product={line.productName} onChange={(quantity) => setDraft((current) => setQuantity(current, line.key, quantity))} />
                   </div>
                 )}
                 {line.locked && !line.reward && <p className="ps-7 text-xs text-muted-foreground">{t("lines_edit.removed_product")}</p>}
@@ -247,7 +235,7 @@ export function EditOrderLinesDialog({
 
         <section className="space-y-3 rounded-md border border-border p-3">
           <h3 className="text-sm font-semibold">{t("lines_edit.add_title")}</h3>
-          <Field label={t("form.select_product")}>
+          <Field label={t("form.select_product")} as="div">
             <SearchPicker
               key={nextKey.current}
               value={adding.product}
@@ -313,31 +301,6 @@ export function EditOrderLinesDialog({
         )}
       </div>
     </Dialog>
-  );
-}
-
-/** A line's quantity, typed freely: a whole number of at least one takes effect; leaving the box empty or invalid puts the quantity back. */
-function QuantityInput({ quantity, label, onChange }: { quantity: number; label: string; onChange: (quantity: number) => void }) {
-  const [text, setText] = useState(String(quantity));
-  useEffect(() => setText(String(quantity)), [quantity]);
-  return (
-    <Input
-      type="number"
-      min="1"
-      max={MAX_LINE_UNITS}
-      step="1"
-      inputMode="numeric"
-      aria-label={label}
-      value={text}
-      onChange={(event) => {
-        const typed = event.currentTarget.value;
-        setText(typed);
-        const next = Number(typed);
-        if (typed.trim() !== "" && Number.isInteger(next) && next >= 1 && next <= MAX_LINE_UNITS) onChange(next);
-      }}
-      onBlur={() => setText(String(quantity))}
-      className="h-8 text-center"
-    />
   );
 }
 

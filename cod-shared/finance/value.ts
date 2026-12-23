@@ -38,6 +38,7 @@ export function costGroup(category: CostCategory, charge: CostCharge): CostGroup
 /** One cost (all its versions) over a period. */
 export interface CostValue {
   seriesId: string;
+  category: CostCategory;
   /** What it counts in the period, in dinar centimes rounded to the dinar, days without a rate left out. */
   centimes: number;
   /** The same in its own currency's minor unit, every day included; null when it counted nothing or changed currency in the period. */
@@ -57,8 +58,15 @@ export interface MissingRate {
   seriesIds: string[];
 }
 
+/** What one store day of the period counts, in dinar centimes, whole dinars. */
+export interface CostDay extends Record<CostGroup, number> {
+  date: string;
+}
+
 export interface CostsValue {
   centimes: Record<CostGroup | "total", number>;
+  /** The days that count something, oldest first: added up, exactly the groups and the total. */
+  days: CostDay[];
   costs: CostValue[];
   missing: MissingRate[];
 }
@@ -71,7 +79,8 @@ export interface CostsValue {
  * since or not). A foreign amount takes the rate in force on its day; a day
  * with none is left out of the dinars and named in `missing`. Each version
  * is rounded once, to the dinar, so a cost's line, its group and the total
- * always agree to the dinar as the merchant reads them.
+ * always agree to the dinar as the merchant reads them; a day takes the
+ * dinars its version reached on it, so the days add up to them too.
  */
 export function valueCosts(versions: readonly CostVersion[], rates: readonly ExchangeRate[], counts: ReadonlyMap<string, DailyCounts>, from: string, to: string): CostsValue {
   const series = new Map<string, CostValue>();
@@ -79,25 +88,32 @@ export function valueCosts(versions: readonly CostVersion[], rates: readonly Exc
   const missing = new Map<ForeignCurrency, MissingRate>();
 
   const currencies = new Map<string, Set<Currency>>();
+  const days = new Map<string, CostDay>();
 
   for (const version of versions) {
-    const line = series.get(version.seriesId) ?? { seriesId: version.seriesId, centimes: 0, ownMinor: 0, currency: null, orders: null, missingFrom: null };
+    const line = series.get(version.seriesId) ?? { seriesId: version.seriesId, category: version.category, centimes: 0, ownMinor: 0, currency: null, orders: null, missingFrom: null };
     series.set(version.seriesId, line);
+    const group = costGroup(version.category, version.charge);
     let dinars = 0;
+    let counted = 0;
     let own = 0;
+
+    const add = (date: string, centimesOfDay: number) => {
+      dinars += centimesOfDay;
+      const reached = Math.round(dinars / 100) * 100;
+      if (reached === counted) return;
+      const day = days.get(date) ?? { date, ads: 0, running: 0, per_order: 0 };
+      day[group] += reached - counted;
+      days.set(date, day);
+      counted = reached;
+    };
 
     const count = (day: string, minor: number) => {
       if (minor === 0) return;
       own += minor;
-      if (version.currency === "DZD") {
-        dinars += minor;
-        return;
-      }
+      if (version.currency === "DZD") return add(day, minor);
       const rate = rateOn(rates, version.currency, day);
-      if (rate !== null) {
-        dinars += (minor * rate) / 100;
-        return;
-      }
+      if (rate !== null) return add(day, (minor * rate) / 100);
       if (line.missingFrom === null || day < line.missingFrom) line.missingFrom = day;
       const gap = missing.get(version.currency) ?? { currency: version.currency, from: day, seriesIds: [] };
       if (day < gap.from) gap.from = day;
@@ -122,11 +138,10 @@ export function valueCosts(versions: readonly CostVersion[], rates: readonly Exc
       for (let day = start; day <= end; day = addDays(day, 1)) count(day, version.amountMinor * dayShare(charge, day));
     }
 
-    const counted = Math.round(dinars / 100) * 100;
     line.centimes += counted;
     line.ownMinor! += Math.round(own);
     if (own > 0) currencies.set(version.seriesId, (currencies.get(version.seriesId) ?? new Set<Currency>()).add(version.currency));
-    centimes[costGroup(version.category, charge)] += counted;
+    centimes[group] += counted;
     centimes.total += counted;
   }
 
@@ -135,5 +150,5 @@ export function valueCosts(versions: readonly CostVersion[], rates: readonly Exc
     line.currency = used.length === 1 ? used[0]! : null;
     if (line.currency === null) line.ownMinor = null;
   }
-  return { centimes, costs: [...series.values()], missing: [...missing.values()] };
+  return { centimes, days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)), costs: [...series.values()], missing: [...missing.values()] };
 }

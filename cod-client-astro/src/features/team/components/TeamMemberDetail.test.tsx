@@ -9,9 +9,13 @@ const api = vi.hoisted(() => ({
   setTeamMemberStatus: vi.fn(),
   setTeamMemberScopes: vi.fn(),
   rotateTeamMemberApiKey: vi.fn(),
-  listUserActivityLogs: vi.fn(),
 }));
 vi.mock("@/features/team/api", () => api);
+const activity = vi.hoisted(() => ({ listActivity: vi.fn() }));
+vi.mock("@/features/activity/api", () => activity);
+vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), ApiError: class ApiError extends Error { constructor(message: string, public status: number, public code?: string) { super(message); } } }));
+const photos = vi.hoisted(() => ({ sendPhoto: vi.fn(), choosePhoto: vi.fn(), removePhoto: vi.fn() }));
+vi.mock("@/features/team/photos", () => photos);
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("@/lib/notify", () => ({ notify: toast }));
 const me = vi.hoisted(() => ({ id: "u-owner" }));
@@ -34,7 +38,7 @@ beforeEach(() => {
   window.localStorage.setItem("locale", "en");
   me.id = "u-owner";
   for (const fn of [...Object.values(api), ...Object.values(toast)]) fn.mockReset();
-  api.listUserActivityLogs.mockResolvedValue([]);
+  activity.listActivity.mockResolvedValue({ rows: [], next: null });
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -84,6 +88,19 @@ describe("a member's page", () => {
     expect(api.setTeamMemberScopes).toHaveBeenCalledWith("u-lina", ["orders:read_assigned"]);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(section("Permissions").textContent).not.toContain("Update");
+  });
+
+  it("shows a photo an admin chose at once, on the page's own header too", async () => {
+    await open(LINA);
+    expect(host.querySelector("img")).toBeNull();
+    photos.sendPhoto.mockResolvedValue("https://media.shop.dz/team/lina.webp");
+    const file = new File([new Uint8Array(8)], "lina.png", { type: "image/png" });
+    const input = section("Photo").querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { value: [file] });
+    await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+
+    expect(photos.sendPhoto).toHaveBeenCalledWith({ userId: "u-lina" }, file, false);
+    expect(Array.from(host.querySelectorAll("img")).map((img) => img.getAttribute("src"))).toEqual(Array(2).fill("https://media.shop.dz/team/lina.webp"));
   });
 
   it("deactivates them only once confirmed, then offers to reactivate them", async () => {

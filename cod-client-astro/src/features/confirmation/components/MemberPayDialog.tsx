@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Trash2, Wallet } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useTeamError } from "@/features/confirmation/errors";
+import { MemberAvatar } from "@/features/team/components/MemberAvatar";
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { Button, Dialog, Field, Input, Select, useConfirmDialog } from "@/components/ui";
@@ -83,7 +84,7 @@ export function MemberPayDialog({ member, canManage, onClose, onChanged }: { mem
   }
 
   return (
-    <Dialog placement="end" icon={<Wallet size={17} aria-hidden="true" />} title={t("pay.edit_title", { name: member.name })} description={t("pay.explain")} onClose={onClose}>
+    <Dialog placement="end" icon={<MemberAvatar userId={member.userId} name={member.name} className="size-10 text-sm" />} title={t("pay.edit_title", { name: member.name })} description={t("pay.explain")} onClose={onClose}>
       <div className="space-y-5">
         {rates === null ? (
           <div className="h-24 shimmer rounded-lg" />

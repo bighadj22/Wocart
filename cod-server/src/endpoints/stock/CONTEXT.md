@@ -25,7 +25,7 @@ One immutable ledger row recording a change: movement type, signed delta, invent
 _Avoid_: Log entry, transaction
 
 **Movement Type**:
-The seven kinds of change: `PURCHASE`, `ADJUSTMENT_ADD`, `ADJUSTMENT_REMOVE` for manual work; `ORDER_DEDUCTED`, `ORDER_CANCELLED`, `ORDER_RETURNED` for order-driven automation; `OFFLINE_SALE` for walk-in sales.
+The eight kinds of change: `PURCHASE`, `ADJUSTMENT_ADD`, `ADJUSTMENT_REMOVE` for manual work; `ORDER_DEDUCTED`, `ORDER_CANCELLED`, `ORDER_RETURNED` for order-driven automation; `OFFLINE_SALE` for walk-in sales; `COUNT` for what was counted on the shelf, up or down.
 _Avoid_: Category, event name
 
 **Required Reason**:

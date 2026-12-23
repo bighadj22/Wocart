@@ -12,11 +12,13 @@ const LANGS = ["en", "ar", "fr"] as const;
 const NAMESPACES = [
   "orders", "auth", "common", "navigation", "dashboard", "customers",
   "customer-groups", "customer-tags", "reviews", "products", "product-groups",
-  "offers", "coupons", "landing-pages", "delivery", "delivery_companies", "settings",
+  "offers", "coupons", "landing-pages", "delivery", "delivery_companies", "delivery_results", "settings",
   "team", "mcp", "profile", "store-pages", "menus", "collections", "checkout-form", "whatsapp",
   "translations", "events", "apps", "confirmation", "finance",
   "ads",
   "media",
+  "activity",
+  "export",
 ] as const;
 const EXTENSIONS = new Set([".astro", ".js", ".jsx", ".ts", ".tsx"]);
 

@@ -12,7 +12,7 @@ import type { AppContext } from "@/types";
 import { errorHandler } from "@/middleware/error";
 import { openApiValidationHook } from "@/openapi/validation-hook";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
-import { eventsOf } from "@/test-utils/events";
+import { eventsOf, type LoggedEvent } from "@/test-utils/events";
 import * as schema from "@/db/schema";
 import { createOrder, updateOrderStatus } from "../../../../cod-shared/queries/orders";
 import storeRouter from "./routes";
@@ -117,6 +117,6 @@ describe("an order placed before languages were recorded", () => {
     expect(change.ok).toBe(true);
     const [confirmed] = await eventsOf(d1.db, "old");
     expect(confirmed!.type).toBe("order.confirmed");
-    expect(confirmed!.data.order.locale).toBeNull();
+    expect((confirmed as Extract<LoggedEvent, { type: "order.confirmed" }>).data.order.locale).toBeNull();
   });
 });

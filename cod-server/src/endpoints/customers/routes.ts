@@ -14,6 +14,7 @@ import { defineRoute } from "@/lib/route-builder";
 import { editedEmailField, newEmailField } from "@/lib/email-field";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import * as handlers from "./handlers";
+import { customerExportSchema, customerFiltersSchema } from "./validation";
 import {
   CustomerSchema,
   CustomerOrderSummarySchema,
@@ -23,7 +24,10 @@ import {
   SuccessWithMessageSchema,
   MessageResponseSchema,
   ListResponseSchema,
+  ListWithTotalResponseSchema,
+  ExportPageSchema,
 } from "@/openapi/schemas";
+import { EXPORT_PAGE } from "../../../../cod-shared/queries/exports";
 import { LAST_WILAYA_ID } from "../../../../cod-shared/places";
 
 const jsonContent = <T extends z.ZodType>(schema: T) => ({
@@ -44,25 +48,6 @@ const idParams = z.object({
 });
 
 // ─── Request schemas ──────────────────────────────────────────────────────────
-
-const listQuerySchema = z.object({
-  wilayaId: z.coerce.number().int().min(1).max(LAST_WILAYA_ID).optional().openapi({
-    description: `Filter by wilaya ID (1–${LAST_WILAYA_ID})`,
-  }),
-  search: z.string().optional().openapi({ description: "Search by customer name, phone or email" }),
-  groupId: z.string().optional().openapi({
-    description: "Filter to customers in a specific customer group",
-  }),
-  tagId: z.string().optional().openapi({
-    description: "Filter to customers with a specific tag",
-  }),
-  limit: z.coerce.number().int().positive().max(100).default(50).openapi({
-    description: "Maximum number of results to return",
-  }),
-  offset: z.coerce.number().int().min(0).default(0).openapi({
-    description: "Number of results to skip for pagination",
-  }),
-});
 
 const createBodySchema = z.object({
   name: z.string().min(1, "Name is required").openapi({ example: "Ahmed Benali" }),
@@ -112,16 +97,34 @@ const listCustomersRoute = defineRoute({
   tags: ["Customers"],
   summary: "List customers",
   description:
-    "Returns a paginated list of customers. Use `groupId` or `tagId` to filter by segment. Use `wilayaId` to filter by wilaya.",
+    "One page of the customers, newest first unless `sort` says otherwise, each with how their deliveries went (`deliveryRecord`). `total` counts every customer the filters leave. Use `groupId` or `tagId` to filter by segment, `wilayaId` by wilaya, and `risky=true` for the customers who send back too many parcels.",
   operationId: "listCustomers",
-  query: listQuerySchema,
+  query: customerFiltersSchema,
   responses: {
     200: {
-      description: "List of customers",
-      content: jsonContent(ListResponseSchema(CustomerSchema)),
+      description: "One page of the customers, and how many there are",
+      content: jsonContent(ListWithTotalResponseSchema(CustomerSchema)),
     },
   },
   handler: handlers.listCustomers,
+});
+
+const exportCustomersRoute = defineRoute({
+  method: "get",
+  path: "/export",
+  auth: { scope: SCOPES.CUSTOMERS_READ },
+  tags: ["Customers"],
+  summary: "Export customers",
+  description: `Every customer the filters leave, newest first, ${EXPORT_PAGE} at a time, to build a file from: pass \`nextCursor\` as \`cursor\` until it is null. \`total\` counts them, on the first page only; that first page is recorded in the Activity Log.`,
+  operationId: "exportCustomers",
+  query: customerExportSchema,
+  responses: {
+    200: {
+      description: "The next customers of the export",
+      content: jsonContent(ExportPageSchema(CustomerSchema)),
+    },
+  },
+  handler: handlers.exportCustomers,
 });
 
 const createCustomerRoute = defineRoute({
@@ -285,6 +288,7 @@ const listCustomerTagsRoute = defineRoute({
 const router = new OpenAPIHono<AppContext>();
 
 router.openapi(listCustomersRoute.route, listCustomersRoute.handler);
+router.openapi(exportCustomersRoute.route, exportCustomersRoute.handler);
 router.openapi(createCustomerRoute.route, createCustomerRoute.handler);
 router.openapi(getCustomerRoute.route, getCustomerRoute.handler);
 router.openapi(updateCustomerRoute.route, updateCustomerRoute.handler);

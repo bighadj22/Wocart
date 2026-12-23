@@ -4,13 +4,13 @@ import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/R
 import { DashboardPage } from "@/components/layout/page";
 import { Alert, Button, Card, Dialog, Field, FormPage, IconButton, Input, SearchPickList, Select, Textarea, useConfirmDialog, type PickerOption } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
-import { listProducts } from "@/features/products/api";
+import { getProduct, listProducts } from "@/features/products/api";
 import { createRule, deleteRule, getProtection, updateRule } from "@/features/apps/order-protection/api";
 import { blankCondition, CONDITION_GROUPS, formFromCondition, operatorsOf, ruleFromForm, ruleIssueKey, valueInputOf, wilayaOptions, withOperator, type ConditionForm, type RuleForm } from "@/features/apps/order-protection/model";
 import { COUNTRY_CODES, countryName, ruleName } from "@/features/apps/order-protection/words";
 import type { Locale } from "@/i18n/config";
 import type { RuleIssueCode } from "../../../../../cod-shared/order-screening/rules";
-import { CONDITIONS, RULE_ACTIONS, RULE_LIMITS, RULE_MODES, WINDOW_HOURS, type ConditionKey, type Operator, type RuleAction, type RuleMode } from "../../../../../cod-shared/order-screening/conditions";
+import { CONDITIONS, RULE_ACTIONS, RULE_LIMITS, RULE_MODES, WINDOW_HOURS, type Condition, type ConditionKey, type Operator, type RuleAction, type RuleMode } from "../../../../../cod-shared/order-screening/conditions";
 import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 
 const BACK = "/apps/order-protection";
@@ -42,6 +42,13 @@ const matches = (option: PickerOption, query: string) => {
 async function searchProducts(query: string): Promise<PickerOption[]> {
   const { data } = await listProducts({ search: query || undefined, limit: 20 });
   return data.map((product) => ({ id: product.id, label: product.name, detail: product.sku ?? undefined }));
+}
+
+/** The names of the products a rule asks about; a deleted one is left out and shows its id. */
+async function productNames(conditions: readonly Condition[]): Promise<Map<string, string>> {
+  const ids = [...new Set(conditions.filter(({ key }) => key === "product").flatMap(({ value }) => (Array.isArray(value) ? value : [value]).map(String)))];
+  const found = await Promise.all(ids.map((id) => getProduct(id).catch(() => null)));
+  return new Map(found.flatMap((product) => (product ? [[product.id, product.name] as const] : [])));
 }
 
 function ConditionValue({ form, onChange, readOnly }: { form: ConditionForm; onChange: (next: ConditionForm) => void; readOnly: boolean }) {
@@ -181,13 +188,13 @@ function RuleEditor({ ruleId }: { ruleId: string | null }) {
         setNotFound(true);
         return;
       }
-      const productIds = rule.conditions.some((condition) => condition.key === "product") ? new Map((await listProducts({ limit: 100 })).data.map((product) => [product.id, product.name])) : new Map<string, string>();
+      const products = await productNames(rule.conditions);
       if (!alive) return;
       const wilayas = wilayaOptions(locale);
       const label = (key: ConditionKey, value: string | number) => {
         if (key === "wilaya") return wilayas.find((option) => option.id === String(value))?.label ?? String(value);
         if (key === "network_country") return countryName(String(value), locale);
-        return productIds.get(String(value)) ?? String(value);
+        return products.get(String(value)) ?? String(value);
       };
       setForm({ name: ruleName(rule, locale), mode: rule.mode, action: rule.action, conditions: rule.conditions.map((condition) => formFromCondition(condition, uid(), label)) });
     })()

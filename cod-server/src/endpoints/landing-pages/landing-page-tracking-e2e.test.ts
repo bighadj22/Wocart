@@ -15,6 +15,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppContext } from "@/types";
 import { errorHandler } from "@/middleware/error";
 import { openApiValidationHook } from "@/openapi/validation-hook";
+import { TEST_MEDIA_VARS } from "@/test-utils/media";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
 import * as schema from "@/db/schema";
 import landingPagesRouter from "./routes";
@@ -29,7 +30,7 @@ beforeAll(async () => {
 
   app = new OpenAPIHono<AppContext>({ defaultHook: openApiValidationHook });
   app.use("*", async (c, next) => {
-    c.env = { DB: harness.raw } as never;
+    c.env = { DB: harness.raw, ...TEST_MEDIA_VARS } as never;
     signIn(c, {
       id: "admin_user_001",
       email: "admin@example.com",
@@ -275,6 +276,39 @@ describe("the landing pages list", () => {
       enabled: true,
       testMode: false,
     });
+  });
+
+  it("says where each page reports, as its own pixel panel does", async () => {
+    const plain = await seedLandingPage();
+    const own = await seedLandingPage();
+    const off = await seedLandingPage();
+    await put(own, VALID);
+    await put(off, { ...VALID, enabled: false });
+    const standings = async () => {
+      const list = ((await (await app.request("/landing-pages")).json()) as { data: Array<{ id: string; trackingStanding: string }> }).data;
+      return Promise.all(
+        [plain, own, off].map(async (id) => {
+          const { data } = (await (await app.request(`/landing-pages/${id}/tracking`)).json()) as { data: { standing: string; ownPixelAllowed: boolean } };
+          expect(data.standing).toBe(list.find((row) => row.id === id)!.trackingStanding);
+          return [data.standing, data.ownPixelAllowed];
+        }),
+      );
+    };
+    const setStore = async (switches: { enabled: boolean; perPageTrackingEnabled: boolean }) => {
+      await harness.db.delete(schema.storePixelConfig);
+      await harness.db.insert(schema.storePixelConfig).values({ id: "spc-1", storeId: "store-lpte", pixelId: "1", accessToken: "t", conversionEvent: "Purchase", createdAt: NOW(), updatedAt: NOW(), ...switches } as never);
+    };
+
+    await harness.db.insert(schema.stores).values({ id: "store-lpte", name: "Boutique", createdAt: NOW(), updatedAt: NOW() } as never);
+    expect(await standings()).toEqual([["none", false], ["tracking_off", false], ["tracking_off", false]]);
+    await setStore({ enabled: false, perPageTrackingEnabled: true });
+    expect(await standings()).toEqual([["none", false], ["tracking_off", false], ["tracking_off", false]]);
+    await setStore({ enabled: true, perPageTrackingEnabled: false });
+    expect(await standings()).toEqual([["store", false], ["master_switch", false], ["master_switch", false]]);
+    await setStore({ enabled: true, perPageTrackingEnabled: true });
+    expect(await standings()).toEqual([["store", true], ["own", true], ["switched_off", true]]);
+    await harness.db.delete(schema.storePixelConfig);
+    await harness.db.delete(schema.stores);
   });
 
   it("never carries an access token in the list payload", async () => {

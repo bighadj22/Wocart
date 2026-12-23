@@ -12,13 +12,32 @@ import { fromBase64Url } from "./base64url";
 /** As stored on `event_consumers.kind`. */
 export const PUSH_KIND = "push";
 
-/** What a device can tell its member, in the order the dashboard lists it. All of it, until they choose. */
-export const PUSH_EVENTS = ["order.created", "order.assigned", "order.callback_due"] as const satisfies readonly EventType[];
+/** What a member can be told of, in the order the dashboard lists it. */
+export const PUSH_EVENTS = [
+  "order.created",
+  "order.assigned",
+  "order.callback_due",
+  "shipment.delivery_failed",
+  "shipment.returned",
+  "review.submitted",
+  "stock.low",
+  "checkout.abandoned",
+] as const satisfies readonly EventType[];
 export type PushEvent = (typeof PUSH_EVENTS)[number];
+
+/** What a device tells until its member chooses: all but the checkouts shoppers leave, which can be many. */
+export const PUSH_EVENTS_AT_FIRST: readonly PushEvent[] = PUSH_EVENTS.filter((type) => type !== "checkout.abandoned");
+
+/** The ones about an order, told by which orders a member sees. */
+export type OrderPushEvent = Extract<PushEvent, `order.${string}` | `shipment.${string}`>;
+export const isOrderPushEvent = (type: PushEvent): type is OrderPushEvent => type.startsWith("order.") || type.startsWith("shipment.");
 
 export function isPushEvent(type: string): type is PushEvent {
   return (PUSH_EVENTS as readonly string[]).includes(type);
 }
+
+/** How many the bell lists. */
+export const RECENT_SHOWN = 30;
 
 const TEST_TAG = "test-";
 /** A test's own tag: one that replaced another still on the screen would make no sound and show no banner. */

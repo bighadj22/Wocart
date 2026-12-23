@@ -22,7 +22,7 @@ const team = vi.hoisted(() => ({
   removePayRate: vi.fn(),
 }));
 const identity = vi.hoisted(() => ({ scopes: [] as string[] }));
-vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), ApiError: class ApiError extends Error {} }));
+vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(async () => ({ data: [{ userId: "u-1", image: "https://m.test/samira.webp" }] })), ApiError: class ApiError extends Error {} }));
 vi.mock("@/features/confirmation/api", () => team);
 vi.mock("@/features/auth/components/RequireAuth", () => ({
   RequireAuth: ({ children }: { children: ReactNode }) => children,
@@ -112,6 +112,18 @@ async function type(input: HTMLInputElement, text: string) {
 }
 
 describe("the confirmation team's views", () => {
+  it("shows a member's photo beside their name in the team, its results and its pay", async () => {
+    team.getTeamResults.mockResolvedValue([result("Samira", { userId: "u-1", assigned: 2 }), result("Karim", { userId: "u-2" })]);
+    team.getPayroll.mockResolvedValue([line("Samira", { userId: "u-1" }), line("Karim", { userId: "u-2" })]);
+    await open(FINANCE);
+    for (const view of ["Team", "Results", "Payroll"]) {
+      await click(tab(view));
+      await act(async () => {});
+      const shown = [...panel(view)!.querySelectorAll("tbody tr")].map((row) => [spoken(row.querySelector("td")!).slice(0, 5), row.querySelector("img")?.getAttribute("src") ?? null]);
+      expect(shown.filter(([name]) => name !== "Total").sort(), view).toEqual([["Karim", null], ["Samir", "https://m.test/samira.webp"]]);
+    }
+  });
+
   it("opens on the team, offers the payroll only to someone who may see pay, and keeps the open view in the address", async () => {
     await open(MANAGER, "?tab=payroll");
     expect(tabs().map((b) => b.textContent)).toEqual(["Team2", "Results"]);
@@ -298,12 +310,22 @@ describe("the payroll view", () => {
   });
 
   it("opens a person's pay from their row", async () => {
-    team.getPayroll.mockResolvedValue([line("Samira", { salary: 1000, total: 1000 })]);
+    team.getPayroll.mockResolvedValue([line("Samira", { userId: "u-1", salary: 1000, total: 1000 })]);
     team.listMemberPay.mockResolvedValue([]);
     await open(FINANCE, "?tab=payroll");
     await click(panel("Payroll")!.querySelector("tbody tr td")!);
-    expect(document.body.textContent).toContain("Pay for Samira");
-    expect(team.listMemberPay).toHaveBeenCalledWith("Samira");
+    const sheet = document.querySelector('[role="dialog"]')!;
+    expect(sheet.textContent).toContain("Pay for Samira");
+    expect(sheet.querySelector("img")!.getAttribute("src")).toBe("https://m.test/samira.webp");
+    expect(team.listMemberPay).toHaveBeenCalledWith("u-1");
+  });
+
+  it("shows who is being added to the team by their photo", async () => {
+    team.listCandidates.mockResolvedValue([{ userId: "u-1", name: "Samira", email: "s@shop.dz", reach: "own" }, { userId: "u-9", name: "Nadia", email: "n@shop.dz", reach: "all" }]);
+    await open(MANAGER);
+    await click(button(host, "Add member"));
+    await act(async () => {});
+    expect([...document.querySelectorAll('[role="radio"]')].map((row) => row.querySelector("img")?.getAttribute("src") ?? null)).toEqual(["https://m.test/samira.webp", null]);
   });
 
   it("marks only what changed in the month: a join after its first day, a leave; an empty commission is a dash", async () => {

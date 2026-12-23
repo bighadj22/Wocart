@@ -18,7 +18,7 @@ export const DETAIL_ROUTES = [
   { pattern: "^/delivery/companies/[^/]+(?:/(?:credentials|stop-desks))?/?$", except: [] },
   { pattern: "^/delivery/shipping-profiles/[^/]+(?:/edit)?/?$", except: ["/delivery/shipping-profiles/new"] },
   { pattern: "^/team/[^/]+/?$", except: [] },
-  { pattern: "^/landing-pages/[^/]+/studio/?$", except: [] },
+  { pattern: "^/landing-pages/[^/]+(?:/studio)?/?$", except: ["/landing-pages/new"] },
 ];
 
 /** Whether the shell answers `pathname` (a static page of its own never does). */

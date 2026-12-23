@@ -7,7 +7,6 @@ import {
   createTeamMember,
   listAllTeamMembers,
   listTeamMembers,
-  listUserActivityLogs,
   rotateTeamMemberApiKey,
   setTeamMemberScopes,
   setTeamMemberStatus,
@@ -76,11 +75,5 @@ describe("team API adapters", () => {
     expect(seam.apiFetch).toHaveBeenCalledWith("/api/users/m%2F1/scopes", expect.objectContaining({ method: "PUT", body: JSON.stringify({ scopes: ["orders:read_assigned", "orders:update"] }) }));
     await setTeamMemberStatus("m1", "inactive");
     expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/users/m1", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ status: "inactive" }) }));
-  });
-
-  it("unwraps user activity logs", async () => {
-    seam.apiFetch.mockResolvedValue({ success: true, data: [{ id: "log1" }] });
-    await expect(listUserActivityLogs("user/1", { limit: 30, offset: 60 })).resolves.toEqual([{ id: "log1" }]);
-    expect(seam.apiFetch).toHaveBeenCalledWith("/api/activity-logs/users/user%2F1?limit=30&offset=60");
   });
 });

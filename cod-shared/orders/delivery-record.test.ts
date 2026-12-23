@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deliveredRateOf, deliveryRecordOf, returnedRateOf } from "./delivery-record";
+import { deliveredRateOf, deliveryRecordOf, isRiskyRecord, returnedRateOf } from "./delivery-record";
 import { ORDER_STAGES } from "./stage";
 
 describe("deliveryRecordOf", () => {
@@ -40,5 +40,20 @@ describe("delivered and returned rates", () => {
     expect(returnedRateOf({ delivered: 0, returned: 0 })).toBeNull();
     expect(deliveredRateOf({ delivered: 3, returned: 1 }, 5)).toBeNull();
     expect(deliveredRateOf({ delivered: 4, returned: 1 }, 5)).toBe(80);
+  });
+});
+
+describe("isRiskyRecord", () => {
+  it.each([
+    [0, 0, false],
+    [0, 1, false],
+    [1, 1, false],
+    [0, 2, true],
+    [2, 2, true],
+    [3, 2, false],
+    [9, 9, true],
+    [10, 9, false],
+  ])("%i delivered and %i returned: %s", (delivered, returned, risky) => {
+    expect(isRiskyRecord({ delivered, returned })).toBe(risky);
   });
 });

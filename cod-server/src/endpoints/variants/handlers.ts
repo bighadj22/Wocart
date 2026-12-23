@@ -1,11 +1,14 @@
 import { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import * as q from "./queries";
 import * as v from "./validation";
 import { NotFoundError, BusinessLogicError, SystemError, ValidationError, ConflictError } from "@/lib/errors/classes";
 import { syncProductVariants, type SyncVariantsOutcome } from "../../../../cod-shared/queries/variants";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
+
+const logVariants = (c: Context<AppContext>, productId: string) => logActivity(getDb(c.env.DB), c.get("user"), ACTIONS.PRODUCT_VARIANTS_SAVED, { type: "product", id: productId });
 
 export async function listVariants(c: Context<AppContext>) {
   const db = getDb(c.env.DB);
@@ -32,6 +35,7 @@ export async function createVariant(c: Context<AppContext>) {
   if (!variant) {
     throw new SystemError("Failed to create variant");
   }
+  await logVariants(c, productId);
   return c.json({ success: true, data: variant }, 201);
 }
 
@@ -48,6 +52,7 @@ export async function updateVariant(c: Context<AppContext>) {
   if (!variant) {
     throw new NotFoundError("Variant", variantId);
   }
+  await logVariants(c, current.productId);
   return c.json({ success: true, data: variant }, 200);
 }
 
@@ -73,6 +78,7 @@ export async function deleteVariant(c: Context<AppContext>) {
     }
     throw err;
   }
+  await logVariants(c, productId);
   return c.json({ success: true }, 200);
 }
 
@@ -126,5 +132,6 @@ export async function syncVariants(c: Context<AppContext>) {
     throw err;
   }
   if (!outcome.ok) throw syncRefused(productId, outcome.refusal);
+  await logVariants(c, productId);
   return c.json({ success: true, data: outcome.variants, removed: outcome.removed, pausedOfferIds: outcome.pausedOfferIds }, 200);
 }

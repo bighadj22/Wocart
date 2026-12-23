@@ -14,6 +14,7 @@ import { ERROR_CODES } from "../../../cod-shared/errors/codes";
 import { FORWARDED_SIGNATURE_HEADER, SIGN_IN_ANSWER_HEADER, verifyForwardedRequest } from "../../../cod-shared/lib/forwarded-request";
 import { readSignInConfig } from "./config";
 import { MCP_LOGIN_PATH, mcpLogin } from "./mcp-login";
+import { photoUrls } from "@/lib/member-photo";
 import { createSignIn } from "./sign-in";
 
 export const signInRoutes = new Hono<AppContext>();
@@ -45,7 +46,7 @@ signInRoutes.all("*", async (c) => {
   const headers = new Headers(c.req.raw.headers);
   headers.delete(FORWARDED_SIGNATURE_HEADER);
   const request = new Request(c.req.raw, { headers });
-  const signIn = createSignIn(getDb(c.env.DB), config);
+  const signIn = createSignIn(getDb(c.env.DB), config, photoUrls(c.env));
   if (new URL(request.url).pathname === MCP_LOGIN_PATH) return mcpLogin(request, signIn, config);
   return signIn.handler(request);
 });

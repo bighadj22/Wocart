@@ -40,6 +40,7 @@ afterAll(async () => d1?.dispose());
 
 beforeEach(async () => {
   dbModule.getDb.mockReturnValue(d1.db);
+  await d1.db.delete(schema.activityLogs);
   await d1.db.delete(schema.deliveryCompanies);
   await d1.db.insert(schema.deliveryCompanies).values({
     id: "zr", name: "ZR Express", nameAr: "-", code: "zr_express", provider: "zr_express", apiToken: "zr-key", apiUserGuid: "tenant",
@@ -65,6 +66,8 @@ const register = () =>
   app.request("/api/delivery-companies/zr/webhook/register", { method: "POST", headers: { host: "api.store.test" } }, { DB: d1.raw } as never, { waitUntil() {}, passThroughOnException() {} } as never);
 const company = async () => (await d1.db.select().from(schema.deliveryCompanies).where(eq(schema.deliveryCompanies.id, "zr")).get())!;
 
+const logged = async () => (await d1.db.select().from(schema.activityLogs).all()).map((row) => [row.action, row.entityType, row.entityLabel, JSON.parse(row.metadata!)]);
+
 describe("registering ZR's webhook", () => {
   it("replaces the endpoint it had and keeps the new one with its secret", async () => {
     const res = await register();
@@ -72,6 +75,7 @@ describe("registering ZR's webhook", () => {
     expect(await res.json()).toEqual({ success: true, webhookUrl: "https://api.store.test/webhooks/zr_express", endpointId: "new-ep" });
     expect(await company()).toMatchObject({ webhookEndpointId: "new-ep", webhookSecret: "whsec_new" });
     expect(zr.calls[0]).toEqual({ method: "DELETE", path: "/api/v1/webhooks/endpoints/old-ep" });
+    expect(await logged()).toEqual([["delivery_company.updated", "delivery_company", "ZR Express", { webhook: true }]]);
   });
 
   it("keeps nothing when the secret cannot be fetched: the new endpoint is undone, and the company has no webhook until registered again", async () => {
@@ -86,6 +90,7 @@ describe("registering ZR's webhook", () => {
   it("treats an answer with no secret in it the same way", async () => {
     zr.secret = Response.json({ secret: "  " });
     expect((await register()).status).toBe(502);
+    expect(await logged()).toEqual([]);
     expect(await company()).toMatchObject({ webhookEndpointId: null, webhookSecret: null });
     expect(zr.calls).toContainEqual({ method: "DELETE", path: "/api/v1/webhooks/endpoints/new-ep" });
   });

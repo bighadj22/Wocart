@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n/core";
 import type { Consequence } from "@/components/ui/confirm-dialog";
-import type { Product, ProductRemoval, ProductStatus, StockAlertItem, StockMovement, VariantOption, VariantOptionFormState } from "./types";
+import type { Product, ProductRemoval, ProductStatus, StockAlertItem, VariantOption, VariantOptionFormState } from "./types";
 import { SEO_TEXT } from "../../../../cod-shared/lib/seo";
 import { combinationKey } from "../../../../cod-shared/catalog/variants";
 import type { VariantSave } from "./api";
@@ -60,7 +60,8 @@ export function filterProducts(products: Product[], filters: ProductFilters) {
   return products.filter((product) => {
     if (filters.category !== "all" && product.categoryId !== filters.category) return false;
     if (filters.status !== "all" && product.status !== filters.status) return false;
-    if (q && `${product.name} ${product.sku ?? ""} ${product.handle}`.toLocaleLowerCase().indexOf(q) === -1) return false;
+    const skus = [product.sku, ...(product.variants ?? []).map((variant) => variant.sku)].filter(Boolean).join(" ");
+    if (q && `${product.name} ${product.handle} ${skus}`.toLocaleLowerCase().indexOf(q) === -1) return false;
     return true;
   });
 }
@@ -240,61 +241,6 @@ export function stockAlertTone(item: StockAlertItem): "out" | "low" | "ok" {
   if (item.isOutOfStock) return "out";
   if (item.inventory <= item.lowStockThreshold) return "low";
   return "ok";
-}
-
-export function groupStockByProduct(items: StockAlertItem[]) {
-  const map = new Map<string, { productId: string; productName: string; items: StockAlertItem[] }>();
-  for (const item of items) {
-    const existing = map.get(item.productId);
-    if (existing) existing.items.push(item);
-    else map.set(item.productId, { productId: item.productId, productName: item.productName, items: [item] });
-  }
-  return Array.from(map.values());
-}
-
-export type StockGroup = ReturnType<typeof groupStockByProduct>[number];
-
-export type StockSortKey = "inventory" | "name" | "updatedAt";
-
-export const STOCK_SORT_KEYS: StockSortKey[] = ["inventory", "name", "updatedAt"];
-
-export function filterStockItems(items: StockAlertItem[], query: string) {
-  const q = query.trim().toLocaleLowerCase();
-  if (!q) return items;
-  return items.filter((item) =>
-    `${item.productName} ${item.variantLabel ?? ""} ${item.sku ?? ""}`.toLocaleLowerCase().includes(q),
-  );
-}
-
-function compareText(left: string, right: string) {
-  return left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
-}
-
-function compareStockItems(left: StockAlertItem, right: StockAlertItem, key: StockSortKey) {
-  if (key === "inventory") return left.inventory - right.inventory;
-  if (key === "updatedAt") return compareText(left.updatedAt, right.updatedAt);
-  return compareText(
-    `${left.productName} ${left.variantLabel ?? ""}`,
-    `${right.productName} ${right.variantLabel ?? ""}`,
-  );
-}
-
-export function sortStockItems(items: StockAlertItem[], key: StockSortKey, direction: "asc" | "desc") {
-  const sign = direction === "asc" ? 1 : -1;
-  return [...items].sort((left, right) => sign * compareStockItems(left, right, key));
-}
-
-export function stockGroupInventory(group: StockGroup) {
-  return group.items.reduce((total, item) => total + item.inventory, 0);
-}
-
-/** Most recent write across the group's SKUs — what "sort by date" ranks a product on. */
-export function stockGroupUpdatedAt(group: StockGroup) {
-  return group.items.reduce((latest, item) => (item.updatedAt > latest ? item.updatedAt : latest), "");
-}
-
-export function movementIsStockIn(type: StockMovement["type"]) {
-  return ["PURCHASE", "ADJUSTMENT_ADD", "ORDER_CANCELLED", "ORDER_RETURNED"].includes(type);
 }
 
 /** Compact row-sized date for the stock table — "15 Jan 2025". */

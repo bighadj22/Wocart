@@ -1,13 +1,13 @@
 # Abandoned Orders Context
 
-Rescuing checkouts that died halfway: capturing shoppers who typed their contact details but never paid, aging them into recoverable leads, and measuring whether the rescue worked.
+Rescuing checkouts that died halfway: capturing shoppers who typed their contact details but never ordered, aging them into recoverable leads, following them up, and measuring what came back.
 
 ## Language
 
 ### Capture
 
 **Abandoned Checkout**:
-A storefront visit where the customer entered contact details (at minimum name and phone) without placing an order — one record per browser session.
+A storefront visit where the customer entered contact details (at minimum name and phone) without placing an order. One record per browser session.
 _Avoid_: Lost order, dead cart, incomplete order
 
 **Session Upsert**:
@@ -15,52 +15,72 @@ The storefront reports progress silently as fields are typed; the record is crea
 _Avoid_: Re-creation, duplicate tracking
 
 **Attribution Capture**:
-Meta click identifiers plus client IP and user agent are stored alongside the checkout so any future recovery event can be attributed properly.
+Meta click identifiers, the touches that brought the shopper, client IP and user agent are stored alongside the checkout. The order made from it carries them.
 _Avoid_: Marketing pixels, tracking cookies
 
 ### Lifecycle
 
 **Pending**:
-Freshly captured and less than thirty minutes old — the shopper may still be typing.
+Being filled in: its last change is less than thirty minutes old. Never listed unless asked for by status.
 _Avoid_: New, open
 
 **Abandoned**:
-Thirty minutes have passed since capture with no order placed; the record becomes a recovery lead via an automated sweep.
+Thirty minutes passed since the last change with no order. `abandoned_at` dates it at that last change, once and for good: it is what makes a checkout count here, whatever its status becomes.
 _Avoid_: Expired, lost
 
-**Converted**:
-An order was linked back to the session. The link stores both the internal order reference and the customer-facing order number, and the conversion cannot be recorded twice.
-_Avoid_: Completed, recovered automatically
-
 **Contacted**:
-A merchant manually marked outreach as done. Purely bookkeeping — nothing automates it.
+A member called or wrote. Recording a contact moves an abandoned checkout here and counts the attempt, with who made it, when and how.
 _Avoid_: In progress, follow-up
 
+**Converted**:
+The checkout became an order: its shopper came back to it, or a member made the order from it. The link stores the order and its customer-facing number, and one checkout makes one order. Deleting that order frees the link and keeps the number.
+_Avoid_: Completed
+
+**Lost**:
+The shopper no longer wants it, so nobody calls again.
+_Avoid_: Cancelled, archived
+
 **Recovery Sweep**:
-The cron that ages pending sessions into abandoned using the original capture time — continued typing never postpones the countdown.
+The five-minute cron that turns untouched pending checkouts into abandoned ones.
+
+### Follow-up
+
+**View**:
+What the page lists: to contact, contacted, recovered, lost, all. Each holds only checkouts that were abandoned.
+
+**Ordered Since**:
+The first order the same phone placed after the checkout, another way. It recovers nothing, but the shopper no longer needs a call: the checkout leaves "to contact" and names that order.
+_Avoid_: Converted, recovered
+
+**Follower**:
+The member a checkout is given to: an active one holding `abandoned_orders:manage`. Turning a member off releases theirs.
+_Avoid_: Owner, agent
 
 ### Measurement
 
-**Recovery Stats**:
-Two counts computed live: how many checkouts sit abandoned, and how many were recovered into an order. No rate and no money: a basket's value is what the shopper's browser reported, never a figure to report.
-_Avoid_: Conversion rate, lost revenue, funnel report
+**Recovered**:
+Checkouts that were abandoned, then became an order. An order placed in one go is an ordinary order and never counts.
+
+**Recovered Lately**:
+The orders recovered in the last 30 days that are not cancelled, with their price: money of real orders, delivery left out. A basket's own value is what the shopper's browser reported, never a figure to add up.
+_Avoid_: Lost revenue, potential revenue
 
 ## Boundaries
 
-Terms owned by neighboring contexts — use them, don't redefine them here:
+Terms owned by neighboring contexts: use them, don't redefine them here:
 
-- **Placement of the real order**: Orders context — conversion merely links back to it after the fact
+- **Placement of the real order**: Orders context. `POST /api/orders` with `abandonedOrderId` closes the checkout in the order's own write
 - **Storefront auth**: the capture endpoints ride the Store API key, mounted under `/store`; merchant management lives behind dashboard scopes at `/api/abandoned-orders`
-- **Product data on the record**: copied display strings from Products context — snapshots, never live references
+- **Product data on the record**: copied display strings from Products context, snapshots. An order made from the checkout takes the catalog's names and prices of today
 
 ## Edge Cases
 
-**Conversion never fails loudly**: The convert endpoint answers success even for unknown sessions and swallows its own database errors — recovery tracking must never break checkout.
+**Conversion never fails loudly**: The storefront's convert endpoint answers success even for unknown sessions and swallows its own database errors. Recovery tracking must never break checkout.
 
-**Status moves are unguarded**: Merchants may set any status from any other, including pulling a converted record back to abandoned — no transition ranks exist here, unlike order webhooks.
+**One checkout, one order**: while the order it became exists, a second is refused (409 `CHECKOUT_ALREADY_ORDERED`), even when two members press at the same moment.
 
-**Upserts respect earned status**: Refreshing a session's details never resets its lifecycle; only explicit conversion or manual change moves it.
+**Status moves are unguarded**: the API lets a merchant set any status from any other. The dashboard offers only those that make sense where the checkout stands.
 
-**The sweep counts from first capture**: A shopper who types slowly for an hour is swept to abandoned mid-session even though their record keeps updating — a later conversion still wins.
+**Upserts respect earned status**: Refreshing a session's details never resets its lifecycle.
 
-**Basket value is aspirational**: a captured basket keeps whatever price the shopper's browser reported, for the follow-up call; it is never summed into money.
+**The ad is judged as of when the shopper left**: an order made days later keeps the attribution the shopper would have had then.

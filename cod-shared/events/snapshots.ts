@@ -124,6 +124,32 @@ export interface ShipmentSnapshot {
   deliveryAttempts: number;
 }
 
+/** A product, or one of its variants, as an order left its stock. */
+export interface StockSnapshot {
+  productId: string;
+  /** Null for a product sold without variants. */
+  variantId: string | null;
+  name: string;
+  variantLabel: string | null;
+  sku: string | null;
+  /** Units left; 0 when it is sold out. */
+  inventory: number;
+  /** The level the merchant set to be told at. */
+  lowStockThreshold: number;
+}
+
+/** What a shopper had filled in when they left the checkout. */
+export interface CheckoutSnapshot {
+  id: string;
+  customer: { name: string; phone: string };
+  destination: { wilaya: string | null; commune: string | null };
+  lines: { productId: string; variantId: string | null; name: string; variantLabel: string | null; quantity: number }[];
+  /** The goods at the prices they saw; null when it was not recorded. */
+  subtotal: Money | null;
+  startedAt: string;
+  abandonedAt: string;
+}
+
 /**
  * A snapshot built by D1 itself, as part of the statement that records the
  * event: it reads the order or shipment exactly as the batch has left it at
@@ -233,4 +259,30 @@ const reviewJson = (reviewId: SQL) => sql`(select json_object(
 /** The review as it stands where this statement runs in the batch. */
 export function reviewSnapshot(reviewId: string | SQL): SqlJson<ReviewSnapshot> {
   return new SqlJson(reviewJson(idSql(reviewId)));
+}
+
+const checkoutJson = (checkoutId: SQL) => sql`(select json_object(
+  'id', a.id,
+  'customer', json_object('name', a.customer_name, 'phone', a.phone),
+  'destination', json_object('wilaya', a.wilaya_name, 'commune', a.commune_name),
+  'lines', json(case
+    when json_valid(a.items_json) and json_type(a.items_json) = 'array' then (
+      select json_group_array(json_object(
+        'productId', json_extract(i.value, '$.productId'),
+        'variantId', json_extract(i.value, '$.variantId'),
+        'name', coalesce(json_extract(i.value, '$.productName'), ''),
+        'variantLabel', json_extract(i.value, '$.variantLabel'),
+        'quantity', cast(coalesce(json_extract(i.value, '$.quantity'), 1) as integer)
+      )) from json_each(a.items_json) i where i.type = 'object' and json_extract(i.value, '$.productId') is not null)
+    when a.product_id is not null and a.product_name is not null then
+      json_array(json_object('productId', a.product_id, 'variantId', a.variant_id, 'name', a.product_name, 'variantLabel', a.variant_label, 'quantity', 1))
+    else '[]' end),
+  'subtotal', case when a.price is null then null else ${moneySql(sql`a.price`)} end,
+  'startedAt', ${instantSql(sql`a.created_at`)},
+  'abandonedAt', ${instantSql(sql`a.abandoned_at`)}
+) from abandoned_orders a where a.id = ${checkoutId})`;
+
+/** The checkout as it stands where this statement runs in the batch. */
+export function checkoutSnapshot(checkoutId: string | SQL): SqlJson<CheckoutSnapshot> {
+  return new SqlJson(checkoutJson(idSql(checkoutId)));
 }

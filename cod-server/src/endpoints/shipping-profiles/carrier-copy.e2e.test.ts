@@ -49,7 +49,7 @@ afterAll(async () => d1?.dispose());
 
 beforeEach(async () => {
   dbModule.getDb.mockReturnValue(d1.db);
-  for (const table of [schema.orderProducts, schema.orders, schema.products, schema.carrierPlaces, schema.deliveryCompanies, schema.shippingProfiles, schema.stores]) await d1.db.delete(table);
+  for (const table of [schema.activityLogs, schema.orderProducts, schema.orders, schema.products, schema.carrierPlaces, schema.deliveryCompanies, schema.shippingProfiles, schema.stores]) await d1.db.delete(table);
   await d1.db.insert(schema.stores).values({ id: "s1", name: "Store", lang: "fr", createdAt: T, updatedAt: T });
   await d1.db.insert(schema.shippingProfiles).values([
     { id: "default", name: "Standard", isDefault: true, createdAt: T, updatedAt: T },
@@ -98,7 +98,9 @@ describe("copying a delivery company's rates into a profile", () => {
 
   it("copies a per-commune carrier, and a product on the profile is charged what was copied", async () => {
     const [own, noDoor, other] = ALGER;
+    await preview({ companyId: "zr", add: 100, roundTo: 50 });
     expect((await copy({ companyId: "zr", add: 100, roundTo: 50 })).status).toBe(200);
+    expect((await d1.db.select().from(schema.activityLogs).all()).map((row) => [row.action, row.entityId, JSON.parse(row.metadata!)])).toEqual([["shipping_profile.prices_saved", "carrier", { companyId: "zr" }]]);
     expect(await fee(other!)).toEqual({ available: true, fee: 550, total: 3550 });
     expect(await fee(own!)).toEqual({ available: true, fee: 750, total: 3750 });
     expect(await fee(noDoor!)).toEqual({ available: false, fee: null, total: null });

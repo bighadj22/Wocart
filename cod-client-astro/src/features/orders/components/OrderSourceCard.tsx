@@ -3,18 +3,14 @@ import { useState, type ReactNode } from "react";
 import { Card, Dialog } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import type { Locale } from "@/i18n/config";
-import { adFacts, beforeOrder, readablePlacement, referrerLabel, sourceHeadline, sourceJourney, storePage, visitFacts, type JourneyStep, type SourceFact, type SourceLabels } from "@/features/orders/model";
+import { adFacts, beforeOrder, readablePlacement, referrerLabel, sourceJourney, sourceLabel, storePage, visitFacts, type JourneyStep, type SourceFact, type SourceLabels } from "@/features/orders/model";
 import type { OrderDetail, OrderListItem } from "@/features/orders/types";
 import { AD_CREDIT_WINDOW_DAYS, SOURCE_LOOKBACK_DAYS, type OrderChannel } from "../../../../../cod-shared/attribution/model";
 
 /** An order's source as a person reads it: "Instagram ad", "Direct visit". */
 export function useSourceLabel() {
   const t = useT("orders");
-  return (source: Parameters<typeof sourceHeadline>[0]): string | null => {
-    const headline = sourceHeadline(source);
-    if (!headline) return null;
-    return t(`source.headline.${headline.key}`, headline.network ? { network: t(`source.network.${headline.network}`) } : undefined);
-  };
+  return (source: Parameters<typeof sourceLabel>[1]) => sourceLabel(t, source);
 }
 
 const CHANNEL_ICONS: Record<OrderChannel, LucideIcon> = {

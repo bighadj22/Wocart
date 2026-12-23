@@ -16,6 +16,7 @@ export function CustomerTagAssignedRow({
   onRemove: () => void;
 }) {
   const t = useT("customer-tags");
+  const customers = useT("customers");
   const locale = useLocale();
   return (
     <div className="flex items-center justify-between gap-3 p-3">
@@ -42,7 +43,7 @@ export function CustomerTagAssignedRow({
             {formatMoney(customer.totalSpent, locale)}
           </p>
           <p className="text-xs text-muted-foreground">
-            {customer.totalOrders} {t("detail.orders_label")}
+            {customers("orders_count", { count: customer.totalOrders })}
           </p>
         </div>
         {canManage && (

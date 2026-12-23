@@ -18,12 +18,14 @@ import { orderProducts, orders, productVariants, products, shipments, stockMovem
 import { creditOf, type Author } from "../events/actor";
 import type { OrderField } from "../events/catalogue";
 import { recordEvent } from "../events/record";
+import { recordLowStock } from "../inventory/low-stock";
 import { orderSnapshot } from "../events/snapshots";
 import { planOrderLines, type LineRequest, type LinesPlan, type LinesRefusal, type OrderLineRow, type StockChange } from "../orders/line-edit";
 import type { CartLine } from "./cart";
 import { loadCatalogSnapshot } from "./catalog-snapshot";
 import { chunkIds } from "./d1-limits";
 import { quoteOrderDelivery, type OrderDeliveryQuote } from "./delivery-quote";
+import { isStockShortfall } from "./order-stock";
 
 type BatchStatement = Parameters<AppDb["batch"]>[0][number];
 
@@ -177,9 +179,6 @@ function linesStandAsRead(orderId: string, lines: readonly OrderLineRow[]): SQL 
         where json_extract(j.value, '$[0]') = op.id and json_extract(j.value, '$[1]') = op.quantity and json_extract(j.value, '$[2]') is op.variant_id))`;
 }
 
-const isStockShortfall = (error: unknown) =>
-  /NOT NULL constraint failed: stock_movements\.qty_(before|after)/i.test(`${(error as Error)?.message ?? ""} ${String((error as { cause?: unknown })?.cause ?? "")}`);
-
 const EDIT_ATTEMPTS = 2;
 
 /**
@@ -304,6 +303,7 @@ async function attemptEdit(db: AppDb, orderId: string, input: LinesEditInput, au
   const changedFields: OrderField[] = [...(result.changed ? (["lines"] as const) : []), ...(feeChanged ? (["deliveryFee"] as const) : [])];
   statements.push(
     recordEvent(db, { type: "order.updated", subjectId: orderId, orderId, occurredAt: now, ...author, data: { order: orderSnapshot(orderId), changedFields } }, claimed),
+    recordLowStock(db, orderId, now, author),
   );
 
   let results: unknown[];

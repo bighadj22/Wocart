@@ -34,8 +34,7 @@
     "customer_removed": "Étiquette retirée du client",
     "search_add": "Rechercher un client...",
     "no_available": "Aucun client disponible à ajouter",
-    "search_customers": "Rechercher des clients...",
-    "orders_label": "commandes"
+    "search_customers": "Rechercher des clients..."
   },
   "form": {
     "title_add": "Ajouter une étiquette",

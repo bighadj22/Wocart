@@ -30,6 +30,7 @@ import {
   themeDrafts,
   themePublications,
   translations,
+  users,
 } from "../db/schema";
 import { LANDING_DOCUMENT_PREFIX } from "../queries/page-document-surface";
 import { MEDIA_FOLDERS } from "./keys";
@@ -60,6 +61,7 @@ export const MEDIA_REFERENCES: readonly MediaReference[] = [
   { table: stores, column: stores.logoKey, holds: "key", at: { place: "logo" } },
   { table: stores, column: stores.ogImageKey, holds: "key", at: { place: "shareImage" } },
   { table: stores, column: stores.whatsappWidgetJson, holds: "text", at: { place: "whatsapp" } },
+  { table: users, column: users.image, holds: "key", at: { place: "member", id: users.id, title: users.name } },
   { table: reviewMedia, column: reviewMedia.mediaKey, holds: "key", at: { place: "review" } },
   { table: reviewMedia, column: reviewMedia.thumbKey, holds: "key", at: { place: "review" } },
   { table: products, column: products.description, holds: "text", at: { place: "product", id: products.id, title: products.name } },

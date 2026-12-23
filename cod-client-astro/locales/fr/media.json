@@ -5,7 +5,7 @@
   "folders": {
     "all": "Toutes",
     "products": "Produits et boutique",
-    "landing": "Pages de vente"
+    "landing": "Pages d'atterrissage"
   },
   "upload": "Importer des images",
   "load_more": "Afficher plus",
@@ -95,11 +95,12 @@
   "places": {
     "product": "Produit",
     "category": "Catégorie",
-    "landingPage": "Page de vente",
+    "landingPage": "Page d'atterrissage",
     "page": "Page",
     "logo": "Logo de la boutique",
     "shareImage": "Image affichée quand votre boutique est partagée",
     "whatsapp": "Bouton WhatsApp",
+    "member": "Membre de l'équipe",
     "review": "Avis client",
     "theme": "Design de la boutique",
     "themeDraft": "Brouillon de design",

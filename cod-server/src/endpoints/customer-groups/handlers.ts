@@ -1,13 +1,12 @@
 import { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
-import { customers } from "@/db/schema";
-import { eq } from "drizzle-orm";
 import * as queries from "./queries";
 import * as validation from "./validation";
 import { logActivity, ACTIONS } from "@/lib/activity";
 import { NotFoundError, BusinessLogicError, ConflictError, SystemError } from "@/lib/errors/classes";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
+import { customerNamed } from "../../../../cod-shared/queries/customers";
 
 export async function listGroups(c: Context<AppContext>) {
   const db = getDb(c.env.DB);
@@ -106,7 +105,7 @@ export async function addMember(c: Context<AppContext>) {
     throw new NotFoundError("customer_group", groupId);
   }
 
-  const customer = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).get();
+  const customer = await customerNamed(db, customerId);
   if (!customer) {
     throw new NotFoundError("customer", customerId);
   }
@@ -115,7 +114,7 @@ export async function addMember(c: Context<AppContext>) {
   const actor = c.get("user");
   await logActivity(db, actor, ACTIONS.CUSTOMER_GROUP_MEMBER_ADDED, {
     type: "customer_group", id: groupId, label: group.name,
-  }, { customerId });
+  }, { customerId, customer: customer.name });
   return c.json({ success: true, message: "Member added" }, 200);
 }
 
@@ -133,6 +132,6 @@ export async function removeMember(c: Context<AppContext>) {
   const actor = c.get("user");
   await logActivity(db, actor, ACTIONS.CUSTOMER_GROUP_MEMBER_REMOVED, {
     type: "customer_group", id: groupId, label: group.name,
-  }, { customerId });
+  }, { customerId, customer: (await customerNamed(db, customerId))?.name });
   return c.json({ success: true, message: "Member removed" }, 200);
 }

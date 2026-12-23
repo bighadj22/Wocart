@@ -11,7 +11,7 @@ import * as schema from "@/db/schema";
 let d1: TestD1;
 const T = "2026-11-11T08:00:00.000Z";
 const all = async <R = Record<string, unknown>>(sql: string) => (await d1.raw.prepare(sql).all<R>()).results;
-let ordersBefore: unknown[];
+let ordersBefore: Array<Record<string, unknown>>;
 let abandonedBefore: Array<Record<string, unknown>>;
 
 beforeAll(async () => {
@@ -33,14 +33,18 @@ afterAll(async () => {
   await d1?.dispose();
 });
 
+/** The rows with only the columns the table had before. */
+const as = (before: Array<Record<string, unknown>>, rows: unknown[]) => rows.map((row) => Object.fromEntries(Object.keys(before[0] ?? {}).map((column) => [column, (row as Record<string, unknown>)[column]])));
+
 describe("migration 0083", () => {
   it("keeps every order as it was", async () => {
-    const columns = Object.keys(ordersBefore[0] ?? {});
-    expect((await all("SELECT * FROM orders ORDER BY id")).map((row) => Object.fromEntries(columns.map((column) => [column, (row as Record<string, unknown>)[column]])))).toEqual(ordersBefore);
+    expect(as(ordersBefore, await all("SELECT * FROM orders ORDER BY id"))).toEqual(ordersBefore);
   });
 
   it("keeps every abandoned checkout, with no attribution yet", async () => {
-    expect(await all("SELECT * FROM abandoned_orders ORDER BY id")).toEqual(abandonedBefore.map((row) => ({ ...row, attribution_json: null })));
+    const after = await all("SELECT * FROM abandoned_orders ORDER BY id");
+    expect(as(abandonedBefore, after)).toEqual(abandonedBefore);
+    expect(after.map((row) => (row as Record<string, unknown>).attribution_json)).toEqual(abandonedBefore.map(() => null));
   });
 
   it("attributes no order until one is placed", async () => {

@@ -34,6 +34,8 @@ const api = vi.hoisted(() => ({
   deleteSpamOrder: vi.fn(),
 }));
 vi.mock("@/features/apps/order-protection/api", () => api);
+const products = vi.hoisted(() => ({ getProduct: vi.fn(), listProducts: vi.fn() }));
+vi.mock("@/features/products/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/features/products/api")>()), ...products }));
 
 import { ConfirmDialogProvider } from "@/components/ui";
 import { RequireAuth } from "@/features/auth/components/RequireAuth";
@@ -429,6 +431,22 @@ describe("the rule builder", () => {
     expect(document.querySelector<HTMLInputElement>("input[type=number]")!.value).toBe("5");
     await click("Save");
     expect(api.updateRule).toHaveBeenCalledWith("r1", { name: "Too many", mode: "trial", action: "flag", conditions: [{ key: "pieces", op: "at_least", value: 5 }] });
+  });
+
+  it("names the products a saved rule holds, wherever they are in the catalog, and keeps one deleted since", async () => {
+    window.history.replaceState(null, "", "/apps/order-protection/rule?id=r1");
+    const condition = { key: "product", op: "one_of", value: ["p250", "gone"] };
+    api.getProtection.mockResolvedValue({ enabled: true, rules: [{ ...RULE, conditions: [condition, condition] }] });
+    products.getProduct.mockImplementation(async (id: string) => {
+      if (id === "gone") throw new Error("404");
+      return { id, name: "Leather bag" };
+    });
+    await mount(<RulePageApp />);
+    expect(products.getProduct.mock.calls).toEqual([["p250"], ["gone"]]);
+    expect(document.body.textContent).toContain("Leather bag");
+    expect(document.body.textContent).toContain("gone");
+    await click("Save");
+    expect(api.updateRule).toHaveBeenCalledWith("r1", expect.objectContaining({ conditions: [condition, condition] }));
   });
 
   it("lets a reader look but not change", async () => {

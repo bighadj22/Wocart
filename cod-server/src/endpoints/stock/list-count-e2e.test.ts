@@ -7,7 +7,6 @@
  *     that rules out COUNT(*) OVER() (verified: window returns no rows there)
  *   • filters apply identically to rows and total
  *   • pendingCount is global, independent of the reviews filter
- *   • stats math: conversion rate rounding, zero-attempt division guard
  */
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -20,10 +19,6 @@ import type { AppDb } from "@/db";
 import { getStockHistory } from "../../../../cod-shared/queries/stock";
 import { listApprovedReviews } from "../../../../cod-shared/queries/store-reviews";
 import { getAllReviews } from "../../../../cod-shared/queries/reviews";
-import {
-  listAbandonedOrders,
-  getAbandonedOrderStats,
-} from "../../../../cod-shared/queries/abandoned-orders";
 
 const registry: Miniflare[] = [];
 let db: AppDb;
@@ -94,14 +89,6 @@ beforeAll(async () => {
     { id: "rev-3", storeId: "store-1", productId: "prod-1", orderId: "ord-3", orderNumber: "ORD-3", customerName: "C3", rating: 3, body: "c", status: "pending", createdAt: day(3), updatedAt: now },
     { id: "rev-4", storeId: "store-1", productId: "prod-2", orderId: "ord-4", orderNumber: "ORD-4", customerName: "C1", rating: 2, body: "d", status: "pending", createdAt: day(4), updatedAt: now },
     { id: "rev-5", storeId: "store-1", productId: "prod-2", orderId: "ord-5", orderNumber: "ORD-5", customerName: "C2", rating: 1, body: "e", status: "rejected", createdAt: day(5), updatedAt: now },
-  ]);
-
-  await db.insert(schema.abandonedOrders).values([
-    { id: "ab-1", sessionId: "s1", customerName: "Sara", phone: "0550000001", wilayaId: 16, wilayaName: "الجزائر", productId: "prod-1", productName: "Product 1", price: 1500, status: "abandoned", createdAt: day(1), updatedAt: now },
-    { id: "ab-2", sessionId: "s2", customerName: "Karim", phone: "0550000002", wilayaId: 16, wilayaName: "الجزائر", price: 2500, status: "abandoned", createdAt: day(2), updatedAt: now },
-    { id: "ab-3", sessionId: "s3", customerName: "Lina", phone: "0550000003", wilayaId: 16, wilayaName: "الجزائر", price: 999, status: "converted", convertedOrderId: "ord-1", convertedOrderNumber: "ORD-1", createdAt: day(3), updatedAt: now },
-    { id: "ab-4", sessionId: "s4", customerName: "Omar", phone: "0550000004", wilayaId: 16, wilayaName: "الجزائر", price: 777, status: "pending", createdAt: day(4), updatedAt: now },
-    { id: "ab-5", sessionId: "s5", customerName: "Nour", phone: "0550000005", wilayaId: 16, wilayaName: "الجزائر", price: 1234, status: "contacted", createdAt: day(5), updatedAt: now },
   ]);
 }, 120_000);
 
@@ -194,41 +181,5 @@ describe("getAllReviews — real D1", () => {
     expect(result.rows).toEqual([]);
     expect(result.total).toBe(5);
     expect(result.pendingCount).toBe(2);
-  });
-});
-
-describe("listAbandonedOrders — real D1", () => {
-  it("lists newest-first unfiltered with the exact total", async () => {
-    const result = await listAbandonedOrders(db, { limit: 10, offset: 0 });
-    expect(result.rows).toHaveLength(5);
-    expect(result.total).toBe(5);
-    expect(result.rows[0].id).toBe("ab-5");
-  });
-
-  it("status filter applies to rows and total", async () => {
-    const result = await listAbandonedOrders(db, { status: "abandoned", limit: 10, offset: 0 });
-    expect(result.rows.map((r) => r.id)).toEqual(["ab-2", "ab-1"]);
-    expect(result.total).toBe(2);
-  });
-
-  it("search matches name and phone", async () => {
-    const byName = await listAbandonedOrders(db, { search: "Sara", limit: 10, offset: 0 });
-    expect(byName.rows.map((r) => r.id)).toEqual(["ab-1"]);
-
-    const byPhone = await listAbandonedOrders(db, { search: "0550000004", limit: 10, offset: 0 });
-    expect(byPhone.rows.map((r) => r.id)).toEqual(["ab-4"]);
-  });
-
-  it("empty page keeps the total", async () => {
-    const result = await listAbandonedOrders(db, { limit: 2, offset: 50 });
-    expect(result.rows).toEqual([]);
-    expect(result.total).toBe(5);
-  });
-});
-
-describe("getAbandonedOrderStats — real D1", () => {
-  it("counts the abandoned and the recovered checkouts from real rows", async () => {
-    const stats = await getAbandonedOrderStats(db);
-    expect(stats).toEqual({ totalAbandoned: 2, totalConverted: 1 });
   });
 });

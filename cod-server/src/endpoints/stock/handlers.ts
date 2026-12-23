@@ -1,11 +1,15 @@
 import { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
-import { products } from "@/db/schema";
+import { products, productVariants } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import * as q from "./queries";
 import * as v from "./validation";
-import { logActivity, ACTIONS } from "@/lib/activity";
+import { logActivities, logActivity, ACTIONS } from "@/lib/activity";
+import { mediaDeliveryOf } from "@/lib/media";
+import { exportStock, listStock } from "../../../../cod-shared/queries/stock-list";
+import { saveStockCounts } from "../../../../cod-shared/queries/stock-counts";
+import { variantLabelOf } from "../../../../cod-shared/queries/stock";
 import { NotFoundError, BusinessLogicError, ValidationError } from "@/lib/errors/classes";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 
@@ -56,12 +60,15 @@ export async function adjustVariantStock(c: Context<AppContext>) {
     ...body,
   });
 
-  const productRow = await db.select({ name: products.name }).from(products).where(eq(products.id, productId)).get();
+  const [productRow, variantRow] = await Promise.all([
+    db.select({ name: products.name }).from(products).where(eq(products.id, productId)).get(),
+    db.select({ variations: productVariants.variations }).from(productVariants).where(eq(productVariants.id, variantId)).get(),
+  ]);
   await logActivity(db, actor, ACTIONS.STOCK_ADJUSTED, {
     type: "stock",
     id: productId,
     label: productRow?.name ?? null,
-  }, { variantId, stockType: body.type, delta: body.delta, reason: body.reason ?? null });
+  }, { variantId, variant: variantLabelOf(variantRow?.variations ?? null), stockType: body.type, delta: body.delta, reason: body.reason ?? null });
 
   return c.json({ success: true, data: result }, 200);
 }
@@ -80,6 +87,39 @@ export async function getProductStockHistory(c: Context<AppContext>) {
   });
   const data = await q.getStockHistory(db, productId, filters);
   return c.json({ success: true, data }, 200);
+}
+
+// ─── Stock List ───────────────────────────────────────────────────────────────
+
+/** GET /api/stock */
+export async function getStock(c: Context<AppContext>) {
+  const { items, total, summary } = await listStock(getDb(c.env.DB), mediaDeliveryOf(c.env), c.req.valid("query" as never) as v.StockListInput);
+  return c.json({ success: true, data: items, count: items.length, total, summary }, 200);
+}
+
+/** GET /api/stock/export */
+export async function getStockForFile(c: Context<AppContext>) {
+  const data = await exportStock(getDb(c.env.DB), c.req.valid("query" as never) as v.StockExportInput);
+  return c.json({ success: true, data }, 200);
+}
+
+/** POST /api/stock/counts */
+export async function saveCounts(c: Context<AppContext>) {
+  const db = getDb(c.env.DB);
+  const actor = c.get("user");
+  const { counts } = c.req.valid("json" as never) as v.StockCountsInput;
+  const { written, moved } = await saveStockCounts(
+    db,
+    counts.map(({ inventory, ...count }) => ({ ...count, counted: inventory })),
+    { id: actor.id, name: actor.name ?? "Unknown" },
+  );
+  await logActivities(
+    db,
+    actor,
+    ACTIONS.STOCK_ADJUSTED,
+    written.map(({ productId, variantId, productName, variantLabel, delta }) => ({ entity: { type: "stock", id: productId, label: productName }, metadata: { variantId, variant: variantLabel, stockType: "COUNT", delta } })),
+  );
+  return c.json({ success: true, data: { written: written.length, moved } }, 200);
 }
 
 // ─── Stock Overview ───────────────────────────────────────────────────────────

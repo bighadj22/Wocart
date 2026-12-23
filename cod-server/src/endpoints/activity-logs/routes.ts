@@ -16,6 +16,7 @@ import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { ActivityLogSchema, ListResponseSchema } from "@/openapi/schemas";
 import { listActivityLogs, getUserActivityLogs } from "./handlers";
+import { activityLogsQuerySchema, userIdParams, userLogsQuerySchema } from "./validation";
 import { PermissionError } from "@/lib/errors/classes";
 
 async function adminOnly(c: Context<AppContext>, next: Next) {
@@ -25,52 +26,8 @@ async function adminOnly(c: Context<AppContext>, next: Next) {
   await next();
 }
 
-// ─── Request schemas ──────────────────────────────────────────────────────────
-
-const activityLogsQuerySchema = z.object({
-  actorId: z.string().optional().openapi({
-    description: "Filter by actor (user) ID",
-  }),
-  entityType: z
-    .string()
-    .optional()
-    .openapi({
-      description:
-        "Filter by entity type. Valid values: `order`, `customer`, `customer_group`, `customer_tag`, `driver`, `product`, `stock`, `user`, `review`",
-    }),
-  limit: z.coerce
-    .number()
-    .int()
-    .positive()
-    .max(100)
-    .default(50)
-    .openapi({ description: "Maximum number of logs to return" }),
-  offset: z.coerce
-    .number()
-    .int()
-    .min(0)
-    .default(0)
-    .openapi({ description: "Number of logs to skip" }),
-});
-
-const userLogsQuerySchema = z.object({
-  limit: z.coerce
-    .number()
-    .int()
-    .positive()
-    .max(100)
-    .default(30)
-    .openapi({ description: "Maximum number of logs to return" }),
-  offset: z.coerce
-    .number()
-    .int()
-    .min(0)
-    .default(0)
-    .openapi({ description: "Number of logs to skip" }),
-});
-
-const userIdParams = z.object({
-  userId: z.string().openapi({ description: "User ID to filter logs for" }),
+const ActivityLogPageSchema = ListResponseSchema(ActivityLogSchema).extend({
+  next: z.string().nullable().openapi({ description: "Pass it as `before` for the older rows; null at the oldest" }),
 });
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
@@ -81,14 +38,14 @@ const listActivityLogsRoute = defineRoute({
   auth: "api-key",
   tags: ["Activity Logs"],
   summary: "List activity logs",
-  description: "Get audit trail of all system actions (admin only)",
+  description: "What members did in the store, newest first, by who, by area, by time and by the name of what was touched (admin only)",
   operationId: "listActivityLogs",
   query: activityLogsQuerySchema,
   responses: {
     200: {
       description: "List of activity logs",
       content: {
-        "application/json": { schema: ListResponseSchema(ActivityLogSchema) },
+        "application/json": { schema: ActivityLogPageSchema },
       },
     },
     403: { description: "Admin access required" },
@@ -110,7 +67,7 @@ const getUserActivityLogsRoute = defineRoute({
     200: {
       description: "User activity logs",
       content: {
-        "application/json": { schema: ListResponseSchema(ActivityLogSchema) },
+        "application/json": { schema: ActivityLogPageSchema },
       },
     },
     403: { description: "Admin access required" },

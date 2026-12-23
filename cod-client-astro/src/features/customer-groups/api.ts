@@ -1,5 +1,4 @@
 import { apiFetch } from "@/lib/api";
-import type { Customer } from "@/features/customers/types";
 import type { CustomerGroup, CustomerGroupWithMembers } from "./types";
 
 interface ListEnvelope<T> {
@@ -76,8 +75,4 @@ export function addCustomerToGroup(groupId: string, customerId: string) {
 
 export function removeCustomerFromGroup(groupId: string, customerId: string) {
   return apiFetch<DataEnvelope<null>>(`/api/customer-groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(customerId)}`, { method: "DELETE" });
-}
-
-export async function listCustomers() {
-  return (await apiFetch<ListEnvelope<Customer>>("/api/customers?limit=100&offset=0")).data;
 }

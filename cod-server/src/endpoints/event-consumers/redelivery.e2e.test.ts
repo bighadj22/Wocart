@@ -242,7 +242,7 @@ describe("the Consumers", () => {
     expect(stopped.body.data).toMatchObject({ enabled: false, disabledReason: "merchant" });
     const started = await call("PATCH", "/api/event-consumers/hook", { enabled: true });
     expect(started.body.data).toMatchObject({ enabled: true, disabledReason: null, failingSince: null });
-    expect((await d1.db.select().from(schema.activityLogs).orderBy(asc(schema.activityLogs.createdAt)).all()).map((log) => log.action)).toEqual(["event_consumer.disabled", "event_consumer.enabled"]);
+    expect((await d1.db.select().from(schema.activityLogs).orderBy(sql`rowid`).all()).map((log) => log.action)).toEqual(["event_consumer.disabled", "event_consumer.enabled"]);
   });
 
   it("refuses an empty change, an edit to a built-in Consumer, and a Consumer that does not exist", async () => {

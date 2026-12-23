@@ -102,13 +102,13 @@ describe("the dashboard frame", () => {
     expect(current()).toEqual(["/customer-groups"]);
   });
 
-  it("hides itself on the root and in the landing-page studio, and comes back after", async () => {
+  it("hides itself on the root, and comes back after", async () => {
     await mount(
       <>
         <FrameSidebar />
         <FrameTopbar />
       </>,
-      "/landing-pages/lp_1/studio",
+      "/",
     );
     expect(host.innerHTML).toBe("");
 
@@ -162,7 +162,7 @@ describe("the dashboard frame", () => {
 
   it("shows a store saved in Settings without reading it again", async () => {
     await mount(<FrameSidebar />, "/settings");
-    await act(async () => storeSummaryChanged({ name: "Maysa Shop", domain: "maysa.shop", logo: null }));
+    await act(async () => storeSummaryChanged({ name: "Maysa Shop", domain: "maysa.shop", logo: null, lang: "ar" }));
 
     expect(host.textContent).toContain("Maysa Shop");
     expect(host.textContent).toContain("maysa.shop");
@@ -181,10 +181,10 @@ describe("the dashboard frame", () => {
     expect(host.innerHTML).toBe("");
   });
 
-  it("offers Apps, marked new, then Integrations, AI agents, Team and Settings, and lights each on its own pages", async () => {
+  it("offers Apps, marked new, then Integrations, AI agents, Team, Activity and Settings, and lights each on its own pages", async () => {
     await mount(<FrameSidebar />, "/apps/meta");
     const admin = Array.from(host.querySelectorAll<HTMLAnchorElement>("a[href]")).map((link) => link.getAttribute("href"));
-    expect(admin.slice(admin.indexOf("/apps"))).toEqual(["/apps", "/integrations", "/mcp", "/team", "/settings"]);
+    expect(admin.slice(admin.indexOf("/apps"))).toEqual(["/apps", "/integrations", "/mcp", "/team", "/activity", "/settings"]);
     expect(host.querySelector<HTMLAnchorElement>('a[href="/apps"]')!.textContent).toBe("AppsNew");
     expect(host.querySelector<HTMLAnchorElement>('a[href="/integrations"]')!.textContent).toBe("Integrations");
     expect(host.querySelector('a[href="/whatsapp"]')).toBeNull();
@@ -201,6 +201,7 @@ describe("the dashboard frame", () => {
       await mount(<FrameSidebar />, "/orders");
     };
     await remount(["orders:read", "settings:integrations", "whatsapp_widget:read"]);
+    expect(host.querySelector('a[href="/activity"]')).toBeNull();
     expect(host.querySelector('a[href="/apps"]')).toBeNull();
     expect(host.querySelector('a[href="/integrations"]')).toBeNull();
 

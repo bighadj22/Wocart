@@ -261,6 +261,13 @@ export const OrderListItemSchema = OrderBaseSchema.extend({
   description: "Order summary for list view - includes joins but not nested arrays",
 });
 
+export const OrderExportItemSchema = OrderListItemSchema.extend({
+  deliveredAt: z.string().nullable().openapi({ description: "When its shipment was delivered; null while it is not" }),
+  lines: z
+    .array(OrderProductSchema.pick({ productName: true, variantLabel: true, sku: true, quantity: true, returnedQuantity: true, pricePerUnit: true, lineTotal: true }))
+    .openapi({ description: "What it sold, in the order it was written" }),
+}).openapi("OrderExportItem", { description: "An order as an export gives it: the list's row with its products" });
+
 // ─── Detail View (for GET /orders/{id}) ───────────────────────────────────────
 
 /**
@@ -530,6 +537,7 @@ export const AbandonedOrderStatusEnum = z.enum([
   "abandoned",
   "contacted",
   "converted",
+  "lost",
 ]);
 
 export const AbandonedOrderItemSchema = z
@@ -590,22 +598,39 @@ export const AbandonedOrderSchema = z
       description: "Set when the customer completes an order after contact",
     }),
     convertedOrderNumber: z.string().nullable(),
-    recoveryAttempts: z.number().int().openapi({ example: 0 }),
+    recoveryAttempts: z.number().int().openapi({ description: "How many times the store called or wrote to the shopper", example: 0 }),
+    lastRecoveryAt: z.string().nullable(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
+    abandonedAt: z.string().nullable().openapi({ description: "When the shopper left; null while they are still typing" }),
+    assigneeId: z.string().nullable().openapi({ description: "The member following it up" }),
+    lastRecoveryBy: z.string().nullable(),
+    lastRecoveryChannel: z.enum(["call", "whatsapp"]).nullable(),
+    note: z.string().nullable(),
+    assigneeName: z.string().nullable(),
+    lastRecoveryByName: z.string().nullable(),
+    orderedSince: z.object({ id: z.string(), orderNumber: z.string() }).nullable().openapi({
+      description: "The first order the same phone placed after this checkout, another way: the shopper needs no call",
+    }),
   })
   .openapi("AbandonedOrder");
 
 export const AbandonedOrderStatsSchema = z
   .object({
     totalAbandoned: z.number().int().openapi({
-      description: "Orders currently in `abandoned` status",
+      description: "Checkouts waiting for the store to contact their shopper",
       example: 34,
     }),
     totalConverted: z.number().int().openapi({
-      description: "Checkouts recovered: the shopper placed the order",
+      description: "Checkouts abandoned, then won back as an order. An order placed without being abandoned never counts",
       example: 12,
     }),
+    views: z
+      .object({ to_contact: z.number().int(), contacted: z.number().int(), recovered: z.number().int(), lost: z.number().int(), all: z.number().int() })
+      .openapi({ description: "How many checkouts each `view` of the list holds" }),
+    recoveredLately: z
+      .object({ days: z.number().int().openapi({ example: 30 }), orders: z.number().int(), value: z.number() })
+      .openapi({ description: "The orders won back over the last `days`, cancelled ones left out, and their prices added up without delivery" }),
   })
   .openapi("AbandonedOrderStats");
 

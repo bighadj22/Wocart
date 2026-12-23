@@ -141,12 +141,15 @@ describe("the store's translations", () => {
 
 describe("a link into Settings", () => {
   it("opens the section it names, and General for anything else", async () => {
-    const { categoryFromSearch } = await import("./model");
-    expect(categoryFromSearch("?section=cart")).toBe("cart");
-    expect(categoryFromSearch("?section=reviews")).toBe("general");
-    expect(categoryFromSearch("?section=analytics")).toBe("general");
-    expect(categoryFromSearch("?section=integrations")).toBe("general");
-    expect(categoryFromSearch("?section=nope")).toBe("general");
-    expect(categoryFromSearch("")).toBe("general");
+    const { CATEGORY_IDS, SETTINGS_CATEGORIES } = await import("./model");
+    const { sectionOf } = await import("@/lib/section");
+    const opens = (search: string) => sectionOf(CATEGORY_IDS, { search, hash: "" });
+    expect(SETTINGS_CATEGORIES.map(({ id }) => id)).toEqual([...CATEGORY_IDS]);
+    expect(opens("?section=cart")).toBe("cart");
+    expect(opens("?section=reviews")).toBe("general");
+    expect(opens("?section=analytics")).toBe("general");
+    expect(opens("?section=integrations")).toBe("general");
+    expect(opens("?section=nope")).toBe("general");
+    expect(opens("")).toBe("general");
   });
 });

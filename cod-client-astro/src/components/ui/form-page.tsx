@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { useT } from "@/i18n/react";
 import { Alert } from "./alert";
@@ -10,7 +10,8 @@ import { StickyFormActions } from "./sticky-form-actions";
 /**
  * Every create and edit screen: a header with the way back, the form's cards,
  * and one bar at the bottom — Cancel and Save — that stays in reach however
- * long the form is. `aside` adds a narrow second column for wide forms.
+ * long the form is. A save that is refused brings its first error into sight.
+ * `aside` adds a narrow second column for wide forms.
  */
 export function FormPage({
   title,
@@ -39,8 +40,22 @@ export function FormPage({
   children: ReactNode;
 }) {
   const common = useT("common");
+  const form = useRef<HTMLDivElement>(null);
+  const pressed = useRef(false);
+
+  useEffect(() => {
+    if (!pressed.current || saving) return;
+    pressed.current = false;
+    form.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: "center" });
+  });
+
+  function save() {
+    pressed.current = true;
+    onSave();
+  }
+
   return (
-    <div>
+    <div ref={form}>
       <PageHeader title={title} badges={badges} backHref={backHref} backLabel={common("back")} />
       {error && (
         <Alert role="alert" tone="critical" className="mb-4">
@@ -59,7 +74,7 @@ export function FormPage({
         <LinkButton href={backHref} variant="secondary">
           {common("cancel")}
         </LinkButton>
-        <Button type="button" onClick={onSave} disabled={saving || !canSave}>
+        <Button type="button" onClick={save} disabled={saving || !canSave}>
           {saving && <Loader2 size={15} className="animate-spin" aria-hidden="true" />}
           {saving ? common("saving") : (saveLabel ?? common("save"))}
         </Button>

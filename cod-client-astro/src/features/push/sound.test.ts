@@ -292,6 +292,14 @@ describe("which sound", () => {
     expect(choiceOf("order.created").sound).toBe("money");
   });
 
+  it("is silent for a checkout left, until one is chosen, and a soft pop for parcels, reviews and stock", async () => {
+    const { choiceOf, chooseSound } = await library();
+    expect(choiceOf("checkout.abandoned").sound).toBe("none");
+    for (const event of ["shipment.delivery_failed", "shipment.returned", "review.submitted", "stock.low"] as const) expect(choiceOf(event).sound, event).toBe("pop");
+    chooseSound("checkout.abandoned", "bell");
+    expect(choiceOf("checkout.abandoned").sound).toBe("bell");
+  });
+
   it("is the usual one when what was saved is damaged", async () => {
     const { choiceOf } = await library();
     for (const saved of ["not json", "null", '{"order.created":{"sound":"gone"}}', '{"order.created":{"sound":"own"}}']) {

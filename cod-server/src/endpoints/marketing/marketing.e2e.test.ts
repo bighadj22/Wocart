@@ -105,7 +105,7 @@ describe("following an ad account", () => {
     expect(followed.body.data.lastRun.calls).toBeLessThanOrEqual(15);
     const days = await d1.raw.prepare("SELECT count(*) AS n FROM marketing_daily").first();
     expect(Number(days!.n)).toBeGreaterThan(0);
-    expect(await d1.raw.prepare("SELECT action FROM activity_logs ORDER BY created_at").all()).toMatchObject({ results: [{ action: "ads.connected" }, { action: "ads.account_followed" }] });
+    expect(await d1.raw.prepare("SELECT action FROM activity_logs ORDER BY rowid").all()).toMatchObject({ results: [{ action: "ads.connected" }, { action: "ads.account_followed" }] });
   });
 
   it("refuses a second sync within two minutes, then takes it", async () => {

@@ -16,6 +16,7 @@
 import type { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import { ValidationError, NotFoundError } from "@/lib/errors/classes";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { getStore } from "../../../../cod-shared/queries/stores";
@@ -83,5 +84,6 @@ export async function putCheckoutForm(c: Context<AppContext>) {
   }
 
   const policy = await saveCheckoutFormPolicy(db, storeId, result.policy);
+  await logActivity(db, c.get("user"), ACTIONS.CHECKOUT_FORM_UPDATED, { type: "store", id: storeId });
   return c.json({ success: true, data: { policy, capabilities: CAPABILITIES } }, 200);
 }

@@ -16,7 +16,7 @@ function sourceFiles(dir: string): string[] {
 const seam = vi.hoisted(() => ({ getStoreSummary: vi.fn(), updateMyStore: vi.fn() }));
 vi.mock("./api", () => seam);
 
-const store = { id: "s1", name: "Maysa", domain: "maysashop.online", logo: null, lang: "ar" };
+const store = { id: "s1", name: "Maysa", domain: "maysashop.online", logo: null, lang: "ar" as const };
 
 beforeEach(() => {
   vi.resetModules();
@@ -33,7 +33,7 @@ describe("the store summary", () => {
     await readStoreSummary();
 
     expect(seam.getStoreSummary).toHaveBeenCalledTimes(1);
-    expect(first).toEqual({ name: "Maysa", domain: "maysashop.online", logo: null });
+    expect(first).toEqual({ name: "Maysa", domain: "maysashop.online", logo: null, lang: "ar" });
     expect(second).toEqual(first);
   });
 
@@ -55,7 +55,7 @@ describe("the store summary", () => {
     storeSummaryChanged({ ...store, name: "Maysa Shop" });
     expect(seen).toEqual(["Maysa Shop"]);
     await expect(readStoreSummary()).resolves.toMatchObject({ name: "Maysa Shop" });
-    expect(cachedStoreSummary()).toEqual({ name: "Maysa Shop", domain: "maysashop.online", logo: null });
+    expect(cachedStoreSummary()).toEqual({ name: "Maysa Shop", domain: "maysashop.online", logo: null, lang: "ar" });
     expect(seam.getStoreSummary).toHaveBeenCalledTimes(1);
 
     stop();
@@ -71,7 +71,7 @@ describe("the store summary", () => {
 
     await expect(saveMyStore({ name: "Maysa Shop" })).resolves.toMatchObject({ id: "s1", name: "Maysa Shop" });
     expect(seam.updateMyStore).toHaveBeenCalledWith({ name: "Maysa Shop" });
-    expect(seen).toEqual([{ name: "Maysa Shop", domain: "maysashop.online", logo: { key: "products/logo.webp", url: "https://media.example.com/products/logo.webp", width: 512, height: 512 } }]);
+    expect(seen).toEqual([{ name: "Maysa Shop", domain: "maysashop.online", logo: { key: "products/logo.webp", url: "https://media.example.com/products/logo.webp", width: 512, height: 512 }, lang: "ar" }]);
 
     const callers = sourceFiles(SRC).filter((file) => /\bupdateMyStore\(/.test(readFileSync(file, "utf8"))).map((file) => relative(SRC, file).replace(/\\/g, "/"));
     expect(callers.sort()).toEqual(["features/settings/api.ts", "features/settings/store-summary.ts"]);

@@ -27,12 +27,16 @@ The member's `language` preference (`ar` | `en`), chosen at invitation, that the
 _Avoid_: Locale, translation setting
 
 **Profile**:
-The member's self-service surface (dashboard topbar → /profile): display name, invite/email language, and password change (current password required). Members own exactly these fields — role, status, and API key are rejected on the self-update endpoint by config (`input: false`), so self-service can never touch them.
+The member's self-service surface (dashboard topbar → /profile): display name, invite/email language, and password change (current password required). Their photo is there too, sent to its own endpoint. Members own exactly these fields — role, status, and API key are rejected on the self-update endpoint by config (`input: false`), so self-service can never touch them.
 _Avoid_: Account settings (store settings are a different surface)
 
 **32-Hex Identity**:
 User IDs are 32-character hexadecimal strings matching Better Auth's format — not UUIDs with dashes.
 _Avoid_: UUID, GUID
+
+**Member Photo**:
+A square photo the store makes from the file it is sent, or an image an admin chose from the Media Library. `users.image` holds its Media Key, never an address; the API answers the URL. Every member sets their own; an admin sets anyone's.
+_Avoid_: Avatar URL, profile picture link
 
 ### Permissions
 
@@ -89,4 +93,4 @@ Terms owned by neighboring contexts — use them, don't redefine them here:
 
 **Never Locked Out**: An admin cannot turn off or demote their own account (`OWN_ACCOUNT`), and a change that would leave no active admin is refused (`LAST_ADMIN`), decided in the same statement as the write.
 
-**Self-service stops at identity, not power**: The auth server's own update-user endpoint accepts only `name`, `image`, and `language` — privileged additionalFields (`role`, `status`, `apiKey`) are `input: false`, so even a valid session cannot grant itself power. (Before that flag existed, a staff member could self-promote with `{"role":"admin"}` — fixed and regression-verified.)
+**Self-service stops at identity, not power**: The auth server's own update-user endpoint accepts only `name` and `language` — `image` is refused (`PHOTO_NOT_SET_HERE`), as a photo goes through `/api/profile/photo`, and privileged additionalFields (`role`, `status`, `apiKey`) are `input: false`, so even a valid session cannot grant itself power. (Before that flag existed, a staff member could self-promote with `{"role":"admin"}` — fixed and regression-verified.)

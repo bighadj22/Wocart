@@ -91,6 +91,21 @@ describe("where an order goes", () => {
   });
 });
 
+describe("reaching the customer", () => {
+  const link = (name: string) => [...host.querySelectorAll("a")].find((a) => a.textContent?.includes(name));
+
+  it("calls, and opens WhatsApp in its own tab", () => {
+    act(() => root.render(<OrderCustomerCard order={base as never} chat="https://wa.me/213551112233?text=Hi" />));
+    expect(link("0551112233")!.getAttribute("href")).toBe("tel:0551112233");
+    expect(["href", "target", "rel"].map((name) => link("WhatsApp")!.getAttribute(name))).toEqual(["https://wa.me/213551112233?text=Hi", "_blank", "noopener noreferrer"]);
+  });
+
+  it("offers no WhatsApp for a number that has none", () => {
+    act(() => root.render(<OrderCustomerCard order={base as never} chat={null} />));
+    expect(link("WhatsApp")).toBeUndefined();
+  });
+});
+
 describe("who the customer is to the store", () => {
   const record = (over: Partial<{ orders: number; delivered: number; returned: number; tags: Array<{ id: string; name: string; color: string }> }> = {}) => ({ orders: 1, delivered: 0, returned: 0, tags: [], ...over });
   function show(order: Record<string, unknown>, canOpenCustomer = false) {
@@ -107,6 +122,12 @@ describe("who the customer is to the store", () => {
     expect(line?.textContent).toBe("4 orders · 2 delivered · 1 returned");
     expect(line?.querySelector(".font-semibold")?.textContent).toBe("1 returned");
     expect(show({ customerRecord: record({ orders: 3, delivered: 1 }) }).querySelector("[data-customer-record]")?.textContent).toBe("3 orders · 1 delivered");
+  });
+
+  it("marks a customer who often sends parcels back, and nobody else", () => {
+    expect(show({ customerRecord: record({ orders: 4, delivered: 1, returned: 2 }) }).querySelector("[data-often-returns]")?.textContent).toBe("Often returns");
+    expect(show({ customerRecord: record({ orders: 4, delivered: 3, returned: 1 }) }).querySelector("[data-often-returns]")).toBeNull();
+    expect(show({}).querySelector("[data-often-returns]")).toBeNull();
   });
 
   it("shows their tags", () => {

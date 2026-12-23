@@ -92,6 +92,10 @@
     "active_orders": "Orders out"
   },
   "assign_dialog": {
+    "search": "Order, customer or phone…",
+    "no_match": "No order ready to ship matches",
+    "more": "Show more orders",
+    "select_all_shown": "Select all shown",
     "title": "Assign orders",
     "cancel": "Cancel",
     "done": "Done",

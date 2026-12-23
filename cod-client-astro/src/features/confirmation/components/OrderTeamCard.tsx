@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { AlarmClock, CalendarClock, CheckCircle2, PhoneCall, PhoneMissed, UserRound, UserX } from "lucide-react";
+import { AlarmClock, CalendarClock, CheckCircle2, PhoneCall, PhoneMissed, UserX } from "lucide-react";
 import { useTeamError } from "@/features/confirmation/errors";
 import { useLocale, useT } from "@/i18n/react";
+import { MemberAvatar } from "@/features/team/components/MemberAvatar";
 import { notify } from "@/lib/notify";
 import { relativeTime } from "@/lib/relative-time";
 import { Button, Card, Input } from "@/components/ui";
@@ -56,9 +57,13 @@ export function OrderTeamCard({ order, canUpdate, canManage, onChanged }: { orde
       <div className="space-y-3 text-sm">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2.5">
-            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
-              {order.assigneeId ? <UserRound size={16} aria-hidden="true" /> : <UserX size={16} aria-hidden="true" />}
-            </span>
+            {order.assigneeId ? (
+              <MemberAvatar userId={order.assigneeId} name={order.assigneeName ?? ""} className="mt-0.5 size-8" />
+            ) : (
+              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
+                <UserX size={16} aria-hidden="true" />
+              </span>
+            )}
             <div className="min-w-0">
               <p className="truncate font-semibold text-foreground">{order.assigneeId ? t("order.with", { name: order.assigneeName ?? "" }) : t("order.nobody")}</p>
               {order.assigneeId && order.assignedAt && (

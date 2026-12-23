@@ -171,8 +171,7 @@ describe("getUserById", () => {
     expect(result).toBeNull();
   });
 
-  it("returns admin user with scopes = ['*'] (no DB scope query)", async () => {
-    // Admin → no second query for scopes
+  it("returns admin user with scopes = ['*'] (whatever is held)", async () => {
     const db = makeMockDb([f(userRow({ role: "admin" }))]);
     const result = await getUserById(db as any, "user_1");
     expect(result).not.toBeNull();
@@ -180,21 +179,13 @@ describe("getUserById", () => {
   });
 
   it("returns staff user with empty scopes when none are assigned", async () => {
-    // Staff → queries userScopes table (partial select: { scope })
-    const db = makeMockDb([
-      f(userRow({ role: "staff" })),
-      a([]),  // no scopes
-    ]);
+    const db = makeMockDb([f({ ...userRow({ role: "staff" }), held: "[]" })]);
     const result = await getUserById(db as any, "user_1");
     expect(result!.scopes).toEqual([]);
   });
 
   it("returns staff user with scopes from DB", async () => {
-    // Partial select row: { scope: "orders.read" } — 1 column
-    const db = makeMockDb([
-      f(userRow({ role: "staff" })),
-      a([{ scope: "orders.read" }, { scope: "products.read" }]),
-    ]);
+    const db = makeMockDb([f({ ...userRow({ role: "staff" }), held: '["orders.read","products.read"]' })]);
     const result = await getUserById(db as any, "user_1");
     expect(result!.scopes).toEqual(["orders.read", "products.read"]);
   });
@@ -268,11 +259,10 @@ describe("grantScope", () => {
   });
 
   it("succeeds when scope is not yet granted", async () => {
-    // userScopes.get() → null → INSERT (run) → getUserById: users.get() + scopes.select()
+    // userScopes.get() → null → INSERT (run) → getUserById: one read, permissions in it
     const db = makeMockDb([
-      f(null),                                         // no existing scope
-      f(userRow({ role: "staff" })),                  // getUserById → user
-      a([{ scope: "orders.read" }]),                  // getUserById → scopes
+      f(null),                                                          // no existing scope
+      f({ ...userRow({ role: "staff" }), held: '["orders.read"]' }),   // getUserById
     ]);
     const result = await grantScope(db as any, "user_1", "orders.read", "admin_1");
     expect(result).not.toBeNull();

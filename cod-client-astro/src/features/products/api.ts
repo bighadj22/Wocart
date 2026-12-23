@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api";
-import type { Product, ProductCategory, ProductImage, ProductRemoval, ProductStatus, ProductVariant, ShippingProfile, VariantOption, StockAdjustStockResult, StockHistoryResponse, StockMovement, StockOverview, StockAlertItem } from "./types";
+import type { StockLevel, StockSort } from "../../../../cod-shared/inventory/list-view";
+import type { Product, ProductCategory, ProductImage, ProductRemoval, ProductStatus, ProductVariant, ShippingProfile, VariantOption, StockAdjustStockResult, StockHistoryResponse, StockMovement, StockAlertItem, StockCount, StockListItem, StockMoved, StockSummary } from "./types";
 
 interface ListEnvelope<T> {
   success: boolean;
@@ -129,8 +130,26 @@ export function deleteProductImage(productId: string, imageId: string) {
   return apiFetch<DataEnvelope<null>>(`/api/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}`, { method: "DELETE" });
 }
 
-export async function getStockOverview() {
-  return (await apiFetch<DataEnvelope<StockOverview>>("/api/stock/overview")).data;
+export interface StockListParams {
+  search?: string;
+  level?: StockLevel;
+  sort?: StockSort;
+  direction?: "asc" | "desc";
+}
+
+const stockSearch = (params: object) => new URLSearchParams(Object.entries(params).flatMap(([key, value]) => (value === undefined || value === "" ? [] : [[key, String(value)]])));
+
+export function listStock(params: StockListParams & { limit: number; offset: number }) {
+  return apiFetch<{ data: StockListItem[]; total: number; summary: StockSummary }>(`/api/stock?${stockSearch(params)}`);
+}
+
+export async function exportStock(params: StockListParams) {
+  return (await apiFetch<DataEnvelope<StockAlertItem[]>>(`/api/stock/export?${stockSearch(params)}`)).data;
+}
+
+/** Writes what was counted; resolves with what was not, as its stock had moved meanwhile. */
+export async function saveStockCounts(counts: StockCount[]) {
+  return (await apiFetch<DataEnvelope<{ written: number; moved: StockMoved[] }>>("/api/stock/counts", json({ method: "POST", body: JSON.stringify({ counts }) }))).data;
 }
 
 export function adjustProductStock(productId: string, input: { type: StockMovement["type"]; delta: number; reason?: string }) {

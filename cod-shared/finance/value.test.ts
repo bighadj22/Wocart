@@ -90,7 +90,7 @@ describe("a cost per order", () => {
     const packaging = cost({ seriesId: "pack", category: "packaging", charge: "per_shipped", amountMinor: 8_000, validFrom: "2026-11-05", validTo: "2026-11-20" });
     const counts = new Map([[countsKey("per_shipped", null), days({ "2026-11-04": 9, "2026-11-05": 3, "2026-11-20": 2, "2026-11-21": 7 })]]);
     const value = valueCosts([packaging], [], counts, "2026-11-01", "2026-11-30");
-    expect(value.costs).toEqual([{ seriesId: "pack", centimes: 40_000, ownMinor: 40_000, currency: "DZD", orders: 5, missingFrom: null }]);
+    expect(value.costs).toEqual([{ seriesId: "pack", category: "packaging", centimes: 40_000, ownMinor: 40_000, currency: "DZD", orders: 5, missingFrom: null }]);
     expect(value.centimes).toEqual({ total: 40_000, ads: 0, running: 0, per_order: 40_000 });
   });
 
@@ -189,6 +189,39 @@ describe("any store's costs", () => {
     );
   });
 
+  it("always has days of the period, in order, that add up to its groups, in whole dinars", () => {
+    fc.assert(
+      fc.property(storeArb, (store) => {
+        const [from, to] = [on(store.from), on(store.from + store.length)];
+        const { days, centimes } = valueCosts(store.versions, store.rates, countsOf(store.counts), from, to);
+        for (const group of ["ads", "running", "per_order"] as const) expect(days.reduce((sum, day) => sum + day[group], 0)).toBe(centimes[group]);
+        expect(days.map((day) => day.date)).toEqual([...new Set(days.map((day) => day.date))].sort());
+        for (const { date, ads, running, per_order } of days) {
+          expect(date >= from && date <= to).toBe(true);
+          expect(ads + running + per_order).toBeGreaterThan(0);
+          for (const part of [ads, running, per_order]) expect(part >= 0 && part % 100 === 0).toBe(true);
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it("gives each day what that day alone counts, to the dinar for each version", () => {
+    fc.assert(
+      fc.property(storeArb, (store) => {
+        const counts = countsOf(store.counts);
+        const { days } = valueCosts(store.versions, store.rates, counts, on(store.from), on(store.from + store.length));
+        for (let n = 0; n <= store.length; n += 1) {
+          const date = on(store.from + n);
+          const alone = valueCosts(store.versions, store.rates, counts, date, date).centimes;
+          const day = days.find((one) => one.date === date) ?? { ads: 0, running: 0, per_order: 0 };
+          for (const group of ["ads", "running", "per_order"] as const) expect(Math.abs(day[group] - alone[group])).toBeLessThanOrEqual(100 * store.versions.length);
+        }
+      }),
+      { numRuns: 100 },
+    );
+  });
+
   it("never changes a past period when a rate, or a version, starts after it", () => {
     fc.assert(
       fc.property(storeArb, fc.integer({ min: 1, max: 60 }), fc.integer({ min: 10_000, max: 40_000 }), (store, after, centimes) => {
@@ -217,12 +250,30 @@ describe("any store's costs", () => {
   });
 });
 
+describe("the days of a period", () => {
+  it("say what each counted, by group: rent spread to the dinar, ads at the day's rate, orders on their day", () => {
+    const rent = cost({ amountMinor: 1_000_000 });
+    const ads = cost({ seriesId: "fb", category: "ads", charge: "daily", amountMinor: 1_000, currency: "USD", validFrom: "2026-11-02" });
+    const packaging = cost({ seriesId: "pack", category: "packaging", charge: "per_shipped", amountMinor: 8_000 });
+    const counts = new Map([[countsKey("per_shipped", null), new Map([["2026-11-04", 5], ["2026-11-01", 2]])]]);
+    const rates: ExchangeRate[] = [{ currency: "USD", centimesPerUnit: 25_000, validFrom: "2026-11-03" }, { currency: "USD", centimesPerUnit: 26_000, validFrom: "2026-11-04" }];
+    const { days, centimes } = valueCosts([rent, ads, packaging], rates, counts, "2026-11-01", "2026-11-04");
+    expect(days).toEqual([
+      { date: "2026-11-01", ads: 0, running: 33_300, per_order: 16_000 },
+      { date: "2026-11-02", ads: 0, running: 33_400, per_order: 0 },
+      { date: "2026-11-03", ads: 250_000, running: 33_300, per_order: 0 },
+      { date: "2026-11-04", ads: 260_000, running: 33_300, per_order: 40_000 },
+    ]);
+    expect(centimes).toEqual({ ads: 510_000, running: 133_300, per_order: 56_000, total: 699_300 });
+  });
+});
+
 describe("a cost that changed currency", () => {
   it("gives no amount in its own currency for a period holding both", () => {
     const dollars = cost({ id: "v1", seriesId: "fb", category: "ads", charge: "daily", amountMinor: 2_000, currency: "USD", validFrom: "2026-11-01", validTo: "2026-11-10" });
     const dinarsAfter = cost({ id: "v2", seriesId: "fb", category: "ads", charge: "daily", amountMinor: 500_000, currency: "DZD", validFrom: "2026-11-11" });
     const rates = [{ currency: "USD" as const, centimesPerUnit: 25_000, validFrom: "2026-10-01" }];
-    expect(valueCosts([dollars, dinarsAfter], rates, NONE, "2026-11-01", "2026-11-20").costs).toEqual([{ seriesId: "fb", centimes: 10 * 500_000 + 10 * 500_000, ownMinor: null, currency: null, orders: null, missingFrom: null }]);
+    expect(valueCosts([dollars, dinarsAfter], rates, NONE, "2026-11-01", "2026-11-20").costs).toEqual([{ seriesId: "fb", category: "ads", centimes: 10 * 500_000 + 10 * 500_000, ownMinor: null, currency: null, orders: null, missingFrom: null }]);
     expect(valueCosts([dollars, dinarsAfter], rates, NONE, "2026-11-11", "2026-11-20").costs[0]).toMatchObject({ ownMinor: 5_000_000, currency: "DZD" });
   });
 });

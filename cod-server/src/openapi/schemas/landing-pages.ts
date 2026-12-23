@@ -5,7 +5,8 @@
  */
 
 import { z } from "@hono/zod-openapi";
-import { MediaKeySchema } from "./media";
+import { MediaImageSchema, MediaKeySchema } from "./media";
+import { TRACKING_STANDINGS } from "../../../../cod-shared/queries/tracking-config";
 
 export const LandingPageStatusEnum = z.enum(["draft", "published", "archived"]);
 
@@ -48,8 +49,15 @@ const productRef = z
       description: "Catalog price in DZD — the price the LP charges (no override)",
       example: 65000,
     }),
+    image: MediaImageSchema.nullable().openapi({ description: "The product's first picture" }),
   })
   .nullable();
+
+const trackingStandingSchema = z.enum(TRACKING_STANDINGS).openapi({
+  description:
+    "Where the page's visits and sales are reported: own (its own pixel), store (the store's), none (the Meta App is off). Otherwise why the pixel it was given is not used: tracking_off (the Meta App is off), master_switch (pixels per landing page are off in the Meta App), switched_off (this page's pixel is off).",
+  example: "store",
+});
 
 export const LandingPageSchema = z
   .object({
@@ -99,6 +107,7 @@ export const LandingPageListItemSchema = z
     productId: z.string().openapi({ example: "prod_abc123" }),
     productName: z.string().nullable().openapi({ example: "Samsung Galaxy A55" }),
     productHandle: z.string().nullable().openapi({ example: "samsung-galaxy-a55" }),
+    productImage: MediaImageSchema.nullable().openapi({ description: "The product's first picture" }),
     imageCount: z.number().int().min(0).openapi({ example: 7 }),
     publicUrl: z.string().openapi({
       description: "The shareable storefront URL for this page",
@@ -117,8 +126,9 @@ export const LandingPageListItemSchema = z
       .nullable()
       .openapi({
         description:
-          "This page's own pixel, or null when it inherits the store's. Enough to badge a list row; the access token is never included. Whether it is actually in force also depends on the store's per-page tracking switch.",
+          "This page's own pixel, or null when it inherits the store's. Enough to badge a list row; the access token is never included. Whether it is in force is `trackingStanding`.",
       }),
+    trackingStanding: trackingStandingSchema,
   })
   .openapi("LandingPageListItem");
 
@@ -201,5 +211,7 @@ export const LandingPageTrackingStateSchema = z
     lastEvent: LandingPageTrackingActivitySchema.nullable().openapi({
       description: "The last Conversions API attempt for this page, or null when there has been none.",
     }),
+    standing: trackingStandingSchema,
+    ownPixelAllowed: z.boolean().openapi({ description: "Whether the Meta App lets landing pages have their own pixel" }),
   })
   .openapi("LandingPageTrackingState");

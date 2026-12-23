@@ -4,29 +4,54 @@ import {
   useIdentity,
 } from "@/features/auth/components/RequireAuth";
 import { useLocale, useT } from "@/i18n/react";
+import { listOf } from "@/features/apps/order-protection/words";
 import { notify } from "@/lib/notify";
 import {
   createOrder,
+  getAbandonedOrder,
+  productsByIds,
   quoteDelivery,
   type DeliveryQuote,
+  type LinesStockChange,
   listCustomers,
-  listProducts,
 } from "@/features/orders/api";
 import { listWilayas, listCommunes } from "@/features/geography/api";
+import { checkoutProductIds, draftFromCheckout, withStock, type CheckoutDraft, type LineItem } from "@/features/orders/order-lines";
 import type {
+  AbandonedOrder,
   Commune,
   Customer,
-  Product,
   Wilaya,
 } from "@/features/orders/types";
 import { Alert, FormPage } from "@/components/ui";
 import { NewOrderCustomerCard } from "@/features/orders/components/NewOrderCustomerCard";
 import { NewOrderDeliveryCard } from "@/features/orders/components/NewOrderDeliveryCard";
-import {
-  NewOrderProductsCard,
-  type LineItem,
-} from "@/features/orders/components/NewOrderProductsCard";
+import { NewOrderProductsCard } from "@/features/orders/components/NewOrderProductsCard";
 import { NewOrderSummaryCard } from "@/features/orders/components/NewOrderSummaryCard";
+
+/** An abandoned checkout this order is made from (`/orders/new?checkout=<id>`), and what of it could be filled in. */
+interface FromCheckout extends CheckoutDraft {
+  checkout: AbandonedOrder;
+}
+
+async function readCheckout(): Promise<FromCheckout | null> {
+  const id = new URLSearchParams(window.location.search).get("checkout");
+  if (!id) return null;
+  const checkout = await getAbandonedOrder(id);
+  return { checkout, ...draftFromCheckout(checkout, await productsByIds(checkoutProductIds(checkout))) };
+}
+
+/** The order an abandoned checkout already became, when that is why it was refused. */
+const orderedAs = (cause: unknown) => {
+  const { code, context } = (cause ?? {}) as { code?: string; context?: { orderId?: string; orderNumber?: string } };
+  return code === "CHECKOUT_ALREADY_ORDERED" ? { id: context?.orderId ?? null, orderNumber: context?.orderNumber ?? null } : null;
+};
+
+/** What the stock could not cover, when that is why the order was refused. */
+const shortfallsOf = (cause: unknown) => {
+  const { code, context } = (cause ?? {}) as { code?: string; context?: { shortfalls?: LinesStockChange[] } };
+  return code === "INSUFFICIENT_STOCK" ? (context?.shortfalls ?? []) : null;
+};
 
 export function NewOrderForm() {
   const t = useT("orders");
@@ -35,7 +60,6 @@ export function NewOrderForm() {
   const locale = useLocale();
   const identity = useIdentity();
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const [wilayas, setWilayas] = useState<Wilaya[]>([]);
   const [communes, setCommunes] = useState<Commune[]>([]);
   const [customerSearch, setCustomerSearch] = useState("");
@@ -55,9 +79,8 @@ export function NewOrderForm() {
   const quoteRequest = useRef(0);
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineItem[]>([]);
-  const [productId, setProductId] = useState("");
-  const [variantId, setVariantId] = useState("");
-  const [quantity, setQuantity] = useState(1);
+  const [from, setFrom] = useState<FromCheckout | null>(null);
+  const [already, setAlready] = useState<{ id: string | null; orderNumber: string | null } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -68,19 +91,17 @@ export function NewOrderForm() {
     let alive = true;
     Promise.allSettled([
       listCustomers(),
-      listProducts(),
+      readCheckout(),
       listWilayas(),
     ])
-      .then(([customerRows, productRows, wilayaRows]) => {
+      .then(([customerRows, checkoutRead, wilayaRows]) => {
         if (!alive) return;
         setCustomers(
           customerRows.status === "fulfilled" ? customerRows.value : [],
         );
-        setProducts(
-          productRows.status === "fulfilled" ? productRows.value : [],
-        );
+        if (checkoutRead.status === "fulfilled" && checkoutRead.value) fillFrom(checkoutRead.value);
         setWilayas(wilayaRows.status === "fulfilled" ? wilayaRows.value : []);
-        const failure = [customerRows, productRows, wilayaRows].find(
+        const failure = [customerRows, checkoutRead, wilayaRows].find(
           (result) => result.status === "rejected",
         );
         if (failure?.status === "rejected") {
@@ -168,11 +189,20 @@ export function NewOrderForm() {
     setDeliveryFee(quote?.available ? quote.fee : 0);
   }
 
-  const selectedProduct = products.find((product) => product.id === productId);
-  const variants =
-    selectedProduct?.variants.filter((variant) => variant.active) ?? [];
-  const selectedVariant = variants.find((variant) => variant.id === variantId);
   const total = subtotal + deliveryFee;
+
+  /** Fills the form from the checkout the order is made from: the shopper, the place, and what is still sold. */
+  function fillFrom(read: FromCheckout) {
+    const { checkout } = read;
+    if (checkout.convertedOrderId) return setAlready({ id: checkout.convertedOrderId, orderNumber: checkout.convertedOrderNumber });
+    setFrom(read);
+    setCustomerName(checkout.customerName);
+    setPhone(checkout.phone);
+    setLines(read.lines);
+    if (checkout.deliveryType) setDeliveryType(checkout.deliveryType);
+    pendingCommuneId.current = checkout.communeId;
+    setWilayaId(checkout.wilayaId ? String(checkout.wilayaId) : "");
+  }
 
   function selectCustomer(customer: Customer) {
     setCustomerId(customer.id);
@@ -212,28 +242,6 @@ export function NewOrderForm() {
     pendingCommuneId.current = null;
   }
 
-  function addLine() {
-    if (!selectedProduct || (variants.length > 0 && !selectedVariant)) return;
-    const item: LineItem = {
-      id: crypto.randomUUID(),
-      productId: selectedProduct.id,
-      productName: selectedProduct.name,
-      variantId: selectedVariant?.id,
-      variantLabel: selectedVariant
-        ? Object.values(selectedVariant.variations).join(" / ")
-        : undefined,
-      quantity: Math.max(1, quantity),
-      pricePerUnit: selectedVariant?.price ?? selectedProduct.price,
-      lineTotal:
-        Math.max(1, quantity) *
-        (selectedVariant?.price ?? selectedProduct.price),
-    };
-    setLines((current) => [...current, item]);
-    setProductId("");
-    setVariantId("");
-    setQuantity(1);
-  }
-
   async function save() {
     const nextErrors: Record<string, string> = {};
     if (!customerName.trim())
@@ -252,8 +260,9 @@ export function NewOrderForm() {
 
     setBusy(true);
     setMessage(null);
+    let created: { id: string };
     try {
-      await createOrder({
+      created = await createOrder({
         customerId: customerId || crypto.randomUUID(),
         customerName: customerName.trim(),
         phone: phone.trim(),
@@ -269,16 +278,23 @@ export function NewOrderForm() {
         orderType: "offline",
         deliveryType,
         ...(feeTyped ? { deliveryFee } : {}),
-        products: lines.map(({ id: _id, ...line }) => line),
+        products: lines.map(({ id: _id, stock: _stock, ...line }) => line),
+        ...(from ? { abandonedOrderId: from.checkout.id } : {}),
       });
     } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : String(cause));
-      notify.error(common("feedback.action_failed"));
+      const order = orderedAs(cause);
+      if (order) return setAlready(order);
+      const shortfalls = shortfallsOf(cause);
+      if (shortfalls) {
+        setLines((current) => withStock(current, shortfalls));
+        setErrors({ products: t("form.error_not_enough_stock") });
+      } else setMessage(cause instanceof Error ? cause.message : String(cause));
+      notify.error(shortfalls ? t("form.error_not_enough_stock") : common("feedback.action_failed"));
       setBusy(false);
       return;
     }
     notify.flashSuccess(t("form.success_add"));
-    window.location.assign("/orders");
+    window.location.assign(from ? `/orders/${created.id}` : "/orders");
   }
 
   if (!canScope(identity, "orders:create")) {
@@ -288,6 +304,26 @@ export function NewOrderForm() {
       </Alert>
     );
   }
+
+  if (already)
+    return (
+      <Alert role="alert" tone="info">
+        <div>
+          <p className="font-semibold">{t("abandoned.already_ordered")}</p>
+          <p className="mt-1 text-sm">
+            {already.id && already.orderNumber ? (
+              <a href={`/orders/${already.id}`} className="font-medium underline underline-offset-4">
+                {t("abandoned.recovered_order", { number: already.orderNumber })}
+              </a>
+            ) : (
+              <a href="/orders/abandoned?view=recovered" className="font-medium underline underline-offset-4">
+                {t("abandoned.view.recovered")}
+              </a>
+            )}
+          </p>
+        </div>
+      </Alert>
+    );
 
   if (loading)
     return (
@@ -300,7 +336,7 @@ export function NewOrderForm() {
   return (
     <FormPage
       title={t("form.title_add")}
-      backHref="/orders"
+      backHref={from ? "/orders/abandoned" : "/orders"}
       error={message}
       onSave={() => void save()}
       saving={busy}
@@ -311,20 +347,17 @@ export function NewOrderForm() {
         </div>
       }
     >
-          <NewOrderProductsCard
-            products={products}
-            lines={lines}
-            setLines={setLines}
-            productId={productId}
-            setProductId={setProductId}
-            variantId={variantId}
-            setVariantId={setVariantId}
-            quantity={quantity}
-            setQuantity={setQuantity}
-            errors={errors}
-            locale={locale}
-            onAddLine={addLine}
-          />
+          {from && (
+            <Alert tone={from.unavailable.length > 0 ? "warning" : "info"}>
+              <div className="space-y-1">
+                <p className="font-semibold">{t("abandoned.from_checkout", { name: from.checkout.customerName })}</p>
+                {from.unavailable.length > 0 && <p>{t("abandoned.unavailable", { products: listOf(from.unavailable, locale) })}</p>}
+                {from.quantityUnknown && <p>{t("abandoned.check_quantity")}</p>}
+                {from.checkout.note && <p className="whitespace-pre-wrap">{t("abandoned.note_was", { note: from.checkout.note })}</p>}
+              </div>
+            </Alert>
+          )}
+          <NewOrderProductsCard lines={lines} setLines={setLines} error={errors.products} locale={locale} />
           <NewOrderCustomerCard
             customerSearch={customerSearch}
             setCustomerSearch={setCustomerSearch}

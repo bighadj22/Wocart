@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { Mail, MapPin, Phone } from "lucide-react";
-import { Card } from "@/components/ui";
+import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Card, IconLink } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import type { Customer } from "@/features/customers/types";
+import { useStoreSummary } from "@/features/settings/useStoreSummary";
+import { greetingMessage, whatsAppUrl } from "@/lib/whatsapp";
 
 interface CustomerContactCardProps {
-  customer: Pick<Customer, "phone" | "phone2" | "email" | "wilaya" | "commune" | "address">;
+  customer: Pick<Customer, "name" | "phone" | "phone2" | "email" | "wilaya" | "commune" | "address">;
 }
 
 function Line({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
@@ -22,6 +24,25 @@ function Line({ icon, label, children }: { icon: ReactNode; label: string; child
   );
 }
 
+/** One of the customer's numbers: pressed it calls, and beside it a WhatsApp chat opens with a greeting in the store's language. */
+function PhoneLine({ phone, name, main = false }: { phone: string; name: string; main?: boolean }) {
+  const t = useT("customers");
+  const store = useStoreSummary();
+  const chat = whatsAppUrl(phone, store ? greetingMessage(store.lang, { customer: name, store: store.name }) : undefined);
+  return (
+    <div className="flex items-center gap-1">
+      <a href={`tel:${phone}`} dir="ltr" className={`tabular-nums text-link ${main ? "font-semibold" : ""}`} aria-label={t("profile.call", { phone })}>
+        {phone}
+      </a>
+      {chat && (
+        <IconLink size="sm" href={chat} target="_blank" rel="noopener noreferrer" aria-label={t("profile.whatsapp", { phone })}>
+          <MessageCircle size={15} aria-hidden="true" />
+        </IconLink>
+      )}
+    </div>
+  );
+}
+
 /** How to reach the customer and where their parcels go, one line each. */
 export function CustomerContactCard({ customer }: CustomerContactCardProps) {
   const t = useT("customers");
@@ -30,14 +51,8 @@ export function CustomerContactCard({ customer }: CustomerContactCardProps) {
     <Card title={t("profile.contact_info")}>
       <div className="divide-y divide-border">
         <Line icon={<Phone size={15} />} label={t("profile.phone")}>
-          <a href={`tel:${customer.phone}`} dir="ltr" className="block font-semibold tabular-nums text-link">
-            {customer.phone}
-          </a>
-          {customer.phone2 && (
-            <a href={`tel:${customer.phone2}`} dir="ltr" className="mt-0.5 block tabular-nums text-link">
-              {customer.phone2}
-            </a>
-          )}
+          <PhoneLine phone={customer.phone} name={customer.name} main />
+          {customer.phone2 && <PhoneLine phone={customer.phone2} name={customer.name} />}
         </Line>
         {customer.email && (
           <Line icon={<Mail size={15} />} label={t("profile.email")}>

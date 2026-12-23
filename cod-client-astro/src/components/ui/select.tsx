@@ -31,6 +31,8 @@ interface SelectProps
   variant?: SelectVariant;
   size?: SelectSize;
   prefix?: ReactNode;
+  /** What stands before an option's words, such as a person's photo, by its value. */
+  mark?: (value: string) => ReactNode;
   value?: string | number;
   onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
 }
@@ -103,6 +105,7 @@ export function Select({
   variant = "default",
   size = "default",
   prefix,
+  mark,
   value: rawValue,
   onChange,
   "aria-label": ariaLabel,
@@ -318,6 +321,7 @@ export function Select({
                 isSelected ? "font-semibold text-foreground" : "text-foreground"
               } ${option.disabled ? "cursor-not-allowed opacity-40" : ""}`}
             >
+              {mark?.(option.value)}
               <span className="min-w-0 flex-1 truncate text-start">
                 {option.label}
               </span>
@@ -381,6 +385,7 @@ export function Select({
             {prefix}
           </span>
         )}
+        {mark?.(value)}
         <span
           className={`min-w-0 flex-1 truncate text-start ${
             showingPlaceholder ? "text-muted-foreground" : ""

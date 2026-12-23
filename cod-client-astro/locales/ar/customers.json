@@ -20,7 +20,13 @@
   },
   "filters": {
     "wilaya": "الولاية",
-    "all_wilayas": "كل الولايات"
+    "all_wilayas": "كل الولايات",
+    "group": "المجموعة",
+    "all_groups": "كل المجموعات",
+    "tag": "الوسم",
+    "all_tags": "كل الوسوم",
+    "returns": "الإرجاع",
+    "any_returns": "كل نسب الإرجاع"
   },
   "empty_state": {
     "title": "لا يوجد عملاء بعد",
@@ -34,11 +40,14 @@
     "wilaya": "الولاية",
     "orders": "الطلبات",
     "total_spent": "إجمالي الإنفاق",
+    "return_rate": "نسبة الإرجاع",
     "last_order": "آخر طلب",
     "joined": "تاريخ الانضمام",
     "actions": "الإجراءات"
   },
   "profile": {
+    "call": "الاتصال بـ {phone}",
+    "whatsapp": "مراسلة {phone} على واتساب",
     "customer_since": "عميل منذ",
     "orders": "طلبات",
     "total_spent": "إجمالي الإنفاق",
@@ -114,5 +123,17 @@
   "orders_count_two": "طلبان",
   "orders_count_few": "{count} طلبات",
   "orders_count_many": "{count} طلبًا",
-  "orders_count_other": "{count} طلب"
+  "orders_count_other": "{count} طلب",
+  "returns": {
+    "often": "كثير الإرجاع",
+    "record": "مُرجَع: {returned} · مُسلَّم: {delivered}"
+  },
+  "order": {
+    "label": "الترتيب",
+    "created_desc": "الأحدث أولاً",
+    "created_asc": "الأقدم أولاً",
+    "orders_desc": "الأكثر طلبات",
+    "spent_desc": "الأكثر إنفاقاً",
+    "name_asc": "الاسم، أ إلى ي"
+  }
 }

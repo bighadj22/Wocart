@@ -7,6 +7,7 @@
 import type { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import { mediaDeliveryOf } from "@/lib/media";
 import { NotFoundError, ValidationError } from "@/lib/errors/classes";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
@@ -35,6 +36,7 @@ export async function putLabelSettings(c: Context<AppContext>) {
     throw new ValidationError(result.issues[0].message, ERROR_CODES.VALIDATION_FAILED, { issues: result.issues });
   }
   const config = await saveShippingLabelConfig(db, store.id, result.config);
+  await logActivity(db, c.get("user"), ACTIONS.LABELS_UPDATED, { type: "store", id: store.id });
   return c.json({ success: true, data: { config, sender: labelSender(store, legal, config, mediaDeliveryOf(c.env)), legalPhone: legal?.contactPhone ?? null, currency: { code: store.currency, symbol: store.currencySymbol } } }, 200);
 }
 

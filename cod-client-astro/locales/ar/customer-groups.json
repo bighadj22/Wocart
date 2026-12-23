@@ -35,8 +35,7 @@
     "member_removed": "تمت إزالة العميل من المجموعة",
     "search_add": "البحث عن عميل...",
     "no_available": "لا يوجد عملاء للإضافة",
-    "search_members": "البحث في الأعضاء...",
-    "orders_label": "طلب"
+    "search_members": "البحث في الأعضاء..."
   },
   "form": {
     "title_add": "إضافة مجموعة",

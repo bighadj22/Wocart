@@ -1,6 +1,7 @@
 import { Context } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import * as queries from "./queries";
 import type { CreateOfferInput, UpdateOfferInput } from "./validation";
 import { ConflictError, NotFoundError, SystemError, ValidationError } from "@/lib/errors/classes";
@@ -38,6 +39,7 @@ export async function createOffer(c: Context<AppContext>) {
   if (!result.ok) throw offerWriteError(result);
   const data = await queries.getOfferById(db, result.id);
   if (!data) throw new SystemError("Failed to load created offer");
+  await logActivity(db, c.get("user"), ACTIONS.OFFER_CREATED, { type: "offer", id: data.id, label: data.name });
   return c.json({ success: true, data }, 201);
 }
 
@@ -49,6 +51,7 @@ export async function updateOffer(c: Context<AppContext>) {
   if (!result.ok) throw offerWriteError(result as OfferWriteProblem);
   const data = await queries.getOfferById(db, id);
   if (!data) throw new SystemError("Failed to load updated offer");
+  await logActivity(db, c.get("user"), ACTIONS.OFFER_UPDATED, { type: "offer", id, label: data.name });
   return c.json({ success: true, data }, 200);
 }
 
@@ -58,5 +61,6 @@ export async function deleteOffer(c: Context<AppContext>) {
   const existing = await queries.getOfferById(db, id);
   if (!existing) throw new NotFoundError("Offer", id);
   await queries.deleteOffer(db, id);
+  await logActivity(db, c.get("user"), ACTIONS.OFFER_DELETED, { type: "offer", id, label: existing.name });
   return c.json({ success: true }, 200);
 }

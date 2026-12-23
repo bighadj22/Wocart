@@ -11,8 +11,8 @@ import { eventConsumers, pushDevices, pushKeys, stores, userScopes, users } from
 import { insertSelectRow } from "../db/insert-select";
 import { DEFAULT_STORE_LOCALE, isStoreLocale, type StoreLocale } from "../i18n/locales";
 import { SCOPES } from "../rbac/scopes";
-import type { PushMember } from "./audience";
-import { PUSH_DEVICES_MAX, PUSH_EVENTS, PUSH_KIND, fingerprintOf, readPushSettings, type DeviceSubscription, type PushDeviceView, type PushEvent, type PushKeys } from "./model";
+import { TOLD_WITH, type PushMember, type ToldWithScope } from "./audience";
+import { PUSH_DEVICES_MAX, PUSH_EVENTS, PUSH_EVENTS_AT_FIRST, PUSH_KIND, fingerprintOf, readPushSettings, type DeviceSubscription, type PushDeviceView, type PushEvent, type PushKeys } from "./model";
 import { readSubscription } from "../events/subscription";
 
 /** A device whose browser ended its subscription is forgotten after this long. */
@@ -60,7 +60,7 @@ export interface DeviceDraft {
 }
 
 /**
- * Turn a device on for this member, telling everything it can. One already
+ * Turn a device on for this member, telling `PUSH_EVENTS_AT_FIRST`. One already
  * theirs is turned on again with its new keys and keeps what it tells. One
  * that was another member's is this member's from now on: a browser tells
  * whoever is signed in on it. One that `replaces` a device stays that device.
@@ -84,7 +84,7 @@ export async function registerDevice(db: AppDb, userId: string, draft: DeviceDra
       db
         .select(
           insertSelectRow(eventConsumers, {
-            id: value(id), kind: value(PUSH_KIND), name: value(draft.name), subscription: value(JSON.stringify(PUSH_EVENTS)), settings: value(settings), createdAt: value(at), updatedAt: value(at),
+            id: value(id), kind: value(PUSH_KIND), name: value(draft.name), subscription: value(JSON.stringify(PUSH_EVENTS_AT_FIRST)), settings: value(settings), createdAt: value(at), updatedAt: value(at),
           }) as never,
         )
         .from(sql`(select 1)`)
@@ -163,17 +163,20 @@ export async function deviceToSend(db: AppDb, consumerId: string): Promise<Devic
 
 /** Whose each device is, by its Consumer's id, with what they may see: what `isTold` needs. */
 export async function pushMembers(db: AppDb): Promise<Map<string, PushMember>> {
-  const holds = (...scopes: string[]) =>
-    sql`exists (select 1 from ${userScopes} where ${userScopes.userId} = ${users.id} and ${userScopes.scope} in (${sql.join(scopes.map((scope) => sql`${scope}`), sql`, `)}))`;
+  const holds = (scope: string) => sql`exists (select 1 from ${userScopes} where ${userScopes.userId} = ${users.id} and ${userScopes.scope} = ${scope})`;
+  const everything = sql`(${users.role} = 'admin' or ${holds(SCOPES.ALL)})`;
+  const kinds = Object.entries(TOLD_WITH) as [ToldWithScope, string][];
+  const reads = kinds.map(([type, scope]) => sql`case when ${everything} or ${holds(scope)} then ${type} end`);
   const rows = await db
     .select({
       consumerId: pushDevices.consumerId,
       id: users.id,
       status: users.status,
-      sees: sql<PushMember["sees"]>`case when ${users.role} = 'admin' or ${holds(SCOPES.ALL, SCOPES.ORDERS_READ)} then 'all' when ${holds(SCOPES.ORDERS_READ_ASSIGNED)} then 'assigned' else 'none' end`.as("sees"),
+      sees: sql<PushMember["sees"]>`case when ${everything} or ${holds(SCOPES.ORDERS_READ)} then 'all' when ${holds(SCOPES.ORDERS_READ_ASSIGNED)} then 'assigned' else 'none' end`.as("sees"),
+      reads: sql<string>`json_array(${sql.join(reads, sql`, `)})`.as("reads"),
     })
     .from(pushDevices)
     .innerJoin(users, eq(users.id, pushDevices.userId))
     .all();
-  return new Map(rows.map((row) => [row.consumerId, { id: row.id, active: row.status === "active", sees: row.sees }]));
+  return new Map(rows.map((row) => [row.consumerId, { id: row.id, active: row.status === "active", sees: row.sees, reads: kinds.map(([type]) => type).filter((type) => (JSON.parse(row.reads) as unknown[]).includes(type)) }]));
 }

@@ -37,6 +37,12 @@
     },
     "review": {
       "submitted": "Nouvel avis"
+    },
+    "stock": {
+      "low": "Stock faible"
+    },
+    "checkout": {
+      "abandoned": "Commande abandonnée"
     }
   },
   "actor": {
@@ -157,6 +163,8 @@
     "every_order": "Tous les événements de commande, y compris ceux ajoutés plus tard",
     "every_shipment": "Tous les événements de livraison, y compris ceux ajoutés plus tard",
     "every_review": "Tous les événements d'avis, y compris ceux ajoutés plus tard",
+    "every_stock": "Tous les événements de stock, y compris ceux ajoutés plus tard",
+    "every_checkout": "Tous les événements de commande abandonnée, y compris ceux ajoutés plus tard",
     "no_events": "Choisissez au moins un événement.",
     "name_missing": "Donnez-lui un nom.",
     "create_submit": "Ajouter le webhook",

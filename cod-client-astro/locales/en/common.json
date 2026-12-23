@@ -112,5 +112,15 @@
     "previous": "Previous month",
     "next": "Next month",
     "this": "This month"
+  },
+  "graphs": {
+    "up": "Up {value}%",
+    "down": "Down {value}%",
+    "flat": "No change",
+    "before": "was {value}",
+    "average": "Average {value}",
+    "by_day": "Day by day",
+    "by_week": "Week by week",
+    "show": "What the graph shows"
   }
 }

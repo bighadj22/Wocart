@@ -42,16 +42,6 @@ export function filterMembers(members: CustomerGroupMember[], query: string) {
   return members.filter((member) => `${member.name} ${member.phone}`.toLocaleLowerCase().indexOf(q) !== -1);
 }
 
-export function filterAvailableCustomers(members: CustomerGroupMember[], customers: Array<{ id: string; name: string; phone: string }>, query: string) {
-  const memberIds = new Set(members.map((member) => member.id));
-  const q = query.trim().toLocaleLowerCase();
-  return customers.filter((customer) => {
-    if (memberIds.has(customer.id)) return false;
-    if (!q) return true;
-    return `${customer.name} ${customer.phone}`.toLocaleLowerCase().indexOf(q) !== -1;
-  });
-}
-
 export function parseCustomerGroupRoute(pathname: string): CustomerGroupRoute {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path === "/customer-groups") return { kind: "list" };

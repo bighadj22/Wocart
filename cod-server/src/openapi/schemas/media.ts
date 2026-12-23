@@ -7,7 +7,7 @@ import { MEDIA_DELIVERY_KINDS, MEDIA_PLACES } from "../../../../cod-shared/media
 import { IMAGE_TYPES, MEDIA_MAX_BYTES, UPLOAD_FOLDERS, isMediaKey } from "../../../../cod-shared/media/keys";
 import { FOLDER_NAME_MAX, IMAGES_PER_CHANGE, IMAGE_NAME_MAX } from "../../../../cod-shared/media/names";
 
-export const MediaKeySchema = z.string().min(1).max(512).refine(isMediaKey, { message: "Not a Media Key: a folder (products, landing, reviews) and the file's path in it" }).openapi({
+export const MediaKeySchema = z.string().min(1).max(512).refine(isMediaKey, { message: "Not a Media Key: a folder (products, landing, reviews, team) and the file's path in it" }).openapi({
   description: "A Media Key: the image's identity in the store's media. Never a URL.",
   example: "products/3f2a9c0b1d2e4f5061728394a5b6c7d8.webp",
 });

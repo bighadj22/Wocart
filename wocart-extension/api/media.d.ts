@@ -8,9 +8,9 @@
  * `completeUpload` confirms it.
  */
 /** The folders a store keeps files in. */
-export declare const MEDIA_FOLDERS: readonly ["products", "landing", "reviews"];
+export declare const MEDIA_FOLDERS: readonly ["products", "landing", "reviews", "team"];
 export type MediaFolder = (typeof MEDIA_FOLDERS)[number];
-/** The folders a browser uploads into; `reviews/` is written by the store's server alone. */
+/** The folders a browser uploads into; `reviews/` and `team/` are written by the store's server alone. */
 export declare const UPLOAD_FOLDERS: readonly ["products", "landing"];
 export type UploadFolder = (typeof UPLOAD_FOLDERS)[number];
 /**

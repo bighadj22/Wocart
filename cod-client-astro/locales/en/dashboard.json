@@ -2,14 +2,37 @@
   "header": {
     "title": "Home"
   },
+  "to_do": {
+    "title": "To do today",
+    "attention_one": "{count} order needs you",
+    "attention_other": "{count} orders need you",
+    "callbacks_one": "{count} customer to call back now",
+    "callbacks_other": "{count} customers to call back now",
+    "to_confirm_one": "{count} order is waiting for a call",
+    "to_confirm_other": "{count} orders are waiting for a call",
+    "to_prepare_one": "{count} order to prepare",
+    "to_prepare_other": "{count} orders to prepare",
+    "to_ship_one": "{count} order is ready to ship",
+    "to_ship_other": "{count} orders are ready to ship",
+    "stock_out_one": "{count} item is out of stock",
+    "stock_out_other": "{count} items are out of stock",
+    "stock_low_one": "{count} item is running low",
+    "stock_low_other": "{count} items are running low",
+    "checkouts_one": "{count} abandoned order to follow up",
+    "checkouts_other": "{count} abandoned orders to follow up",
+    "reviews_one": "{count} review to approve",
+    "reviews_other": "{count} reviews to approve",
+    "clear": "Nothing is waiting for you right now"
+  },
   "stats": {
-    "needs_attention": "Needs you",
-    "needs_attention_hint": "Parcels a carrier flagged, cancelled or did not confirm",
     "delivery_success": "Delivery success",
     "delivered_count_one": "{count} delivered",
     "delivered_count_other": "{count} delivered",
     "returned_count_one": "{count} returned",
-    "returned_count_other": "{count} returned"
+    "returned_count_other": "{count} returned",
+    "help": "Of every parcel that was delivered or came back since you started, the share delivered. Parcels still on their way are not counted.",
+    "none": "No parcel has been delivered or returned yet",
+    "see": "See it by carrier and wilaya"
   },
   "recent_orders": {
     "title": "Recent orders",
@@ -23,15 +46,6 @@
     "total_one": "{count} order",
     "total_other": "{count} orders"
   },
-  "next": {
-    "attention_one": "{count} order needs you",
-    "attention_other": "{count} orders need you",
-    "to_confirm_one": "{count} order is waiting for a call",
-    "to_confirm_other": "{count} orders are waiting for a call",
-    "to_ship_one": "{count} order is ready to ship",
-    "to_ship_other": "{count} orders are ready to ship",
-    "clear": "Nothing is waiting for you right now"
-  },
   "performance": {
     "order_value": "Order value",
     "orders": "Orders",
@@ -41,10 +55,40 @@
     "range_other": "Last {count} days",
     "compared_one": "compared with the day before",
     "compared_other": "compared with the previous {count} days",
-    "up": "Up {value}%",
-    "down": "Down {value}%",
-    "flat": "No change",
     "caption": "{metric}, {range}",
-    "empty": "No orders in these days"
+    "empty": "No orders in these days",
+    "days_one": "{count} day",
+    "days_other": "{count} days",
+    "parcels_delivered": "Parcels delivered",
+    "came_back_one": "{count} came back",
+    "came_back_other": "{count} came back",
+    "cash": "Cash",
+    "delivered": "Delivered",
+    "returned": "Returned",
+    "empty_cash": "No cash came in these days"
+  },
+  "week": {
+    "title": "When orders come in",
+    "help": "The orders of the chosen days, by day of the week and time of day, in Algeria’s time. The darker the square, the more orders.",
+    "busiest": "Busiest time",
+    "fewer": "Fewer",
+    "more": "More"
+  },
+  "money": {
+    "title": "Where the cash went",
+    "help": "Each amount counts on the day it happened, whenever the order was placed. This is not your profit: the team's pay is not counted, nor is anything without a price.",
+    "collected": "Cash from delivered parcels",
+    "share": "{value}% of the cash",
+    "goods": "Products sold",
+    "goods_unpriced_one": "{count} unit has no cost price",
+    "goods_unpriced_other": "{count} units have no cost price",
+    "delivery": "Delivery and returns",
+    "delivery_unpriced_one": "{count} parcel has no delivery price",
+    "delivery_unpriced_other": "{count} parcels have no delivery price",
+    "ads": "Ads",
+    "costs": "Other costs",
+    "missing_rates": "Spending in {currencies} is left out on days without an exchange rate.",
+    "set_rates": "Set the rate",
+    "subtitle": "Out of {value} from delivered parcels"
   }
 }

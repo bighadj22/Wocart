@@ -161,6 +161,15 @@ describe("getAllCustomers — real D1", () => {
     expect(rows).toEqual([]);
   });
 
+  it("leaves out the customers of a group, or with a tag", async () => {
+    const every = (await getAllCustomers(db, { limit: 1000 })).map((row) => row.id);
+    const outside = async (filters: Parameters<typeof getAllCustomers>[1]) => (await getAllCustomers(db, { ...filters, limit: 1000 })).map((row) => row.id).sort();
+    expect(await outside({ exceptGroupId: "grp-small" })).toEqual(every.filter((id) => id !== "cust-0" && id !== "cust-1").sort());
+    expect(await outside({ exceptTagId: "tag-vip" })).toEqual(every.filter((id) => Number(id.replace("cust-", "")) >= 60).sort());
+    expect(await outside({ groupId: "grp-small", exceptTagId: "tag-vip" })).toEqual([]);
+    expect(await outside({ exceptGroupId: "grp-empty" })).toEqual([...every].sort());
+  });
+
   it("group + tag filters AND together", async () => {
     const rows = await getAllCustomers(db, { groupId: "grp-big", tagId: "tag-vip", limit: 200 });
     expect(rows).toHaveLength(60);

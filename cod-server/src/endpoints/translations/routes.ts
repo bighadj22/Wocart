@@ -16,11 +16,13 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import { z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { getDb, type AppDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import { defineRoute, type AuthStrategy } from "@/lib/route-builder";
 import { NotFoundError } from "@/lib/errors/classes";
 import type { AppContext } from "@/types";
 import { STORE_LOCALES, type StoreLocale } from "../../../../cod-shared/i18n/locales";
 import { OPTION_TEXT, TRANSLATABLE, type TranslatableResource } from "../../../../cod-shared/i18n/translations";
+import type { ActivityEntityType } from "../../../../cod-shared/activity/actions";
 import { mediaDeliveryOf } from "@/lib/media";
 import { getStore } from "../../../../cod-shared/queries/stores";
 import { patchTranslations, readTranslations } from "./service";
@@ -83,6 +85,17 @@ const TranslationViewSchema = z.object({
   ),
 });
 
+/** What the Activity Log calls each translated resource. */
+const LOGGED_AS: Record<TranslatableResource, ActivityEntityType> = {
+  product: "product",
+  category: "product_group",
+  collection: "collection",
+  offer: "offer",
+  menuItem: "menu",
+  store: "store",
+  whatsappWidget: "app",
+};
+
 export function registerTranslationRoutes(router: OpenAPIHono<AppContext>, options: TranslationRoutesOptions) {
   const { resource, path, label, tag } = options;
   const params = path.includes("{id}") ? z.object({ id: z.string() }) : undefined;
@@ -139,6 +152,7 @@ export function registerTranslationRoutes(router: OpenAPIHono<AppContext>, optio
       const { db, record, store } = await loadView(c);
       const { locale, values } = ((c.req as any).valid?.("json") ?? body.parse(await c.req.json())) as z.infer<typeof body>;
       await patchTranslations(db, mediaDeliveryOf(c.env), { resource, label, record, store }, locale, values);
+      await logActivity(db, c.get("user"), ACTIONS.TRANSLATION_SAVED, { type: LOGGED_AS[resource], id: record.id }, { locale });
       return respond(c, db, record, store);
     },
   });

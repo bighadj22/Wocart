@@ -1,14 +1,7 @@
 import { storefrontPath } from "../../../../cod-shared/storefront/routes";
 import type { Translate } from "@/i18n/core";
-import type {
-  LandingPageListItem,
-  LandingPageStatus,
-  LandingPageTrackingSummary,
-} from "./types";
-import {
-  overrideApplies,
-  type StoreTrackingSwitches,
-} from "../../../../cod-shared/queries/tracking-config";
+import type { BadgeTone } from "@/components/ui";
+import type { LandingPage, LandingPageListItem, LandingPageStatus, UpdateLandingPageInput } from "./types";
 
 /**
  * The public landing page URL — the thing the merchant pastes into an ad set.
@@ -25,17 +18,21 @@ export function landingPagePublicUrl(page: { publicUrl?: string; slug: string })
 export type LandingPageRoute =
   | { kind: "list" }
   | { kind: "new" }
-  | { kind: "studio"; id: string }
+  | { kind: "detail"; id: string }
   | { kind: "unknown" };
 
-export const LANDING_PAGE_STATUSES: LandingPageStatus[] = ["draft", "published", "archived"];
+/** A landing page's own screen. */
+export const landingPageHref = (id: string) => `/landing-pages/${encodeURIComponent(id)}`;
 
+export const STATUS_TONE: Record<LandingPageStatus, BadgeTone> = { draft: "warning", published: "success", archived: "neutral" };
+
+/** The page an address opens; `/landing-pages/<id>/studio`, an address of earlier versions, opens the same screen. */
 export function parseLandingPageRoute(pathname: string): LandingPageRoute {
   const path = pathname.replace(/\/$/, "");
   if (path === "/landing-pages") return { kind: "list" };
   if (path === "/landing-pages/new") return { kind: "new" };
-  const studioMatch = /^\/landing-pages\/([^/]+)\/studio$/.exec(path);
-  if (studioMatch) return { kind: "studio", id: studioMatch[1] };
+  const page = /^\/landing-pages\/([^/]+)(?:\/studio)?$/.exec(path);
+  if (page) return { kind: "detail", id: decodeURIComponent(page[1]) };
   return { kind: "unknown" };
 }
 
@@ -61,8 +58,6 @@ export function landingPageErrorMessage(cause: unknown, t: Translate) {
   const code = api?.code ?? "";
   const context = api?.context;
 
-  if (code === "LANDING_PAGE_HAS_ORDERS")
-    return t("error_delete_has_orders");
   if (code === "DUPLICATE_ENTITY") {
     const slug = typeof context?.slug === "string" ? context.slug : null;
     return slug ? t("error_duplicate_slug_named", { slug }) : t("error_duplicate_slug");
@@ -73,57 +68,40 @@ export function landingPageErrorMessage(cause: unknown, t: Translate) {
   return t("error_generic");
 }
 
-// ─── Tracking ─────────────────────────────────────────────────────────────────
+/** What a merchant writes about a page on its own screen. */
+export interface LandingPageForm {
+  name: string;
+  slug: string;
+  metaTitle: string;
+  metaDescription: string;
+}
 
-/**
- * How a landing page's tracking is described to the merchant.
- *
- * `inactive` is the state worth having a name for: a pixel is configured but
- * the server will not use it. Showing "own pixel" there would tell the merchant
- * their conversions are landing somewhere they are not.
- */
-export type TrackingView =
-  | { kind: "store" }
-  | {
-      kind: "own";
-      pixelId: string;
-      conversionEvent: LandingPageTrackingSummary["conversionEvent"];
-      testMode: boolean;
-    }
-  | {
-      kind: "inactive";
-      /** Why it is not in force — each has a different fix. */
-      reason: "tracking_off" | "master_switch" | "switched_off";
-      pixelId: string;
-    };
+export const NAME_LENGTH = { min: 2, max: 200 };
+export const META_TITLE_MAX = 200;
+export const META_DESCRIPTION_MAX = 300;
+const SLUG = /^[a-z0-9-]{3,60}$/;
 
-/**
- * Presentation only. Whether the override applies at all is decided by
- * `overrideApplies` in cod-shared — the same function the server obeys — so
- * this badge cannot disagree with where the conversions actually go.
- */
-export function trackingView(
-  store: StoreTrackingSwitches | null | undefined,
-  page: LandingPageTrackingSummary | null | undefined,
-): TrackingView {
-  if (!page) return { kind: "store" };
+export function landingPageForm({ name, slug, metaTitle, metaDescription }: Pick<LandingPage, "name" | "slug" | "metaTitle" | "metaDescription">): LandingPageForm {
+  return { name, slug, metaTitle: metaTitle ?? "", metaDescription: metaDescription ?? "" };
+}
 
-  if (overrideApplies(store, page)) {
-    return {
-      kind: "own",
-      pixelId: page.pixelId,
-      conversionEvent: page.conversionEvent,
-      testMode: page.testMode,
-    };
-  }
+/** A link as it is typed: small letters, a hyphen for each space. */
+export const typedSlug = (typed: string) => typed.toLowerCase().replace(/\s/g, "-");
 
-  // Configured but not in force. Which switch is to blame changes the fix, so
-  // it is reported rather than flattened into one warning.
-  const reason = !store?.enabled
-    ? "tracking_off"
-    : !store.perPageTrackingEnabled
-      ? "master_switch"
-      : "switched_off";
+/** What the form changes on the page, or null when it changes nothing. */
+export function landingPageChanges(page: LandingPage, form: LandingPageForm): UpdateLandingPageInput | null {
+  const stored = landingPageForm(page);
+  const changes: UpdateLandingPageInput = {
+    ...(form.name.trim() !== stored.name && { name: form.name.trim() }),
+    ...(form.slug !== stored.slug && { slug: form.slug }),
+    ...(form.metaTitle.trim() !== stored.metaTitle && { metaTitle: form.metaTitle.trim() || null }),
+    ...(form.metaDescription.trim() !== stored.metaDescription && { metaDescription: form.metaDescription.trim() || null }),
+  };
+  return Object.keys(changes).length > 0 ? changes : null;
+}
 
-  return { kind: "inactive", reason, pixelId: page.pixelId };
+/** The first field the server would refuse, or null. */
+export function landingPageFormProblem(form: LandingPageForm): "name" | "slug" | null {
+  if (form.name.trim().length < NAME_LENGTH.min) return "name";
+  return SLUG.test(form.slug) ? null : "slug";
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CheckCircle2, History, PackagePlus, PhoneMissed, UserRound, UserX, XCircle } from "lucide-react";
+import { CheckCircle2, History, PackagePlus, PhoneMissed, UserX, XCircle } from "lucide-react";
+import { MemberAvatar } from "@/features/team/components/MemberAvatar";
 import { useLocale, useT } from "@/i18n/react";
 import { Button, Dialog } from "@/components/ui";
 import { storeClock } from "@/features/confirmation/model";
@@ -46,7 +47,6 @@ export function ConfirmationHistoryButton({ order }: { order: Pick<OrderDetail, 
 
 const MARK = {
   placed: { icon: PackagePlus, tone: "bg-muted text-muted-foreground" },
-  handover: { icon: UserRound, tone: "bg-muted text-muted-foreground" },
   unassigned: { icon: UserX, tone: "bg-muted text-muted-foreground" },
   call: { icon: PhoneMissed, tone: "bg-[var(--tone-warning-bg)] text-[var(--tone-warning-text)]" },
   confirmed: { icon: CheckCircle2, tone: "bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]" },
@@ -60,19 +60,24 @@ function Entry({ entry, gap }: { entry: HistoryEntry; gap?: Gap }) {
 
   const [mark, title, detail] =
     entry.kind === "handover"
-      ? [entry.step.to ? MARK.handover : MARK.unassigned, entry.step.to ? t("order.with", { name: entry.step.to.name }) : t("order.nobody"), assignmentWay(t, entry.step)]
+      ? [MARK.unassigned, entry.step.to ? t("order.with", { name: entry.step.to.name }) : t("order.nobody"), assignmentWay(t, entry.step)]
       : entry.status === "new"
         ? [MARK.placed, t("order.placed"), null]
         : entry.status === "unreachable"
           ? [MARK.call, entry.call === null ? orders("status.unreachable") : orders("calls.no_answer", { call: entry.call }), entry.byName]
           : [MARK[entry.status], orders(`status.${entry.status}`), entry.byName];
   const Icon = mark.icon;
+  const holder = entry.kind === "handover" ? entry.step.to : null;
 
   return (
     <li className="flex items-start gap-3">
-      <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${mark.tone}`}>
-        <Icon size={13} aria-hidden="true" />
-      </span>
+      {holder ? (
+        <MemberAvatar userId={holder.id} name={holder.name} className="mt-0.5 size-6 text-[11px]" />
+      ) : (
+        <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${mark.tone}`}>
+          <Icon size={13} aria-hidden="true" />
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-foreground">{title}</p>
         <p className="text-xs text-muted-foreground">

@@ -1,15 +1,23 @@
 /**
- * Abandoned Orders Queries
+ * Abandoned checkouts, the storefront's side: what a shopper typed is kept,
+ * closed by the order it becomes, and called abandoned once they stop. What
+ * the store does about it is `checkout-recovery.ts`.
  */
 
 import type { CapturedTouches } from "../attribution/model";
-import { eq, and, desc, lt, sql, like, or, inArray } from "drizzle-orm";
+import { eq, and, lt, sql, inArray, isNull } from "drizzle-orm";
 import { abandonedOrders, wilayas, communes, products, productVariants } from "../db/schema";
 import type { AppDb } from "../db/client";
-import { safeLikeTerm } from "./search";
 import { chunkIds } from "./d1-limits";
 import { variantSelection } from "./catalog-snapshot";
 import { variantLabel } from "../i18n/translations";
+import { toLocalAlgerianMobile } from "../lib/phone";
+import { recordEventForEach } from "../events/record";
+import { checkoutSnapshot } from "../events/snapshots";
+
+/** The first order the checkout's phone placed after it, other than the one it became. */
+export const orderedSinceFrom = sql`from orders o join customers c on c.id = o.customer_id
+  where c.phone = ${abandonedOrders.phone} and o.created_at > ${abandonedOrders.createdAt} and o.id is not ${abandonedOrders.convertedOrderId}`;
 
 /** One line of an abandoned basket, as the storefront captured it. */
 export interface AbandonedItem {
@@ -205,13 +213,6 @@ async function loadCatalogNames(
   };
 }
 
-export interface AbandonedOrderFilters {
-  status?: (typeof abandonedOrders.$inferSelect)["status"];
-  search?: string;
-  limit?: number;
-  offset?: number;
-}
-
 export async function upsertAbandonedOrder(
   db: AppDb,
   data: UpsertAbandonedOrderData
@@ -220,6 +221,7 @@ export async function upsertAbandonedOrder(
   const id = crypto.randomUUID();
   const product = deriveAbandonedProductColumns(withCatalogNames(data, await loadCatalogNames(db, data)));
   const attributionJson = data.attribution ? JSON.stringify(data.attribution) : null;
+  const phone = toLocalAlgerianMobile(data.phone) ?? data.phone.trim();
 
   await db
     .insert(abandonedOrders)
@@ -227,7 +229,7 @@ export async function upsertAbandonedOrder(
       id,
       sessionId: data.sessionId,
       customerName: data.customerName,
-      phone: data.phone,
+      phone,
       wilayaId: data.wilayaId ?? null,
       communeId: data.communeId ?? null,
       wilayaName: data.wilayaName ?? null,
@@ -247,7 +249,7 @@ export async function upsertAbandonedOrder(
       target: abandonedOrders.sessionId,
       set: {
         customerName: data.customerName,
-        phone: data.phone,
+        phone,
         wilayaId: data.wilayaId ?? null,
         communeId: data.communeId ?? null,
         wilayaName: data.wilayaName ?? null,
@@ -312,90 +314,42 @@ export async function markAbandonedOrderConverted(
     );
 }
 
-/** Cron: flip pending → abandoned for records older than 30 minutes. Returns count. */
-export async function sweepPendingToAbandoned(db: AppDb): Promise<number> {
-  const now = new Date().toISOString();
-  const cutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+/** How long a checkout waits, untouched, before it counts as abandoned. */
+export const ABANDONED_AFTER_MINUTES = 30;
 
-  const result = await db
-    .update(abandonedOrders)
-    .set({ status: "abandoned", updatedAt: now })
-    .where(
-      and(
-        eq(abandonedOrders.status, "pending"),
-        lt(abandonedOrders.createdAt, cutoff)
-      )
-    )
-    .returning({ id: abandonedOrders.id });
-
-  return result.length;
-}
-
-export async function listAbandonedOrders(
-  db: AppDb,
-  filters: AbandonedOrderFilters = {}
-) {
-  const { status, search, limit = 50, offset = 0 } = filters;
-  const conditions = [];
-
-  if (status) {
-    conditions.push(eq(abandonedOrders.status, status));
-  }
-
-  if (search) {
-    const term = `%${safeLikeTerm(search)}%`;
-    conditions.push(
-      or(
-        like(abandonedOrders.customerName, term),
-        like(abandonedOrders.phone, term)
-      )
-    );
-  }
-
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
-
-  const [rows, countRows] = await db.batch([
+/**
+ * Calls abandoned every checkout its shopper left untouched for
+ * `ABANDONED_AFTER_MINUTES`, at the moment they last typed. Answers how many.
+ * The second statement dates the ones a server older than `abandoned_at`
+ * swept while the store was being updated.
+ */
+export async function sweepPendingToAbandoned(db: AppDb, now = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - ABANDONED_AFTER_MINUTES * 60_000).toISOString();
+  const at = now.toISOString();
+  const [swept] = await db.batch([
     db
-      .select()
-      .from(abandonedOrders)
-      .where(where)
-      .orderBy(desc(abandonedOrders.createdAt))
-      .limit(limit)
-      .offset(offset),
-    db.select({ count: sql<number>`count(*)` }).from(abandonedOrders).where(where),
+      .update(abandonedOrders)
+      .set({ status: "abandoned", abandonedAt: sql`${abandonedOrders.updatedAt}`, updatedAt: at })
+      .where(and(eq(abandonedOrders.status, "pending"), lt(abandonedOrders.updatedAt, cutoff)))
+      .returning({ id: abandonedOrders.id }),
+    recordEventForEach(
+      db,
+      {
+        type: "checkout.abandoned",
+        subjectId: sql`${abandonedOrders.id}`,
+        orderId: null,
+        occurredAt: sql`${abandonedOrders.abandonedAt}`,
+        actor: { kind: "system", id: null, name: null },
+        origin: "schedule",
+        data: { checkout: checkoutSnapshot(sql`${abandonedOrders.id}`) },
+      },
+      sql`${abandonedOrders}`,
+      sql`${abandonedOrders.status} = 'abandoned' and ${abandonedOrders.updatedAt} = ${at} and not exists (select 1 ${orderedSinceFrom})`,
+    ),
+    db
+      .update(abandonedOrders)
+      .set({ abandonedAt: sql`${abandonedOrders.createdAt}` })
+      .where(and(inArray(abandonedOrders.status, ["abandoned", "contacted"]), isNull(abandonedOrders.abandonedAt))),
   ]);
-
-  // The basket is parsed here rather than in the dashboard: the API's job is to
-  // hand back a basket, not a string the client has to know how to decode.
-  const withItems = rows.map(({ itemsJson, ...row }) => ({
-    ...row,
-    items: parseAbandonedItems(itemsJson),
-  }));
-
-  return { rows: withItems, total: countRows[0]?.count ?? 0 };
-}
-
-/** How many checkouts sit abandoned, and how many of them were recovered into an order. */
-export async function getAbandonedOrderStats(db: AppDb): Promise<{ totalAbandoned: number; totalConverted: number }> {
-  const [abandoned, converted] = await db.batch([
-    db.select({ count: sql<number>`count(*)` }).from(abandonedOrders).where(eq(abandonedOrders.status, "abandoned")),
-    db.select({ count: sql<number>`count(*)` }).from(abandonedOrders).where(eq(abandonedOrders.status, "converted")),
-  ]);
-  return { totalAbandoned: Number(abandoned[0]?.count ?? 0), totalConverted: Number(converted[0]?.count ?? 0) };
-}
-
-export async function updateAbandonedOrderStatus(
-  db: AppDb,
-  id: string,
-  status: (typeof abandonedOrders.$inferSelect)["status"]
-): Promise<void> {
-  const now = new Date().toISOString();
-  await db
-    .update(abandonedOrders)
-    .set({ status, updatedAt: now })
-    .where(eq(abandonedOrders.id, id));
-}
-
-export async function deleteAbandonedOrder(db: AppDb, id: string): Promise<void> {
-  await db.delete(abandonedOrders).where(eq(abandonedOrders.id, id));
+  return swept.length;
 }

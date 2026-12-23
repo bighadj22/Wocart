@@ -5,10 +5,10 @@
  * the developer docs' — held to the published schema by `examples.test.ts`.
  */
 
-import { EVENT_CATALOGUE, EVENT_TYPES, type EventData, type EventType } from "../../../cod-shared/events/catalogue";
+import { EVENT_CATALOGUE, EVENT_TYPES, ORDERLESS_EVENTS, type EventData, type EventType } from "../../../cod-shared/events/catalogue";
 import type { Actor, Origin } from "../../../cod-shared/events/actor";
 import type { BusinessEvent } from "../../../cod-shared/events/log";
-import type { Money, OrderSnapshot, ReviewSnapshot, ShipmentSnapshot } from "../../../cod-shared/events/snapshots";
+import type { CheckoutSnapshot, Money, OrderSnapshot, ReviewSnapshot, ShipmentSnapshot, StockSnapshot } from "../../../cod-shared/events/snapshots";
 import type { OrderStatus } from "../../../cod-shared/orders/lifecycle";
 
 const dzd = (dinars: number): Money => ({ amount: dinars.toFixed(2), currency: "DZD" });
@@ -16,6 +16,8 @@ const dzd = (dinars: number): Money => ({ amount: dinars.toFixed(2), currency: "
 const ORDER_ID = "7f3c2a9e-4b1d-4e8a-9c55-2d6f0b8e1a47";
 const SHIPMENT_ID = "c41e8d2b-90f3-4a6c-b7d1-5e2a9f0c3b68";
 const REVIEW_ID = "3e5a7c9e-1b3d-4f5a-8c7e-9b1d3f5a7c9e";
+const VARIANT_ID = "f1b3d5c7-9e1a-4c3b-b5d7-9f1b3d5f7a9c";
+const CHECKOUT_ID = "9c7e5a3b-1d2f-4b6a-8e0c-2a4c6e8f0b1d";
 const KARIM = { id: "7b9d1f3a-5c7e-4a9b-8d1f-3a5c7e9b1d3f", name: "Karim" };
 
 const order = (status: OrderStatus, team: Partial<Pick<OrderSnapshot, "unansweredCalls" | "callbackAt" | "assignee">> = {}): OrderSnapshot => ({
@@ -38,7 +40,7 @@ const order = (status: OrderStatus, team: Partial<Pick<OrderSnapshot, "unanswere
     {
       id: "b2d4f6a8-1c3e-4a5b-8d7f-9e0a1b2c3d4e",
       productId: "e8a1c3b5-7d9f-4b2a-a4c6-8e0f2a4c6e8a",
-      variantId: "f1b3d5c7-9e1a-4c3b-b5d7-9f1b3d5f7a9c",
+      variantId: VARIANT_ID,
       name: "Robe kabyle",
       variantLabel: "Rouge / M",
       sku: "RK-R-M",
@@ -78,6 +80,26 @@ const review: ReviewSnapshot = {
   photos: 2,
   voiceNote: false,
   submittedAt: "2026-10-27T18:42:10.000Z",
+};
+
+const stock: StockSnapshot = {
+  productId: "e8a1c3b5-7d9f-4b2a-a4c6-8e0f2a4c6e8a",
+  variantId: VARIANT_ID,
+  name: "Robe kabyle",
+  variantLabel: "Rouge / M",
+  sku: "RK-R-M",
+  inventory: 3,
+  lowStockThreshold: 5,
+};
+
+const checkout: CheckoutSnapshot = {
+  id: CHECKOUT_ID,
+  customer: { name: "Yasmine Haddad", phone: "0661234567" },
+  destination: { wilaya: "Oran", commune: "Bir El Djir" },
+  lines: [{ productId: stock.productId, variantId: VARIANT_ID, name: "Robe kabyle", variantLabel: "Rouge / M", quantity: 1 }],
+  subtotal: dzd(4500),
+  startedAt: "2026-10-25T10:02:11.000Z",
+  abandonedAt: "2026-10-25T10:06:48.000Z",
 };
 
 const shipment = (milestones: Partial<ShipmentSnapshot> = {}): ShipmentSnapshot => ({
@@ -179,9 +201,11 @@ const EXAMPLES: { [T in EventType]: Example<T> } = {
   },
   "shipment.voided": { occurredAt: "2026-10-25T11:20:00.000Z", actor: STAFF, origin: "dashboard", data: { shipment: shipment(), order: order("ready") } },
   "review.submitted": { occurredAt: review.submittedAt, actor: SHOPPER, origin: "storefront", data: { review, order: order("ready") } },
+  "stock.low": { occurredAt: "2026-10-25T09:14:03.120Z", actor: SHOPPER, origin: "storefront", data: { stock, order: order("new") } },
+  "checkout.abandoned": { occurredAt: checkout.abandonedAt, actor: { kind: "system", id: null, name: null }, origin: "schedule", data: { checkout } },
 };
 
-const SUBJECT_IDS = { order: ORDER_ID, shipment: SHIPMENT_ID, review: REVIEW_ID } as const;
+const SUBJECT_IDS = { order: ORDER_ID, shipment: SHIPMENT_ID, review: REVIEW_ID, stock: VARIANT_ID, checkout: CHECKOUT_ID } as const;
 
 const EVENT_IDS: Record<EventType, string> = Object.fromEntries(
   EVENT_TYPES.map((type, i) => [type, `0f9e8d7c-6b5a-4f3e-8d2c-${(0x1b0a09080700 + i).toString(16).padStart(12, "0")}`]),
@@ -197,7 +221,7 @@ export function exampleEvent<T extends EventType>(type: T): Extract<BusinessEven
     type,
     version: EVENT_CATALOGUE[type].version,
     subject: { type: subject, id: SUBJECT_IDS[subject] },
-    orderId: ORDER_ID,
+    orderId: (ORDERLESS_EVENTS as readonly EventType[]).includes(type) ? null : ORDER_ID,
     occurredAt,
     recordedAt: occurredAt.replace(/\.\d{3}Z$/, ".480Z"),
     actor,

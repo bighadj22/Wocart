@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
-import { BellRing, ChevronDown, LogOut, Menu, Search, UserRound } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { BellRing, ChevronDown, LogOut, Menu, Search, UserRound, X } from "lucide-react";
 import { useIdentity } from "@/features/auth/components/RequireAuth";
 import { NotificationBell } from "@/features/push/NotificationBell";
 import { leaveThisBrowser } from "@/features/push/PushKeeper";
+import { GlobalSearch } from "@/features/search/GlobalSearch";
 import { authClient } from "@/lib/auth/client";
 import { notify } from "@/lib/notify";
 import { LOCALES, type Locale } from "@/i18n/config";
@@ -14,11 +14,8 @@ import {
   DropdownLink,
   DropdownMenu,
   DropdownSeparator,
+  Initial,
 } from "@/components/ui";
-
-function initialOf(text: string): string {
-  return text.trim().charAt(0).toUpperCase() || "?";
-}
 
 /** Who is signed in, and everything about their session: profile, language, appearance, sign-out. */
 export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
@@ -61,9 +58,7 @@ export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
       menuClassName="w-72 max-h-[calc(100dvh-5rem)]!"
       trigger={
         <>
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-xs font-semibold text-brand-foreground">
-            {initialOf(name)}
-          </span>
+          <Initial name={name} photo={identity?.user.image} className="bg-brand text-brand-foreground" />
           <ChevronDown size={14} aria-hidden="true" className="text-muted-foreground" />
         </>
       }
@@ -77,7 +72,7 @@ export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
         <UserRound aria-hidden="true" />
         {tN("account.profile")}
       </DropdownLink>
-      <DropdownLink href="/profile#notifications">
+      <DropdownLink href="/profile?section=notifications">
         <BellRing aria-hidden="true" />
         {tN("account.notifications")}
       </DropdownLink>
@@ -102,80 +97,51 @@ export function AccountMenu({ align = "end" }: { align?: "start" | "end" }) {
   );
 }
 
-function useIsMac(): boolean {
-  const [mac, setMac] = useState(false);
-  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.userAgent)), []);
-  return mac;
-}
-
-export function GlobalSearch({ large = false }: { large?: boolean }) {
-  const tN = useT("navigation");
-  const [query, setQuery] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-  const mac = useIsMac();
-  useHotkeys(
-    "mod+k",
-    (event) => {
-      event.preventDefault();
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    },
-    { enableOnFormTags: true },
-  );
-
-  function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = query.trim();
-    window.location.assign(value ? `/orders?search=${encodeURIComponent(value)}` : "/orders");
-  }
-
-  return (
-    <form role="search" onSubmit={submit} className="relative w-full">
-      <Search size={15} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-      <input
-        ref={inputRef}
-        type="search"
-        aria-label={tN("navbar.search_placeholder")}
-        placeholder={tN("navbar.search_placeholder")}
-        value={query}
-        onChange={(event) => setQuery(event.currentTarget.value)}
-        className={`peer w-full rounded-full bg-card ps-9 text-sm text-foreground shadow-card outline-none transition-shadow duration-150 placeholder:text-subtle-foreground focus:shadow-[0_0_0_1px_var(--ring),0_0_0_4px_color-mix(in_srgb,var(--ring)_15%,transparent)] ${large ? "h-10 pe-3" : "h-9 pe-14"}`}
-      />
-      {!large && (
-        <kbd
-          aria-hidden="true"
-          className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md bg-muted px-1.5 py-px font-sans text-[11px] font-medium text-muted-foreground peer-focus:hidden"
-        >
-          {mac ? "⌘K" : "Ctrl K"}
-        </kbd>
-      )}
-    </form>
-  );
-}
-
+/** The bar over every page. With `onMenu`, a phone's: the menu, and a search that takes the bar's whole width while it is used. */
 export function DashboardTopbar({ onMenu }: { onMenu?: () => void }) {
   const tN = useT("navigation");
+  const [searching, setSearching] = useState(false);
+
+  if (searching)
+    return (
+      <header className="flex h-14 shrink-0 items-center gap-1 px-3">
+        <GlobalSearch large onLeave={() => setSearching(false)} />
+        <BarButton label={tN("search.close")} onClick={() => setSearching(false)}>
+          <X size={20} aria-hidden="true" />
+        </BarButton>
+      </header>
+    );
+
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 px-3 md:px-4">
-      {onMenu && (
-        <button
-          type="button"
-          onClick={onMenu}
-          aria-label={tN("menu.open")}
-          className="grid size-10 place-items-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.06]"
-        >
-          <Menu size={20} aria-hidden="true" />
-        </button>
-      )}
-      <div className="hidden min-w-0 flex-1 justify-center md:flex">
-        <div className="w-full max-w-md">
-          <GlobalSearch />
+      {onMenu ? (
+        <>
+          <BarButton label={tN("menu.open")} onClick={onMenu}>
+            <Menu size={20} aria-hidden="true" />
+          </BarButton>
+          <BarButton label={tN("search.open")} onClick={() => setSearching(true)}>
+            <Search size={19} aria-hidden="true" />
+          </BarButton>
+        </>
+      ) : (
+        <div className="flex min-w-0 flex-1 justify-center">
+          <div className="w-full max-w-md">
+            <GlobalSearch />
+          </div>
         </div>
-      </div>
-      <div className="ms-auto flex shrink-0 items-center gap-2 md:ms-0">
+      )}
+      <div className={`flex shrink-0 items-center gap-2 ${onMenu ? "ms-auto" : ""}`}>
         <NotificationBell />
         <AccountMenu />
       </div>
     </header>
+  );
+}
+
+function BarButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className="grid size-10 shrink-0 place-items-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.06]">
+      {children}
+    </button>
   );
 }

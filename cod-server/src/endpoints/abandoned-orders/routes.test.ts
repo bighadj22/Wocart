@@ -1,6 +1,6 @@
 /**
- * Route-level integration tests for Abandoned Orders routers
- * (dashboard CRUD/stats + storefront upsert/convert).
+ * The storefront's side of abandoned checkouts, over mocked queries. The
+ * dashboard's side is `recovery.e2e.test.ts`, on real D1.
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -9,13 +9,8 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppContext } from "@/types";
 import { errorHandler } from "@/middleware/error";
 import { openApiValidationHook } from "@/openapi/validation-hook";
-import abandonedOrdersRouter from "./routes";
 import storeAbandonedRouter from "./store-routes";
 import {
-  listAbandonedOrders,
-  getAbandonedOrderStats,
-  updateAbandonedOrderStatus,
-  deleteAbandonedOrder,
   upsertAbandonedOrder,
   markAbandonedOrderConverted,
 } from "../../../../cod-shared/queries/abandoned-orders";
@@ -23,41 +18,9 @@ import {
 vi.mock("@/db", () => ({ getDb: vi.fn(() => mockDb) }));
 vi.mock("../../../../cod-shared/queries/abandoned-orders");
 
-const NOW = new Date().toISOString();
-
 let mockDb: any;
 
-function abandonedRow(overrides: Record<string, any> = {}) {
-  return {
-    id: "ab_1",
-    sessionId: "sess-1a2b-3c4d",
-    customerName: "Ahmed Benali",
-    phone: "0551234567",
-    wilayaId: 16,
-    communeId: null,
-    wilayaName: "الجزائر",
-    communeName: null,
-    productId: "prod_1",
-    productName: "Samsung Galaxy A54",
-    variantId: null,
-    variantLabel: null,
-    price: 9000,
-    deliveryType: "home",
-    fbc: null,
-    fbp: null,
-    ipAddress: null,
-    userAgent: null,
-    status: "abandoned",
-    convertedOrderId: null,
-    convertedOrderNumber: null,
-    recoveryAttempts: 0,
-    createdAt: NOW,
-    updatedAt: NOW,
-    ...overrides,
-  };
-}
-
-describe("Abandoned Orders routes (OpenAPIHono)", () => {
+describe("the storefront's abandoned checkouts", () => {
   let app: OpenAPIHono<AppContext>;
 
   beforeEach(() => {
@@ -76,90 +39,9 @@ describe("Abandoned Orders routes (OpenAPIHono)", () => {
       await next();
     });
     app.onError(errorHandler);
-    app.route("/api/abandoned-orders", abandonedOrdersRouter);
     app.route("/store", storeAbandonedRouter);
     mockDb = {};
     vi.clearAllMocks();
-  });
-
-  // ─── Dashboard ──────────────────────────────────────────────────────────────
-
-  describe("GET /api/abandoned-orders", () => {
-    it("returns 200 with rows and pagination echo", async () => {
-      vi.mocked(listAbandonedOrders).mockResolvedValue({
-        rows: [abandonedRow()],
-        total: 42,
-      } as any);
-
-      const res = await app.request("/api/abandoned-orders?status=abandoned&limit=25&offset=5");
-
-      expect(res.status).toBe(200);
-      const body: any = await res.json();
-      expect(body.total).toBe(42);
-      expect(body.limit).toBe(25);
-      expect(body.offset).toBe(5);
-      expect(listAbandonedOrders).toHaveBeenCalledWith(
-        mockDb,
-        expect.objectContaining({ status: "abandoned", limit: 25, offset: 5 })
-      );
-    });
-
-    it("rejects an unknown status filter with 400", async () => {
-      const res = await app.request("/api/abandoned-orders?status=bogus");
-
-      expect(res.status).toBe(400);
-    });
-  });
-
-  describe("GET /api/abandoned-orders/stats", () => {
-    it("returns 200 with recovery metrics", async () => {
-      vi.mocked(getAbandonedOrderStats).mockResolvedValue({
-        totalAbandoned: 34,
-        totalConverted: 12,
-      });
-
-      const res = await app.request("/api/abandoned-orders/stats");
-
-      expect(res.status).toBe(200);
-      const body: any = await res.json();
-      expect(body.data).toEqual({ totalAbandoned: 34, totalConverted: 12 });
-    });
-  });
-
-  describe("PATCH /api/abandoned-orders/{id}/status", () => {
-    it("updates the recovery status", async () => {
-      vi.mocked(updateAbandonedOrderStatus).mockResolvedValue(undefined as any);
-
-      const res = await app.request("/api/abandoned-orders/ab_1/status", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "contacted" }),
-      });
-
-      expect(res.status).toBe(200);
-      expect(updateAbandonedOrderStatus).toHaveBeenCalledWith(mockDb, "ab_1", "contacted");
-    });
-
-    it("rejects an invalid status with 400", async () => {
-      const res = await app.request("/api/abandoned-orders/ab_1/status", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "shipped" }),
-      });
-
-      expect(res.status).toBe(400);
-    });
-  });
-
-  describe("DELETE /api/abandoned-orders/{id}", () => {
-    it("deletes the record", async () => {
-      vi.mocked(deleteAbandonedOrder).mockResolvedValue(undefined as any);
-
-      const res = await app.request("/api/abandoned-orders/ab_1", { method: "DELETE" });
-
-      expect(res.status).toBe(200);
-      expect(deleteAbandonedOrder).toHaveBeenCalledWith(mockDb, "ab_1");
-    });
   });
 
   // ─── Storefront ─────────────────────────────────────────────────────────────

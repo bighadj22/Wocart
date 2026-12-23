@@ -13,7 +13,6 @@ import {
   Alert,
   Button,
   Card,
-  IconButton,
   LinkButton,
   PageHeader,
   StatCard, StatGroup,
@@ -26,12 +25,10 @@ import {
   addCustomerToGroup,
   deleteCustomerGroup,
   getCustomerGroup,
-  listCustomers,
   removeCustomerFromGroup,
 } from "@/features/customer-groups/api";
 import {
   customerGroupErrorMessage,
-  filterAvailableCustomers,
   filterMembers,
   formatGroupDate,
 } from "@/features/customer-groups/model";
@@ -40,6 +37,7 @@ import type {
   CustomerGroupWithMembers,
 } from "@/features/customer-groups/types";
 import { CustomerGroupMemberRow } from "@/features/customer-groups/components/CustomerGroupMemberRow";
+import { AddCustomerPicker } from "@/features/customers/components/AddCustomerPicker";
 
 function Loading() {
   return (
@@ -58,11 +56,7 @@ export function CustomerGroupDetail({ groupId }: { groupId: string }) {
   const identity = useIdentity();
   const confirm = useConfirmDialog();
   const [group, setGroup] = useState<CustomerGroupWithMembers | null>(null);
-  const [customers, setCustomers] = useState<
-    Array<{ id: string; name: string; phone: string }>
-  >([]);
   const [search, setSearch] = useState("");
-  const [addSearch, setAddSearch] = useState("");
   const [showAddPanel, setShowAddPanel] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,12 +66,7 @@ export function CustomerGroupDetail({ groupId }: { groupId: string }) {
   async function load() {
     setError(null);
     try {
-      const [nextGroup, nextCustomers] = await Promise.all([
-        getCustomerGroup(groupId),
-        canManage ? listCustomers() : Promise.resolve([]),
-      ]);
-      setGroup(nextGroup);
-      setCustomers(nextCustomers);
+      setGroup(await getCustomerGroup(groupId));
     } catch (cause) {
       setError(customerGroupErrorMessage(cause, t));
     }
@@ -104,11 +93,6 @@ export function CustomerGroupDetail({ groupId }: { groupId: string }) {
   if (!group) return <Loading />;
 
   const filteredMembers = filterMembers(group.members, search);
-  const availableCustomers = filterAvailableCustomers(
-    group.members,
-    customers,
-    addSearch,
-  );
 
   async function run(
     key: string,
@@ -238,57 +222,13 @@ export function CustomerGroupDetail({ groupId }: { groupId: string }) {
       >
         {showAddPanel && (
           <div className="mb-5 border-b border-border pb-4">
-            <label className="relative block">
-              <Search
-                size={15}
-                className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <input
-                value={addSearch}
-                onChange={(event) => setAddSearch(event.currentTarget.value)}
-                placeholder={t("detail.search_add")}
-                className="h-10 w-full rounded-lg border border-input bg-card ps-9 pe-3 text-sm outline-none focus:ring-2 focus:ring-ring/20"
-              />
-            </label>
-            <div className="mt-2 max-h-48 divide-y divide-border overflow-y-auto rounded-lg border border-border">
-              {availableCustomers.length === 0 ? (
-                <p className="p-4 text-center text-sm text-muted-foreground">
-                  {t("detail.no_available")}
-                </p>
-              ) : (
-                availableCustomers.slice(0, 20).map((customer) => (
-                  <div
-                    key={customer.id}
-                    className="flex items-center justify-between gap-3 p-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground">
-                        {customer.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground" dir="ltr">
-                        {customer.phone}
-                      </p>
-                    </div>
-                    <IconButton
-                      type="button"
-                      variant="solid"
-                      aria-label={t("detail.add_member")}
-                      title={t("detail.add_member")}
-                      disabled={busy === `add-${customer.id}`}
-                      onClick={() =>
-                        void run(
-                          `add-${customer.id}`,
-                          () => addCustomerToGroup(group.id, customer.id),
-                          t("detail.member_added"),
-                        )
-                      }
-                    >
-                      <UserPlus size={15} />
-                    </IconButton>
-                  </div>
-                ))
-              )}
-            </div>
+            <AddCustomerPicker
+              outside={{ exceptGroupId: group.id }}
+              label={t("detail.search_add")}
+              emptyLabel={t("detail.no_available")}
+              disabled={busy !== null}
+              onAdd={(customerId) => void run(`add-${customerId}`, () => addCustomerToGroup(group.id, customerId), t("detail.member_added"))}
+            />
           </div>
         )}
         <div className="space-y-3">

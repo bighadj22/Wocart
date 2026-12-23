@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Cost, CostsSummary, ExchangeRate } from "@/features/finance/types";
+import type { Cost, CostsSummary, ExchangeRate, MonthCosts } from "@/features/finance/types";
 
 const api = vi.hoisted(() => ({
   listCosts: vi.fn(),
   getCostsSummary: vi.fn(),
+  getCostsByMonth: vi.fn(),
   createCost: vi.fn(),
   updateCost: vi.fn(),
   deleteCost: vi.fn(),
@@ -47,13 +48,17 @@ const SUMMARY: CostsSummary = {
   ads: 0,
   running: 14_000,
   perOrder: 1_600,
+  days: Array.from({ length: 14 }, (_, index) => ({ date: `2026-11-${String(index + 1).padStart(2, "0")}`, ads: 0, running: 1_000, perOrder: index === 3 ? 1_600 : 0 })),
   costs: [
-    { id: "rent", amount: 14_000, ownAmount: 14_000, ownCurrency: "DZD", orders: null, missingFrom: null },
-    { id: "fb", amount: 0, ownAmount: 280, ownCurrency: "USD", orders: null, missingFrom: "2026-11-01" },
-    { id: "pack", amount: 1_600, ownAmount: 1_600, ownCurrency: "DZD", orders: 20, missingFrom: null },
+    { id: "rent", category: "rent", amount: 14_000, ownAmount: 14_000, ownCurrency: "DZD", orders: null, missingFrom: null },
+    { id: "fb", category: "ads", amount: 0, ownAmount: 280, ownCurrency: "USD", orders: null, missingFrom: "2026-11-01" },
+    { id: "pack", category: "packaging", amount: 1_600, ownAmount: 1_600, ownCurrency: "DZD", orders: 20, missingFrom: null },
   ],
   missing: [{ currency: "USD", from: "2026-11-01", costIds: ["fb"] }],
 };
+const COUNTED: CostsSummary = { ...SUMMARY, missing: [] };
+const BEFORE: CostsSummary = { ...COUNTED, from: "2026-10-01", to: "2026-10-14", total: 12_000, ads: 2_000, running: 10_000, perOrder: 0, days: [], costs: [] };
+const MONTHS: MonthCosts[] = [["2026-06", 0], ["2026-07", 0], ["2026-08", 25_000], ["2026-09", 30_000], ["2026-10", 34_400], ["2026-11", 15_600]].map(([month, total]) => ({ month: String(month), from: `${month}-01`, to: `${month}-28`, total: Number(total), ads: 0, running: Number(total), perOrder: 0, leftOut: month === "2026-11" }));
 const RATES: ExchangeRate[] = [{ id: "e1", currency: "EUR", dzdPerUnit: 280, validFrom: "2026-10-01", createdAt: T }];
 
 let host: HTMLDivElement;
@@ -66,7 +71,8 @@ beforeEach(() => {
   for (const fn of [...Object.values(api), ...Object.values(products), ...Object.values(toast)]) fn.mockReset();
   api.listCosts.mockResolvedValue([RENT, ADS, PACKAGING, SHOOT]);
   api.listRates.mockResolvedValue(RATES);
-  api.getCostsSummary.mockResolvedValue(SUMMARY);
+  api.getCostsSummary.mockImplementation(async (from: string, to: string) => ({ ...SUMMARY, from, to }));
+  api.getCostsByMonth.mockResolvedValue(MONTHS);
   products.listProducts.mockResolvedValue({ data: [] });
   identity.scopes = MANAGER;
   host = document.createElement("div");
@@ -100,6 +106,11 @@ const click = async (target: HTMLElement | undefined) => {
   await act(async () => target.click());
   await settle();
 };
+const listTable = () => [...host.querySelectorAll("table")].find((table) => table.querySelector("thead"))!;
+const part = (title: string) => [...host.querySelectorAll("section")].find((one) => one.querySelector("h2")?.textContent === title)!;
+const tiles = () => [...host.querySelectorAll(".cf-tiles > article")].map((tile) => tile.textContent);
+const values = (title: string) => [...part(title).querySelectorAll("table tr")].map((line) => line.textContent);
+const summaries = (now: CostsSummary, before: CostsSummary) => api.getCostsSummary.mockImplementation(async (from: string) => (from === "2026-11-01" ? now : before));
 const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const confirmBox = () => document.querySelector<HTMLElement>('[role="alertdialog"]')!;
 const field = (label: string) => [...sheet().querySelectorAll("label")].find((l) => l.textContent?.startsWith(label))?.querySelector<HTMLInputElement>("input");
@@ -125,7 +136,7 @@ describe("the month's costs", () => {
     expect(host.textContent).toContain("Since Oct 1, 2026");
     expect(host.textContent).toContain("Not set: costs in this currency are left out");
 
-    const rows = [...host.querySelectorAll("tbody tr")];
+    const rows = [...listTable().querySelectorAll("tbody tr")];
     expect(rows.map((row) => row.querySelector("td")?.textContent)).toEqual(["LoyerRent and bills", "EmballagePackaging", "Facebook robeAds · Robe"]);
     expect(rows[1]!.textContent).toContain("20 orders");
     expect(rows[1]!.textContent).toContain("Each shipped order");
@@ -141,18 +152,86 @@ describe("the month's costs", () => {
     const raised = cost({ id: "rent", name: "Loyer", category: "rent", amount: 36_000, since: "2026-11-14", history: [{ charge: "monthly", amount: 30_000, currency: "DZD", product: null, validFrom: "2026-09-01", validTo: "2026-11-13" }] });
     api.listCosts.mockResolvedValue([raised]);
     await open();
-    const row = () => host.querySelector("tbody tr")!.textContent;
+    const row = () => listTable().querySelector("tbody tr")!.textContent;
     const item = () => host.querySelector('li button[aria-label="Edit Loyer"]')!.textContent;
     for (const shown of [row(), item()]) {
       expect(shown).toContain("36,000 DA");
       expect(shown).toContain("Since Nov 14, 2026");
     }
     await click(buttons(host, "Previous month")[0]);
-    expect(api.getCostsSummary).toHaveBeenLastCalledWith("2026-10-01", "2026-10-31");
+    expect(api.getCostsSummary.mock.calls.slice(-2)).toEqual([["2026-10-01", "2026-10-31"], ["2026-09-01", "2026-09-30"]]);
     for (const shown of [row(), item()]) {
       expect(shown).toContain("30,000 DA");
       expect(shown).toContain("Sep 1, 2026 to Nov 13, 2026");
     }
+  });
+
+  it("stand beside the same days of the month before, in all and part by part", async () => {
+    summaries(COUNTED, BEFORE);
+    await open();
+    expect(api.getCostsSummary.mock.calls).toEqual([["2026-11-01", "2026-11-14"], ["2026-10-01", "2026-10-14"]]);
+    expect(host.textContent).toContain("compared with Oct 1 – Oct 14");
+    expect(tiles()).toEqual(["All costs so far15,600 DA30%was 12,000 DA", "Ad spend0 DA100%was 2,000 DA", "Running costs14,000 DA40%was 10,000 DA", "Per-order costs1,600 DA"]);
+    expect([...host.querySelectorAll(".cf-tiles [aria-label^=Up], .cf-tiles [aria-label^=Down]")].map((one) => one.getAttribute("aria-label"))).toEqual(["Up 30%", "Down 100%", "Up 40%"]);
+    expect(host.querySelector(".cf-tiles")!.innerHTML).not.toMatch(/tone-(success|critical)-text/);
+  });
+
+  it("are compared with nothing when a cost is left out of either month, or the month before cost nothing or could not be read", async () => {
+    for (const [now, before] of [[SUMMARY, BEFORE], [COUNTED, { ...BEFORE, missing: SUMMARY.missing }], [COUNTED, { ...BEFORE, total: 0, ads: 0, running: 0 }], [COUNTED, null]] as const) {
+      api.getCostsSummary.mockImplementation(async (from: string) => {
+        if (from === "2026-11-01") return now;
+        if (before) return before;
+        throw new Error("offline");
+      });
+      await open();
+      expect(tiles()[0]).toBe(`All costs so far15,600 DA${now === SUMMARY ? "1 cost is left out: see above" : ""}`);
+      expect(host.textContent).not.toContain("compared with");
+      act(() => root.unmount());
+      root = createRoot(host);
+    }
+  });
+
+  it("are drawn day by day, in all or one part, adding up to the month", async () => {
+    summaries(COUNTED, BEFORE);
+    await open();
+    expect(values("Day by day")).toHaveLength(14);
+    expect(values("Day by day")[3]).toBe("Wednesday, November 4All: 2,600 DA, Ads: 0 DA, Running: 1,000 DA, Per order: 1,600 DA");
+    expect(part("Day by day").textContent).toContain("Average 1,114 DA");
+    const tab = (label: string) => [...part("Day by day").querySelectorAll<HTMLElement>("[role=tab]")].find((one) => one.textContent === label);
+    await click(tab("Per order"));
+    expect(part("Day by day").textContent).toContain("Average 114 DA");
+    expect(part("Day by day").querySelector("[data-active]")!.getAttribute("data-bar")).toBe("2026-11-04");
+    await click(tab("Ads"));
+    expect(part("Day by day").textContent).toContain("Nothing counted in these days");
+  });
+
+  it("say what the money went to, the most first, and what each of the last months cost", async () => {
+    await open();
+    expect(part("What the money goes to").textContent).toContain("Out of 15,600 DA");
+    expect([...part("What the money goes to").querySelectorAll("li")].map((line) => line.textContent)).toEqual(["Rent and bills90%14,000 DA", "Packaging10%1,600 DA"]);
+    expect([...part("What the money goes to").querySelectorAll<HTMLElement>(".cf-hatch")].map((meter) => Math.round(parseFloat(meter.style.width)))).toEqual([100, 11]);
+    expect(api.getCostsByMonth.mock.calls).toEqual([["2026-11-14"]]);
+    expect(values("Month by month").map((line) => line!.split(", Ads")[0])).toEqual(["June 2026All: 0 DA", "July 2026All: 0 DA", "August 2026All: 25,000 DA", "September 2026All: 30,000 DA", "October 2026All: 34,400 DA", "November 2026All: 15,600 DA"]);
+    expect(part("Month by month").textContent).toContain("Average 26,250 DA");
+    expect(part("Month by month").textContent).toContain("November 2026: part of it is left out, no exchange rate was set");
+    expect(part("Month by month").textContent).toContain("this one up to today");
+    await click(buttons(host, "Previous month")[0]);
+    expect(api.getCostsByMonth).toHaveBeenLastCalledWith("2026-10-31");
+  });
+
+  it("warn of a currency without a rate only when a cost is in it", async () => {
+    api.listRates.mockResolvedValue([]);
+    await open();
+    expect([...part("What a dollar and a euro cost you").querySelectorAll("li")].map((line) => line.textContent)).toEqual(["1 $Not set: costs in this currency are left outSet", "1 €Not set yetSet"]);
+    expect([...part("What a dollar and a euro cost you").querySelectorAll("li")].map((line) => line.innerHTML.includes("tone-warning"))).toEqual([true, false]);
+  });
+
+  it("stay on screen when only the months could not be read", async () => {
+    api.getCostsByMonth.mockRejectedValue(new Error("offline"));
+    await open();
+    expect(tiles()).toHaveLength(4);
+    expect(part("Month by month")).toBeUndefined();
+    expect(buttons(host, "Retry")).toHaveLength(1);
   });
 
   it("sets the dollar rate from the first day left out, in one step", async () => {
@@ -165,7 +244,7 @@ describe("the month's costs", () => {
     await click(buttons(sheet(), "Save the rate")[0]);
     expect(api.setRate).toHaveBeenCalledWith({ currency: "USD", dzdPerUnit: 250, validFrom: "2026-11-01" });
     expect(toast.success).toHaveBeenCalledWith("Rate saved");
-    expect(api.listCosts).toHaveBeenCalledTimes(2);
+    expect([api.listCosts, api.listRates, api.getCostsByMonth, api.getCostsSummary].map((read) => read.mock.calls.length)).toEqual([2, 2, 2, 4]);
   });
 });
 

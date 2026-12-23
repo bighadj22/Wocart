@@ -9,6 +9,153 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Winning back abandoned orders** (migration 0102, additive: five nullable
+  columns and two indexes). The page is now a work list: who to contact, who
+  was contacted, who was won back and who is not interested, each counted. A
+  member calls or writes on WhatsApp with a message ready in the store's
+  language, and the attempt is noted with who made it and when; they keep a
+  note, give the shopper to a member who may follow up, and make the order in
+  one press: its form opens filled in, at today's names and prices, saying what
+  is no longer sold. That order closes the checkout in the same write, keeps
+  the ad the shopper came from, and can be made only once. The page says what
+  was won back in 30 days. New: `PATCH /api/abandoned-orders/{id}`,
+  `POST /api/abandoned-orders/{id}/contacts`,
+  `GET /api/abandoned-orders/members`, and `abandonedOrderId` on
+  `POST /api/orders`.
+- **A search bar that answers as you type.** It finds orders (by number,
+  tracking number, name or phone, typed with spaces or +213 too), customers,
+  products (by a variant's SKU too), and the dashboard's own pages and
+  settings. The arrows and Enter open a result, and "See all that match" opens
+  the list, searched the same way. A member finds only what they may read. On
+  a phone it is one press away in the top bar. New: `GET /api/search`.
+- **Lists saved as Excel files.** Orders, customers and stock have an Export
+  button: it saves every row the list leaves with its search and filters, not
+  only the page shown, as an `.xlsx` file that Excel, Google Sheets and Numbers
+  open. Phones keep their first 0, amounts can be summed and dates sorted, and
+  the titles are in the reader's language. The orders' file says what each
+  order sold and when it was delivered, and its second sheet has a line for
+  each product. Only a member who sees every order can export them, and who
+  exported orders or customers, and how many, is in the activity log. New:
+  `GET /api/orders/export` and `GET /api/customers/export` (200 rows a page),
+  and `price` on each stock row.
+- **Stock counted in the list.** The Stock page shows each product's picture
+  and lets quantities be typed over in the list, on as many rows and pages as
+  needed, then saved together; Enter goes to the next row and Escape takes a
+  number back. A quantity is written only over the one that was shown: when an
+  order took some meanwhile, nothing is overwritten and the page shows the
+  stock now, to be checked and saved again. Leaving with quantities not saved
+  asks first. Each count is in the product's stock history, as a new kind of
+  movement, `COUNT`, and in the activity log. The list is searched, ordered
+  and paged by the server, its tab, search and order stay in its address, and a
+  low stock alert now opens it on the product. Members who may not change stock
+  no longer see the button for it. New: `GET /api/stock`,
+  `GET /api/stock/export` and `POST /api/stock/counts`.
+- **Home says what to do and what came in.** It opens on what waits today:
+  deliveries that need the merchant, customers to call back now, orders to
+  call, prepare and ship, items out of stock or running low, abandoned orders
+  to follow up and reviews to approve, each one press from its list and only
+  for who may open it. Under the orders, a member who may read the store's
+  money sees the cash of the parcels delivered and the parcels returned over
+  the last 7, 30 or 90 days, against the days before, and where that cash went:
+  products, delivery and returns, ads, other costs. Each amount counts on the
+  day it happened. It is not called a profit: what has no price is named, never
+  counted at zero, and the team's pay is not in it. Each part of the page loads
+  on its own, so one that cannot be read no longer hides the others. New:
+  `GET /api/analytics/money` (`finance:read`) and `GET /api/analytics/to-do`.
+- **Home drawn, not only counted.** The figures of the chosen 7, 30 or 90 days
+  are coloured tiles, each with a small graph and what it was in the days
+  before. Under them: a gauge of how many parcels end delivered; the days as
+  bars, read with the pointer or the arrow keys, for the order value, the
+  orders or the cash that came in, week by week over 90 days; the hours of the
+  week orders come in; what the cash went to, measured against it; and the
+  orders as a ring, each step opening its list. The graphs follow the
+  dashboard's colours, light and dark, and hold still for who asks for less
+  motion. `GET /api/analytics/order-activity` adds `byTime` (orders by weekday
+  and four-hour span, store time) and `GET /api/analytics/money` adds `days`
+  (cash, parcels delivered and returned, day by day). No migration.
+- **Delivery results and Costs, drawn like Home.** Delivery results opens on
+  four tiles (parcels sent, delivered, returned or coming back, days to
+  deliver) beside the days before, a gauge of the delivery success, and the
+  parcels by the day or week they were sent, each bar made of what became of
+  them; all of it follows the chosen carrier and wilaya. Costs compares the
+  month with the same days of the month before, draws it day by day, in all or
+  one part, and month by month over six months, and ranks what the money goes
+  to. Nothing is compared while a cost is left out for want of an exchange
+  rate. The days add up to the totals to the dinar and to the parcel. New:
+  `GET /api/analytics/deliveries/days` and `GET /api/finance/costs/months`;
+  `GET /api/finance/costs/summary` adds `days`, and each cost's `category`. No
+  migration.
+- **Delivery results: which carrier does best, and where.** A new page under
+  Delivery takes the parcels sent in the last 30, 90 or 180 days and shows what
+  became of them, by carrier or driver and by wilaya: how many were sent,
+  delivered and returned, the share delivered, and how many days they took.
+  Pressing a wilaya shows how each carrier does there; pressing a carrier shows
+  how it does in each wilaya. A share is shown from five parcels that ended, so
+  one lucky parcel is never called 100%. Home's gauge opens it. It
+  is for members with `delivery:read`. New: `GET /api/analytics/deliveries`.
+- **An activity log of the whole store** (migration 0104: one index). Admins
+  have a new page, Activity: who did what, to which order, product or member,
+  what it changed (the old and new price, the status, the member an order was
+  given to) and when, by day, newest first. It is searched by an order number
+  or a name and narrowed to a member, a part of the store or a period, and it
+  opens what was touched. What was done at once, such as the permissions of one
+  save, is one line, and what an AI agent did is marked. A member's own page
+  shows the same log for them alone. Now recorded too: carriers and delivery
+  prices, coupons, offers, categories, variants, translations, store settings,
+  Apps, who an order was given to, driver settlements, new API keys and what a
+  member does on a parcel, never a key or what was typed into an App.
+  `GET /api/activity-logs` takes `area`, `search`, `from`, `to` and `before`,
+  and answers `next` and each row's `entityExists`.
+- **WhatsApp on orders and customers.** Beside the phone number, one press opens
+  the chat with a message ready, which the member can change before sending. On
+  an order it follows where the order stands: asking to confirm it, saying it
+  is being prepared or on its way and what to pay, asking when to deliver a
+  parcel that is stuck, or thanking the customer. It is written in the language
+  the customer ordered in, else the store's. A number that is no mobile offers
+  the call only.
+- **A customer list that searches the whole store** (migration 0103: one index).
+  The server now searches, filters, orders and pages it, newest customers
+  first; the dashboard used to download every customer. It filters by wilaya,
+  group and tag, shows each customer's return rate, and marks those who often
+  return: at least two parcels back, and at least half of their finished ones.
+  The mark is also on the customer's page and on their orders. A phone is found
+  with spaces or +213, the second number too. `GET /api/customers` answers
+  `total` and each customer's `deliveryRecord`, and takes `risky`, `sort` and
+  `direction`; so does the `listCustomers` MCP tool.
+- **More to be told of, in the bell and on members' devices** (no migration):
+  failed deliveries, returned parcels, new reviews, low stock and abandoned
+  orders, each with its own switch and sound. Each is told only to those whose
+  permissions let them read it, so a member who manages the products now has the
+  bell too. A device turned on before keeps telling what was chosen on it; a new
+  one starts with all but abandoned orders. The bell lists the latest 30.
+  `GET /api/push/recent` takes `types`, and lists the three older kinds without
+  it.
+- **Two Business Events**: `stock.low`, when an order takes a product or a
+  variant to its low stock level or to none, and `checkout.abandoned`, when a
+  shopper left the checkout and has not ordered since. Webhooks and the Telegram
+  App can receive them. A webhook that receives every event gets them too:
+  `checkout.abandoned` is the first about no order, so its `orderId` is `null`
+  and its `data` holds the checkout alone.
+- **Photos for the team** (no migration). Every member adds, changes or removes
+  their own photo from their profile, whatever their permissions; an admin does
+  it for anyone, and can also choose an image of the Media library. The store
+  makes each photo itself: a 512 px square WebP, without the place it was taken
+  or anything else a phone writes in the file. Photos are kept apart from the
+  Media library's list, and a replaced one is deleted. They show in the top
+  bar, on the Team pages, on orders (the list, its filter, the order and the
+  window that assigns it), and in the confirmation team, its results and its
+  pay; a member without one keeps their initial. New endpoints:
+  `PUT` and `DELETE /api/profile/photo`, `PUT` and `DELETE
+  /api/users/{id}/photo`, `PUT /api/users/{id}/photo/library` and
+  `GET /api/team/photos`.
+- **The profile is in sections**, like Settings: account, notifications,
+  password and appearance, one at a time, from a menu beside them on a computer
+  and above them on a phone. The open section of either page is in its address
+  (`/profile?section=password`), so a reload or a link opens the same one;
+  older links still work.
+- **The team list sorts on phones too**, by one choice, and everywhere by when a
+  member joined and by how many permissions they have. Names follow the
+  dashboard language's own order.
 - **A notification bell in the dashboard.** On every page it counts and lists
   what concerns the member (new orders, orders given to them, customers to call
   back), read from the event log, with or without notifications turned on. A new
@@ -208,6 +355,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An order made by hand for more than the stock holds** answered "An
+  unexpected error occurred". It is now refused naming each product and what is
+  left (422 `INSUFFICIENT_STOCK`, `context.shortfalls`), before a customer is
+  created for it; the form shows it on the line, and again while the quantity
+  is typed. The AI agents' tool says the same.
+- **"Recovered" counted ordinary orders.** Every storefront order closes the
+  checkout it came from, and all of them were counted as won back. Only a
+  checkout that was abandoned first counts now, and `GET
+  /api/abandoned-orders/stats` answers a count per view and what the last 30
+  days won back.
+- **Lists that stopped at the first 100.** Adding a customer to a group or a
+  tag, the products of an offer, a new order or a new landing page, the ready
+  orders given to a driver and the abandoned orders page now search the whole
+  store and read on. An offer or a protection rule names its products wherever
+  they are in the catalog; before, editing an offer on a product past the first
+  100 lost it. More than 100 orders can be given to a driver at once: if a part
+  cannot be sent, its orders are listed with the reason. New on
+  `GET /api/customers`: `exceptGroupId` and `exceptTagId`.
+- Searching products finds their SKU and their variants' SKUs, as the search
+  box said it did.
+- A shopper still typing was called abandoned 30 minutes after their first key;
+  it is now 30 minutes after their last, checked every five minutes.
+- A form that refuses to save brings its first error into sight, and on a phone
+  the chosen tab of a long row is never out of it.
+- The team list read page by page could miss a member or show one twice: its
+  pages now have a fixed order, and one query reads members with their
+  permissions instead of one more per member.
+- A name saved in the profile shows in the top bar at once, not only after the
+  page is loaded again.
+- A session can no longer set its picture to an address outside the store
+  through the sign-in API (`PHOTO_NOT_SET_HERE`).
 - **A removed variant is gone for good.** The product editor saves the whole
   variant list in one write (`PUT /api/products/{id}/variants`), so one
   refused row no longer leaves a removed variant on sale. Renaming an option
@@ -258,6 +436,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Landing pages are designed in Studio only, and managed on one screen** (no
+  migration). The list shows each page's product with its picture, whether it
+  is published, and which pixel its orders reach. Choosing a product, shown
+  with its picture, creates the page and opens Studio on it. Each page has its
+  own screen: its product, the way into Studio, publishing, its name, link and
+  SEO words, and its pixel with the last event sent. The dashboard's own image
+  editor is gone: the images and the gap between them are changed in Studio
+  (`@wocart/studio` 0.2.8 opens on the chosen page), and the old editor's
+  address opens the page's screen. A store built without Studio keeps its pages
+  as they are and the page's screen says how to add it.
+  `GET /api/landing-pages` adds `productImage` and `trackingStanding` to each
+  page, `GET /api/landing-pages/{id}` adds `product.image`, and
+  `GET /api/landing-pages/{id}/tracking` adds `standing` and `ownPixelAllowed`.
 - **Sign-in runs on the API server** (migration 0093; self-hosters change
   their configuration, see the upgrading guide). The browser still signs in
   at the dashboard's address, which forwards `/api/auth/*` and

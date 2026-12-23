@@ -315,12 +315,8 @@ const versionOf = (row: CostRow): CostVersion => ({
   productId: row.productId,
 });
 
-/**
- * The store's costs over store days `from` to `to` (both included): what each
- * cost counts, the three groups and the total in dinar centimes, and the
- * rates missing. One trip to the database for the rates and every count.
- */
-export async function costsSummary(db: AppDb, from: string, to: string): Promise<CostsValue> {
+/** What valuing store days `from` to `to` takes: the versions that touch them, the rates, and how many orders each per-order cost met. One trip to the database for the rates and every count. */
+async function costsTouching(db: AppDb, from: string, to: string): Promise<{ versions: CostVersion[]; rates: ExchangeRate[]; counts: Map<string, DailyCounts> }> {
   const rows = await db
     .select()
     .from(costs)
@@ -340,5 +336,36 @@ export async function costsSummary(db: AppDb, from: string, to: string): Promise
   const results = statements.length > 0 ? ((await db.batch(statements as [BatchStatement, ...BatchStatement[]])) as unknown[]) : [];
   const rates = (foreign ? results.shift() : []) as ExchangeRate[];
   const counts = new Map<string, DailyCounts>([...pairs.keys()].map((key, index) => [key, new Map((results[index] as Array<{ day: string; orders: number }>).map((row) => [row.day, row.orders]))]));
+  return { versions, rates, counts };
+}
+
+/** The store's costs over store days `from` to `to` (both included): what each cost counts, each day, the three groups and the total in dinar centimes, and the rates missing. */
+export async function costsSummary(db: AppDb, from: string, to: string): Promise<CostsValue> {
+  const { versions, rates, counts } = await costsTouching(db, from, to);
   return valueCosts(versions, rates, counts, from, to);
+}
+
+/** How many months the costs are followed over. */
+export const COST_MONTHS = 6;
+
+export interface MonthCosts {
+  /** YYYY-MM. */
+  month: string;
+  /** Its store days counted: the whole month, or up to the day asked for. */
+  from: string;
+  to: string;
+  centimes: CostsValue["centimes"];
+  /** Some days have no rate, and are left out. */
+  leftOut: boolean;
+}
+
+/** The costs of the six months ending on store day `to`, oldest first, each exactly what `costsSummary` says of its days. */
+export async function costsByMonth(db: AppDb, to: string): Promise<MonthCosts[]> {
+  const starts = Array.from({ length: COST_MONTHS }, (_, index) => new Date(Date.UTC(Number(to.slice(0, 4)), Number(to.slice(5, 7)) - COST_MONTHS + index, 1)).toISOString().slice(0, 10));
+  const { versions, rates, counts } = await costsTouching(db, starts[0]!, to);
+  return starts.map((from, index) => {
+    const end = index === starts.length - 1 ? to : addDays(starts[index + 1]!, -1);
+    const { centimes, missing } = valueCosts(versions, rates, counts, from, end);
+    return { month: from.slice(0, 7), from, to: end, centimes, leftOut: missing.length > 0 };
+  });
 }

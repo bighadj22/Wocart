@@ -37,6 +37,12 @@
     },
     "review": {
       "submitted": "New review"
+    },
+    "stock": {
+      "low": "Low stock"
+    },
+    "checkout": {
+      "abandoned": "Abandoned order"
     }
   },
   "actor": {
@@ -153,6 +159,8 @@
     "every_order": "All order events, including ones added later",
     "every_shipment": "All delivery events, including ones added later",
     "every_review": "All review events, including ones added later",
+    "every_stock": "All stock events, including ones added later",
+    "every_checkout": "All abandoned order events, including ones added later",
     "no_events": "Choose at least one event.",
     "name_missing": "Give it a name.",
     "create_submit": "Add webhook",

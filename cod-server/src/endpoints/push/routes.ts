@@ -1,15 +1,15 @@
 /**
  * Notifications on the caller's own devices (ADR 0028). Every signed-in
  * member has these, and reaches only their own; what a device is told follows
- * the orders their permissions show them.
+ * the orders, reviews, products and checkouts their permissions show them.
  */
 
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { MessageResponseSchema, SuccessResponseSchema } from "@/openapi/schemas";
-import { PUSH_EVENTS } from "../../../../cod-shared/push/model";
-import { RECENT_SHOWN } from "../../../../cod-shared/push/recent";
+import { PUSH_EVENTS, RECENT_SHOWN, isOrderPushEvent } from "../../../../cod-shared/push/model";
+import type { RecentNotice } from "../../../../cod-shared/push/recent";
 import * as h from "./handlers";
 import * as v from "./validation";
 
@@ -29,15 +29,16 @@ const PushDeviceSchema = z
 
 const notFound = { 404: { description: "Not one of the caller's devices" } };
 
+const money = z.object({ amount: z.string(), currency: z.literal("DZD") });
+const notice = { id: z.string(), sequence: z.number().int(), occurredAt: z.string() };
 const RecentNoticeSchema = z
-  .object({
-    id: z.string(),
-    sequence: z.number().int(),
-    type: z.enum(PUSH_EVENTS),
-    occurredAt: z.string(),
-    order: z.object({ id: z.string(), number: z.string(), total: z.object({ amount: z.string(), currency: z.string() }) }),
-  })
-  .openapi("RecentNotice");
+  .discriminatedUnion("type", [
+    z.object({ ...notice, type: z.enum(PUSH_EVENTS.filter(isOrderPushEvent)), order: z.object({ id: z.string(), number: z.string(), total: money }) }),
+    z.object({ ...notice, type: z.literal("review.submitted"), review: z.object({ id: z.string(), product: z.string(), rating: z.number().int() }) }),
+    z.object({ ...notice, type: z.literal("stock.low"), stock: z.object({ productId: z.string(), name: z.string(), variantLabel: z.string().nullable(), sku: z.string().nullable(), inventory: z.number().int() }) }),
+    z.object({ ...notice, type: z.literal("checkout.abandoned"), checkout: z.object({ id: z.string(), product: z.string().nullable(), products: z.number().int(), subtotal: money.nullable() }) }),
+  ])
+  .openapi("RecentNotice") satisfies z.ZodType<RecentNotice>;
 
 const routes = [
   defineRoute({
@@ -46,7 +47,7 @@ const routes = [
     auth: "api-key",
     tags: TAGS,
     summary: "List what I was told of lately",
-    description: `The caller's latest order notifications, newest first, at most ${RECENT_SHOWN}: the ones a device of theirs would tell, whether or not they have one. Ask again with \`after\` set to the last \`cursor\` for what is new since.`,
+    description: `The caller's latest notifications, newest first, at most ${RECENT_SHOWN}: the ones a device of theirs would tell, whether or not they have one. Ask again with \`after\` set to the last \`cursor\` for what is new since.`,
     operationId: "listRecentNotices",
     query: v.recentQuerySchema,
     responses: { 200: { description: "The latest notifications", content: json(SuccessResponseSchema(z.object({ notices: z.array(RecentNoticeSchema), cursor: z.number().int() }))) } },

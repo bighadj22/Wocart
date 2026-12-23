@@ -6,6 +6,7 @@ vi.mock("@/lib/api", () => seam);
 import {
   createCustomer,
   deleteCustomer,
+  exportCustomers,
   getCustomer,
   getCustomerOrders,
   listCustomers,
@@ -21,6 +22,18 @@ describe("customer API adapters", () => {
   it("always sends explicit pagination and encodes list filters", async () => {
     await listCustomers({ limit: 25, offset: 50, search: "Ahmed Benali", wilayaId: 16, groupId: "group/1", tagId: "tag 1" });
     expect(seam.apiFetch).toHaveBeenCalledWith("/api/customers?limit=25&offset=50&search=Ahmed+Benali&wilayaId=16&groupId=group%2F1&tagId=tag+1");
+    await listCustomers({ limit: 25, search: "", risky: false, sort: "spent", direction: "asc" });
+    expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/customers?limit=25&offset=0&sort=spent&direction=asc");
+    await listCustomers({ limit: 25, risky: true });
+    expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/customers?limit=25&offset=0&risky=true");
+  });
+
+  it("asks for a file's customers with the list's filters, never its order or its page", async () => {
+    seam.apiFetch.mockResolvedValue({ success: true, data: [{ id: "c1" }], nextCursor: "n", total: 9 });
+    expect(await exportCustomers({ search: "ali", risky: true, exceptTagId: "t1", sort: "spent", limit: 25, offset: 50 }, null)).toEqual({ rows: [{ id: "c1" }], next: "n", total: 9 });
+    expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/customers/export?search=ali&exceptTagId=t1&risky=true");
+    await exportCustomers({}, "n");
+    expect(seam.apiFetch).toHaveBeenLastCalledWith("/api/customers/export?cursor=n");
   });
 
   it("uses the customer CRUD methods and URL encodes IDs", async () => {

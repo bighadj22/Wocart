@@ -8,36 +8,12 @@ export interface TeamMember {
   email: string;
   role: TeamRole;
   status: TeamStatus;
+  /** The URL of their photo. */
+  image?: string | null;
   createdAt: string;
   updatedAt: string;
   /** Admins carry the wildcard scope only; staff carry their grants. */
   scopes: string[];
-}
-
-/** A single immutable audit trail row. metadata is a JSON string. */
-export interface ActivityLog {
-  id: string;
-  actorId: string;
-  actorName: string;
-  actorRole: "admin" | "staff";
-  action: string;
-  entityType: string;
-  entityId: string;
-  entityLabel: string | null;
-  metadata: string | null;
-  createdAt: string;
-}
-
-/** Parsed JSON payload of an activity log row. */
-export interface ActivityLogMeta {
-  status?: string;
-  delta?: number;
-  stockType?: string | null;
-  reason?: string | null;
-  scope?: string;
-  role?: string;
-  rating?: number;
-  [key: string]: unknown;
 }
 
 /** Form values for the invite dialog. */

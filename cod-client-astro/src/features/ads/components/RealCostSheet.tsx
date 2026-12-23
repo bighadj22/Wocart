@@ -2,8 +2,9 @@ import { useState } from "react";
 import { AlertTriangle, Check, Coins, Trash2 } from "lucide-react";
 import { Alert, Button, Dialog, Field, IconButton, Input, Select, useConfirmDialog } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
+import { formatIn, signOf } from "@/lib/money";
 import { notify } from "@/lib/notify";
-import { formatStoreDay, intlLocale, storeDay } from "@/lib/store-time";
+import { formatStoreDay, storeDay } from "@/lib/store-time";
 import { parseAmount } from "@/features/finance/model";
 import { removeRealCost, setRealCost } from "../api";
 import { adsError, dinarsPerUnit, paidInDinars, plausibleRealCost } from "../model";
@@ -12,16 +13,6 @@ import type { AdAccount, AdAccountRealCost } from "../types";
 const CARD_CURRENCIES = ["EUR", "USD", "DZD"] as const;
 type CardCurrency = (typeof CARD_CURRENCIES)[number];
 const MAX_TOP_UP = 1_000_000_000;
-
-const SIGNS: Record<string, string> = { DZD: "DA", USD: "$", EUR: "€" };
-/** A currency's sign as merchants write it: DA, $, €; any other by its code. */
-export const signOf = (currency: string) => SIGNS[currency] ?? currency;
-
-/** An amount then its sign, kept in one direction inside any sentence: money with two decimals when it has cents, a rate with up to `digits`. */
-export function formatIn(amount: number, currency: string, locale: string, digits = 2): string {
-  const cents = digits === 2 && !Number.isInteger(amount) ? 2 : 0;
-  return `⁨${new Intl.NumberFormat(intlLocale(locale), { minimumFractionDigits: cents, maximumFractionDigits: digits }).format(amount)} ${signOf(currency)}⁩`;
-}
 
 /**
  * What an ad account's spend really costs the merchant, from one top-up as

@@ -1,6 +1,6 @@
 /**
  * The worker's schedule: the five-minute trigger runs the delivery pipeline
- * and nothing else; the hourly trigger keeps its own jobs.
+ * and calls left checkouts abandoned; the hourly trigger keeps its own jobs.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -40,17 +40,17 @@ beforeEach(() => {
 });
 
 describe("the worker's schedule", () => {
-  it("every five minutes: the delivery pipeline only", async () => {
+  it("every five minutes: the delivery pipeline and the abandoned checkouts", async () => {
     await run(INBOUND_CRON);
     expect(jobs.inbound).toHaveBeenCalledTimes(1);
-    expect(jobs.abandoned).not.toHaveBeenCalled();
+    expect(jobs.abandoned).toHaveBeenCalledTimes(1);
     expect(jobs.places).not.toHaveBeenCalled();
     expect(jobs.attempts).not.toHaveBeenCalled();
   });
 
   it("every hour: the hourly jobs, not the pipeline", async () => {
     await run("0 * * * *");
-    expect(jobs.abandoned).toHaveBeenCalledTimes(1);
+    expect(jobs.abandoned).not.toHaveBeenCalled();
     expect(jobs.places).toHaveBeenCalledTimes(1);
     expect(jobs.attempts).toHaveBeenCalledTimes(1);
     expect(jobs.inbound).not.toHaveBeenCalled();

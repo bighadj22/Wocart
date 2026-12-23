@@ -12,7 +12,7 @@ whichever host the store uses (ADR 0021).
 All the Media a store keeps, and the only way the platform keeps, shows and
 forgets it. The dashboard's page of that name lists the images browsers
 uploaded, newest first, by folder and by name, to choose from or release; a
-review's files are the review's own.
+review's files are the review's own, and a member's photo the member's.
 _Avoid_: Gallery (a product's images), file manager, asset library
 
 **Media**:
@@ -22,7 +22,7 @@ _Avoid_: Asset, image object, upload
 **Media Key**:
 A file's identity, and the only thing stored where it is used: a path the
 server chose under one of the store's folders — `products/`, `landing/`,
-`reviews/`. Rich text holds it as `media:<key>`.
+`reviews/`, `team/`. Rich text holds it as `media:<key>`.
 _Avoid_: R2 key, path, filename, URL
 
 **Name**:

@@ -28,15 +28,17 @@
     "checkout_form": "Checkout form",
     "online_store": "Online store",
     "delivery_labels": "Labels",
+    "delivery_results": "Results",
     "integrations": "Integrations",
     "apps": "Apps",
     "orders_spam": "Spam",
     "orders_team": "Confirmation team",
     "costs": "Costs",
-    "ads": "Ads"
+    "ads": "Ads",
+    "activity": "Activity"
   },
   "navbar": {
-    "search_placeholder": "Search orders, customers, tracking…"
+    "search_placeholder": "Search orders, customers, products…"
   },
   "theme": {
     "label": "Appearance",
@@ -79,10 +81,17 @@
     "order_created": "New order",
     "order_assigned": "An order is yours",
     "order_callback": "Time to call back",
+    "delivery_failed": "Delivery failed",
+    "parcel_returned": "Parcel back at the store",
+    "review": "New review",
+    "stock_low": "Low stock",
+    "stock_out": "Out of stock",
+    "stock_left": "{units} left",
+    "abandoned_order": "Abandoned order",
     "close": "Close",
     "test": "Test notification",
     "test_detail": "This is how a notification looks.",
-    "empty": "Nothing yet. New orders and customers to call back will show here.",
+    "empty": "Nothing yet. What happens in your store will show here.",
     "sound_on": "Sound on",
     "sound_off": "Sound off",
     "settings": "Notification settings",
@@ -103,5 +112,20 @@
   },
   "badge": {
     "new": "New"
+  },
+  "search": {
+    "open": "Search",
+    "close": "Close the search",
+    "results": "Search results",
+    "pages": "Pages",
+    "see_all": "See all that match",
+    "searching": "Searching…",
+    "failed": "The search did not answer. Type again to retry.",
+    "nothing": "Nothing matches “{typed}”.",
+    "count_one": "{count} result",
+    "count_other": "{count} results",
+    "new_order": "New order",
+    "new_product": "New product",
+    "new_customer": "New customer"
   }
 }

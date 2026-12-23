@@ -83,8 +83,8 @@ left. A failed delivery is retried and can be replayed from the dashboard.
 
 | Schedule | What it does |
 | --- | --- |
-| Every five minutes | Delivers events, processes the carriers' webhook inbox, checks the carriers that send no webhooks |
-| Every hour | Marks checkouts left unfinished for more than 30 minutes as abandoned |
+| Every five minutes | Delivers events, processes the carriers' webhook inbox, checks the carriers that send no webhooks, marks checkouts left untouched for 30 minutes as abandoned |
+| Every hour | Clears what has expired (events, sign-in limits, order attempts), refreshes the carriers' places and prices, reads the Meta ads report |
 
 Photos uploaded with a review or by an AI agent are prepared as they arrive,
 in the request that brings them, and kept on the store's media host.

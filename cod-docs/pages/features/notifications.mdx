@@ -1,11 +1,11 @@
 ---
-description: Tell each team member about new orders and customers to call back, on their own phone or computer, even when the dashboard is closed.
+description: Tell each team member about new orders, customers to call back, failed deliveries, reviews and low stock, on their own phone or computer, even when the dashboard is closed.
 ---
 
 # Notifications
 
-A team member can have the store tell their phone or computer about orders the
-moment they happen, even when the dashboard is closed. There is no app to
+A team member can have the store tell their phone or computer what happens in it
+the moment it does, even when the dashboard is closed. There is no app to
 install and no account to open: the store's own server sends each notification
 through the browser's push service (Google, Apple, Mozilla or Microsoft),
 encrypted so that only that browser can read it.
@@ -16,12 +16,13 @@ dashboard needs no turning on.
 ## The bell
 
 While the dashboard is open, the bell at the top of every page counts what is
-new and lists the member's latest 20 notifications; pressing one opens its order.
-It is there for every member who sees orders, and is read again every minute, or
-at once when a notification reaches this browser.
+new and lists the member's latest 30 notifications; pressing one opens what it is
+about. It is there for every member whose permissions let them be told of
+something ([see which](#what-it-tells)), and is read again every minute, or at
+once when a notification reaches this browser.
 
 A new one also shows for a few seconds at the top corner of the page, as a
-computer shows its own; pressing it opens the order. It stays while the pointer
+computer shows its own; pressing it opens the same page. It stays while the pointer
 is on it, and three show at most.
 
 What was looked at is remembered by each browser, not shared between a member's
@@ -38,6 +39,8 @@ kind, with a button to listen to it:
 | **New orders** | Money |
 | **Orders given to me** | Soft pop |
 | **Customers to call back** | Phone |
+| **Failed deliveries**, **Returned parcels**, **New reviews**, **Low stock** | Soft pop |
+| **Abandoned orders** | No sound |
 
 Each can be changed to another of these, a bell, or **No sound**. **Choose a
 file…** takes the member's own: any sound file the browser can play, of 5 seconds
@@ -60,7 +63,8 @@ and never touched stays silent.
 Dashboard → **your account → Notifications**, on the device itself:
 
 1. Press **Turn on notifications** and allow them when the browser asks.
-2. Choose what this device tells you.
+2. Choose what this device tells you. All of it is on at first but **Abandoned
+   orders**, which can be many.
 3. Press **Send a test**: within a few seconds it shows at the top of the page,
    in the bell with its number, and as the device's own notification. The bell
    keeps a test for a day, in that browser only.
@@ -78,13 +82,26 @@ Wocart from there, and turn them on.
 | **New orders** | Members who see every order (`orders:read`). |
 | **Orders given to me** | The member the order is given to, by the store's rule or by a manager. |
 | **Customers to call back** | The member who has the order; when nobody has it, those who see every order. |
+| **Failed deliveries**, **Returned parcels** | Members who see every order, and the member who has it. |
+| **New reviews** | Members who may read reviews (`reviews:read`). |
+| **Low stock** | Members who may see products (`products:read`). |
+| **Abandoned orders** | Members who may read abandoned orders (`abandoned_orders:read`). |
 
-Nobody is told of what they did themselves, or of an order their permissions do
-not show them. An order that arrives already given to a member tells them once.
+**Low stock** is told when an order takes a product, or one of its variants, down
+to its low stock level, and once more when it is sold out; not each time an order
+takes more of what was already low, nor when a member changes the stock by hand.
 
-A notification shows the order's number and total, and never the customer's
-name, phone or address: it can be read on a locked screen. Pressing it opens the
-order. It is written in the language the member uses the dashboard in.
+**Abandoned orders** are told once the shopper has left the checkout alone for 30
+minutes, and only if the same phone number has not ordered since.
+
+Nobody is told of what they did themselves, except the low stock their own order
+caused, or of an order their permissions do not show them. A device turned on
+before a notification existed does not tell it until it is chosen. An order that arrives already given to a member tells them once.
+
+A notification shows the order's number and total, or the product, and never the
+customer's name, phone or address: it can be read on a locked screen. Pressing it
+opens the order, the product, the reviews or the abandoned orders. It is written
+in the language the member uses the dashboard in.
 
 To a person using the dashboard on a computer, a notification shows in the page
 and the computer does not show it a second time. In another tab or another app,
@@ -99,8 +116,8 @@ Phones, tablets and Safari that take notifications always show and ring each one
 themselves, so the page adds only its number in the bell.
 Chrome on a Mac shows notifications without any.
 
-An order is worth telling for 24 hours and a callback for two: a phone that was
-off for longer is not told of old ones.
+Each is worth telling for 24 hours, a callback for two and an abandoned order for
+six: a phone that was off for longer is not told of old ones.
 
 ## When it stops
 
@@ -139,4 +156,5 @@ Each call concerns only the devices of the member who makes it, and needs no
 permission: `GET /api/push/recent`, `GET` and `POST /api/push/devices`,
 `PUT /api/push/devices/{id}/events`, `DELETE /api/push/devices/{id}` and
 `POST /api/push/devices/{id}/test`. A device's address and keys are never
-returned.
+returned. `GET /api/push/recent` lists the kinds asked for in `types`; without it,
+only the first three of the table above.

@@ -16,7 +16,9 @@ import {
   SuccessResponseSchema,
   SuccessWithMessageSchema,
   ListResponseSchema,
+  MediaKeySchema,
 } from "@/openapi/schemas";
+import { PHOTO_ANSWERS, PHOTO_FILE } from "@/lib/member-photo";
 
 const jsonContent = <T extends z.ZodType>(schema: T) => ({
   "application/json": { schema },
@@ -310,6 +312,48 @@ const rotateApiKeyRoute = defineRoute({
   handler: handlers.rotateApiKey,
 });
 
+const memberAnswer = { 200: { description: "The member", content: jsonContent(SuccessResponseSchema(UserSchema)) }, 404: { description: "No such member" } };
+
+const putPhotoRoute = defineRoute({
+  method: "put",
+  path: "/{id}/photo",
+  auth: "admin",
+  tags: ["Users"],
+  summary: "Set a user's photo",
+  description: "The photo's file is the body: JPEG, PNG, WebP or GIF, at most 10 MB. It is kept as a square WebP without the details a camera adds, such as where it was taken. The photo it replaces is deleted.",
+  operationId: "setUserPhoto",
+  params: idParams,
+  bodyContent: PHOTO_FILE,
+  responses: { ...memberAnswer, ...PHOTO_ANSWERS },
+  handler: handlers.putPhoto,
+});
+
+const pickPhotoRoute = defineRoute({
+  method: "put",
+  path: "/{id}/photo/library",
+  auth: "admin",
+  tags: ["Users"],
+  summary: "Choose a user's photo from the Media Library",
+  description: "Shows an image the store already has. It stays in the library, and cannot be deleted while it is a member's photo.",
+  operationId: "chooseUserPhoto",
+  params: idParams,
+  body: z.object({ key: MediaKeySchema }),
+  responses: { ...memberAnswer, 409: { description: "No image of the library has this key (MEDIA_NOT_READY)" } },
+  handler: handlers.pickPhoto,
+});
+
+const deletePhotoRoute = defineRoute({
+  method: "delete",
+  path: "/{id}/photo",
+  auth: "admin",
+  tags: ["Users"],
+  summary: "Remove a user's photo",
+  operationId: "removeUserPhoto",
+  params: idParams,
+  responses: memberAnswer,
+  handler: handlers.deletePhoto,
+});
+
 // ─── Router ───────────────────────────────────────────────────────────────────
 
 const router = new OpenAPIHono<AppContext>();
@@ -323,5 +367,8 @@ router.openapi(grantScopeRoute.route, grantScopeRoute.handler);
 router.openapi(setScopesRoute.route, setScopesRoute.handler);
 router.openapi(revokeScopeRoute.route, revokeScopeRoute.handler);
 router.openapi(rotateApiKeyRoute.route, rotateApiKeyRoute.handler);
+router.openapi(putPhotoRoute.route, putPhotoRoute.handler);
+router.openapi(pickPhotoRoute.route, pickPhotoRoute.handler);
+router.openapi(deletePhotoRoute.route, deletePhotoRoute.handler);
 
 export default router;

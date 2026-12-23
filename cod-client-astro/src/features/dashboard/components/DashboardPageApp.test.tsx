@@ -4,10 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const identity = vi.hoisted(() => ({ scopes: [] as string[] }));
-const api = vi.hoisted(() => ({ getOrderStageCounts: vi.fn(), listOrders: vi.fn(), getOrderActivity: vi.fn() }));
+const api = vi.hoisted(() => ({ getOrderStageCounts: vi.fn(), listOrders: vi.fn(), getOrderActivity: vi.fn(), getStoreMoney: vi.fn(), getToDo: vi.fn(async () => ({ stock: null, checkouts: null, reviews: null })) }));
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(), ApiError: class ApiError extends Error {} }));
 vi.mock("@/features/orders/api", () => ({ getOrderStageCounts: api.getOrderStageCounts, listOrders: api.listOrders }));
-vi.mock("@/features/dashboard/api", () => ({ getOrderActivity: api.getOrderActivity }));
+vi.mock("@/features/dashboard/api", () => ({ getOrderActivity: api.getOrderActivity, getStoreMoney: api.getStoreMoney, getToDo: api.getToDo }));
 vi.mock("@/features/auth/components/RequireAuth", () => ({
   RequireAuth: ({ children }: { children: ReactNode }) => children,
   useIdentity: () => ({ role: "staff", scopes: identity.scopes, user: { id: "u-lina", email: "lina@shop.dz" } }),
@@ -60,7 +60,7 @@ describe("home for someone who may not see it", () => {
 describe("home's recent orders", () => {
   it("says which call a customer who does not answer is at, as the orders list does", async () => {
     api.getOrderStageCounts.mockResolvedValue({ stages: [{ stage: "unreachable", count: 1 }], needsAttention: 0, archived: 0, callbacks: 0, callbacksDue: 0, noAnswer: { call1: 0, call2: 0, call3OrMore: 1 }, deliveryRate: null });
-    api.getOrderActivity.mockResolvedValue({ from: "2026-10-17", to: "2026-11-15", days: [], previous: { orders: 0, orderValue: 0 } });
+    api.getOrderActivity.mockResolvedValue({ from: "2026-10-17", to: "2026-11-15", days: [], byTime: [], previous: { orders: 0, orderValue: 0 } });
     api.listOrders.mockResolvedValue({
       orders: [{ id: "o1", orderNumber: "ORD-1", customerName: "Amel", status: "unreachable", stage: "unreachable", needsAttention: false, unansweredCalls: 3, price: 3000, deliveryFee: 400, products: [], createdAt: "2026-11-14T08:00:00.000Z" }],
       nextCursor: null,
@@ -68,5 +68,6 @@ describe("home's recent orders", () => {
     await open(["dashboard:view", "orders:read"]);
     for (let i = 0; i < 3; i++) await act(async () => {});
     expect(host.textContent).toContain("No answer · Call 3");
+    expect(replace).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,8 @@ import { archiveOrder, deleteOrder, getOrder, getOrderRemoval, listDeliveryCompa
 import { formatMoney, orderTotal, canEditOrder, canHandOff, canRecordRefusedUnits, handoffKinds, orderDeletionConsequences, orderRemovalError, statusMoves } from "@/features/orders/model";
 import type { DeliveryCompany, Driver, OrderDetail as OrderDetailType, OrderRemoval, OrderStatus } from "@/features/orders/types";
 import { StageBadge } from "@/features/orders/components/StageBadge";
+import { orderChat } from "@/features/orders/customer-chat";
+import { useStoreSummary } from "@/features/settings/useStoreSummary";
 import { OrderCustomerCard } from "@/features/orders/components/OrderCustomerCard";
 import { OrderProtectionCard, protectionNeedsAttention, useOrderAttempt } from "@/features/orders/components/OrderProtectionCard";
 import { OrderSamePhoneCard, samePhoneNeedsAttention } from "@/features/orders/components/OrderSamePhoneCard";
@@ -51,6 +53,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const [shipping, setShipping] = useState(false);
   const kinds = may("delivery:read") ? handoffKinds(may) : [];
   const attempt = useOrderAttempt(orderId);
+  const store = useStoreSummary();
 
   async function load() {
     try {
@@ -214,7 +217,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr]">
         <div className="min-w-0 space-y-5">
-          <OrderCustomerCard order={order} canOpenCustomer={may("customers:read")} />
+          <OrderCustomerCard order={order} chat={orderChat(order, store)} canOpenCustomer={may("customers:read")} />
           <OrderProductsCard order={order} locale={locale} canRecordRefused={may("orders:update") && canRecordRefusedUnits(order.stage)} canOpenProducts={may("products:read")} onChanged={load} onEdit={may("orders:update") && canEditOrder(facts) ? () => setEditingLines(true) : undefined} />
           <OrderCustomAnswersCard customFieldsJson={order.customFieldsJson} />
           {order.notes && (

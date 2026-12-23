@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import type { ActivityLog, CreateTeamMemberResult, TeamMember, TeamRole, TeamStatus } from "./types";
+import type { CreateTeamMemberResult, TeamMember, TeamRole, TeamStatus } from "./types";
 
 interface ListEnvelope<T> {
   success: boolean;
@@ -95,12 +95,4 @@ export async function setTeamMemberStatus(userId: string, status: TeamStatus) {
 export async function rotateTeamMemberApiKey(userId: string) {
   const response = await apiFetch<DataEnvelope<{ apiKey: string }>>(`/api/users/${encodeURIComponent(userId)}/api-key/rotate`, json({ method: "POST", body: "{}" }));
   return response.data;
-}
-
-export async function listUserActivityLogs(userId: string, params: { limit?: number; offset?: number } = {}) {
-  const query = new URLSearchParams({
-    limit: String(params.limit ?? 30),
-    offset: String(params.offset ?? 0),
-  });
-  return (await apiFetch<ListEnvelope<ActivityLog>>(`/api/activity-logs/users/${encodeURIComponent(userId)}?${query}`)).data;
 }

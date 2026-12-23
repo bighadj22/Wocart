@@ -16,7 +16,7 @@ import type { CallList } from "../../../../cod-shared/orders/calls";
 import { LAST_WILAYA_ID } from "../../../../cod-shared/places";
 import { MAX_LINE_UNITS, MAX_ORDER_LINES } from "../../../../cod-shared/orders/line-edit";
 
-export const createOrderSchema = z.object({
+const newOrderFields = z.object({
   customerId: z.string().min(1),
   customerName: z.string().min(1),
   phone: z.string().regex(/^0[5-7]\d{8}$/, "Invalid Algerian phone number"),
@@ -53,11 +53,26 @@ export const createOrderSchema = z.object({
       lineTotal: z.number().positive(),
     })
   ).min(1, "At least one product is required"),
-}).superRefine((data, ctx) => {
+});
+
+const addressForHome = (data: { deliveryType: string; address?: string | null }, ctx: z.RefinementCtx) => {
   if (data.deliveryType === "home" && !data.address?.trim()) {
     ctx.addIssue({ code: "custom", path: ["address"], message: "Address is required for home delivery" });
   }
-});
+};
+
+export const createOrderSchema = newOrderFields
+  .extend({
+    abandonedOrderId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("The abandoned checkout this order wins back: it is closed with this order, which keeps the ad or visit that brought the shopper. One checkout makes one order (409 CHECKOUT_ALREADY_ORDERED). Needs `abandoned_orders:manage`"),
+  })
+  .superRefine(addressForHome);
+
+/** An order an AI tool creates: a checkout is won back by a member, never by a tool. */
+export const createOrderByToolSchema = newOrderFields.superRefine(addressForHome);
 
 export { ORDER_STATUSES, type OrderStatus } from "../../../../cod-shared/orders/lifecycle";
 
@@ -240,9 +255,13 @@ export const orderFiltersSchema = z.object({
     ),
 });
 
+/** The orders of an export: what the list is filtered by, one page after the other. */
+export const orderExportSchema = orderFiltersSchema.omit({ limit: true, offset: true });
+
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type UpdateOrderInput = z.infer<typeof updateOrderSchema>;
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+export type OrderExportInput = z.infer<typeof orderExportSchema>;
 export type OrderFiltersInput = z.infer<typeof orderFiltersSchema>;
 export type ReturnOrderProductInput = z.infer<typeof returnOrderProductSchema>;
 

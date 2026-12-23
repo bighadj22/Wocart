@@ -5,9 +5,11 @@
  */
 import type { Locale } from "@/i18n/config";
 import { formatMoney } from "@/features/orders/model";
-import { intlLocale } from "@/lib/store-time";
+import { everyDay } from "@/lib/graphs";
+import { latinDigits } from "@/lib/digits";
+import { intlLocale, monthDays, shiftDay, shiftMonth } from "@/lib/store-time";
 import { isPerOrder, MAX_COST_AMOUNT, type RepeatingCharge } from "../../../../cod-shared/finance/model";
-import type { Cost, CostCategory, CostCharge, CostProduct, Currency, ExchangeRate, ForeignCurrency } from "./types";
+import type { Cost, CostCategory, CostCharge, CostDay, CostParts, CostProduct, CostsSummary, Currency, ExchangeRate, ForeignCurrency } from "./types";
 
 /** The three ways a cost is charged, as the form asks it. */
 export type ChargeKind = "once" | "repeats" | "per_order";
@@ -37,17 +39,14 @@ export const PRESETS: readonly CostPreset[] = [
   { key: "influencer", category: "content", charge: "once", currency: "DZD" },
 ];
 
-const ARABIC_DIGITS = /[٠-٩۰-۹]/g;
-
 /**
  * An amount as a merchant types it — "30000", "30 000", "12,5", "٣٠٠٠" — as a
  * number with at most two decimals, above zero and at most `max`; null for
  * anything else ("30,000" is refused: a thousands mark or a decimal comma).
  */
 export function parseAmount(text: string, max = MAX_COST_AMOUNT): number | null {
-  const plain = text
+  const plain = latinDigits(text)
     .trim()
-    .replace(ARABIC_DIGITS, (digit) => String(digit.charCodeAt(0) - (digit.charCodeAt(0) >= 0x06f0 ? 0x06f0 : 0x0660)))
     .replace(/[\s  ٬]/g, "")
     .replace(/[,٫]/g, ".");
   if (!/^\d+(\.\d{1,2})?$/.test(plain)) return null;
@@ -126,6 +125,44 @@ export function perMonth(amount: number, charge: RepeatingCharge): number {
 /** The rate in force for a currency on a day: the latest set on or before it. */
 export function rateOn(rates: readonly ExchangeRate[], currency: ForeignCurrency, day: string): ExchangeRate | null {
   return rates.filter((rate) => rate.currency === currency && rate.validFrom <= day).sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0] ?? null;
+}
+
+// ─── A month's figures ───────────────────────────────────────────────────────
+
+/** The days of the month before that a month is compared with: all of it for a whole month, and as many days for one under way. */
+export function daysToCompare(month: string, to: string): { from: string; to: string } {
+  const before = monthDays(shiftMonth(month, -1));
+  if (to === monthDays(month).to) return before;
+  const same = shiftDay(before.from, Number(to.slice(8)) - 1);
+  return { from: before.from, to: same < before.to ? same : before.to };
+}
+
+/** Whether two periods can be put side by side: something was spent in the first, and no cost is left out of either for want of a rate. */
+export const comparable = (now: CostsSummary, before: CostsSummary | null): before is CostsSummary => before !== null && before.total > 0 && now.missing.length === 0 && before.missing.length === 0;
+
+export const COST_MEASURES = ["total", "ads", "running", "perOrder"] as const;
+export type CostMeasure = (typeof COST_MEASURES)[number];
+
+export const measureOf = (parts: CostParts, measure: CostMeasure) => (measure === "total" ? parts.ads + parts.running + parts.perOrder : parts[measure]);
+
+/** Every day of the period, a day that cost nothing too. */
+export const everyCostDay = (summary: Pick<CostsSummary, "from" | "to" | "days">): CostDay[] => everyDay(summary, (date) => ({ date, ads: 0, running: 0, perOrder: 0 }));
+
+export interface CategoryShare {
+  category: CostCategory;
+  amount: number;
+  /** Of the total, a whole percent. */
+  share: number;
+}
+
+/** What the money went to, the most first; a category that cost nothing is left out. */
+export function byCategory({ costs, total }: Pick<CostsSummary, "costs" | "total">): CategoryShare[] {
+  const amounts = new Map<CostCategory, number>();
+  for (const { category, amount } of costs) amounts.set(category, (amounts.get(category) ?? 0) + amount);
+  return [...amounts]
+    .filter(([, amount]) => amount > 0)
+    .map(([category, amount]) => ({ category, amount, share: Math.round((amount / total) * 100) }))
+    .sort((a, b) => b.amount - a.amount);
 }
 
 const CODES: Record<string, string> = {

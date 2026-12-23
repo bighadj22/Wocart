@@ -96,7 +96,7 @@ describe("an order carrying its checkout's session", () => {
 
   it("closes one the sweep already called abandoned: the call team never phones a customer who ordered", async () => {
     await recorded();
-    await d1.db.update(schema.abandonedOrders).set({ createdAt: "2026-01-01T00:00:00.000Z" }).where(eq(schema.abandonedOrders.sessionId, SESSION));
+    await d1.db.update(schema.abandonedOrders).set({ createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }).where(eq(schema.abandonedOrders.sessionId, SESSION));
     expect(await sweepPendingToAbandoned(d1.db)).toBe(1);
     expect((await checkout()).status).toBe("abandoned");
     const placed = await order({ checkoutSession: SESSION });

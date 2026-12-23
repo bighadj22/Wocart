@@ -101,7 +101,7 @@ describe("an edit", () => {
     ]);
 
     const events = await eventsOf(db(), "o1");
-    expect(events.map((e) => e.type)).toEqual(["order.updated"]);
+    expect(events.map((e) => e.type)).toEqual(["order.updated", "stock.low"]);
     const [event] = events;
     if (event?.type !== "order.updated") throw new Error("expected order.updated");
     expect(event.data.changedFields).toEqual(["lines"]);

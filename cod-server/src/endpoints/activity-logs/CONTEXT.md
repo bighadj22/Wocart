@@ -15,11 +15,11 @@ The authenticated user behind the action, stored with ID, name, and role at writ
 _Avoid_: Current user, session
 
 **Action**:
-A standardized dot-notation verb for what happened, drawn from a fixed catalog spanning orders, customers, groups, tags, drivers, products, stock, reviews, team management, and AI agent calls.
+A standardized dot-notation verb for what happened, drawn from the one catalog in `cod-shared/activity/actions.ts`.
 _Avoid_: Event type, message
 
 **Entity Target**:
-What the action touched: a category plus the entity's ID plus a human-readable label captured at that moment.
+What the action touched: a category plus the entity's ID plus a human-readable label captured at that moment, or its name today when none was captured.
 _Avoid_: Subject, object reference
 
 **Action Metadata**:
@@ -39,8 +39,16 @@ Every read requires the admin role outright; staff are rejected before scopes ar
 _Avoid_: Team visibility, scoped reading
 
 **Trail Filters**:
-Listing supports narrowing by actor and entity category; a second endpoint isolates one person's deeds for profile review.
-_Avoid_: Search, full-text query
+Listing supports narrowing by actor, area, entity category, period and the name of what was touched; a second endpoint isolates one person's deeds.
+_Avoid_: Full-text query
+
+**Area**:
+A part of the store a merchant thinks in (orders, products, delivery, money…); every entity category belongs to exactly one.
+_Avoid_: Module, section
+
+**Cursor**:
+Where the older rows start (`next`, passed back as `before`), so rows written meanwhile never shift or repeat a page.
+_Avoid_: Page number
 
 ## Boundaries
 

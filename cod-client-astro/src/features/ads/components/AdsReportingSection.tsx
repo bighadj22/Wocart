@@ -12,7 +12,8 @@ import { DEFAULT_BACKFILL_DAYS } from "../../../../../cod-shared/marketing/model
 import { checkAdsConnection, connectAdsToken, followAdAccount, listAdAccounts, listAdsConnections, listRealCosts, removeAdsConnection, syncAdAccount, updateAdsConnection } from "../api";
 import { accountStatusKey, adsError, expiryState, rateNeed, realCostOn, refusalKey, syncState, type SyncState } from "../model";
 import type { AdAccount, AdAccountRealCost, AdsConnection } from "../types";
-import { formatIn, RealCostSheet, signOf } from "./RealCostSheet";
+import { formatIn, signOf } from "@/lib/money";
+import { RealCostSheet } from "./RealCostSheet";
 
 type Sheet = { mode: "new" } | { mode: "replace" | "rename"; connection: AdsConnection };
 

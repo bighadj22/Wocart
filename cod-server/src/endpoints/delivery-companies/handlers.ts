@@ -8,6 +8,7 @@ import { Context } from "hono";
 import { carrierAuthor } from "@/lib/acting";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
+import { ACTIONS, logActivity } from "@/lib/activity";
 import { eq, and, lt, sql, desc, asc, count, isNull } from "drizzle-orm";
 import { companyStopDesks, webhookEvents, orders, shipments } from "@/db/schema";
 import * as queries from "./queries";
@@ -144,6 +145,7 @@ export async function createDeliveryCompany(c: Context<AppContext>) {
     await readCarrierPlaces(db, company.id, { provider, providerConfig, apiToken: parsed.apiToken ?? null, apiUserGuid: parsed.apiUserGuid ?? null, apiEndpoint: parsed.apiEndpoint ?? null, code: parsed.code });
   }
   console.info(`[delivery-companies] created company=${company.id} code=${parsed.code} autoValidate=${autoValidate}`);
+  await logActivity(db, c.get("user"), ACTIONS.COMPANY_CREATED, { type: "delivery_company", id: company.id, label: company.name });
   return c.json({ success: true, data: companyView(company) }, 201);
 }
 
@@ -203,6 +205,7 @@ export async function updateDeliveryCompany(c: Context<AppContext>) {
 
   if (connecting) await readCarrierPlaces(db, id, { ...effective, code: company.code });
   console.info(`[delivery-companies] updated company=${id}`);
+  await logActivity(db, c.get("user"), ACTIONS.COMPANY_UPDATED, { type: "delivery_company", id, label: company.name }, fields.active !== undefined && fields.active !== wasActive ? { active: fields.active } : undefined);
   return c.json({ success: true, data: companyView(company) }, 200);
 }
 
@@ -376,7 +379,7 @@ export async function toggleCompanyStopDesk(c: Context<AppContext>) {
   const code = params.code;
 
   const existing = await db
-    .select({ id: companyStopDesks.id, active: companyStopDesks.active })
+    .select({ id: companyStopDesks.id, name: companyStopDesks.name, active: companyStopDesks.active })
     .from(companyStopDesks)
     .where(
       and(
@@ -396,6 +399,7 @@ export async function toggleCompanyStopDesk(c: Context<AppContext>) {
     .set({ active: newActive })
     .where(eq(companyStopDesks.id, existing.id));
 
+  await logActivity(db, c.get("user"), ACTIONS.COMPANY_UPDATED, { type: "delivery_company", id: companyId }, { stopDesk: existing.name, active: newActive });
   return c.json({ success: true, data: { code, active: newActive } }, 200);
 }
 
@@ -423,6 +427,7 @@ export async function deleteDeliveryCompany(c: Context<AppContext>) {
   }
 
   console.info(`[delivery-companies] deleted company=${id}`);
+  await logActivity(db, c.get("user"), ACTIONS.COMPANY_DELETED, { type: "delivery_company", id, label: existing.name });
   return c.json({ success: true }, 200);
 }
 

@@ -118,7 +118,8 @@
     "not_given": "Not given",
     "units_one": "{count} item",
     "units_other": "{count} items",
-    "call": "Call {phone}"
+    "call": "Call {phone}",
+    "whatsapp": "WhatsApp"
   },
   "form": {
     "title_add": "New order",
@@ -157,6 +158,7 @@
     "free": "Free",
     "success_add": "Order added successfully",
     "error_no_products": "At least one product must be added",
+    "error_not_enough_stock": "There is not enough stock for this order. Lower the quantity, or take the product out.",
     "error_invalid_phone": "Invalid phone number",
     "error_customer_name": "Customer name is required",
     "error_phone": "Phone number is required",
@@ -177,31 +179,91 @@
   },
   "abandoned": {
     "title": "Abandoned orders",
-    "subtitle": "Shoppers who entered their details but never placed an order — reach out and recover them.",
+    "subtitle": "Shoppers who left their name and phone, then did not order. Call or write to them, and make the order for them.",
     "search_placeholder": "Search by name, phone, or product...",
     "count_label_one": "{count} checkout",
     "count_label_other": "{count} checkouts",
     "load_error": "Could not load abandoned orders",
-    "status": {
-      "pending": "Pending",
-      "abandoned": "Abandoned",
+    "views_label": "Abandoned orders by step",
+    "view": {
+      "to_contact": "To contact",
       "contacted": "Contacted",
-      "converted": "Converted"
+      "recovered": "Won back",
+      "lost": "Not interested",
+      "all": "All"
+    },
+    "status": {
+      "pending": "Still typing",
+      "abandoned": "To contact",
+      "contacted": "Contacted",
+      "converted": "Won back",
+      "lost": "Not interested"
     },
     "table": {
-      "product": "Product",
+      "product": "Wanted",
       "basket": "Basket value"
     },
     "stats": {
-      "abandoned": "Abandoned",
-      "recovered": "Recovered"
+      "to_contact": "To contact",
+      "value": "Won back (30 d)",
+      "value_hint_one": "{count} order, not cancelled, without delivery",
+      "value_hint_other": "{count} orders, not cancelled, without delivery",
+      "rate": "Won back overall",
+      "rate_hint_one": "{recovered} of {count} abandoned checkout",
+      "rate_hint_other": "{recovered} of {count} abandoned checkouts"
     },
     "empty": {
-      "title": "No abandoned checkouts",
-      "description": "Shoppers who start an order but don't finish it will appear here as recovery leads."
+      "to_contact": "No one to contact",
+      "contacted": "No one is waiting for an answer",
+      "recovered": "Nothing won back yet",
+      "lost": "No one said no",
+      "all": "No abandoned checkouts"
+    },
+    "empty_help": {
+      "to_contact": "A shopper who leaves their name and phone without ordering appears here 30 minutes later.",
+      "contacted": "A shopper you call or write to from here moves to this list.",
+      "recovered": "Orders you make from an abandoned checkout, and shoppers who came back to theirs, appear here.",
+      "lost": "Shoppers who no longer want the order appear here, so no one calls them again.",
+      "all": "A shopper who leaves their name and phone without ordering appears here 30 minutes later."
     },
     "recovered_order": "Order {number}",
-    "status_label": "Status"
+    "ordered_since": "Ordered since: {number}",
+    "ordered_since_help": "This phone number has ordered since: {number}. You may not need to call.",
+    "contact": {
+      "call": "Call",
+      "whatsapp": "WhatsApp",
+      "other": "Contacted"
+    },
+    "call": "Call",
+    "call_name": "Call {name}",
+    "write_name": "Write to {name} on WhatsApp",
+    "create_order": "Create order",
+    "create_order_name": "Create the order of {name}",
+    "open_order": "Open the order",
+    "basket_title": "What they wanted",
+    "basket_unknown": "They left before choosing a product.",
+    "left": "Left",
+    "contacts": "Contacts",
+    "contact_count_one": "{count} time",
+    "contact_count_other": "{count} times",
+    "last_contact": "Last contact",
+    "assignee": "Followed by",
+    "nobody": "Nobody",
+    "anyone": "Anyone",
+    "me": "{name} (me)",
+    "note": "Note",
+    "note_placeholder": "What did they say? When to call back?",
+    "save_note": "Save note",
+    "has_note": "Has a note",
+    "note_was": "Note: {note}",
+    "mark_lost": "Not interested",
+    "put_back": "Put back to contact",
+    "contact_moved": "Noted. Moved to Contacted.",
+    "contact_saved": "Contact noted.",
+    "already_ordered": "This checkout already has its order",
+    "from_checkout": "From the abandoned checkout of {name}",
+    "unavailable": "No longer sold as chosen: {products}. Offer something else.",
+    "check_quantity": "Check the quantity with the customer: the store page did not record it."
   },
   "stage": {
     "new": "New",

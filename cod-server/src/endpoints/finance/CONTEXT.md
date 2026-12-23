@@ -71,4 +71,6 @@ What the costs come to over store days: in total, and as **ad spend** (the
 `ads` category), **running costs** (other one-time and repeating costs) and
 **per-order costs** (other per-order costs). Each version is rounded once, to
 the dinar, so a cost's line, its group and the total always agree to the
-dinar the merchant reads.
+dinar the merchant reads. A day takes the dinars its versions reached on it,
+so the days add up to the summary exactly. The six months ending on a day
+(`GET /finance/costs/months`) are each the summary of their own days.

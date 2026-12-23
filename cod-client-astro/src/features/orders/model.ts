@@ -1,5 +1,6 @@
 import type { Locale } from "@/i18n/config";
 import type { Translate } from "@/i18n/core";
+import { apart } from "@/lib/apart";
 import { allowedTransitions } from "../../../../cod-shared/orders/lifecycle";
 import { ORDER_STAGES } from "../../../../cod-shared/orders/stage";
 import { SCOPE_FOR_KIND, scopeForShipmentAction } from "../../../../cod-shared/shipments/actions";
@@ -10,7 +11,6 @@ import { androidAppName } from "../../../../cod-shared/attribution/channel";
 import type { CallList } from "../../../../cod-shared/orders/calls";
 import type {
   AbandonedOrder,
-  AbandonedOrderStatus,
   DeliveryCompany,
   DeliveryType,
   Driver,
@@ -422,29 +422,13 @@ export function formatMoney(
 ): string {
   if (amount == null) return "-";
   const number = new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : `${locale}-DZ`, digits).format(amount);
-  return amount < 0 ? `\u2068${number}\u2069 ${currency}` : `${number} ${currency}`;
+  return amount < 0 ? `${apart(number)} ${currency}` : `${number} ${currency}`;
 }
 
 export function orderTotal(
   order: Pick<OrderListItem, "price" | "deliveryFee">,
 ): number {
   return order.price + order.deliveryFee;
-}
-
-const ABANDONED_TRANSITIONS: Record<
-  AbandonedOrderStatus,
-  AbandonedOrderStatus[]
-> = {
-  pending: ["contacted", "abandoned"],
-  abandoned: ["contacted", "converted"],
-  contacted: ["converted", "abandoned"],
-  converted: [],
-};
-
-export function abandonedStatusOptions(
-  status: AbandonedOrderStatus,
-): AbandonedOrderStatus[] {
-  return [status, ...ABANDONED_TRANSITIONS[status]];
 }
 
 /** One row of the basket, ready to render. */
@@ -496,31 +480,6 @@ export function abandonedBasketView(
     productName: row.productName,
     variantLabel: row.variantLabel ?? null,
   };
-}
-
-export interface AbandonedFilters {
-  query: string;
-  status: string;
-}
-
-export function filterAbandonedOrders(
-  rows: AbandonedOrder[],
-  filters: AbandonedFilters,
-): AbandonedOrder[] {
-  const query = filters.query.trim().toLocaleLowerCase();
-  return rows.filter((row) => {
-    if (
-      query &&
-      !`${row.customerName} ${row.phone} ${row.productName ?? ""}`
-        .toLocaleLowerCase()
-        .includes(query)
-    ) {
-      return false;
-    }
-    if (filters.status !== "all" && row.status !== filters.status)
-      return false;
-    return true;
-  });
 }
 
 /**
@@ -615,6 +574,12 @@ export function sourceHeadline(source: { channel: OrderChannel | null; platform:
   if ((PAID_CHANNELS as readonly string[]).includes(channel)) return { key: "paid", network: networkOf(source.platform, source.app) };
   if (channel === "organic_social" || channel === "organic_search") return { key: channel, network: networkOf(source.platform, source.app) };
   return { key: channel, network: null };
+}
+
+/** An order's source as a person reads it: "Instagram ad", "Direct visit". */
+export function sourceLabel(t: Translate, source: Parameters<typeof sourceHeadline>[0]): string | null {
+  const headline = sourceHeadline(source);
+  return headline && t(`source.headline.${headline.key}`, headline.network ? { network: t(`source.network.${headline.network}`) } : undefined);
 }
 
 /** The network a source names, as a key under `source.network`: the Meta app when known. */

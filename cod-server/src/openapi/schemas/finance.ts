@@ -23,17 +23,24 @@ export const CostSchema = z
   })
   .openapi("Cost");
 
+const groups = {
+  ads: z.number().openapi({ description: "In DZD: costs in the `ads` category" }),
+  running: z.number().openapi({ description: "In DZD: the other one-time and repeating costs" }),
+  perOrder: z.number().openapi({ description: "In DZD: the other costs charged per order" }),
+};
+const total = z.number().openapi({ description: "In DZD, to the dinar: every cost of the period, days without a rate left out. Always the sum of the costs' amounts, and of `ads`, `running` and `perOrder`" });
+
 export const CostsSummarySchema = z
   .object({
     from: z.string(),
     to: z.string(),
-    total: z.number().openapi({ description: "In DZD, to the dinar: every cost of the period, days without a rate left out. Always the sum of the costs' amounts, and of `ads`, `running` and `perOrder`" }),
-    ads: z.number().openapi({ description: "In DZD: costs in the `ads` category" }),
-    running: z.number().openapi({ description: "In DZD: the other one-time and repeating costs" }),
-    perOrder: z.number().openapi({ description: "In DZD: the other costs charged per order" }),
+    total,
+    ...groups,
+    days: z.array(z.object({ date: z.string(), ...groups })).openapi({ description: "The store days that count something, oldest first, in whole dinars: added up, exactly the period's `ads`, `running` and `perOrder`" }),
     costs: z.array(
       z.object({
         id: z.string(),
+        category: z.enum(COST_CATEGORIES),
         amount: z.number().openapi({ description: "In DZD, to the dinar: what it counts in the period" }),
         ownAmount: z.number().nullable().openapi({ description: "The same in its own currency, every day included; null when it counted nothing or changed currency in the period" }),
         ownCurrency: z.enum(CURRENCIES).nullable().openapi({ description: "The currency of `ownAmount`" }),
@@ -46,6 +53,17 @@ export const CostsSummarySchema = z
       .openapi({ description: "Each currency with days that have no rate: from the first such day, and the costs it leaves out" }),
   })
   .openapi("CostsSummary");
+
+export const MonthCostsSchema = z
+  .object({
+    month: z.string().openapi({ example: "2026-11" }),
+    from: z.string(),
+    to: z.string().openapi({ description: "Its last day counted: the month's last, or the day asked for" }),
+    total,
+    ...groups,
+    leftOut: z.boolean().openapi({ description: "True when some of its days have no rate for a foreign cost, and are left out" }),
+  })
+  .openapi("MonthCosts");
 
 export const ExchangeRateSchema = z
   .object({ id: z.string(), currency: z.enum(FOREIGN_CURRENCIES), dzdPerUnit: z.number(), validFrom: z.string(), createdAt: z.string() })

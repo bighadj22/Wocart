@@ -41,12 +41,20 @@ List customers with optional filtering, segmentation, and pagination.
   - `search` — Search by customer name or phone
   - `groupId` — Filter to customers in a specific customer group
   - `tagId` — Filter to customers with a specific tag
+  - `exceptGroupId`, `exceptTagId` — Leave out the customers of that group, or with that tag
   - `limit` — Pagination limit (default: 50, max: 100)
   - `offset` — Pagination offset (default: 0)
 - **Response:** `{ success, data: Customer[], count }` where each customer
   includes the denormalized stats `totalOrders`, `totalSpent`, and
   `lastOrderAt`, plus Arabic display names `wilaya` / `commune`.
   List items do **not** include `recentOrders`.
+
+### GET /api/customers/export
+
+The same filters, without `sort` and `offset`: every customer they leave,
+newest first, 200 a page, for a file. Pass `nextCursor` as `cursor` until it is
+null. The first page counts them (`total`) and is recorded in the Activity Log
+(`customer.exported`).
 
 ### GET /api/customers/:id
 

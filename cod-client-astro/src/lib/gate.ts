@@ -9,6 +9,8 @@ export interface Identity {
     email: string;
     /** Email language preference (ar | en) — carried for the profile page. */
     language?: string;
+    /** The URL of their photo. */
+    image?: string | null;
   };
   role: "admin" | "staff";
   scopes: string[];

@@ -19,7 +19,7 @@ export async function getMyStore() {
   return (await apiFetch<DataEnvelope<StoreConfig>>("/api/stores/me")).data;
 }
 
-/** The store's name, domain and logo, which every signed-in member may read. */
+/** The store's name, domain, logo and language, which every signed-in member may read. */
 export async function getStoreSummary() {
   return (await apiFetch<DataEnvelope<StoreSummary>>("/api/stores/me/summary")).data;
 }

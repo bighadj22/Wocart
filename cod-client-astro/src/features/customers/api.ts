@@ -1,10 +1,10 @@
 import { apiFetch } from "@/lib/api";
+import { exportPage, type ExportPage } from "@/lib/export";
+import type { CustomerSort } from "../../../../cod-shared/customers/sorts";
 import type {
   Customer,
-  CustomerGroup,
   CustomerGroupMembership,
   CustomerOrderSummary,
-  CustomerTag,
   CustomerTagMembership,
 } from "./types";
 
@@ -34,28 +34,31 @@ export interface CustomerListParams {
   wilayaId?: number;
   groupId?: string;
   tagId?: string;
+  /** Leaves out the customers of this group. */
+  exceptGroupId?: string;
+  /** Leaves out the customers with this tag. */
+  exceptTagId?: string;
+  /** Only the customers who often send parcels back. */
+  risky?: boolean;
+  sort?: CustomerSort;
+  direction?: "asc" | "desc";
 }
+
+const FILTERS = ["search", "wilayaId", "groupId", "tagId", "exceptGroupId", "exceptTagId", "risky"] as const;
+
+function searchOf(params: Record<string, string | number | boolean | null | undefined>): URLSearchParams {
+  return new URLSearchParams(Object.entries(params).flatMap(([key, value]) => (value == null || value === "" || value === false ? [] : [[key, String(value)]])));
+}
+const filtersOf = (params: CustomerListParams) => Object.fromEntries(FILTERS.map((key) => [key, params[key]]));
 
 export async function listCustomers(params: CustomerListParams = {}) {
-  const query = new URLSearchParams({
-    limit: String(params.limit ?? 100),
-    offset: String(params.offset ?? 0),
-  });
-  for (const key of ["search", "wilayaId", "groupId", "tagId"] as const) {
-    const value = params[key];
-    if (value !== undefined && value !== "") query.set(key, String(value));
-  }
-  return apiFetch<ListEnvelope<Customer>>(`/api/customers?${query}`);
+  const query = searchOf({ limit: params.limit ?? 100, offset: params.offset ?? 0, ...filtersOf(params), sort: params.sort, direction: params.direction });
+  return apiFetch<ListEnvelope<Customer> & { total: number }>(`/api/customers?${query}`);
 }
 
-export async function listAllCustomers() {
-  const rows: Customer[] = [];
-  const limit = 100;
-  for (let offset = 0; ; offset += limit) {
-    const response = await listCustomers({ limit, offset });
-    rows.push(...response.data);
-    if (response.data.length < limit) return rows;
-  }
+/** The next customers of a file, the newest first whatever the list is ordered by. */
+export async function exportCustomers(params: CustomerListParams, cursor: string | null): Promise<ExportPage<Customer>> {
+  return exportPage(await apiFetch(`/api/customers/export?${searchOf({ ...filtersOf(params), cursor })}`));
 }
 
 export async function getCustomer(id: string) {
@@ -100,14 +103,6 @@ export async function getCustomerGroups(id: string) {
 
 export async function getCustomerTags(id: string) {
   return (await apiFetch<ListEnvelope<CustomerTagMembership>>(`/api/customers/${encodeURIComponent(id)}/tags`)).data;
-}
-
-export async function listCustomerGroups() {
-  return (await apiFetch<ListEnvelope<CustomerGroup>>("/api/customer-groups?limit=100&offset=0")).data;
-}
-
-export async function listCustomerTags() {
-  return (await apiFetch<ListEnvelope<CustomerTag>>("/api/customer-tags?limit=100&offset=0")).data;
 }
 
 export function addCustomerToGroup(groupId: string, customerId: string) {
