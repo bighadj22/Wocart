@@ -2,6 +2,12 @@
   "page_title": "Résultats de livraison",
   "page_subtitle": "Ce que sont devenus les colis envoyés, pour comparer vos transporteurs et les wilayas. Appuyez sur un transporteur ou une wilaya pour ne voir que ses colis.",
   "period": "Colis envoyés pendant",
+  "days_one": "{count} jour",
+  "days_many": "{count} jours",
+  "days_other": "{count} jours",
+  "compared_one": "par rapport au jour précédent",
+  "compared_many": "par rapport aux {count} jours précédents",
+  "compared_other": "par rapport aux {count} jours précédents",
   "range_one": "Envoyés le dernier jour",
   "range_many": "Envoyés les {count} derniers jours",
   "range_other": "Envoyés les {count} derniers jours",
@@ -20,11 +26,14 @@
     "of_ended_one": "Sur {count} colis terminé",
     "of_ended_many": "Sur {count} colis terminés",
     "of_ended_other": "Sur {count} colis terminés",
-    "returned": "Retournés",
+    "returned": "Retournés ou en retour",
     "returned_share": "{rate}% des colis terminés",
     "days": "Jours pour livrer",
     "days_hint": "En moyenne, après l’envoi",
-    "none_ended": "Aucun colis terminé"
+    "none_ended": "Aucun colis terminé",
+    "delivered": "Colis livrés",
+    "success_help": "Parmi les colis envoyés pendant ces jours et déjà livrés ou retournés, la part livrée. Un colis en retour compte comme retourné ; un colis encore en route vers le client n’est pas compté.",
+    "success_before": "{rate}% pendant les jours d’avant"
   },
   "table": {
     "carriers": "Transporteurs et livreurs",
@@ -48,5 +57,13 @@
     }
   },
   "empty_title": "Aucun colis envoyé pendant ces jours",
-  "empty_description": "Envoyez des commandes avec un transporteur ou un livreur : ce qu’elles deviennent s’affiche ici."
+  "empty_description": "Envoyez des commandes avec un transporteur ou un livreur : ce qu’elles deviennent s’affiche ici.",
+  "chart": {
+    "subtitle": "Chaque colis au jour de son envoi",
+    "empty": "Aucun colis de ce type envoyé pendant ces jours",
+    "delivered": "Livrés",
+    "returned": "Retournés",
+    "on_the_way": "En route",
+    "success": "Livraison"
+  }
 }

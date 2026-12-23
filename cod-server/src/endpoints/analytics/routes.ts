@@ -11,7 +11,7 @@ import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import { SuccessResponseSchema } from "@/openapi/schemas";
-import { getDeliveryResults, getMoney, getOrderActivityStats, getOrderStages, getToDo } from "./handlers";
+import { getDeliveryDays, getDeliveryResults, getMoney, getOrderActivityStats, getOrderStages, getToDo } from "./handlers";
 import { ACTIVITY_WINDOWS } from "../../../../cod-shared/queries/analytics";
 import { RESULT_WINDOWS } from "../../../../cod-shared/orders/delivery-record";
 import { SHIPMENT_KINDS } from "../../../../cod-shared/shipments/model";
@@ -193,6 +193,19 @@ const toDoRoute = defineRoute({
   handler: getToDo,
 });
 
+const resultWindow = z
+  .enum(RESULT_WINDOWS.map(String) as ["30", "90", "180"])
+  .default("90")
+  .transform(Number)
+  .openapi({ description: "How many days back the parcels were sent", example: "90" });
+
+const outcome = {
+  delivered: z.number().int().openapi({ example: 42 }),
+  returned: z.number().int().openapi({ description: "Coming back, or back", example: 9 }),
+  onTheWay: z.number().int().openapi({ example: 5 }),
+  daysToDeliver: z.number().openapi({ description: "The days its delivered parcels took from the handoff to the customer, added up", example: 96.5 }),
+};
+
 const deliveriesRoute = defineRoute({
   method: "get",
   path: "/deliveries",
@@ -202,13 +215,7 @@ const deliveriesRoute = defineRoute({
   description:
     "The parcels sent over the last `days` store days (Algeria, UTC+1), today included, by who carries them (a carrier, or one of the store's drivers) and where they go, with what became of them since. A parcel coming back counts as returned; one its carrier cancelled is not counted as sent. Only the pairs with a parcel appear, the largest first; adding them up by carrier, by wilaya or in all is the caller's job. A delivery rate is the delivered parcels among those delivered or returned.",
   operationId: "getDeliveryResults",
-  query: z.object({
-    days: z
-      .enum(RESULT_WINDOWS.map(String) as ["30", "90", "180"])
-      .default("90")
-      .transform(Number)
-      .openapi({ description: "How many days back the parcels were sent", example: "90" }),
-  }),
+  query: z.object({ days: resultWindow }),
   responses: {
     200: {
       description: "The parcels of each carrier in each wilaya",
@@ -224,10 +231,7 @@ const deliveriesRoute = defineRoute({
                   carrierId: z.string().openapi({ description: "The delivery company's id, or the driver's" }),
                   carrierName: z.string().openapi({ example: "Yalidine" }),
                   wilayaId: z.number().int().nullable().openapi({ example: 31 }),
-                  delivered: z.number().int().openapi({ example: 42 }),
-                  returned: z.number().int().openapi({ description: "Coming back, or back", example: 9 }),
-                  onTheWay: z.number().int().openapi({ example: 5 }),
-                  daysToDeliver: z.number().openapi({ description: "The days its delivered parcels took from the handoff to the customer, added up", example: 96.5 }),
+                  ...outcome,
                 }),
               ),
             }),
@@ -239,6 +243,50 @@ const deliveriesRoute = defineRoute({
   handler: getDeliveryResults,
 });
 
+const deliveryDaysRoute = defineRoute({
+  method: "get",
+  path: "/deliveries/days",
+  auth: { scope: SCOPES.DELIVERY_READ },
+  tags: ["Analytics"],
+  summary: "How deliveries end, by the day they were sent",
+  description:
+    "The parcels of `GET /api/analytics/deliveries`, by the store day they were handed off, for one carrier, one wilaya, both or all, and what became of those of the same number of days just before. The days add up to what `/deliveries` says of the same carrier and wilaya.",
+  operationId: "getDeliveryDays",
+  query: z.object({
+    days: resultWindow,
+    carrier: z
+      .string()
+      .regex(/^(carrier|driver):.+$/)
+      .transform((key) => ({ kind: key.slice(0, key.indexOf(":")) as (typeof SHIPMENT_KINDS)[number], carrierId: key.slice(key.indexOf(":") + 1) }))
+      .optional()
+      .openapi({ type: "string", description: "`carrier:` and a delivery company's id, or `driver:` and a driver's", example: "carrier:yalidine" }),
+    wilaya: z
+      .string()
+      .regex(/^(none|\d{1,3})$/)
+      .transform((key) => (key === "none" ? null : Number(key)))
+      .optional()
+      .openapi({ type: "string", description: "A wilaya's number, or `none` for the orders without one", example: "31" }),
+  }),
+  responses: {
+    200: {
+      description: "The parcels sent each day, and those of the days before",
+      content: {
+        "application/json": {
+          schema: SuccessResponseSchema(
+            z.object({
+              from: z.string().openapi({ example: "2026-07-19" }),
+              to: z.string().openapi({ example: "2026-10-16" }),
+              days: z.array(z.object({ date: z.string().openapi({ example: "2026-10-02" }), ...outcome })).openapi({ description: "Only days a parcel was sent, oldest first" }),
+              previous: z.object(outcome).openapi({ description: "The same number of days just before" }),
+            }),
+          ),
+        },
+      },
+    },
+  },
+  handler: getDeliveryDays,
+});
+
 const router = new OpenAPIHono<AppContext>();
 
 router.openapi(orderStagesRoute.route, orderStagesRoute.handler);
@@ -246,5 +294,6 @@ router.openapi(orderActivityRoute.route, orderActivityRoute.handler);
 router.openapi(moneyRoute.route, moneyRoute.handler);
 router.openapi(toDoRoute.route, toDoRoute.handler);
 router.openapi(deliveriesRoute.route, deliveriesRoute.handler);
+router.openapi(deliveryDaysRoute.route, deliveryDaysRoute.handler);
 
 export default router;

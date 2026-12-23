@@ -16,6 +16,25 @@
     "per_order": "Per-order costs",
     "per_order_hint": "Packaging, call center…"
   },
+  "compared": "compared with {from} – {to}",
+  "days": {
+    "total": "All",
+    "ads": "Ads",
+    "running": "Running",
+    "perOrder": "Per order",
+    "empty": "Nothing counted in these days",
+    "caption": "{metric}, {period}"
+  },
+  "shares": {
+    "title": "What the money goes to",
+    "subtitle": "Out of {value}"
+  },
+  "months": {
+    "title": "Month by month",
+    "subtitle": "The last six months, this one up to today",
+    "subtitle_past": "The six months up to {month}",
+    "left_out": "{months}: part of it is left out, no exchange rate was set"
+  },
   "missing": {
     "USD": "Your costs in dollars are left out from {date}. Set what 1 $ costs you to count them.",
     "EUR": "Your costs in euros are left out from {date}. Set what 1 € costs you to count them.",

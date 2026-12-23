@@ -73,6 +73,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   motion. `GET /api/analytics/order-activity` adds `byTime` (orders by weekday
   and four-hour span, store time) and `GET /api/analytics/money` adds `days`
   (cash, parcels delivered and returned, day by day). No migration.
+- **Delivery results and Costs, drawn like Home.** Delivery results opens on
+  four tiles (parcels sent, delivered, returned or coming back, days to
+  deliver) beside the days before, a gauge of the delivery success, and the
+  parcels by the day or week they were sent, each bar made of what became of
+  them; all of it follows the chosen carrier and wilaya. Costs compares the
+  month with the same days of the month before, draws it day by day, in all or
+  one part, and month by month over six months, and ranks what the money goes
+  to. Nothing is compared while a cost is left out for want of an exchange
+  rate. The days add up to the totals to the dinar and to the parcel. New:
+  `GET /api/analytics/deliveries/days` and `GET /api/finance/costs/months`;
+  `GET /api/finance/costs/summary` adds `days`, and each cost's `category`. No
+  migration.
 - **Delivery results: which carrier does best, and where.** A new page under
   Delivery takes the parcels sent in the last 30, 90 or 180 days and shows what
   became of them, by carrier or driver and by wilaya: how many were sent,

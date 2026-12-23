@@ -30,7 +30,7 @@ What came in and what it went to over the last 7, 30 or 90 days (`GET /analytics
 _Avoid_: Profit, margin, revenue
 
 **Delivery Results**:
-What became of the parcels sent over the last 30, 90 or 180 days (`GET /analytics/deliveries?days=`), by who carries them — a carrier or one of the store's drivers — and by wilaya: delivered, returned, still on the way, and the days the delivered ones took. A parcel counts on the store day it was handed off, whenever its order was placed or its delivery ended, so a carrier is judged on everything it took. A handoff not accepted and a parcel the carrier cancelled never left, and are not counted. The two are compared on their Delivery Rate, from five ended parcels.
+What became of the parcels sent over the last 30, 90 or 180 days (`GET /analytics/deliveries?days=`), by who carries them — a carrier or one of the store's drivers — and by wilaya: delivered, returned, still on the way, and the days the delivered ones took. A parcel counts on the store day it was handed off, whenever its order was placed or its delivery ended, so a carrier is judged on everything it took. A handoff not accepted and a parcel the carrier cancelled never left, and are not counted. The two are compared on their Delivery Rate, from five ended parcels. The same parcels by the day they were handed off, for one carrier, one wilaya or all, with those of the days before, are `GET /analytics/deliveries/days`; its days add up to the results.
 _Avoid_: Carrier score, ranking
 
 **To Do**:

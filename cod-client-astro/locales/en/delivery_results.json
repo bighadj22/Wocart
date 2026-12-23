@@ -2,6 +2,10 @@
   "page_title": "Delivery results",
   "page_subtitle": "What became of the parcels you sent, to compare your carriers and the places they go. Press a carrier or a wilaya to see only its parcels.",
   "period": "Parcels sent in",
+  "days_one": "{count} day",
+  "days_other": "{count} days",
+  "compared_one": "compared with the day before",
+  "compared_other": "compared with the previous {count} days",
   "range_one": "Sent in the last {count} day",
   "range_other": "Sent in the last {count} days",
   "carrier": "Carrier",
@@ -17,11 +21,14 @@
     "success": "Delivery success",
     "of_ended_one": "Of {count} parcel that ended",
     "of_ended_other": "Of {count} parcels that ended",
-    "returned": "Returned",
+    "returned": "Returned or coming back",
     "returned_share": "{rate}% of the parcels that ended",
     "days": "Days to deliver",
     "days_hint": "On average, once sent",
-    "none_ended": "No parcel ended yet"
+    "none_ended": "No parcel ended yet",
+    "delivered": "Delivered",
+    "success_help": "Of the parcels sent in these days that are already delivered or returned, the share delivered. A parcel on its way back counts as returned; one still on its way to the customer is not counted.",
+    "success_before": "{rate}% in the days just before"
   },
   "table": {
     "carriers": "Carriers and drivers",
@@ -45,5 +52,13 @@
     }
   },
   "empty_title": "No parcels sent in these days",
-  "empty_description": "Send orders with a carrier or a driver, and what becomes of them shows here."
+  "empty_description": "Send orders with a carrier or a driver, and what becomes of them shows here.",
+  "chart": {
+    "subtitle": "Each parcel on the day you sent it",
+    "empty": "No parcel like this was sent in these days",
+    "delivered": "Delivered",
+    "returned": "Returned",
+    "on_the_way": "On the way",
+    "success": "Success"
+  }
 }

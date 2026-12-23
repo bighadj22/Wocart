@@ -17,6 +17,25 @@
     "per_order": "Frais par commande",
     "per_order_hint": "Emballage, centre d'appel…"
   },
+  "compared": "comparé au {from} – {to}",
+  "days": {
+    "total": "Tout",
+    "ads": "Pub",
+    "running": "Fixes",
+    "perOrder": "Par commande",
+    "empty": "Rien n'est compté pendant ces jours",
+    "caption": "{metric}, {period}"
+  },
+  "shares": {
+    "title": "Où va l'argent",
+    "subtitle": "Sur {value}"
+  },
+  "months": {
+    "title": "Mois par mois",
+    "subtitle": "Les six derniers mois, celui-ci jusqu'à aujourd'hui",
+    "subtitle_past": "Les six mois jusqu'à {month}",
+    "left_out": "{months} : une partie n'est pas comptée, aucun taux de change n'était indiqué"
+  },
   "missing": {
     "USD": "Vos dépenses en dollars ne sont pas comptées depuis le {date}. Indiquez combien vous coûte 1 $ pour les compter.",
     "EUR": "Vos dépenses en euros ne sont pas comptées depuis le {date}. Indiquez combien vous coûte 1 € pour les compter.",

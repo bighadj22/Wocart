@@ -1,7 +1,8 @@
+import { everyDay } from "@/lib/graphs";
 import { COMPARED_FROM_PARCELS, deliveredRateOf, RESULT_WINDOWS, type ResultWindow } from "../../../../cod-shared/orders/delivery-record";
-import type { DeliveryResult, DeliveryResults } from "../../../../cod-shared/queries/delivery-results";
+import type { DeliveryDay, DeliveryDays, DeliveryOutcome, DeliveryResult, DeliveryResults } from "../../../../cod-shared/queries/delivery-results";
 
-export { COMPARED_FROM_PARCELS, RESULT_WINDOWS, type DeliveryResult, type DeliveryResults, type ResultWindow };
+export { COMPARED_FROM_PARCELS, RESULT_WINDOWS, type DeliveryDay, type DeliveryDays, type DeliveryResult, type DeliveryResults, type ResultWindow };
 
 /** An order can have no wilaya: its parcels are one more place to compare. */
 const NO_WILAYA = "none";
@@ -54,8 +55,8 @@ export interface ResultSums {
   averageDays: number | null;
 }
 
-export function sumsOf(results: readonly DeliveryResult[]): ResultSums {
-  const sum = (part: (result: DeliveryResult) => number) => results.reduce((total, result) => total + part(result), 0);
+export function sumsOf(results: readonly DeliveryOutcome[]): ResultSums {
+  const sum = (part: (result: DeliveryOutcome) => number) => results.reduce((total, result) => total + part(result), 0);
   const [delivered, returned, onTheWay] = [sum((result) => result.delivered), sum((result) => result.returned), sum((result) => result.onTheWay)];
   return { sent: delivered + returned + onTheWay, delivered, returned, onTheWay, averageDays: delivered === 0 ? null : sum((result) => result.daysToDeliver) / delivered };
 }
@@ -105,3 +106,6 @@ export function sortRows(rows: readonly ResultRow[], { sort, direction }: Result
   };
   return [...rows].sort((a, b) => compare(a, b) || b.sent - a.sent || a.name.localeCompare(b.name, locale));
 }
+
+/** Every day of the window, a day nothing was sent on too. */
+export const everyResultDay = (sent: DeliveryDays): DeliveryDay[] => everyDay(sent, (date) => ({ date, delivered: 0, returned: 0, onTheWay: 0, daysToDeliver: 0 }));

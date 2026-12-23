@@ -38,12 +38,25 @@ export function formatStoreDay(day: string, locale: string): string {
   return new Intl.DateTimeFormat(intlLocale(locale), { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${day}T00:00:00.000Z`));
 }
 
-/** A store day within a month the merchant already sees: 14 Nov. */
-export function formatStoreDayShort(day: string, locale: string): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${day}T00:00:00.000Z`));
+const DAY_STYLES = {
+  /** 14 Nov */
+  short: { day: "numeric", month: "short" },
+  weekday: { weekday: "short" },
+  /** Saturday 14 November */
+  long: { weekday: "long", day: "numeric", month: "long" },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+/** A store day whose year the merchant already sees. */
+export function dayText(day: string, locale: string, style: keyof typeof DAY_STYLES): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), { ...DAY_STYLES[style], timeZone: "UTC" }).format(new Date(`${day}T00:00:00.000Z`));
 }
 
 /** A month (YYYY-MM) as the merchant reads it: November 2026. */
 export function formatMonth(month: string, locale: string): string {
   return new Intl.DateTimeFormat(intlLocale(locale), { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${month}-01T00:00:00.000Z`));
+}
+
+/** A month in a few letters: Nov. */
+export function monthText(month: string, locale: string): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), { timeZone: "UTC", month: "short" }).format(new Date(`${month}-01T00:00:00.000Z`));
 }

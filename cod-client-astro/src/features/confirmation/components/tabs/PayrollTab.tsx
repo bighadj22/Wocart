@@ -22,7 +22,7 @@ import {
 } from "@/components/ui";
 import { formatMoney } from "@/features/orders/model";
 import { getPayroll } from "@/features/confirmation/api";
-import { formatStoreDayShort, storeMonth } from "@/lib/store-time";
+import { dayText, storeMonth } from "@/lib/store-time";
 import { MonthSwitcher } from "@/components/period/MonthSwitcher";
 import { orderPayroll, pageOf, PAGE_SIZE, payrollTotals } from "@/features/confirmation/views";
 import { MemberPayDialog } from "@/features/confirmation/components/MemberPayDialog";
@@ -211,8 +211,8 @@ function PersonMeta({ line, month }: { line: PayrollLine; month: string }) {
   const locale = useLocale();
   const joinedOn = line.joinedOn && line.joinedOn > `${month}-01` ? line.joinedOn : null;
   const facts = [
-    joinedOn && t("pay.joined_on", { date: formatStoreDayShort(joinedOn, locale) }),
-    line.leftOn && t("pay.left_on", { date: formatStoreDayShort(line.leftOn, locale) }),
+    joinedOn && t("pay.joined_on", { date: dayText(joinedOn, locale, "short") }),
+    line.leftOn && t("pay.left_on", { date: dayText(line.leftOn, locale, "short") }),
     !line.onTeam && t("pay.not_on_team"),
   ].filter(Boolean);
   const missing = line.incomplete ? (!line.paySet ? t("pay.not_set") : t("pay.unpriced", { count: line.confirmed.unpriced + line.delivered.unpriced })) : null;

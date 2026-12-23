@@ -2,22 +2,22 @@ import { useState } from "react";
 import { Badge, Card, CellEmpty, Pagination, Select, showRowOnClick, SortHeader, Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui";
 import { pageOf } from "@/features/confirmation/views";
 import { useLocale, useT } from "@/i18n/react";
+import { intlLocale } from "@/lib/store-time";
 import { COMPARED_FROM_PARCELS, orderedBy, pressResultColumn, RESULT_SORTS, sortRows, type ResultOrder, type ResultRow, type ResultSort } from "@/features/delivery/results";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 8;
 
 function useNumber() {
   const locale = useLocale();
-  const tag = locale === "ar" ? "ar-DZ" : `${locale}-DZ`;
-  return (value: number, digits = 0) => value.toLocaleString(tag, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return (value: number, digits = 0) => value.toLocaleString(intlLocale(locale), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 /** Of the parcels that ended, those delivered beside those returned. */
 function Meter({ delivered, returned, className }: Pick<ResultRow, "delivered" | "returned"> & { className: string }) {
   return (
-    <span aria-hidden="true" className={`flex h-1.5 gap-0.5 overflow-hidden rounded-full ${className}`}>
-      {delivered > 0 && <span className="h-full rounded-full" style={{ flexGrow: delivered, backgroundColor: "var(--chart-delivered)" }} />}
-      {returned > 0 && <span className="h-full rounded-full" style={{ flexGrow: returned, backgroundColor: "var(--chart-returns)" }} />}
+    <span aria-hidden="true" className={`flex h-2.5 gap-0.5 overflow-hidden rounded-full ${className}`}>
+      {delivered > 0 && <span className="cf-delivered h-full rounded-full" style={{ flexGrow: delivered }} />}
+      {returned > 0 && <span className="cf-returned h-full rounded-full" style={{ flexGrow: returned }} />}
     </span>
   );
 }
@@ -68,11 +68,11 @@ export function ResultsTable({ title, rows, chosen, onChoose, isDriver }: Result
   const mark = ({ key }: ResultRow) => isDriver?.(key) && <Badge size="sm">{t("driver")}</Badge>;
 
   return (
-    <div className="@container">
+    <div className="@container min-w-0">
       <Card
         title={title}
         flush
-        className="overflow-hidden"
+        className="h-full overflow-hidden"
         action={
           <Select aria-label={`${t("table.sort_by")}: ${title}`} variant="pill" wrapperClassName="inline-flex @md:hidden" value={order.sort} onChange={(event) => sortWith(orderedBy(event.currentTarget.value as ResultSort))}>
             {RESULT_SORTS.map((sort) => (
@@ -112,7 +112,7 @@ export function ResultsTable({ title, rows, chosen, onChoose, isDriver }: Result
               {shown.rows.map((row) => (
                 <TableRow key={row.key} onClick={showRowOnClick(() => toggle(row))} className={`cursor-pointer ${row.key === chosen ? "bg-subtle" : ""}`}>
                   <TableCell className="w-full">
-                    <span className="flex items-center gap-2">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <button type="button" aria-pressed={row.key === chosen} onClick={() => toggle(row)} className={`text-start underline-offset-2 hover:underline ${row.key === chosen ? "font-semibold" : "font-medium"}`}>
                         {row.name}
                       </button>
@@ -127,7 +127,7 @@ export function ResultsTable({ title, rows, chosen, onChoose, isDriver }: Result
                     ) : (
                       <>
                         {number(row.rate)}%
-                        <Meter delivered={row.delivered} returned={row.returned} className="ms-auto mt-1.5 w-16" />
+                        <Meter delivered={row.delivered} returned={row.returned} className="ms-auto mt-1.5 w-20" />
                       </>
                     )}
                   </TableCell>

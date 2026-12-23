@@ -10,7 +10,7 @@ import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import { MessageResponseSchema, SuccessResponseSchema } from "@/openapi/schemas";
-import { CostSchema, CostsSummarySchema, ExchangeRateSchema } from "@/openapi/schemas/finance";
+import { CostSchema, CostsSummarySchema, ExchangeRateSchema, MonthCostsSchema } from "@/openapi/schemas/finance";
 import * as h from "./handlers";
 import * as v from "./validation";
 
@@ -41,6 +41,18 @@ const routes = [
     query: v.summaryQuerySchema,
     responses: { 200: { description: "Totals and each cost's part", content: json(SuccessResponseSchema(CostsSummarySchema)) } },
     handler: h.costsSummary,
+  }),
+  defineRoute({
+    method: "get",
+    path: "/costs/months",
+    auth: { scope: SCOPES.FINANCE_READ },
+    tags: TAGS,
+    summary: "What the costs come to, month by month",
+    description: "The six months ending on a day, oldest first, each exactly what the summary of its days says.",
+    operationId: "getCostsByMonth",
+    query: v.monthsQuerySchema,
+    responses: { 200: { description: "Each month's totals", content: json(SuccessResponseSchema(z.array(MonthCostsSchema))) } },
+    handler: h.costsByMonth,
   }),
   defineRoute({
     method: "post",

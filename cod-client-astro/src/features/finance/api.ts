@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import type { Cost, CostInput, CostsSummary, ExchangeRate, ForeignCurrency } from "./types";
+import type { Cost, CostInput, CostsSummary, ExchangeRate, ForeignCurrency, MonthCosts } from "./types";
 
 interface DataEnvelope<T> {
   success: boolean;
@@ -16,6 +16,8 @@ const data = async <T>(path: string, init?: RequestInit) => (await apiFetch<Data
 
 export const listCosts = () => data<Cost[]>("/api/finance/costs");
 export const getCostsSummary = (from: string, to: string) => data<CostsSummary>(`/api/finance/costs/summary?${new URLSearchParams({ from, to })}`);
+/** The six months ending on store day `to`. */
+export const getCostsByMonth = (to: string) => data<MonthCosts[]>(`/api/finance/costs/months?${new URLSearchParams({ to })}`);
 export const createCost = (input: CostInput) => data<Cost>("/api/finance/costs", send("POST", input));
 /** A change to the cost as `revision` showed it; refused (COST_CHANGED) when it changed since. */
 export const updateCost = (id: string, input: CostInput, revision: string) => data<Cost>(`/api/finance/costs/${encodeURIComponent(id)}`, send("PUT", { ...input, revision }));

@@ -12,6 +12,7 @@ import { BusinessLogicError, ConflictError, NotFoundError } from "@/lib/errors/c
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { fromMinor, toMinor } from "../../../../cod-shared/finance/model";
 import * as finance from "../../../../cod-shared/finance/queries";
+import type { CostsValue } from "../../../../cod-shared/finance/value";
 import { storeDayOf } from "../../../../cod-shared/time/store-day";
 import type * as v from "./validation";
 
@@ -71,6 +72,8 @@ export async function deleteCost(c: Context<AppContext>) {
   return c.json({ success: true, message: "Cost removed" }, 200);
 }
 
+const totalsView = (centimes: CostsValue["centimes"]) => ({ total: fromMinor(centimes.total), ads: fromMinor(centimes.ads), running: fromMinor(centimes.running), perOrder: fromMinor(centimes.per_order) });
+
 /** GET /finance/costs/summary */
 export async function costsSummary(c: Context<AppContext>) {
   const { from, to } = valid<z.infer<typeof v.summaryQuerySchema>>(c, "query");
@@ -81,16 +84,21 @@ export async function costsSummary(c: Context<AppContext>) {
       data: {
         from,
         to,
-        total: fromMinor(value.centimes.total),
-        ads: fromMinor(value.centimes.ads),
-        running: fromMinor(value.centimes.running),
-        perOrder: fromMinor(value.centimes.per_order),
-        costs: value.costs.map((line) => ({ id: line.seriesId, amount: fromMinor(line.centimes), ownAmount: line.ownMinor === null ? null : fromMinor(line.ownMinor), ownCurrency: line.currency, orders: line.orders, missingFrom: line.missingFrom })),
+        ...totalsView(value.centimes),
+        days: value.days.map((day) => ({ date: day.date, ads: fromMinor(day.ads), running: fromMinor(day.running), perOrder: fromMinor(day.per_order) })),
+        costs: value.costs.map((line) => ({ id: line.seriesId, category: line.category, amount: fromMinor(line.centimes), ownAmount: line.ownMinor === null ? null : fromMinor(line.ownMinor), ownCurrency: line.currency, orders: line.orders, missingFrom: line.missingFrom })),
         missing: value.missing.map(({ seriesIds, ...gap }) => ({ ...gap, costIds: seriesIds })),
       },
     },
     200,
   );
+}
+
+/** GET /finance/costs/months */
+export async function costsByMonth(c: Context<AppContext>) {
+  const { to } = valid<z.infer<typeof v.monthsQuerySchema>>(c, "query");
+  const months = await finance.costsByMonth(getDb(c.env.DB), to);
+  return c.json({ success: true, data: months.map(({ centimes, ...month }) => ({ ...month, ...totalsView(centimes) })) }, 200);
 }
 
 /** GET /finance/rates */

@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import type { InboxResult } from "../../../../cod-shared/inbound/results";
-import type { DeliveryResults, ResultWindow } from "./results";
+import type { DeliveryDays, DeliveryResults, ResultsView, ResultWindow } from "./results";
 import type { CarrierCopyPreview } from "../../../../cod-shared/queries/profile-from-carrier";
 import type { Driver, DriverCompensation, DriverPayment, PendingSettlement, DriverPaymentType, DriverStatus, VehicleType, CarrierPlacesSummary, DeliveryCompany, StopDesk, ShippingProfile, ShippingProfileWithRules, CommuneOverride, WilayaRates } from "./types";
 
@@ -336,4 +336,10 @@ export async function copyCarrierRates(profileId: string, body: CarrierPricingDr
 
 export async function getDeliveryResults(days: ResultWindow) {
   return (await apiFetch<DataEnvelope<DeliveryResults>>(`/api/analytics/deliveries?days=${days}`)).data;
+}
+
+/** The same parcels by the day they were sent, for one carrier and one wilaya; empty is all of them. */
+export async function getDeliveryDays({ days, carrier, wilaya }: ResultsView) {
+  const query = new URLSearchParams({ days: String(days), ...(carrier && { carrier }), ...(wilaya && { wilaya }) });
+  return (await apiFetch<DataEnvelope<DeliveryDays>>(`/api/analytics/deliveries/days?${query}`)).data;
 }

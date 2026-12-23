@@ -1,5 +1,6 @@
 import { ORDER_QUEUES, viewCounts, type QueueKey } from "@/features/orders/model";
 import type { OrderStage, OrderStageCounts } from "@/features/orders/types";
+import { everyDay, percentChange } from "@/lib/graphs";
 import type { StoreMoney } from "../../../../cod-shared/finance/store-money";
 import type { ToDo } from "../../../../cod-shared/queries/to-do";
 
@@ -76,39 +77,7 @@ export function spendingOf(money: StoreMoney): Spending[] {
   ];
 }
 
-// ─── Days, and the graphs made of them ───────────────────────────────────────
-
-const DAY_MS = 86_400_000;
-const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
-
-/** Every day of a window, oldest first, a day the server left out filled in by `none`. */
-export function everyDay<T extends { date: string }>({ from, to, days }: { from: string; to: string; days: T[] }, none: (date: string) => T): T[] {
-  const byDate = new Map(days.map((day) => [day.date, day]));
-  const all: T[] = [];
-  for (let time = Date.parse(from); time <= Date.parse(to); time += DAY_MS) all.push(byDate.get(dayOf(time)) ?? none(dayOf(time)));
-  return all;
-}
-
-/** Days put together `size` by `size`, counted back from the last, so only the first group can be short. */
-export function inGroupsOf<T>(days: T[], size: number): T[][] {
-  const groups: T[][] = [];
-  for (let end = days.length; end > 0; end -= size) groups.unshift(days.slice(Math.max(0, end - size), end));
-  return groups;
-}
-
-/** One measure over the days, added up into at most `most` points: what a small graph can show. */
-export function pointsOf<T>(days: T[], measure: (day: T) => number, most: number): number[] {
-  return inGroupsOf(days, Math.max(1, Math.ceil(days.length / most))).map((group) => group.reduce((sum, day) => sum + measure(day), 0));
-}
-
-/** The gridlines a graph is read against, from 0 up to its top: at most five, on round numbers, whole ones for things that are counted. */
-export function gridOf(most: number, whole: boolean): number[] {
-  const rough = Math.max(most, whole ? 1 : 0.01) / 4;
-  const magnitude = 10 ** Math.floor(Math.log10(rough));
-  const steps = [1, 2, 2.5, 5, 10].map((step) => step * magnitude);
-  const step = steps.find((one) => one >= rough && (!whole || Number.isInteger(one))) ?? 1;
-  return Array.from({ length: Math.max(1, Math.ceil(most / step)) + 1 }, (_, index) => index * step);
-}
+// ─── The graphs ──────────────────────────────────────────────────────────────
 
 /** How much of a ring each count takes, out of 1: what holds little stays wide enough to see and to press. */
 export function ringOf(counts: number[]): number[] {
@@ -169,11 +138,6 @@ export interface ActivitySummary {
   average: number | null;
   /** Percent change against the window before; null when that window was empty. */
   change: { orders: number | null; orderValue: number | null; average: number | null };
-}
-
-/** Percent change against the time before; null when there was nothing then. */
-export function percentChange(current: number, previous: number): number | null {
-  return previous === 0 ? null : Math.round(((current - previous) / previous) * 100);
 }
 
 /** The window day by day, its totals, and how it compares with the window before. */

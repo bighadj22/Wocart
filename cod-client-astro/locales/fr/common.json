@@ -112,5 +112,15 @@
     "previous": "Mois précédent",
     "next": "Mois suivant",
     "this": "Ce mois-ci"
+  },
+  "graphs": {
+    "up": "En hausse de {value} %",
+    "down": "En baisse de {value} %",
+    "flat": "Stable",
+    "before": "contre {value}",
+    "average": "Moyenne {value}",
+    "by_day": "Jour par jour",
+    "by_week": "Semaine par semaine",
+    "show": "Ce que montre le graphique"
   }
 }

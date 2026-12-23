@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { changedMeanwhile, chargeKind, costStatus, financeError, formatAmount, formatDinars, parseAmount, perMonth, rateOn, targetKey, touches, versionOn } from "./model";
-import type { Cost, ExchangeRate } from "./types";
+import { byCategory, changedMeanwhile, comparable, daysToCompare, everyCostDay, measureOf, chargeKind, costStatus, financeError, formatAmount, formatDinars, parseAmount, perMonth, rateOn, targetKey, touches, versionOn } from "./model";
+import type { Cost, CostsSummary, ExchangeRate } from "./types";
 
 describe("an amount the merchant types", () => {
   it("reads plain digits, spaces, a decimal comma and Arabic digits", () => {
@@ -140,5 +140,47 @@ describe("a cost on a day", () => {
     expect(targetKey({ id: "p", name: "Robe" })).toBe("p");
     expect(targetKey({ id: null, name: "Robe" })).toBe("deleted:Robe");
     expect(targetKey({ id: null, name: "Robe" })).not.toBe(targetKey({ id: null, name: "Sac" }));
+  });
+});
+
+describe("a month's figures", () => {
+  it("are compared with as many days of the month before, or with all of it for a whole month", () => {
+    expect(daysToCompare("2026-12", "2026-12-23")).toEqual({ from: "2026-11-01", to: "2026-11-23" });
+    expect(daysToCompare("2026-12", "2026-12-01")).toEqual({ from: "2026-11-01", to: "2026-11-01" });
+    expect(daysToCompare("2026-12", "2026-12-31")).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(daysToCompare("2027-03", "2027-03-30")).toEqual({ from: "2027-02-01", to: "2027-02-28" });
+    expect(daysToCompare("2027-02", "2027-02-28")).toEqual({ from: "2027-01-01", to: "2027-01-31" });
+    expect(daysToCompare("2027-01", "2027-01-10")).toEqual({ from: "2026-12-01", to: "2026-12-10" });
+  });
+
+  const summary: CostsSummary = {
+    from: "2026-12-01",
+    to: "2026-12-03",
+    total: 1_000,
+    ads: 600,
+    running: 396,
+    perOrder: 4,
+    days: [{ date: "2026-12-02", ads: 600, running: 396, perOrder: 4 }],
+    costs: [["ads", 250], ["rent", 396], ["ads", 350], ["packaging", 4], ["calls", 0]].map(([category, amount], index) => ({ id: String(index), category: category as Cost["category"], amount: Number(amount), ownAmount: null, ownCurrency: null, orders: null, missingFrom: null })),
+    missing: [],
+  };
+
+  it("put each category together, the most first, and leave out what cost nothing", () => {
+    expect(byCategory(summary)).toEqual([
+      { category: "ads", amount: 600, share: 60 },
+      { category: "rent", amount: 396, share: 40 },
+      { category: "packaging", amount: 4, share: 0 },
+    ]);
+  });
+
+  it("hold every day, and a day's parts add up to it", () => {
+    const days = everyCostDay(summary);
+    expect(days.map((day) => measureOf(day, "total"))).toEqual([0, 1_000, 0]);
+    expect((["ads", "running", "perOrder"] as const).map((part) => measureOf(days[1]!, part))).toEqual([600, 396, 4]);
+  });
+
+  it("are comparable only when nothing is left out and something was spent before", () => {
+    const gap: CostsSummary["missing"] = [{ currency: "USD", from: "2026-12-01", costIds: ["0"] }];
+    expect([comparable(summary, summary), comparable(summary, null), comparable({ ...summary, missing: gap }, summary), comparable(summary, { ...summary, missing: gap }), comparable(summary, { ...summary, total: 0 })]).toEqual([true, false, false, false, false]);
   });
 });

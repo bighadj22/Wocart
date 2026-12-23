@@ -802,6 +802,11 @@ html.dark[data-palette="sand"] {
   color-scheme: dark;
 }
 
+.cf-dock-fixed {
+  --card-foreground: #f6f6f4;
+  --tone-warning-text: #f0d68a;
+}
+
 .dark .cf-dock {
   --foreground: #ededeb;
   --sidebar-active: #ededeb;
@@ -952,6 +957,19 @@ html[data-sidebar="light"] .cf-dock:not(.cf-dock-fixed) {
 
 .cf-solid {
   background: linear-gradient(to top, var(--primary), color-mix(in srgb, var(--primary) 66%, var(--card)));
+}
+
+/* What became of parcels: plain, striped or pale, so they are told apart without their colour. */
+.cf-delivered {
+  background: var(--chart-delivered);
+}
+
+.cf-returned {
+  background: repeating-linear-gradient(-45deg, var(--chart-returns) 0 2.5px, color-mix(in srgb, var(--chart-returns) 48%, var(--card)) 2.5px 5px);
+}
+
+.cf-on-the-way {
+  background: color-mix(in srgb, var(--foreground) 17%, var(--card));
 }
 
 .cf-graph-bar {

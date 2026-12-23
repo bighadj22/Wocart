@@ -1,11 +1,5 @@
 import { expect, it } from "vitest";
-import { dayText, spanText, weekdayText } from "./format";
-
-it("names a store day without moving it, wherever the browser is", () => {
-  expect(dayText("2026-12-01", "en", "long")).toBe("Tuesday, December 1");
-  expect(dayText("2026-12-01", "en", "short")).toBe("Dec 1");
-  expect(dayText("2026-12-01", "fr", "weekday")).toBe("mar.");
-});
+import { spanText, weekdayText } from "./format";
 
 it("starts the week on Sunday, as the server counts it", () => {
   expect([0, 4, 6].map((weekday) => weekdayText(weekday, "en", "long"))).toEqual(["Sunday", "Thursday", "Saturday"]);

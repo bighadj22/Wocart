@@ -1,44 +1,16 @@
-import type { ReactNode } from "react";
 import type { Loaded } from "@/hooks/use-loaded";
 import { useLocale, useT } from "@/i18n/react";
 import { formatMoney } from "@/features/orders/model";
-import { everyDay, percentChange, pointsOf, summarizeActivity, type OrderActivity, type StoreMoney } from "@/features/dashboard/model";
-import { tagOf } from "@/features/dashboard/format";
-import { Change } from "@/features/dashboard/components/Change";
-import { MiniBars, MiniRing, Spark } from "@/features/dashboard/components/MiniGraphs";
+import { summarizeActivity, type OrderActivity, type StoreMoney } from "@/features/dashboard/model";
+import { Change, useAgainst } from "@/components/graphs/Change";
+import { FigureTile, type Figure } from "@/components/graphs/FigureTile";
+import { MiniBars, MiniRing, Spark } from "@/components/graphs/MiniGraphs";
+import { everyDay, percentChange, pointsOf } from "@/lib/graphs";
+import { intlLocale } from "@/lib/store-time";
 import { deliveredRateOf } from "../../../../../cod-shared/orders/delivery-record";
 
-interface Figure {
-  value: string;
-  change?: ReactNode;
-  note?: string;
-  graph?: ReactNode;
-}
-
 function Tile<T>({ of: { data, loading, failed }, label, read }: { of: Loaded<T>; label: string; read: (data: T) => Figure }) {
-  const waiting = data === null && !failed;
-  const { value, change, note, graph } = data === null ? { value: "—" } as Figure : read(data);
-  return (
-    <article aria-busy={loading} className={`flex min-w-0 flex-col px-4 pb-4 pt-4 transition-opacity sm:pt-[18px] 2xl:px-5 ${loading && data !== null ? "opacity-60" : ""}`}>
-      <h2 className="text-[13px] font-medium leading-snug text-muted-foreground">{label}</h2>
-      {waiting ? (
-        <div className="mt-3 h-[68px] animate-pulse rounded-lg bg-muted" />
-      ) : (
-        <>
-          <p className="mt-1.5 text-[21px] font-semibold leading-[1.15] tabular-nums text-foreground ltr:tracking-[-0.025em] sm:whitespace-nowrap sm:text-[27px]">{value}</p>
-          <div className="mt-3 flex flex-1 items-end justify-between gap-2">
-            <p className="grid min-w-0 justify-items-start gap-1.5 text-xs leading-4 text-muted-foreground">
-              {change}
-              {note && <span>{note}</span>}
-            </p>
-            <div dir="ltr" className="flex h-[46px] shrink-0 items-end max-sm:hidden">
-              {graph}
-            </div>
-          </div>
-        </>
-      )}
-    </article>
-  );
+  return <FigureTile label={label} loading={loading} figure={data !== null ? read(data) : failed ? { value: "—" } : null} />;
 }
 
 /** The window's figures at a glance, each against the days before; the parcels and their cash only for who may read the money. */
@@ -46,8 +18,8 @@ export function FigureTiles({ activity, money }: { activity: Loaded<OrderActivit
   const t = useT("dashboard");
   const locale = useLocale();
   const cash = (amount: number) => formatMoney(Math.round(amount), locale);
-  const number = (count: number) => count.toLocaleString(tagOf(locale));
-  const against = (value: number | null, before: string, good?: "up" | "down") => (value === null ? {} : { change: <Change value={value} good={good} pill />, note: t("performance.before", { value: before }) });
+  const number = (count: number) => count.toLocaleString(intlLocale(locale));
+  const against = useAgainst();
 
   return (
     <div className={`cf-tiles grid gap-3 sm:gap-4 ${money ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 max-sm:[&>:last-child]:col-span-2"}`}>
@@ -78,7 +50,7 @@ export function FigureTiles({ activity, money }: { activity: Loaded<OrderActivit
               return {
                 value: number(parcels.delivered),
                 graph: rate === null ? undefined : <MiniRing percent={rate} />,
-                change: back === null ? undefined : <Change value={back} good="down" pill />,
+                change: back === null ? undefined : <Change value={back} good="down" />,
                 note: t("performance.came_back", { count: parcels.returned }),
               };
             }}

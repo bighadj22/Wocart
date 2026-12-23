@@ -12,7 +12,7 @@ import { storeMoney } from "../../../../cod-shared/finance/store-money";
 import { hasPermission } from "../../../../cod-shared/rbac/utils";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import type { ResultWindow } from "../../../../cod-shared/orders/delivery-record";
-import { deliveryResults } from "../../../../cod-shared/queries/delivery-results";
+import { deliveryDays, deliveryResults, type DeliveryFilter } from "../../../../cod-shared/queries/delivery-results";
 import { toDo } from "../../../../cod-shared/queries/to-do";
 import { getOrderActivity, getOrderStageStats, type ActivityWindow } from "../../../../cod-shared/queries/analytics";
 
@@ -63,4 +63,13 @@ export async function getToDo(c: Context<AppContext>) {
 export async function getDeliveryResults(c: Context<AppContext>) {
   const { days } = (c.req as unknown as { valid: (target: "query") => { days: ResultWindow } }).valid("query");
   return c.json({ success: true, data: await deliveryResults(getDb(c.env.DB), days) }, 200);
+}
+
+/**
+ * GET /api/analytics/deliveries/days
+ * The same parcels by the day they were sent, for one carrier, one wilaya or all.
+ */
+export async function getDeliveryDays(c: Context<AppContext>) {
+  const { days, carrier, wilaya } = (c.req as unknown as { valid: (target: "query") => { days: ResultWindow; carrier?: DeliveryFilter["carrier"]; wilaya?: number | null } }).valid("query");
+  return c.json({ success: true, data: await deliveryDays(getDb(c.env.DB), days, { carrier, wilayaId: wilaya }) }, 200);
 }

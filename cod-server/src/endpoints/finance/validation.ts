@@ -49,6 +49,8 @@ export const summaryQuerySchema = z
   .refine((q) => q.from <= q.to, "`from` comes before `to`")
   .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 366 * 86_400_000, "A period of at most a year");
 
+export const monthsQuerySchema = z.object({ to: day.openapi({ description: "The last store day counted (Algeria): its month is counted up to it, the five before it whole" }) });
+
 export const rateSchema = z.object({
   currency: z.enum(FOREIGN_CURRENCIES),
   dzdPerUnit: z.number().positive().max(MAX_RATE).refine(twoDecimals, "At most two decimals").openapi({ description: "What one unit of the currency costs the merchant, in dinars: what they really pay, not the bank's rate" }),
