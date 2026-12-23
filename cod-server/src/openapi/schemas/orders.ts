@@ -338,6 +338,10 @@ export const OrderPaymentSchema = z
     reference: z.string().nullable().openapi({ description: "The payment's id at the provider" }),
     storeFee: z.number().nullable().optional().openapi({ description: "The provider's fee the store paid, in dinars. Only for a member with finance:read" }),
     problem: z.string().nullable().openapi({ description: "`no_stock`: paid after its stock had gone back and was sold; `mismatch`: the provider answered another payment, and nothing was recorded" }),
+    payer: z
+      .object({ name: z.string().nullable(), email: z.string().nullable(), phone: z.string().nullable() })
+      .nullable()
+      .openapi({ description: "Who paid, as they told the provider: maybe someone else than the customer. Null when it did not say" }),
     createdAt: z.string(),
     paidAt: z.string().nullable(),
     refunded: z.number().int().openapi({ description: "Dinars given back" }),

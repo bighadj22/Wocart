@@ -16,6 +16,7 @@ const NAMED_IN = {
     "cod-shared/payments/providers/chargily.ts",
     "cod-shared/queries/chargily-config.ts",
     "cod-shared/queries/apps.ts",
+    "cod-shared/queries/cash-on-delivery.ts",
     "cod-shared/apps/catalog.ts",
     "cod-shared/db/schema.ts",
     "cod-shared/rbac/scopes.ts",

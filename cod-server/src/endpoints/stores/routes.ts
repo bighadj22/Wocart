@@ -16,8 +16,8 @@ import { defineRoute } from "@/lib/route-builder";
 import * as handlers from "./handlers";
 import { registerTranslationRoutes } from "../translations/routes";
 import { getStore } from "../../../../cod-shared/queries/stores";
-import { updateStoreSchema } from "./validation";
-import { StoreSchema, StoreSummarySchema, SuccessResponseSchema } from "@/openapi/schemas";
+import { paymentChoiceSchema, updateStoreSchema } from "./validation";
+import { PaymentChoiceSchema, StoreSchema, StoreSummarySchema, SuccessResponseSchema } from "@/openapi/schemas";
 
 const jsonContent = <T extends z.ZodType>(schema: T) => ({
   "application/json": { schema },
@@ -92,6 +92,38 @@ const updateMyStoreRoute = defineRoute({
   handler: handlers.updateMyStore,
 });
 
+const getMyPaymentChoiceRoute = defineRoute({
+  method: "get",
+  path: "/me/payment-choice",
+  auth: "admin",
+  tags: ["Store Settings"],
+  summary: "Get how shoppers may pay",
+  description: "Whether shoppers may pay on delivery, and the ways to pay online that are on.",
+  operationId: "getMyPaymentChoice",
+  responses: { 200: { description: "How shoppers may pay", content: jsonContent(SuccessResponseSchema(PaymentChoiceSchema)) } },
+  handler: handlers.getMyPaymentChoice,
+});
+
+const saveMyPaymentChoiceRoute = defineRoute({
+  method: "put",
+  path: "/me/payment-choice",
+  auth: "admin",
+  tags: ["Store Settings"],
+  summary: "Turn cash on delivery on or off",
+  description:
+    "Off, shoppers pay online only: an order to be paid on delivery is refused, whatever the storefront sends. It turns off only while a way to pay online is on, and after asking the store's site whether its theme can take such orders. Members still make orders to be paid on delivery themselves.",
+  operationId: "saveMyPaymentChoice",
+  body: paymentChoiceSchema,
+  responses: {
+    200: { description: "How shoppers may pay", content: jsonContent(SuccessResponseSchema(PaymentChoiceSchema)) },
+    409: {
+      description:
+        "No way to pay online is on (NO_WAY_TO_PAY); the store's theme is too old (STOREFRONT_TAKES_CASH_ONLY); or its site did not say (STOREFRONT_NOT_CHECKED: send `uncheckedStorefront` to turn cash off all the same)",
+    },
+  },
+  handler: handlers.saveMyPaymentChoice,
+});
+
 // ─── Router ───────────────────────────────────────────────────────────────────
 
 const router = new OpenAPIHono<AppContext>();
@@ -99,6 +131,8 @@ const router = new OpenAPIHono<AppContext>();
 router.openapi(getMyStoreRoute.route, getMyStoreRoute.handler);
 router.openapi(getStoreSummaryRoute.route, getStoreSummaryRoute.handler);
 router.openapi(updateMyStoreRoute.route, updateMyStoreRoute.handler);
+router.openapi(getMyPaymentChoiceRoute.route, getMyPaymentChoiceRoute.handler);
+router.openapi(saveMyPaymentChoiceRoute.route, saveMyPaymentChoiceRoute.handler);
 
 // The store's own translatable text (SEO, the currency symbol) — ADR 0005.
 registerTranslationRoutes(router, {

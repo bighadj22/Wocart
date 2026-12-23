@@ -39,7 +39,7 @@ describe("migration 0105", () => {
     const added = {
       orders: { payment_method: "cod", paid_online: 0, refunded_online: 0, payment_test: 0 },
       abandoned_orders: { payment_method: null },
-      stores: { confirm_paid_orders: 1 },
+      stores: { confirm_paid_orders: 1, cash_on_delivery: 1 },
       coupons: {},
     };
     for (const table of TABLES) expect(await all(`SELECT * FROM ${table} ORDER BY id`)).toEqual(before[table]!.map((row) => ({ ...row, ...added[table] })));
@@ -96,6 +96,7 @@ describe("migration 0105", () => {
     expect(await plan("SELECT * FROM payments WHERE order_id = 'o' ORDER BY created_at")).toContain("payments_order");
     expect(await plan("SELECT id FROM payments WHERE state IN ('creating', 'waiting') ORDER BY checked_at LIMIT 20")).toContain("payments_open");
     expect(await plan("SELECT count(*) FROM pending_orders WHERE coupon_id = 'two' AND state = 'waiting'")).toContain("pending_orders_coupon");
+    expect(await plan(`SELECT * FROM payments WHERE state = 'paid' AND payer_json IS NULL AND paid_at > '${T}' ORDER BY paid_at LIMIT 5`)).toMatch(/SEARCH payments USING INDEX payments_payer_unread \(paid_at>\?\)$/);
     expect(await plan("SELECT id FROM orders WHERE payment_method <> 'cod' ORDER BY created_at DESC LIMIT 20")).toContain("orders_paid_online");
   });
 });

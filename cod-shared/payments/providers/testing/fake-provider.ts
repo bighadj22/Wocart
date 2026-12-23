@@ -33,12 +33,15 @@ export function fakeProvider(options: { live?: boolean } = {}): FakeProvider {
     async create(request) {
       reached();
       const reference = crypto.randomUUID();
-      payments.set(reference, { reference, state: "waiting", paymentId: null, amountMinor: request.amountMinor, currency: request.currency, live, storeFeeMinor: null, shopperFeeMinor: null });
+      payments.set(reference, { reference, state: "waiting", paymentId: null, amountMinor: request.amountMinor, currency: request.currency, live, storeFeeMinor: null, shopperFeeMinor: null, payerId: null });
       return { reference, payUrl: `https://fake.example/pay/${reference}` };
     },
     async read(reference) {
       reached();
       return { ...found(reference) };
+    },
+    async payer() {
+      throw new PaymentProviderError("fake", "not_found", "It knows nobody");
     },
     async close(reference) {
       found(reference);

@@ -7,6 +7,7 @@ import { recordEvent } from "../events/record";
 import { orderSnapshot } from "../events/snapshots";
 import { dueOnDeliverySql, moneyToRefund, onlineMoney } from "./money";
 import type { PaymentState } from "./model";
+import { storedPayer, type Payer } from "./payer";
 import { paymentSnapshot } from "./pending";
 
 export interface OrderPayment {
@@ -21,6 +22,8 @@ export interface OrderPayment {
   storeFee: number | null;
   /** `no_stock`: paid after its stock had gone back and was sold. `mismatch`: the provider answered another payment. */
   problem: string | null;
+  /** Who paid, as they told the provider; null when it did not say. */
+  payer: Payer | null;
   createdAt: string;
   paidAt: string | null;
   refunded: number;
@@ -71,6 +74,7 @@ export async function orderPayments(db: AppDb, order: OrderFacts, cash: number |
       reference: payment.reference,
       storeFee: payment.storeFeeMinor === null ? null : payment.storeFeeMinor / 100,
       problem: payment.problem,
+      payer: storedPayer(payment.payerJson),
       createdAt: payment.createdAt,
       paidAt: payment.paidAt,
       refunded: payment.refundedMinor / 100,

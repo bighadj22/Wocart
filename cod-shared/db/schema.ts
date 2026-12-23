@@ -1095,6 +1095,8 @@ export const stores = sqliteTable("stores", {
   // ── Online payment (appended by migration 0105) ───────────────────────────
   /** An order paid online is confirmed by itself; false leaves it to be confirmed like any other. */
   confirmPaidOrders: integer("confirm_paid_orders", { mode: "boolean" }).notNull().default(true),
+  /** Off, shoppers pay online only (cod-shared/queries/cash-on-delivery.ts). */
+  cashOnDelivery: integer("cash_on_delivery", { mode: "boolean" }).notNull().default(true),
 });
 
 /**
@@ -1582,6 +1584,8 @@ export const payments = sqliteTable("payments", {
   shopperFeeMinor: integer("shopper_fee_minor"),
   /** Why it did not go through, for the merchant. */
   problem: text("problem"),
+  /** Who paid, as they told the provider (`Payer`); null while it has not been read. */
+  payerJson: text("payer_json"),
   /** When the provider was last asked. */
   checkedAt: text("checked_at"),
   paidAt: text("paid_at"),
@@ -1594,6 +1598,7 @@ export const payments = sqliteTable("payments", {
   providerReference: uniqueIndex("payments_reference").on(t.provider, t.reference).where(sql`reference IS NOT NULL`),
   byOrder: index("payments_order").on(t.orderId, t.createdAt),
   open: index("payments_open").on(t.checkedAt).where(sql`state IN ('creating', 'waiting')`),
+  payerUnread: index("payments_payer_unread").on(t.paidAt).where(sql`state = 'paid' AND payer_json IS NULL`),
 }));
 
 // ─── Offers ───────────────────────────────────────────────────────────────────

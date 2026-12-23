@@ -115,6 +115,7 @@ describe("Store API routes (OpenAPIHono)", () => {
     // are the storefront's behaviour before that feature existed, so these
     // route tests keep asserting exactly what they always asserted.
     vi.mocked(queries.getCheckoutFormPolicy).mockResolvedValue({
+    cashOnDelivery: true,
       policy: DEFAULT_CHECKOUT_FORM_POLICY,
       lang: "ar",
     } as any);

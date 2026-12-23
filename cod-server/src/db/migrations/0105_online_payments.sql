@@ -12,6 +12,10 @@
 -- The coupon triggers are replaced to count the orders waiting for a payment
 -- as uses, and to let a paid order in: its coupon was accepted before the
 -- shopper paid.
+--
+-- `payments.payer_json` is who paid, as they told the provider; NULL while
+-- the store has not read it. `stores.cash_on_delivery` off, shoppers pay
+-- online only.
 CREATE TABLE store_chargily_config (
   store_id TEXT PRIMARY KEY NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
   secret_key TEXT NOT NULL,
@@ -56,6 +60,7 @@ CREATE TABLE payments (
   store_fee_minor INTEGER,
   shopper_fee_minor INTEGER,
   problem TEXT,
+  payer_json TEXT,
   checked_at TEXT,
   paid_at TEXT,
   refunded_minor INTEGER NOT NULL DEFAULT 0 CHECK (refunded_minor BETWEEN 0 AND amount_minor),
@@ -69,6 +74,7 @@ CREATE TABLE payments (
 CREATE UNIQUE INDEX payments_reference ON payments (provider, reference) WHERE reference IS NOT NULL;
 CREATE INDEX payments_order ON payments (order_id, created_at);
 CREATE INDEX payments_open ON payments (checked_at) WHERE state IN ('creating', 'waiting');
+CREATE INDEX payments_payer_unread ON payments (paid_at) WHERE state = 'paid' AND payer_json IS NULL;
 
 ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cod';
 ALTER TABLE orders ADD COLUMN paid_online INTEGER NOT NULL DEFAULT 0 CHECK (paid_online >= 0);
@@ -78,6 +84,7 @@ CREATE INDEX orders_paid_online ON orders (created_at) WHERE payment_method <> '
 
 ALTER TABLE abandoned_orders ADD COLUMN payment_method TEXT;
 ALTER TABLE stores ADD COLUMN confirm_paid_orders INTEGER NOT NULL DEFAULT 1 CHECK (confirm_paid_orders IN (0, 1));
+ALTER TABLE stores ADD COLUMN cash_on_delivery INTEGER NOT NULL DEFAULT 1 CHECK (cash_on_delivery IN (0, 1));
 
 DROP TRIGGER orders_coupon_usage_limit;
 CREATE TRIGGER orders_coupon_usage_limit BEFORE INSERT ON orders

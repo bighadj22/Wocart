@@ -90,6 +90,22 @@ export const StoreSchema = z
       "Single-tenant store configuration: branding, theme, localization, SEO, and feature flags",
   });
 
+export const PaymentChoiceSchema = z
+  .object({
+    cashOnDelivery: z.boolean().openapi({ description: "False when shoppers pay online only" }),
+    online: z
+      .array(
+        z.object({
+          method: z.string().openapi({ example: "chargily" }),
+          name: z.string().openapi({ example: "Chargily" }),
+          minimum: z.number().openapi({ description: "The least total it takes (DZD)", example: 50 }),
+          test: z.boolean().openapi({ description: "Set up with a test key: no money moves" }),
+        }),
+      )
+      .openapi({ description: "The ways to pay online that are on" }),
+  })
+  .openapi("PaymentChoice");
+
 export const StoreSummarySchema = StoreSchema.pick({ name: true, domain: true, logo: true, lang: true }).openapi("StoreSummary", {
   description: "The store as the dashboard frame shows it to every signed-in member: its name, storefront domain, logo and primary language.",
 });
@@ -536,6 +552,10 @@ export const StoreConfigSchema = z
         "Exposed so the storefront can show the promise and how far the shopper is from it.",
       example: 10000,
     }),
+    cashOnDelivery: z.boolean().openapi({
+      description: "False when the store takes no cash on delivery: every order names one of `payments` as its `paymentMethod`, and one that does not is refused.",
+      example: true,
+    }),
     otpEnabled: z.boolean().openapi({
       description:
         "When true, storefront checkout requires WhatsApp phone verification (dzverify). " +
@@ -566,7 +586,7 @@ export const StoreConfigSchema = z
           test: z.boolean().openapi({ description: "Set up with a test key: no money moves" }),
         }),
       )
-      .openapi({ description: "The ways to pay online the store offers beside cash on delivery, which is always offered. Empty when there is none." }),
+      .openapi({ description: "The ways to pay online the store offers, beside cash on delivery or, when `cashOnDelivery` is false, instead of it. Empty when there is none." }),
     pages: z
       .array(
         z.object({

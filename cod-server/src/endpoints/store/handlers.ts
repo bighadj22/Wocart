@@ -17,6 +17,7 @@ import { assertOrderable, commitOrder, couponNotApplicable, orderLines, planOnli
 import { assertPayable, giveUpEarlier, payInCash, paymentContext, paymentStatus, providerFailed, retryPayment, returnUrlOf, samePayment, startPayment, unavailable, type Asked, type PaymentContext, type PaymentView } from "@/payments/checkout";
 import { onlineMethods } from "@/payments/registry";
 import { onlineTotal } from "../../../../cod-shared/payments/pending";
+import { CASH_ON_DELIVERY } from "../../../../cod-shared/payments/model";
 import { holdOrder, recordAttempt, screenOrderAttempt } from "../../../../cod-shared/order-screening/screening";
 // Pure, like normalizeOrderLines: the whole Checkout Form Policy contract is a
 // function of (policy, submitted form), with nothing to stub.
@@ -338,7 +339,8 @@ export async function createStoreOrder(c: Context<AppContext>) {
   // Position is load-bearing: after the bot gate, so bots never pay for the
   // read, and before the delivery fee is resolved, because a delivery type the
   // merchant turned off must never reach pricing.
-  const { policy, lang } = await queries.getCheckoutFormPolicy(db, c.get("storeId")!);
+  const { policy, lang, cashOnDelivery } = await queries.getCheckoutFormPolicy(db, c.get("storeId")!);
+  if (!method && !cashOnDelivery) throw unavailable(CASH_ON_DELIVERY, "online_only");
   const applied = applyCheckoutPolicy(policy, submitted);
   if (!applied.ok) {
     throw new ValidationError(
@@ -417,7 +419,8 @@ export async function createStoreOrder(c: Context<AppContext>) {
 
   if (method) {
     // An order to hold for a person to look at is not taken paid: in cash, it is screened again and held.
-    if (screening?.verdict === "spam") throw unavailable(method, "cash_only");
+    // A store that takes no cash has no such way around, and money in hand is no joke order: it is taken, and flagged.
+    if (screening?.verdict === "spam" && cashOnDelivery) throw unavailable(method, "cash_only");
     const returnUrl = await returnUrlOf(db, storeId, data.paymentReturnUrl);
     try {
       const plan = await planOnlineOrder(db, toCommit, now);

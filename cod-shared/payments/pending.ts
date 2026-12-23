@@ -8,7 +8,7 @@
  * is claimed on the state it was read in: a batch whose claim no longer
  * holds breaks the table's own check and rolls back whole.
  */
-import { and, desc, eq, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { AppDb } from "../db/client";
 import type { Author } from "../events/actor";
 import { recordEvent } from "../events/record";
@@ -17,9 +17,10 @@ import { isStockShortfall } from "../queries/order-stock";
 import { CouponNotApplicableError, raisedCouponRefusal } from "../queries/checkout-coupon";
 import { CheckoutAlreadyPlacedError, findOrCreateCustomer, takeStockStatements, writeOrderStatements, type StoreOrderPlan } from "../queries/store";
 import { MAX_ORDER_NUMBER_DRAWS, drawOrderNumber, isOrderNumberCollision } from "../lib/order-number";
-import { abandonedOrders, orderAttempts, orders, payments, pendingOrders, productVariants, products, stockMovements, stores } from "../db/schema";
+import { abandonedOrders, customers, orderAttempts, orders, payments, pendingOrders, productVariants, products, stockMovements, stores } from "../db/schema";
 import { dueOnDeliverySql } from "./money";
 import { PAYMENT_WAIT_MAX_MS, PAYMENT_WAIT_MS } from "./model";
+import { UNKNOWN_PAYER, customerEmailFrom, type Payer } from "./payer";
 import type { ProviderPayment } from "./provider";
 
 type BatchStatement = Parameters<AppDb["batch"]>[0][number];
@@ -194,14 +195,16 @@ const kept = (table: string, id: string | null | undefined): SQL => sql`(select 
 interface PaidWith {
   payment: Payment;
   read: ProviderPayment;
+  /** Null when the provider knows one and did not say in time (`payersToRead`). */
+  payer: Payer | null;
   /** Paid after its stock went back and was sold: the order is made all the same, and says so. */
   withoutStock?: boolean;
 }
 
-const paidStatement = (db: AppDb, { payment, read, withoutStock }: PaidWith, now: string): BatchStatement =>
+const paidStatement = (db: AppDb, { payment, read, payer, withoutStock }: PaidWith, now: string): BatchStatement =>
   db
     .update(payments)
-    .set({ state: "paid", paidAt: now, checkedAt: now, updatedAt: now, storeFeeMinor: read.storeFeeMinor, shopperFeeMinor: read.shopperFeeMinor, problem: withoutStock ? "no_stock" : null })
+    .set({ state: "paid", paidAt: now, checkedAt: now, updatedAt: now, storeFeeMinor: read.storeFeeMinor, shopperFeeMinor: read.shopperFeeMinor, payerJson: payer && JSON.stringify(payer), problem: withoutStock ? "no_stock" : null })
     .where(and(eq(payments.id, payment.id), sql`${payments.state} <> 'paid'`));
 
 /** The payment as an event tells of it: `minor` of it, when only some was given back. */
@@ -214,7 +217,8 @@ const orderPaid = (db: AppDb, payment: Payment, now: string, when?: SQL): BatchS
 async function placementStatements(db: AppDb, pending: PendingOrder, paid: PaidWith | null, orderNumber: string, now: string): Promise<BatchStatement[]> {
   const plan = JSON.parse(pending.submissionJson) as StoreOrderPlan;
   const { row } = plan;
-  const customer = await findOrCreateCustomer(db, { phone: row.phone, name: row.customerName, email: row.customerEmail ?? undefined, wilayaId: row.wilayaId!, communeId: row.communeId ?? undefined });
+  const payer = paid?.payer ?? null;
+  const customer = await findOrCreateCustomer(db, { phone: row.phone, name: row.customerName, email: row.customerEmail ?? customerEmailFrom(payer, row.phone) ?? undefined, wilayaId: row.wilayaId!, communeId: row.communeId ?? undefined });
   const confirmed = paid !== null && ((await db.select({ on: stores.confirmPaidOrders }).from(stores).limit(1).get())?.on ?? true);
   const revision = crypto.randomUUID();
   const free = row.checkoutKey ? sql`(select ${row.checkoutKey} where not exists (select 1 from ${orders} where ${orders.checkoutKey} = ${row.checkoutKey}))` : null;
@@ -228,6 +232,7 @@ async function placementStatements(db: AppDb, pending: PendingOrder, paid: PaidW
       stockTakenAt: pending.state === "waiting" ? pending.createdAt : now,
       row: {
         customerId: customer!.id,
+        customerEmail: row.customerEmail ?? payer?.email ?? null,
         couponId: kept("coupons", row.couponId),
         deliveryOfferId: kept("offers", row.deliveryOfferId),
         communeId: kept("communes", row.communeId),
@@ -273,6 +278,25 @@ async function place(db: AppDb, id: string, paid: PaidWith | null, now: string):
   }
 }
 
+/** The payer's email, for an order and a customer that have none: what is there is never replaced. */
+function payerEmail(db: AppDb, orderId: string, payer: Payer | null): BatchStatement[] {
+  if (!payer?.email) return [];
+  const theirs = payer.phone;
+  return [
+    db.update(orders).set({ customerEmail: payer.email }).where(and(eq(orders.id, orderId), isNull(orders.customerEmail))),
+    ...(theirs ? [db.update(customers).set({ email: payer.email }).where(and(isNull(customers.email), eq(customers.phone, theirs), sql`${customers.id} = (select ${orders.customerId} from ${orders} where ${orders.id} = ${orderId})`))] : []),
+  ];
+}
+
+/** Paid payments whose payer is still to be read, for a day after they were paid. The one asked longest ago comes first, so one nobody can read keeps no other waiting. */
+export const payersToRead = (db: AppDb, since: string, most: number): Promise<Payment[]> =>
+  db.select().from(payments).where(and(eq(payments.state, "paid"), isNull(payments.payerJson), gt(payments.paidAt, since))).orderBy(asc(payments.checkedAt)).limit(most).all();
+
+/** Who paid, read after the order was made. */
+export async function payerRead(db: AppDb, payment: Pick<Payment, "id" | "orderId">, payer: Payer): Promise<void> {
+  await batch(db, [db.update(payments).set({ payerJson: JSON.stringify(payer) }).where(and(eq(payments.id, payment.id), isNull(payments.payerJson))), ...payerEmail(db, payment.orderId, payer)]);
+}
+
 /** Money for an order that exists already: turned into cash on delivery meanwhile, or paid a second time. */
 async function creditOrder(db: AppDb, pending: PendingOrder, paid: PaidWith, now: string): Promise<void> {
   const { payment } = paid;
@@ -280,6 +304,7 @@ async function creditOrder(db: AppDb, pending: PendingOrder, paid: PaidWith, now
   const credited = db.update(orders).set({ paymentMethod: pending.provider, revision: crypto.randomUUID(), updatedAt: now, ...(payment.live ? { paidOnline: sql`${orders.paidOnline} + ${pending.total}` } : { paymentTest: true }) });
   await batch(db, [
     credited.where(and(eq(orders.id, pending.id), notYet)),
+    ...payerEmail(db, pending.id, paid.payer),
     db.update(orders).set({ codAmount: dueOnDeliverySql() }).where(and(eq(orders.id, pending.id), notYet)),
     orderPaid(db, payment, now, notYet),
     paidStatement(db, paid, now),
@@ -299,9 +324,10 @@ export function isPaymentOf(payment: Payment, read: ProviderPayment): boolean {
 
 /**
  * Writes down what the provider says of a payment, whoever asked it and how
- * many at once. The first time it is read as paid, its order is made.
+ * many at once. The first time it is read as paid, its order is made. `payer`
+ * is who the provider says paid, when it said so in time.
  */
-export async function settlePayment(db: AppDb, paymentId: string, read: ProviderPayment, now: string): Promise<Payment> {
+export async function settlePayment(db: AppDb, paymentId: string, read: ProviderPayment, now: string, payer: Payer | null = null): Promise<Payment> {
   const payment = await paymentRow(db, paymentId);
   if (!payment) throw new Error(`No payment ${paymentId}`);
   if (payment.state === "paid") return payment;
@@ -309,7 +335,7 @@ export async function settlePayment(db: AppDb, paymentId: string, read: Provider
     console.error(`[payments] ${payment.provider} answered another payment for ${payment.id}: nothing is recorded as paid`);
     await db.update(payments).set({ problem: "mismatch", checkedAt: now, updatedAt: now }).where(eq(payments.id, payment.id));
   } else if (read.state === "paid") {
-    const paid = { payment, read };
+    const paid = { payment, read, payer: payer ?? (read.payerId === null ? UNKNOWN_PAYER : null) };
     if ((await place(db, payment.orderId, paid, now)) === "already") {
       await creditOrder(db, (await pendingOrder(db, payment.orderId))!, paid, now);
     }

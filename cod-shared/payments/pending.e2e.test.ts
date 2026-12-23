@@ -15,8 +15,9 @@ import { createStoreOrder, planStoreOrder, type StoreOrderToPlan } from "../quer
 import { normalizeOrderLines } from "../queries/cart";
 import { staff } from "../../cod-server/src/test-utils/events";
 import { orderPayments, recordRefund } from "./order-payments";
+import { UNKNOWN_PAYER, type Payer } from "./payer";
 import type { ProviderPayment } from "./provider";
-import { AlreadyWaitingError, endPendingOrder, holdForPayment, onlineTotal, payAgain, paymentClosed, paymentOpened, paymentsOf, pendingOrder, placeInCash, settlePayment } from "./pending";
+import { AlreadyWaitingError, endPendingOrder, holdForPayment, onlineTotal, payAgain, payerRead, payersToRead, paymentClosed, paymentOpened, paymentsOf, pendingOrder, placeInCash, settlePayment } from "./pending";
 
 let d1: TestD1;
 const T = "2026-12-23T10:00:00.000Z";
@@ -59,7 +60,7 @@ async function hold(change: Partial<StoreOrderToPlan> = {}, now = T, start = STA
   await paymentOpened(d1.db, held.paymentId, { reference: `ref-${held.paymentId}`, payUrl: "https://pay.example/1" }, now);
   return held;
 }
-const read = (held: { paymentId: string; total: number }, state: ProviderPayment["state"], change: Partial<ProviderPayment> = {}): ProviderPayment => ({ reference: `ref-${held.paymentId}`, state, paymentId: held.paymentId, amountMinor: held.total * 100, currency: "DZD", live: true, storeFeeMinor: 9900, shopperFeeMinor: 0, ...change });
+const read = (held: { paymentId: string; total: number }, state: ProviderPayment["state"], change: Partial<ProviderPayment> = {}): ProviderPayment => ({ reference: `ref-${held.paymentId}`, state, paymentId: held.paymentId, amountMinor: held.total * 100, currency: "DZD", live: true, storeFeeMinor: 9900, shopperFeeMinor: 0, payerId: null, ...change });
 const order = (id: string) => d1.db.select().from(schema.orders).where(eq(schema.orders.id, id)).get();
 const count = async (table: string) => (await d1.db.get<{ n: number }>(sql.raw(`SELECT count(*) AS n FROM ${table}`)))!.n;
 const stock = async (id = "robe") => (await d1.db.select({ n: schema.products.inventory }).from(schema.products).where(eq(schema.products.id, id)).get())!.n;
@@ -148,6 +149,88 @@ describe("an order that is paid", () => {
     expect(made.orderNumber).not.toBe(held.orderNumber);
     expect(await pendingOrder(d1.db, held.orderId)).toMatchObject({ orderNumber: made.orderNumber });
     expect(await d1.db.select({ id: schema.orderProducts.productId }).from(schema.orderProducts).where(eq(schema.orderProducts.productName, "Carte")).all()).toEqual(expect.arrayContaining([{ id: null }]));
+  });
+});
+
+describe("who paid", () => {
+  const PAYER: Payer = { name: "Amel K", email: "amel@example.com", phone: "0551234567" };
+  const customers = () => d1.db.select({ name: schema.customers.name, phone: schema.customers.phone, email: schema.customers.email }).from(schema.customers).all();
+  const shown = async (id: string) => (await orderPayments(d1.db, (await order(id))!, null, false)).payments.map((payment) => payment.payer);
+  const paidBy = async (payer: Payer | null, change: Partial<StoreOrderToPlan> = {}, payerId: string | null = "cus-1") => {
+    const held = await hold(change);
+    await settlePayment(d1.db, held.paymentId, read(held, "paid", { payerId }), at(1), payer);
+    return held;
+  };
+
+  it("is kept beside the payment, and gives an order and its customer the email they lacked, told with the order", async () => {
+    const held = await paidBy(PAYER);
+    expect(await shown(held.orderId)).toEqual([PAYER]);
+    expect(await order(held.orderId)).toMatchObject({ customerName: "Amel Kaci", phone: "0551234567", customerEmail: "amel@example.com" });
+    expect(await customers()).toEqual([{ name: "Amel Kaci", phone: "0551234567", email: "amel@example.com" }]);
+    expect(JSON.stringify(await told("order.created"))).toContain("amel@example.com");
+  });
+
+  it("never replaces the email the shopper gave", async () => {
+    const held = await paidBy(PAYER, { customerEmail: "mine@example.com" });
+    expect(await order(held.orderId)).toMatchObject({ customerEmail: "mine@example.com" });
+    expect(await customers()).toMatchObject([{ email: "mine@example.com" }]);
+    expect(await shown(held.orderId)).toEqual([PAYER]);
+  });
+
+  it("with another phone, is not the customer: only this order takes their email", async () => {
+    const held = await paidBy({ ...PAYER, name: "Karim", phone: "0661000000" });
+    expect(await order(held.orderId)).toMatchObject({ customerName: "Amel Kaci", phone: "0551234567", customerEmail: "amel@example.com" });
+    expect(await customers()).toMatchObject([{ name: "Amel Kaci", email: null }]);
+  });
+
+  it("is asked again for a day when the provider did not say, and never when it knows nobody", async () => {
+    const held = await paidBy(null);
+    expect(await shown(held.orderId)).toEqual([null]);
+    const [unread] = await payersToRead(d1.db, at(0), 5);
+    expect(unread).toMatchObject({ id: held.paymentId });
+    expect(await payersToRead(d1.db, at(1), 5)).toEqual([]);
+    await payerRead(d1.db, unread!, PAYER);
+    await payerRead(d1.db, unread!, { ...PAYER, name: "Late" });
+    expect(await shown(held.orderId)).toEqual([PAYER]);
+    expect(await order(held.orderId)).toMatchObject({ customerEmail: "amel@example.com" });
+    expect(await customers()).toMatchObject([{ email: "amel@example.com" }]);
+    expect(await payersToRead(d1.db, at(0), 5)).toEqual([]);
+
+    const other = await paidBy(null, { phone: "0771000000" }, null);
+    expect(await payersToRead(d1.db, at(0), 5)).toEqual([]);
+    expect((await paymentsOf(d1.db, other.orderId))[0]!.payerJson).toBe(JSON.stringify(UNKNOWN_PAYER));
+  });
+
+  it("read late, still replaces no email and touches no other customer", async () => {
+    const held = await paidBy(null, { customerEmail: "mine@example.com" });
+    await customer("0661000000");
+    await payerRead(d1.db, { id: held.paymentId, orderId: held.orderId }, { ...PAYER, phone: "0661000000" });
+    expect(await order(held.orderId)).toMatchObject({ customerEmail: "mine@example.com" });
+    expect((await customers()).map((row) => row.email).sort()).toEqual(["mine@example.com", null].sort());
+  });
+
+  it("read late, never replaces the email a customer already has", async () => {
+    await customer("0551234567");
+    await d1.db.update(schema.customers).set({ email: "known@example.com" });
+    const held = await paidBy(null);
+    await payerRead(d1.db, { id: held.paymentId, orderId: held.orderId }, PAYER);
+    expect(await customers()).toMatchObject([{ email: "known@example.com" }]);
+    expect(await order(held.orderId)).toMatchObject({ customerEmail: "amel@example.com" });
+  });
+
+  it("read late with another phone, gives the customer no email either", async () => {
+    const held = await paidBy(null);
+    await payerRead(d1.db, { id: held.paymentId, orderId: held.orderId }, { ...PAYER, phone: "0661000000" });
+    expect(await order(held.orderId)).toMatchObject({ customerEmail: "amel@example.com" });
+    expect(await customers()).toMatchObject([{ email: null }]);
+  });
+
+  it("is kept too for money that comes after the order was made in cash", async () => {
+    const held = await hold();
+    await placeInCash(d1.db, held.orderId, at(5));
+    await settlePayment(d1.db, held.paymentId, read(held, "paid", { payerId: "cus-1" }), at(6), PAYER);
+    expect(await order(held.orderId)).toMatchObject({ customerEmail: "amel@example.com", paidOnline: 6800 });
+    expect(await shown(held.orderId)).toEqual([PAYER]);
   });
 });
 

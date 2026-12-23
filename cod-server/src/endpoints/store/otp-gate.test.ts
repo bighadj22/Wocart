@@ -77,6 +77,7 @@ function stubSuccessfulOrderFlow() {
   // defaults here — these suites are about the gate they are named for, and the
   // defaults are the storefront's behaviour before that feature existed.
   vi.mocked(storeQueries.getCheckoutFormPolicy).mockResolvedValue({
+    cashOnDelivery: true,
     policy: DEFAULT_CHECKOUT_FORM_POLICY,
     lang: "ar",
   } as any);

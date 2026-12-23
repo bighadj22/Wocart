@@ -1,8 +1,8 @@
 # Online Payment — Context
 
 An order whose shopper pays it online, all of it, before it is made. Cash on
-delivery stays the store's own way and is always offered; this context is
-about the other one. Settling drivers is another context, called Payments.
+delivery is the store's own way, offered unless the merchant turns it off;
+this context is about the other one. Settling drivers is another context, called Payments.
 
 ## Language
 
@@ -40,6 +40,17 @@ its order says Test, and the courier collects everything.
 Who pays the provider's fee: the store, the shopper, or both. The merchant
 chooses; the platform suggests nothing.
 
+**Payer**:
+Who paid, as they told the provider: a name, an email, a phone, each only when
+given. Often not the Customer — a relative's card — so it stands beside the
+order's customer and never replaces them.
+_Avoid_: Customer, cardholder
+
+**Online Only**:
+A store that takes no cash on delivery (`stores.cash_on_delivery`). Shoppers
+only: a member still makes a cash order by hand.
+_Avoid_: Prepaid store, COD off
+
 **Refund**:
 Money the merchant gave back, at the provider or by hand, written down here.
 The platform moves none.
@@ -69,6 +80,21 @@ give back.
 **One order waits per phone**, so the same person's tries never hold a
 shop's last unit twice.
 
+**A store always keeps a way to be paid.** Cash goes off only while a provider
+is on, and the last provider goes off only while cash is on. Each write
+carries that condition, so two members at once cannot leave neither
+(`queries/cash-on-delivery.ts`).
+
+**Cash goes off only where the shop can show it.** The live theme is asked
+(`abilities` in its `/wocart-theme.json`) when the merchant turns it off, never
+on a shopper's request, and its answer is never stored. A theme that does not
+say `online-only` refuses the change; one that cannot be reached is the
+merchant's call.
+
+**An order never waits for its Payer.** It is read once the payment is, and
+asked again by the schedule for a day. It fills an empty email on the order;
+on the customer, only when the payer gave the customer's own phone.
+
 **No name but its own.** A provider is named in its adapter, its App and the
 lists of `one-provider-one-place.test.ts`; everything else reads
 `capabilities`.
@@ -77,7 +103,8 @@ lists of `one-provider-one-place.test.ts`; everything else reads
 
 1. Its key and name in `model.ts`; its adapter in `providers/`, passing
    `providers.test.ts` against a fake of its test mode.
-2. Its setup table and config query (its secret never leaves the server).
+2. Its setup table and config query (its secret never leaves the server), and
+   one line in `IS_ON` (`queries/cash-on-delivery.ts`).
 3. Its App: catalogue entry, two permissions, routes, dashboard page.
 4. One line in `cod-server/src/payments/registry.ts`.
 

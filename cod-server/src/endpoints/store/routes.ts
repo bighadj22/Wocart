@@ -485,7 +485,7 @@ const createStoreOrderRoute = defineRoute({
 
 **One checkout, one order (\`checkoutKey\`):** a UUID the shopper's browser stamps on the checkout attempt. Sent again — a double click, a resubmitted form, a retried request — it answers with the order already placed, as it answered the first time, without placing another; for another phone it is refused with CHECKOUT_KEY_IN_USE. Without it, every request places an order.
 
-**Paid online (\`paymentMethod\`):** one of the methods \`/store/config\` lists in \`payments\`; absent or \`cod\`, the order is paid on delivery. The answer then carries \`payment.payUrl\`: send the shopper there. The order is not made yet — it is made once the provider says it was paid, and nothing of it is shown to the merchant before, except in Abandoned orders. Its stock and its coupon's use are held for 30 minutes. The shopper comes back to \`paymentReturnUrl\` (default: the store's domain, \`/payment\`) with \`?order=<orderId>\`, paid or not: read \`GET /store/payments/{orderId}\` there. The whole order is paid online, delivery included. A phone has one order waiting at a time: checking out again gives the earlier one up. Sending the same checkout again answers with the same \`payUrl\`.
+**Paid online (\`paymentMethod\`):** one of the methods \`/store/config\` lists in \`payments\`; absent or \`cod\`, the order is paid on delivery, or refused by a store that takes no cash (\`cashOnDelivery\` false). The answer then carries \`payment.payUrl\`: send the shopper there. The order is not made yet — it is made once the provider says it was paid, and nothing of it is shown to the merchant before, except in Abandoned orders. Its stock and its coupon's use are held for 30 minutes. The shopper comes back to \`paymentReturnUrl\` (default: the store's domain, \`/payment\`) with \`?order=<orderId>\`, paid or not: read \`GET /store/payments/{orderId}\` there. The whole order is paid online, delivery included. A phone has one order waiting at a time: checking out again gives the earlier one up. Sending the same checkout again answers with the same \`payUrl\`.
 
 **Multi-unit variant orders:** when different variants are selected per unit, send \`variantSelections\` — one entry per unit. Identical variants are grouped into a single line and inventory deducts per-variant.`,
   operationId: "createStoreOrder",
@@ -516,7 +516,7 @@ const createStoreOrderRoute = defineRoute({
     404: { description: "Referenced SKU/product record missing (REQUIRED_FIELD_MISSING)" },
     409: {
       description:
-        "The checkout key already placed an order for another phone (CHECKOUT_KEY_IN_USE); the payment method is off, does not take this total or cannot be used for this order (PAYMENT_METHOD_UNAVAILABLE, with `reason`); an earlier payment of this phone could not be closed yet (PAYMENT_ALREADY_WAITING)",
+        "The checkout key already placed an order for another phone (CHECKOUT_KEY_IN_USE); the payment method is off, does not take this total or cannot be used for this order, or the store takes no cash on delivery (PAYMENT_METHOD_UNAVAILABLE, with `reason`: `off`, `amount`, `cash_only` or `online_only`); an earlier payment of this phone could not be closed yet (PAYMENT_ALREADY_WAITING)",
     },
     502: { description: "The provider opened no payment; nothing was kept (PAYMENT_PROVIDER_FAILED)" },
     422: {
@@ -540,7 +540,7 @@ const StorePaymentSchema = z
     total: z.number().openapi({ description: "What is paid online: price + deliveryFee" }),
     state: z.enum(["waiting", "failed", "paid", "cash", "ended"]).openapi({
       description:
-        "`waiting`: to be paid at `payUrl` until `endsAt`. `failed`: nothing was paid; it can be tried again, or paid on delivery, until `endsAt`. `paid`: the order is made. `cash`: the order is made, to be paid on delivery. `ended`: the time is up and there is no order.",
+        "`waiting`: to be paid at `payUrl` until `endsAt`. `failed`: nothing was paid; it can be tried again, or paid on delivery in a store that takes cash, until `endsAt`. `paid`: the order is made. `cash`: the order is made, to be paid on delivery. `ended`: the time is up and there is no order.",
     }),
     payUrl: z.string().nullable().openapi({ description: "Where to pay, while `waiting`" }),
     endsAt: z.string().openapi({ description: "Until when the order is kept (ISO 8601)" }),
@@ -593,7 +593,7 @@ const payStoreOrderInCashRoute = defineRoute({
   description: "Closes the open payment at the provider and makes the order, to be paid on delivery. One paid just before is answered as `paid`.",
   operationId: "payStoreOrderInCash",
   params: paymentParams,
-  responses: { ...paymentResponses, 409: { description: "The time is up (PAYMENT_NOT_WAITING)" } },
+  responses: { ...paymentResponses, 409: { description: "The time is up (PAYMENT_NOT_WAITING), or the store takes no cash on delivery (PAYMENT_METHOD_UNAVAILABLE)" } },
   handler: h.payStoreOrderInCash,
 });
 

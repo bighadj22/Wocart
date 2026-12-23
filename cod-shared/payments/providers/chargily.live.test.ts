@@ -16,6 +16,7 @@ describe.skipIf(!secretKey.startsWith("test_sk_"))("Chargily's test mode", () =>
     locale: "ar",
     description: "Test",
     feePayer: "shared",
+    customer: { name: "Test", phone: "0550000000", email: null },
     paidUrl: "https://example.com/payment?id=1",
     failedUrl: "https://example.com/payment?id=1",
     webhookUrl: null,
@@ -25,7 +26,7 @@ describe.skipIf(!secretKey.startsWith("test_sk_"))("Chargily's test mode", () =>
     await provider.test();
     const { reference, payUrl } = await provider.create(request);
     expect(payUrl).toContain("/test/checkouts/");
-    expect(await provider.read(reference)).toEqual({ reference, state: "waiting", paymentId: "live-test", amountMinor: 5_000, currency: "DZD", live: false, storeFeeMinor: 0, shopperFeeMinor: 0 });
+    expect(await provider.read(reference)).toEqual({ reference, state: "waiting", paymentId: "live-test", amountMinor: 5_000, currency: "DZD", live: false, storeFeeMinor: 0, shopperFeeMinor: 0, payerId: null });
     await provider.close(reference);
     await provider.close(reference);
     expect((await provider.read(reference)).state).toBe("expired");

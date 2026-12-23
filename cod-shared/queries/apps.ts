@@ -12,6 +12,7 @@ import { APP_CATALOG, consumerOwner, type AppKey, type RemovableAppKey } from ".
 import { parseWhatsAppWidgetConfig, toWhatsAppHref } from "../whatsapp-widget/config";
 import { forgetWidgetTranslations } from "./whatsapp-widget";
 import { forgetTelegramBot } from "./telegram";
+import { removeChargilyConfig } from "./chargily-config";
 import { parseClaritySetup } from "../tags/clarity";
 import { parsePostHogSetup } from "../tags/posthog";
 
@@ -117,7 +118,7 @@ export async function removeApp(db: AppDb, storeId: string, key: RemovableAppKey
       await db.update(stores).set({ posthogJson: null, updatedAt: new Date().toISOString() }).where(eq(stores.id, storeId));
       return;
     case "chargily":
-      await db.delete(storeChargilyConfig).where(eq(storeChargilyConfig.storeId, storeId));
+      await removeChargilyConfig(db, storeId);
       return;
     default:
       throw new Error(`No removal for the App ${key satisfies never}`);

@@ -12,6 +12,7 @@ const request = (change: Partial<PaymentRequest> = {}): PaymentRequest => ({
   locale: "fr",
   description: "Commande A-1",
   feePayer: "store",
+  customer: { name: "Amel Kaci", phone: "0551234567", email: null },
   paidUrl: "https://shop.dz/payment?id=pay-1",
   failedUrl: "https://shop.dz/payment?id=pay-1",
   webhookUrl: "https://api.shop.dz/webhooks/payments/x",
@@ -106,7 +107,37 @@ describe("Chargily", () => {
     const { reference } = await provider.create(request());
     Object.assign(server.checkouts.get(reference)!, { fees_on_merchant: 67.5, fees_on_customer: 0 });
     const read = await provider.read(reference);
-    expect(read).toEqual({ reference, state: "waiting", paymentId: "pay-1", amountMinor: 450_000, currency: "DZD", live: false, storeFeeMinor: 6750, shopperFeeMinor: 0 });
+    expect(read).toEqual({ reference, state: "waiting", paymentId: "pay-1", amountMinor: 450_000, currency: "DZD", live: false, storeFeeMinor: 6750, shopperFeeMinor: 0, payerId: null });
+  });
+
+  it("is given the customer when their email is known, so its page asks nothing", async () => {
+    const server = fakeChargily();
+    const provider = chargily(server.secretKey, server.fetch);
+    const known = await provider.create(request({ customer: { name: "Amel Kaci", phone: "0551234567", email: "amel@example.com" } }));
+    const { payerId } = await provider.read(known.reference);
+    expect(server.customers.get(payerId!)).toMatchObject({ name: "Amel Kaci", phone: "0551234567", email: "amel@example.com" });
+    const unknown = await provider.create(request());
+    expect((await provider.read(unknown.reference)).payerId).toBeNull();
+    expect(server.customers.size).toBe(1);
+  });
+
+  it("opens the payment all the same when it cannot keep the customer", async () => {
+    for (const how of [500, 422, "drop", "html"] as const) {
+      const server = fakeChargily();
+      server.failNext(how, "/customers");
+      const { reference } = await chargily(server.secretKey, server.fetch).create(request({ customer: { name: "Amel", phone: "0551234567", email: "amel@example.com" } }));
+      expect(server.checkouts.get(reference)).toMatchObject({ customer_id: null, amount: 4500 });
+    }
+  });
+
+  it("says who paid, as they typed it on its page", async () => {
+    const server = fakeChargily();
+    const provider = chargily(server.secretKey, server.fetch);
+    const { reference } = await provider.create(request());
+    server.types(reference, { name: "Karim", email: "Karim@Example.com", phone: "0661 00 00 00" });
+    const { payerId } = await provider.read(reference);
+    expect(await provider.payer(payerId!)).toEqual({ name: "Karim", email: "karim@example.com", phone: "0661000000" });
+    await expect(provider.payer("nobody")).rejects.toMatchObject({ problem: "not_found" });
   });
 
   it("uses the live address for a live key only", async () => {

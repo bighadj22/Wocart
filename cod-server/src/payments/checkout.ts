@@ -11,9 +11,11 @@ import { payments, pendingOrders, stores } from "@/db/schema";
 import { AppError, BusinessLogicError, ConflictError } from "@/lib/errors/classes";
 import { ERROR_CATEGORIES, ERROR_CODES } from "../../../cod-shared/errors/codes";
 import type { StoreLocale } from "../../../cod-shared/i18n/locales";
-import { PAYMENT_WAIT_MS, paymentProviderName } from "../../../cod-shared/payments/model";
-import { PaymentProviderError } from "../../../cod-shared/payments/provider";
-import { AlreadyWaitingError, endPendingOrder, holdForPayment, payAgain, paymentClosed, paymentOpened, paymentsOf, pendingOrder, placeInCash, settlePayment, waitingOf, type Payment, type PendingOrder } from "../../../cod-shared/payments/pending";
+import { CASH_ON_DELIVERY, PAYMENT_WAIT_MS, paymentProviderName } from "../../../cod-shared/payments/model";
+import { UNKNOWN_PAYER, type Payer } from "../../../cod-shared/payments/payer";
+import { PaymentProviderError, type PaymentRequest, type ProviderPayment } from "../../../cod-shared/payments/provider";
+import { AlreadyWaitingError, endPendingOrder, holdForPayment, isPaymentOf, payAgain, payerRead, payersToRead, paymentClosed, paymentOpened, paymentsOf, pendingOrder, placeInCash, settlePayment, waitingOf, type Payment, type PendingOrder } from "../../../cod-shared/payments/pending";
+import { acceptsCash } from "../../../cod-shared/queries/cash-on-delivery";
 import type { StoreOrderPlan } from "../../../cod-shared/queries/store";
 import { storefrontPath } from "../../../cod-shared/storefront/routes";
 import { paymentSetup, type PaymentSetup, type PaymentSetups } from "./registry";
@@ -37,10 +39,13 @@ const UNAVAILABLE = {
   off: (name: string) => `${name} is not offered by this store`,
   amount: (name: string) => `This total cannot be paid with ${name}`,
   cash_only: (name: string) => `This order cannot be paid with ${name}`,
+  online_only: () => "This store takes no cash on delivery",
 };
 export const unavailable = (method: string, reason: keyof typeof UNAVAILABLE) =>
   new ConflictError(UNAVAILABLE[reason](paymentProviderName(method)), ERROR_CODES.PAYMENT_METHOD_UNAVAILABLE, { method, reason });
 export const providerFailed = (method: string) => new AppError(`${paymentProviderName(method)} could not open the payment`, ERROR_CODES.PAYMENT_PROVIDER_FAILED, ERROR_CATEGORIES.SYSTEM, 502, { method });
+/** Neither cash nor online: nobody could order. */
+export const noWayToPay = () => new ConflictError("Shoppers would have no way left to pay", ERROR_CODES.NO_WAY_TO_PAY);
 const notWaiting = () => new ConflictError("This order no longer waits for a payment", ERROR_CODES.PAYMENT_NOT_WAITING);
 
 /** Refused before anything is written: the method is on, and takes this total. */
@@ -75,12 +80,15 @@ interface Opening {
   orderId: string;
   orderNumber: string;
   total: number;
+  customer: PaymentRequest["customer"];
   locale: StoreLocale;
   returnUrl: string;
 }
 
+const customerOf = ({ row }: Pick<StoreOrderPlan, "row">): PaymentRequest["customer"] => ({ name: row.customerName, phone: row.phone, email: row.customerEmail ?? null });
+
 /** Asks the provider for a place to pay. Without one, the attempt is over. */
-async function open(ctx: PaymentContext, { setup, paymentId, orderId, orderNumber, total, locale, returnUrl }: Opening): Promise<string> {
+async function open(ctx: PaymentContext, { setup, paymentId, orderId, orderNumber, total, customer, locale, returnUrl }: Opening): Promise<string> {
   const { provider, feePayer } = setup;
   const back = new URL(returnUrl);
   back.searchParams.set("order", orderId);
@@ -92,6 +100,7 @@ async function open(ctx: PaymentContext, { setup, paymentId, orderId, orderNumbe
       locale,
       description: orderNumber,
       feePayer,
+      customer,
       paidUrl: back.href,
       failedUrl: back.href,
       webhookUrl: webhookUrl(ctx, provider.key),
@@ -118,11 +127,22 @@ export async function startPayment(ctx: PaymentContext, input: { plan: StoreOrde
     throw error;
   }
   try {
-    await open(ctx, { setup, ...held, locale, returnUrl });
+    await open(ctx, { setup, ...held, customer: customerOf(plan), locale, returnUrl });
     return (await currentView(ctx, held.orderId))!;
   } catch (error) {
     await endPendingOrder(ctx.db, held.orderId, iso(ctx));
     throw error;
+  }
+}
+
+/** Who paid; null when the provider knows and does not say in time: the schedule asks again. */
+async function payerOf(setup: PaymentSetup, read: ProviderPayment): Promise<Payer | null> {
+  try {
+    return read.payerId === null ? null : await setup.provider.payer(read.payerId);
+  } catch (error) {
+    if (!(error instanceof PaymentProviderError)) throw error;
+    console.warn(`[payments] ${setup.provider.key} did not say who paid ${read.reference} (${error.problem}): ${error.message}`);
+    return null;
   }
 }
 
@@ -131,7 +151,9 @@ async function check(ctx: PaymentContext, payment: Payment, setup?: PaymentSetup
   const using = setup ?? (await setupOf(ctx, payment.provider));
   if (!payment.reference || !using || using.provider.live !== payment.live) return null;
   try {
-    return await settlePayment(ctx.db, payment.id, await using.provider.read(payment.reference), iso(ctx));
+    const read = await using.provider.read(payment.reference);
+    const payer = read.state === "paid" && isPaymentOf(payment, read) ? await payerOf(using, read) : null;
+    return await settlePayment(ctx.db, payment.id, read, iso(ctx), payer);
   } catch (error) {
     if (!(error instanceof PaymentProviderError)) throw error;
     console.warn(`[payments] ${payment.provider} did not say what became of ${payment.id} (${error.problem}): ${error.message}`);
@@ -247,18 +269,19 @@ export async function retryPayment(ctx: PaymentContext, orderId: string, input: 
   const view = await paymentStatus(ctx, orderId);
   if (!view || view.state === "paid" || view.state === "cash" || (view.state === "waiting" && view.payUrl)) return view;
   if (view.state === "ended") throw notWaiting();
-  const setup = await assertPayable(ctx, view.method, view.total);
+  const [setup, pending] = await Promise.all([assertPayable(ctx, view.method, view.total), pendingOrder(ctx.db, orderId)]);
   const again = await payAgain(ctx.db, orderId, { provider: setup.provider.key, live: setup.provider.live, currency: "DZD" }, iso(ctx));
-  if (!again) throw notWaiting();
-  await open(ctx, { setup, paymentId: again.paymentId, orderId, orderNumber: view.orderNumber, total: again.total, ...input });
+  if (!again || !pending) throw notWaiting();
+  await open(ctx, { setup, paymentId: again.paymentId, orderId, orderNumber: view.orderNumber, total: again.total, customer: customerOf(JSON.parse(pending.submissionJson) as StoreOrderPlan), ...input });
   return currentView(ctx, orderId);
 }
 
-/** The shopper pays on delivery after all. */
+/** The shopper pays on delivery after all, in a store that takes cash. */
 export async function payInCash(ctx: PaymentContext, orderId: string): Promise<PaymentView | null> {
   const pending = await pendingOrder(ctx.db, orderId);
   if (!pending) return null;
   if (pending.state === "ended") throw notWaiting();
+  if (pending.state === "waiting" && !(await acceptsCash(ctx.db, ctx.storeId))) throw unavailable(CASH_ON_DELIVERY, "online_only");
   if (pending.state === "waiting" && (await closeAll(ctx, orderId)) !== "paid") await placeInCash(ctx.db, orderId, iso(ctx));
   return currentView(ctx, orderId);
 }
@@ -292,11 +315,27 @@ export const PAYMENT_LIMITS = {
   openingMs: 5 * 60_000,
   /** A provider that still does not answer: the stock goes back all the same. */
   holdUnknownMs: PAYMENT_WAIT_MS,
-  /** How long a payment nobody could read is still asked after. */
+  /** How long a payment nobody could read, or who paid it, is still asked after. */
   askForMs: 24 * 60 * 60_000,
+  /** Payers read in one run. */
+  payers: 5,
 } as const;
 
-/** The schedule's pass: payments a webhook never told of are read, and orders nobody paid in time are given up. */
+/** Who paid, for a payment whose provider did not say at the time. */
+async function readPayer(ctx: PaymentContext, payment: Payment): Promise<void> {
+  await ctx.db.update(payments).set({ checkedAt: iso(ctx) }).where(eq(payments.id, payment.id));
+  const setup = await setupOf(ctx, payment.provider);
+  if (!payment.reference || !setup || setup.provider.live !== payment.live) return;
+  try {
+    const read = await setup.provider.read(payment.reference);
+    const payer = read.payerId === null ? UNKNOWN_PAYER : await payerOf(setup, read);
+    if (payer) await payerRead(ctx.db, payment, payer);
+  } catch (error) {
+    if (!(error instanceof PaymentProviderError)) throw error;
+  }
+}
+
+/** The schedule's pass: payments a webhook never told of are read, orders nobody paid in time are given up, and who paid is asked again. */
 export async function sweepPayments(ctx: PaymentContext): Promise<{ given: number; read: number }> {
   const before = (ms: number) => new Date(ctx.now.getTime() - ms).toISOString();
   const late = await ctx.db
@@ -325,6 +364,8 @@ export async function sweepPayments(ctx: PaymentContext): Promise<{ given: numbe
     if (over && (!read || isOpen(read))) await paymentClosed(ctx.db, payment.id, "expired", "never_answered", iso(ctx));
     else if (!read) await ctx.db.update(payments).set({ checkedAt: iso(ctx) }).where(and(eq(payments.id, payment.id), ne(payments.state, "paid")));
   }
+
+  for (const payment of await payersToRead(ctx.db, before(PAYMENT_LIMITS.askForMs), PAYMENT_LIMITS.payers)) await readPayer(ctx, payment);
   return { given: late.length, read: due.length };
 }
 

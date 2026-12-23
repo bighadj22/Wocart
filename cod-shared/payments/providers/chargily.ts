@@ -5,10 +5,13 @@
  * only what is named here leaves this file.
  */
 import type { FeePayer } from "../model";
+import { payerFrom } from "../payer";
 import { PaymentProviderError, type PaymentProvider, type PaymentRequest, type ProviderPayment, type ProviderPaymentState } from "../provider";
 
 const HOST = "https://pay.chargily.net";
 const TIMEOUT_MS = 15_000;
+/** For what a payment does without. */
+const SHORT_TIMEOUT_MS = 4_000;
 
 const FEES: Record<FeePayer, string> = { store: "merchant", shopper: "customer", shared: "split" };
 
@@ -31,6 +34,14 @@ interface Checkout {
   fees_on_merchant?: unknown;
   fees_on_customer?: unknown;
   checkout_url?: unknown;
+  customer_id?: unknown;
+}
+
+interface Customer {
+  id?: unknown;
+  name?: unknown;
+  email?: unknown;
+  phone?: unknown;
 }
 
 /** A secret key as Chargily shows it; a public key is refused by its API. */
@@ -49,7 +60,7 @@ export function chargily(secretKey: string, send: typeof fetch = (input, init) =
   const base = `${HOST}${live ? "" : "/test"}/api/v2`;
   const fail = (problem: PaymentProviderError["problem"], message: string) => new PaymentProviderError("chargily", problem, message);
 
-  async function call<T>(method: "GET" | "POST", path: string, body?: unknown, settled: readonly number[] = []): Promise<T | null> {
+  async function call<T>(method: "GET" | "POST", path: string, body?: unknown, { settled = [], timeoutMs = TIMEOUT_MS }: { settled?: readonly number[]; timeoutMs?: number } = {}): Promise<T | null> {
     let response: Response;
     let text: string;
     try {
@@ -57,7 +68,7 @@ export function chargily(secretKey: string, send: typeof fetch = (input, init) =
         method,
         headers: { Authorization: `Bearer ${secretKey}`, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       text = await response.text();
     } catch (cause) {
@@ -94,7 +105,24 @@ export function chargily(secretKey: string, send: typeof fetch = (input, init) =
       live: checkout.livemode === true,
       storeFeeMinor: toMinor(checkout.fees_on_merchant),
       shopperFeeMinor: toMinor(checkout.fees_on_customer),
+      payerId: typeof checkout.customer_id === "string" ? checkout.customer_id : null,
     };
+  }
+
+  /**
+   * Its page asks nothing of a customer it is given, and shows no way to add
+   * what is missing: one is given only with an email, so that one is always
+   * known. Without it, the page asks the shopper.
+   */
+  async function customerOf({ name, phone, email }: PaymentRequest["customer"]): Promise<string | null> {
+    if (!email) return null;
+    try {
+      const customer = await call<Customer>("POST", "/customers", { name, phone, email }, { timeoutMs: SHORT_TIMEOUT_MS });
+      return typeof customer?.id === "string" ? customer.id : null;
+    } catch (error) {
+      if (error instanceof PaymentProviderError && error.problem === "credentials") throw error;
+      return null;
+    }
   }
 
   return {
@@ -104,6 +132,7 @@ export function chargily(secretKey: string, send: typeof fetch = (input, init) =
 
     async create(request: PaymentRequest) {
       if (request.amountMinor % 100 !== 0) throw fail("refused", "Chargily takes whole dinars");
+      const customerId = await customerOf(request.customer);
       const checkout = await call<Checkout>("POST", "/checkouts", {
         amount: request.amountMinor / 100,
         currency: request.currency.toLowerCase(),
@@ -114,6 +143,7 @@ export function chargily(secretKey: string, send: typeof fetch = (input, init) =
         description: request.description,
         chargily_pay_fees_allocation: FEES[request.feePayer],
         metadata: { payment_id: request.paymentId },
+        ...(customerId ? { customer_id: customerId } : {}),
       });
       const { reference } = readCheckout(checkout);
       if (typeof checkout?.checkout_url !== "string" || !checkout.checkout_url.startsWith("https://")) throw fail("unavailable", "Chargily gave no address to pay at");
@@ -124,8 +154,12 @@ export function chargily(secretKey: string, send: typeof fetch = (input, init) =
       return readCheckout(await call<Checkout>("GET", `/checkouts/${encodeURIComponent(reference)}`));
     },
 
+    async payer(payerId) {
+      return payerFrom((await call<Customer>("GET", `/customers/${encodeURIComponent(payerId)}`, undefined, { timeoutMs: SHORT_TIMEOUT_MS })) ?? {});
+    },
+
     async close(reference) {
-      await call("POST", `/checkouts/${encodeURIComponent(reference)}/expire`, undefined, [400, 403]);
+      await call("POST", `/checkouts/${encodeURIComponent(reference)}/expire`, undefined, { settled: [400, 403] });
     },
 
     async readWebhook(rawBody, headers) {

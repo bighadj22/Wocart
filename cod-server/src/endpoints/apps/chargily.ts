@@ -11,13 +11,14 @@ import { defineRoute } from "@/lib/route-builder";
 import { AppError, ExternalApiError, ValidationError } from "@/lib/errors/classes";
 import { maskApiKey } from "@/lib/mask";
 import { MessageResponseSchema } from "@/openapi/schemas";
-import { assertNobodyIsPaying } from "@/payments/checkout";
+import { assertNobodyIsPaying, noWayToPay } from "@/payments/checkout";
 import { ERROR_CATEGORIES, ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { FEE_PAYERS } from "../../../../cod-shared/payments/model";
 import { PaymentProviderError } from "../../../../cod-shared/payments/provider";
 import { chargily, isChargilySecretKey, isLiveChargilyKey } from "../../../../cod-shared/payments/providers/chargily";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import { removeApp } from "../../../../cod-shared/queries/apps";
+import { NoWayToPayError } from "../../../../cod-shared/queries/cash-on-delivery";
 import { getChargilyConfig, saveChargilyConfig } from "../../../../cod-shared/queries/chargily-config";
 import { bodyOf, jsonContent, storeOf } from "./shared";
 
@@ -77,6 +78,11 @@ async function refusalOf(secretKey: string): Promise<"invalid_key" | null> {
   }
 }
 
+/** Chargily cannot be turned off, nor go, while it is the store's only way to be paid. */
+const keepingAWayToPay = (error: unknown): never => {
+  throw error instanceof NoWayToPayError ? noWayToPay() : error;
+};
+
 async function saveChargily(c: Context<AppContext>) {
   const { db, store } = await storeOf(c);
   const { secretKey: submitted, ...choices } = bodyOf<typeof chargilySetupSchema>(c);
@@ -87,7 +93,7 @@ async function saveChargily(c: Context<AppContext>) {
     if (await refusalOf(secretKey)) throw new AppError("Chargily does not accept this secret key", ERROR_CODES.PAYMENT_KEY_REFUSED, ERROR_CATEGORIES.VALIDATION, 400, { field: "secretKey" });
     if (stored) await assertNobodyIsPaying(db, "chargily");
   }
-  await saveChargilyConfig(db, store.id, { secretKey, ...choices });
+  await saveChargilyConfig(db, store.id, { secretKey, ...choices }).catch(keepingAWayToPay);
   return c.json({ success: true, data: await setupOf(c) }, 200);
 }
 
@@ -102,7 +108,7 @@ async function testChargily(c: Context<AppContext>) {
 async function removeChargily(c: Context<AppContext>) {
   const { db, store } = await storeOf(c);
   await assertNobodyIsPaying(db, "chargily");
-  await removeApp(db, store.id, "chargily");
+  await removeApp(db, store.id, "chargily").catch(keepingAWayToPay);
   return c.json({ success: true, message: "App removed" }, 200);
 }
 
@@ -131,7 +137,7 @@ const saveRoute = defineRoute({
   responses: {
     200: { description: "The Chargily App's setup", content: jsonContent(ResponseSchema) },
     400: { description: "No key stored or sent (REQUIRED_FIELD_MISSING), or Chargily refuses it (PAYMENT_KEY_REFUSED)" },
-    409: { description: "Shoppers are paying with the stored key right now (PAYMENTS_WAITING, with `waiting`)" },
+    409: { description: "Shoppers are paying with the stored key right now (PAYMENTS_WAITING, with `waiting`), or it is turned off in a store that takes no cash on delivery (NO_WAY_TO_PAY)" },
     502: { description: "Chargily unreachable (EXTERNAL_API_FAILURE)" },
   },
   handler: saveChargily,
@@ -163,11 +169,11 @@ const removeRoute = defineRoute({
   auth: { scope: SCOPES.CHARGILY_MANAGE },
   tags: ["Apps"],
   summary: "Remove the Chargily App",
-  description: "Forgets the setup and its key. Orders already paid keep their payments. **409 PAYMENTS_WAITING** while shoppers are paying.",
+  description: "Forgets the setup and its key. Orders already paid keep their payments. **409 PAYMENTS_WAITING** while shoppers are paying, **NO_WAY_TO_PAY** in a store that takes no cash on delivery.",
   operationId: "removeChargilyApp",
   responses: {
     200: { description: "Removed", content: jsonContent(MessageResponseSchema) },
-    409: { description: "Shoppers are paying right now (PAYMENTS_WAITING, with `waiting`)" },
+    409: { description: "Shoppers are paying right now (PAYMENTS_WAITING, with `waiting`), or the store has no other way to be paid (NO_WAY_TO_PAY)" },
   },
   handler: removeChargily,
 });

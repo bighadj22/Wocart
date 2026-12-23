@@ -8,6 +8,7 @@
  */
 import type { StoreLocale } from "../i18n/locales";
 import type { FeePayer, PaymentProviderKey } from "./model";
+import type { Payer } from "./payer";
 
 export interface PaymentCapabilities {
   currencies: readonly string[];
@@ -30,6 +31,8 @@ export interface PaymentRequest {
   /** What the shopper reads on the provider's page. */
   description: string;
   feePayer: FeePayer;
+  /** The customer as the order names them, for a provider that would otherwise ask again. */
+  customer: { name: string; phone: string; email: string | null };
   paidUrl: string;
   failedUrl: string;
   /** Where the provider says that something happened; null when the server has no public address. */
@@ -49,6 +52,8 @@ export interface ProviderPayment {
   /** The provider's fee as the store and the shopper pay it; null when it does not say. */
   storeFeeMinor: number | null;
   shopperFeeMinor: number | null;
+  /** What `payer` reads who paid with; null when the provider does not know. */
+  payerId: string | null;
 }
 
 export interface PaymentProvider {
@@ -58,6 +63,8 @@ export interface PaymentProvider {
   readonly capabilities: PaymentCapabilities;
   create(request: PaymentRequest): Promise<{ reference: string; payUrl: string }>;
   read(reference: string): Promise<ProviderPayment>;
+  /** Who paid, by the `payerId` of a payment read. Quick to give up: an order never waits long for it. */
+  payer(payerId: string): Promise<Payer>;
   /** Closes an open payment. One already paid, failed or closed is left as it is: `read` says which. */
   close(reference: string): Promise<void>;
   /** The payment a webhook is about, or null when the provider did not send it. */

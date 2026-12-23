@@ -433,6 +433,139 @@ describe("Order Protection", () => {
   });
 });
 
+describe("who paid", () => {
+  const PAYER = { name: "Karim", email: "karim@example.com", phone: "0661000000" };
+  const paid = () => d1.db.select().from(schema.payments).all();
+
+  it("is read with the payment, whoever tells the store of it", async () => {
+    await checkout();
+    pay.types(lastRef(), PAYER);
+    pay.settle(lastRef(), "paid");
+    await webhook(lastRef());
+    expect((await paid()).map((row) => JSON.parse(row.payerJson!))).toEqual([PAYER]);
+    expect(await orders()).toMatchObject([{ customerName: "Amel Kaci", phone: "0551234567", customerEmail: "karim@example.com" }]);
+  });
+
+  it("is never told to a shopper, nor asked before the payment is made", async () => {
+    const { orderId } = (await checkout()).json.data;
+    pay.types(lastRef(), PAYER);
+    const asked = vi.fn(pay.fetch);
+    vi.stubGlobal("fetch", asked);
+    await status(orderId);
+    expect(asked).toHaveBeenCalledTimes(1);
+    pay.settle(lastRef(), "paid");
+    await d1.db.update(schema.payments).set({ checkedAt: null });
+    expect(JSON.stringify(await status(orderId))).not.toMatch(/karim|0661/i);
+    expect(asked).toHaveBeenCalledTimes(3);
+    await status(orderId);
+    expect(asked).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([500, "drop", "html", 404] as const)("is read later when Chargily does not say (%s): the order never waits for it", async (how) => {
+    const { orderId } = (await checkout()).json.data;
+    pay.types(lastRef(), PAYER);
+    pay.settle(lastRef(), "paid");
+    pay.failNext(how, "/customers");
+    await webhook(lastRef());
+    expect(await orders()).toMatchObject([{ id: orderId, paidOnline: 6600, customerEmail: null }]);
+    pay.failNext(how, "/customers");
+    await sweepPayments(context(5));
+    expect((await paid())[0]!.payerJson).toBeNull();
+    await sweepPayments(context(10));
+    expect(JSON.parse((await paid())[0]!.payerJson!)).toEqual(PAYER);
+    expect(await orders()).toMatchObject([{ customerEmail: "karim@example.com" }]);
+  });
+
+  it("does not wait behind payments nobody can read any more", async () => {
+    await checkout();
+    pay.types(lastRef(), PAYER);
+    pay.settle(lastRef(), "paid");
+    pay.failNext(500, "/customers");
+    await webhook(lastRef());
+    const row = (await paid())[0]!;
+    for (let n = 0; n < PAYMENT_LIMITS.payers; n++) await d1.db.insert(schema.payments).values({ ...row, id: `lost-${n}`, reference: null, checkedAt: T, paidAt: context(-60).now.toISOString() });
+    await sweepPayments(context(5));
+    await sweepPayments(context(10));
+    expect(JSON.parse((await paid()).find(({ id }) => id === row.id)!.payerJson!)).toEqual(PAYER);
+  });
+
+  it("is no longer asked for after a day", async () => {
+    await checkout();
+    pay.types(lastRef(), PAYER);
+    pay.settle(lastRef(), "paid");
+    pay.failNext(500, "/customers");
+    await webhook(lastRef());
+    const asked = vi.fn(pay.fetch);
+    vi.stubGlobal("fetch", asked);
+    await sweepPayments(context(24 * 60 + 5));
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("is given to Chargily when the order has an email, also on another try", async () => {
+    await d1.db.update(schema.stores).set({ checkoutFormJson: JSON.stringify({ email: "optional" }) });
+    const { orderId } = (await checkout({ email: "Amel@Example.com" })).json.data;
+    pay.settle(lastRef(), "failed");
+    await status(orderId);
+    await retryPayment(context(1), orderId, { locale: "fr", returnUrl: "https://boutique.example.com/payment" });
+    const given = checkouts().map((row) => pay.customers.get(row.customer_id as string));
+    expect(given).toMatchObject(Array(2).fill({ name: "Amel Kaci", phone: "0551234567", email: "amel@example.com" }));
+  });
+});
+
+describe("a store that takes no cash on delivery", () => {
+  const noCash = () => d1.db.update(schema.stores).set({ cashOnDelivery: false });
+  const refused = { status: 409, json: { code: "PAYMENT_METHOD_UNAVAILABLE", context: { method: "cod", reason: "online_only" } } };
+
+  it("says so to its storefront, and nothing changes for the others", async () => {
+    expect((await call("GET", "/store/config")).json.data.cashOnDelivery).toBe(true);
+    await noCash();
+    expect((await call("GET", "/store/config")).json.data).toMatchObject({ cashOnDelivery: false, payments: [{ method: "chargily" }] });
+  });
+
+  it.each([["cod"], [""], [null], [undefined]])("refuses an order to be paid on delivery, however it says so (%j), and keeps nothing", async (paymentMethod) => {
+    await noCash();
+    expect(await checkout({ paymentMethod })).toMatchObject(refused);
+    expect([await orders(), await pendings(), await stock()]).toEqual([[], [], 5]);
+  });
+
+  it("takes the same order paid online", async () => {
+    await noCash();
+    const { orderId } = (await checkout()).json.data;
+    pay.settle(lastRef(), "paid");
+    await webhook(lastRef());
+    expect(await orders()).toMatchObject([{ id: orderId, paidOnline: 6600, codAmount: 0 }]);
+  });
+
+  it("lets nobody change their mind to cash, even when it was turned off after they left to pay", async () => {
+    const { orderId } = (await checkout()).json.data;
+    await noCash();
+    expect(await call("POST", `/store/payments/${orderId}/cash`)).toMatchObject(refused);
+    expect([await pendings(), lastRef() && checkouts().at(-1)!.status]).toEqual([["waiting"], "pending"]);
+    pay.settle(lastRef(), "failed");
+    expect(await status(orderId)).toMatchObject({ state: "failed" });
+    expect((await call("POST", `/store/payments/${orderId}/retry`, {})).json.data).toMatchObject({ state: "waiting" });
+  });
+
+  it("answers an order already made in cash as it is", async () => {
+    const { orderId } = (await checkout()).json.data;
+    expect((await call("POST", `/store/payments/${orderId}/cash`)).json.data).toMatchObject({ state: "cash" });
+    await noCash();
+    expect((await call("POST", `/store/payments/${orderId}/cash`)).json.data).toMatchObject({ state: "cash" });
+    expect((await checkout({ paymentMethod: "cod" })).status).toBe(201);
+    expect(await orders()).toHaveLength(1);
+  });
+
+  it("takes a paid order it would have held for a look, and flags it", async () => {
+    await noCash();
+    await d1.db.insert(schema.storeOrderProtectionConfig).values({ id: "cfg", storeId: STORE, enabled: true, createdAt: T, updatedAt: T });
+    await d1.db.insert(schema.orderRules).values({ id: "rule", name: "R", mode: "active", action: "spam", conditionsJson: JSON.stringify([{ key: "phone", op: "one_of", value: ["0551234567"] }]), createdAt: T, updatedAt: T });
+    const { orderId } = (await checkout()).json.data;
+    pay.settle(lastRef(), "paid");
+    await webhook(lastRef());
+    expect(await d1.db.select().from(schema.orderAttempts).all()).toMatchObject([{ outcome: "flagged", orderId }]);
+  });
+});
+
 describe("a provider that can do less than Chargily", () => {
   it("is followed the same way: nothing here knows one by name", async () => {
     const other = fakeProvider({ live: true });

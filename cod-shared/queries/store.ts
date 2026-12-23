@@ -208,6 +208,7 @@ export async function getStoreConfig(
         whatsappWidgetJson: stores.whatsappWidgetJson,
         clarityJson: stores.clarityJson,
         posthogJson: stores.posthogJson,
+        cashOnDelivery: stores.cashOnDelivery,
       })
       .from(stores)
       .where(eq(stores.id, storeId))
@@ -269,6 +270,7 @@ export async function getStoreConfig(
     media: delivery,
     reviewsEnabled: store.reviewsEnabled,
     cartEnabled: store.cartEnabled,
+    cashOnDelivery: store.cashOnDelivery,
     freeShippingThreshold: store.freeShippingThreshold,
     contentOverrides: groupOverrides(overrideRows, servedLocales(languages)),
     // The merchant's values for the requesting theme's settings, as saved:
