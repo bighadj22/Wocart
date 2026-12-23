@@ -205,22 +205,30 @@ export type StatusChange =
 
 export interface OrdersData {
   get(id: string): Promise<OrderSnapshot | null>;
+  /** Up to 100 orders in one read, by id; one that is gone is left out. */
+  getMany(ids: readonly string[]): Promise<Map<string, OrderSnapshot>>;
   /** Newest first, archived ones included; at most 100 a page. */
   list(query?: { status?: OrderStatus; customerId?: string; limit?: number; cursor?: string | null }): Promise<DataPage<OrderSnapshot>>;
   /** The order's shipment; null before the order is handed to a carrier or a driver. */
   shipment(orderId: string): Promise<ShipmentSnapshot | null>;
+  /** The shipments of up to 100 orders in one read, by order id; an order without one is left out. */
+  shipments(orderIds: readonly string[]): Promise<Map<string, ShipmentSnapshot>>;
   /** With `orders:update`: moves the order on by its lifecycle, only if it is still as `seen` says. */
   setStatus?(seen: SeenOrderSnapshot, status: OrderStatus): Promise<StatusChange>;
 }
 
 export interface ProductsData {
   get(id: string): Promise<ProductSnapshot | null>;
+  /** Up to 100 products in one read, by id; one that is gone is left out. */
+  getMany(ids: readonly string[]): Promise<Map<string, ProductSnapshot>>;
   /** Every product once, in an order of the store's own; at most 100 a page. */
   list(query?: { status?: ProductSnapshot["status"]; limit?: number; cursor?: string | null }): Promise<DataPage<ProductSnapshot>>;
 }
 
 export interface CustomersData {
   get(id: string): Promise<CustomerSnapshot | null>;
+  /** Up to 100 customers in one read, by id; one that is gone is left out. */
+  getMany(ids: readonly string[]): Promise<Map<string, CustomerSnapshot>>;
   /** The customer with this phone, however it is typed. */
   byPhone(phone: string): Promise<CustomerSnapshot | null>;
   /** The newest customers first; at most 100 a page. */

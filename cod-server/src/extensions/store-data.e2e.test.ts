@@ -190,6 +190,31 @@ describe("a customer's orders and an order's shipment", () => {
   });
 });
 
+describe("many records in one read", () => {
+  it("are the ones asked for, each under its id, as one read of each gives it", async () => {
+    const { products, customers, orders } = await data();
+    const shown = await products!.getMany(["robe", "missing", "tshirt", "robe"]);
+    expect([...shown.keys()].sort()).toEqual(["robe", "tshirt"]);
+    expect(shown.get("tshirt")).toEqual(await products!.get("tshirt"));
+    expect(await customers!.getMany(["c2", "c1"])).toEqual(new Map([["c1", await customers!.get("c1")], ["c2", await customers!.get("c2")]]));
+    expect(await orders!.getMany(["o1", "o4"])).toEqual(new Map([["o1", await orders!.get("o1")], ["o4", await orders!.get("o4")]]));
+    expect(await orders!.shipments(["o1", "o2", "o3"])).toEqual(new Map([["o1", await orders!.shipment("o1")], ["o2", await orders!.shipment("o2")]]));
+  });
+
+  it("are up to a hundred, whatever their ids hold, and none when none is asked for", async () => {
+    const { products, customers, orders } = await data();
+    const hundred = Array.from({ length: 99 }, (_, i) => `it's "${i}"`);
+    for (const read of [products!.getMany, customers!.getMany, orders!.getMany, orders!.shipments]) {
+      expect(await read([])).toEqual(new Map());
+      expect((await read(hundred)).size).toBe(0);
+      expect(await code(read([...hundred, "a", "b"]))).toBe("INVALID_QUERY");
+      expect(await code(read("o1" as never))).toBe("INVALID_QUERY");
+      expect(await code(read(["o1", 5 as never]))).toBe("INVALID_ID");
+    }
+    expect((await orders!.getMany([...hundred, "o1"])).size).toBe(1);
+  });
+});
+
 describe("what an extension may read", () => {
   it("is only what its scopes open", async () => {
     expect(Object.keys(await data([SCOPES.PRODUCTS_READ]))).toEqual(["products"]);
@@ -247,7 +272,11 @@ describe("what an extension may read", () => {
     await reviews!.list({ limit: 1, productId: "robe" });
     await orders!.list({ limit: 1, customerId: "c1" });
     await orders!.shipment("o1");
-    expect(sent.size).toBe(13);
+    await products!.getMany(["robe", "tshirt"]);
+    await customers!.getMany(["c1"]);
+    await orders!.getMany(["o1"]);
+    await orders!.shipments(["o1"]);
+    expect(sent.size).toBe(17);
     for (const [sql, binds] of sent) {
       const { results } = await d1.raw.prepare(`EXPLAIN QUERY PLAN ${sql}`).bind(...binds).all<{ parent: number; detail: string }>();
       for (const { parent, detail } of results) {

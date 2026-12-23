@@ -10,7 +10,7 @@
  * the order as the extension read it, so it never overwrites a change made
  * since.
  */
-import { and, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import type { AppDb } from "@/db";
 import { customers, orders, products, reviews, shipments } from "@/db/schema";
 import { SCOPES } from "../../../cod-shared/rbac/scopes";
@@ -70,6 +70,12 @@ export interface DataAuthor {
 const ID = /^[^\u0000-\u001f\u007f]{1,128}$/;
 const checkId = (id: unknown): string => (typeof id === "string" && ID.test(id) ? id : fail("INVALID_ID", "An id is 1 to 128 characters, none of them control characters"));
 
+/** The ids of one read, as the one value it binds: D1 takes at most 100 values. */
+function idList(ids: unknown): SQL {
+  if (!Array.isArray(ids) || ids.length > DATA_PAGE_SIZE) fail("INVALID_QUERY", `One read takes a list of at most ${DATA_PAGE_SIZE} ids`);
+  return sql`(select value from json_each(${JSON.stringify((ids as unknown[]).map(checkId))}))`;
+}
+
 interface Position {
   c: string;
   i: string;
@@ -116,6 +122,10 @@ function productsData(db: AppDb, delivery: MediaDelivery): ProductsData {
       const row = await db.select({ snapshot }).from(products).where(eq(products.id, checkId(id))).get();
       return row ? readProduct(row.snapshot as string, delivery) : null;
     },
+    async getMany(ids) {
+      const rows = await db.select({ id: products.id, snapshot }).from(products).where(inArray(products.id, idList(ids))).all();
+      return new Map(rows.map((row) => [row.id, readProduct(row.snapshot as string, delivery)]));
+    },
     async list(query = {}) {
       const { limit, after } = pageOf(query, "products");
       const { status } = query;
@@ -139,6 +149,10 @@ function customersData(db: AppDb): CustomersData {
     async get(id) {
       const row = await db.select({ snapshot }).from(customers).where(eq(customers.id, checkId(id))).get();
       return row ? read(row) : null;
+    },
+    async getMany(ids) {
+      const rows = await db.select({ id: customers.id, snapshot }).from(customers).where(inArray(customers.id, idList(ids))).all();
+      return new Map(rows.map((row) => [row.id, read(row)]));
     },
     async byPhone(phone) {
       if (typeof phone !== "string" || phone.length > 40) fail("INVALID_QUERY", "A phone is a text of at most 40 characters");
@@ -216,6 +230,10 @@ function ordersData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor): Ord
   };
   return {
     get,
+    async getMany(ids) {
+      const rows = await db.select({ id: orders.id, snapshot }).from(orders).where(inArray(orders.id, idList(ids))).all();
+      return new Map(rows.map((row) => [row.id, JSON.parse(row.snapshot as string) as OrderSnapshot]));
+    },
     async list(query = {}) {
       const { limit, after } = pageOf(query, "orders");
       const { status, customerId } = query;
@@ -238,6 +256,10 @@ function ordersData(db: AppDb, scopes: ReadonlySet<string>, by: DataAuthor): Ord
     async shipment(orderId) {
       const row = await db.select({ snapshot: shipmentSnapshot(sql`${shipments.id}`).sql }).from(shipments).where(eq(shipments.orderId, checkId(orderId))).get();
       return row ? (JSON.parse(row.snapshot as string) as ShipmentSnapshot) : null;
+    },
+    async shipments(orderIds) {
+      const rows = await db.select({ orderId: shipments.orderId, snapshot: shipmentSnapshot(sql`${shipments.id}`).sql }).from(shipments).where(inArray(shipments.orderId, idList(orderIds))).all();
+      return new Map(rows.map((row) => [row.orderId, JSON.parse(row.snapshot as string) as ShipmentSnapshot]));
     },
     ...(scopes.has(SCOPES.ORDERS_UPDATE) ? { setStatus } : {}),
   };
