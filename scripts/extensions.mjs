@@ -1,5 +1,5 @@
 /**
- * The store's extensions: `npm run extensions -- add <package> | remove <key or package> | check | list | defaults`.
+ * The store's extensions: `npm run extensions -- add <package> | remove <key or package> | trust <package> | check | list | defaults`.
  *
  * They live in `extensions/` at the repository's root, ignored by git, with
  * their own package.json and lockfile. An extension is an npm package whose
@@ -11,6 +11,10 @@
  * `defaults` adds what a new store starts with (Studio, `@wocart/studio`),
  * once: the folder records it, so an extension the owner removes stays
  * removed.
+ *
+ * An extension that asks for the whole store database (`storeDb`) is refused
+ * unless it is verified, or named here: `trust` records it in the folder's
+ * package.json, for an extension you wrote or whose code you read.
  *
  * Nothing changes in a live store until it is built and deployed again.
  * Removing an extension keeps its data; deleting that is a separate step.
@@ -106,11 +110,24 @@ function sourceOf(name) {
   return typeof entry.resolved === "string" && entry.resolved.startsWith(`${REGISTRY}${name}/-/`) && typeof entry.integrity === "string" ? "registry" : "other";
 }
 
+const trusted = () => {
+  const names = existsSync(join(FOLDER, "package.json")) ? readJson(join(FOLDER, "package.json")).wocart?.trusted : null;
+  return Array.isArray(names) ? names : [];
+};
+
+function writeTrusted(names) {
+  const manifest = join(FOLDER, "package.json");
+  const { wocart: { trusted: _, ...wocart } = {}, ...rest } = readJson(manifest);
+  const kept = [...new Set(names)].sort();
+  const own = { ...wocart, ...(kept.length > 0 ? { trusted: kept } : {}) };
+  writeFileSync(manifest, `${JSON.stringify({ ...rest, ...(Object.keys(own).length > 0 ? { wocart: own } : {}) }, null, 2)}\n`);
+}
+
 function writeLists(extensions) {
   const list = (side) => {
     const own = extensions.filter((extension) => extension[side]);
     const imports = own.map((extension, index) => `import extension${index} from ${JSON.stringify(`${extension.name}/${side}`)};`);
-    const packages = side === "server" ? `\nexport const packages = [${own.map((extension) => JSON.stringify({ name: extension.name, version: extension.version, source: sourceOf(extension.name) })).join(", ")}];\n` : "";
+    const packages = side === "server" ? `\nexport const packages = [${own.map((extension) => JSON.stringify({ name: extension.name, version: extension.version, source: sourceOf(extension.name), ...(trusted().includes(extension.name) ? { trusted: true } : {}) })).join(", ")}];\n` : "";
     return `// Written by npm run extensions; edit the list with add and remove.\n${imports.join("\n")}${imports.length ? "\n" : ""}\nexport default [${own.map((_, index) => `extension${index}`).join(", ")}];\n${packages}`;
   };
   writeFileSync(SERVER_LIST, list("server"));
@@ -137,11 +154,15 @@ function ensureAlias() {
   return null;
 }
 
-/** Major.minor for 0.x, major otherwise: the versions of the contract that agree. */
-const compatible = (a, b) => {
-  const [am, an] = a.split(".").map(Number);
-  const [bm, bn] = b.split(".").map(Number);
-  return am === bm && (am !== 0 || an === bn);
+/** Versions of the contract from before 1.0 that 1.x still speaks: it only added to them. */
+const SPOKEN_BEFORE_1 = ["0.2"];
+
+/** Whether a platform speaking contract `ours` runs an extension built with `theirs`: the same major, no newer than ours. */
+const speaks = (ours, theirs) => {
+  const [major, minor] = ours.split(".").map(Number);
+  const [theirMajor, theirMinor] = theirs.split(".").map(Number);
+  if (theirMajor === 0) return major === 1 ? SPOKEN_BEFORE_1.includes(`0.${theirMinor}`) : major === 0 && theirMinor === minor;
+  return theirMajor === major && theirMinor <= minor;
 };
 
 function versionProblems(extension, platform) {
@@ -154,7 +175,7 @@ function versionProblems(extension, platform) {
   } catch {
     problems.push(`${extension.name}: @wocart/extension is not installed with it; add it to its dependencies`);
   }
-  if (used && !compatible(used, contract)) problems.push(`${extension.name}: built with @wocart/extension ${used}; this store's platform speaks ${contract}`);
+  if (used && !speaks(contract, used)) problems.push(`${extension.name}: built with @wocart/extension ${used}; this store's platform speaks ${contract}`);
   for (const peer of SHARED_PEERS.filter((peer) => extension.manifest.peerDependencies?.[peer])) {
     const range = extension.manifest.peerDependencies[peer];
     const given = platform.dashboardVersion(peer);
@@ -196,16 +217,16 @@ async function platformCheck() {
   const at = (path) => JSON.stringify(path);
   writeFileSync(
     entry,
-    `import server from ${at(SERVER_LIST)};
+    `import server, { packages } from ${at(SERVER_LIST)};
 import dashboard from ${at(DASHBOARD_LIST)};
-import { checkServerExtensions } from ${at(join(REPO, "cod-server", "src", "extensions", "slots.ts"))};
+import { checkServerExtensions, checkTrust } from ${at(join(REPO, "cod-server", "src", "extensions", "slots.ts"))};
 import { checkDashboardExtensions } from ${at(join(REPO, "cod-client-astro", "src", "extensions", "slots.ts"))};
 import { secretBinding } from ${at(join(REPO, "wocart-extension", "src", "passport.ts"))};
 import { PLATFORM_VERSION } from ${at(join(REPO, "cod-shared", "platform", "version.ts"))};
 const passports = new Map([...server, ...dashboard].map((extension) => [extension.passport.key, extension.passport]));
 export default {
   platform: PLATFORM_VERSION,
-  refusals: [...new Set([...checkServerExtensions(server), ...checkDashboardExtensions(dashboard)])],
+  refusals: [...new Set([...checkServerExtensions(server), ...checkTrust(server, new Map(server.map((extension, index) => [extension.passport.key, packages[index]]))), ...checkDashboardExtensions(dashboard)])],
   extensions: [...passports.values()].map((passport) => ({ key: passport.key, name: passport.name, version: passport.version, secrets: Object.keys(passport.secrets ?? {}).map((name) => secretBinding(passport.key, name)) })),
   screens: dashboard.flatMap((extension) => (extension.pages ?? []).map((page) => ({ key: extension.passport.key, component: page.component }))),
   keys: { server: server.map((extension) => extension.passport.key), dashboard: dashboard.map((extension) => extension.passport.key) },
@@ -400,8 +421,18 @@ async function remove(which) {
   }
   if (!name) throw new Refused(`no installed extension is "${which}"; installed: ${extensions.map((extension) => extension.name).join(", ") || "none"}`);
   npm(["uninstall", name]);
+  writeTrusted(trusted().filter((other) => other !== name));
   writeLists(installed().filter((extension) => !extension.notExtension));
   say(`Removed ${name}. Its data stays in the store's database until you delete it; it takes effect when the store is built again (npm run store:stop && npm run store:start locally; build and deploy for the live store).`);
+}
+
+/** Lets a package's extension hold the whole store database, on the word of whoever builds the store. */
+function trust(name) {
+  if (!name || /^[./]|\.tgz$/.test(name)) throw new Refused("trust needs a package's name: npm run extensions -- trust <package name>");
+  ensureFolder();
+  writeTrusted([...trusted(), name]);
+  writeLists(installed().filter((extension) => !extension.notExtension));
+  say(`${name} may now hold the whole store database: every customer, member and key in it. Undo it by removing the extension.`);
 }
 
 async function defaults() {
@@ -438,6 +469,8 @@ async function main([command, argument]) {
       return add(argument);
     case "remove":
       return remove(argument);
+    case "trust":
+      return trust(argument);
     case "check": {
       if (!report(await check())) process.exitCode = 1;
       return;
@@ -451,7 +484,7 @@ async function main([command, argument]) {
       return;
     }
     default:
-      throw new Refused("usage: npm run extensions -- add <package> | remove <key or package> | check | list | defaults");
+      throw new Refused("usage: npm run extensions -- add <package> | remove <key or package> | trust <package> | check | list | defaults");
   }
 }
 
