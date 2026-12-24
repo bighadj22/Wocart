@@ -161,6 +161,7 @@ describe("customers an extension reads", () => {
   it("are listed newest first, those who joined together each once", async () => {
     const { customers } = await data();
     expect(await walk((page) => customers!.list(page))).toEqual(["c3", "c2", "c1"]);
+    expect(await walk((page) => customers!.list({ ...page, limit: 1 })), "a page that ends between two who joined together").toEqual(["c3", "c2", "c1"]);
   });
 });
 
