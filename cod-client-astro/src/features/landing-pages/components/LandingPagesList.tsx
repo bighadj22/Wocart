@@ -28,6 +28,7 @@ import { useLoaded } from "@/hooks/use-loaded";
 import { useT } from "@/i18n/react";
 import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 import { listLandingPages } from "../api";
+import { useActiveExtensions } from "@/extensions/active";
 import { designerFor } from "../designer";
 import { filterLandingPages, landingPageHref, STATUS_TONE, type LandingPageFilters } from "../model";
 import type { LandingPageListItem } from "../types";
@@ -66,12 +67,13 @@ function Pages({ rows, onChanged }: { rows: LandingPageListItem[]; onChanged: ()
   const t = useT("landing-pages");
   const common = useT("common");
   const identity = useIdentity();
+  const active = useActiveExtensions();
   const actions = useLandingPageActions();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<LandingPageFilters["status"]>("all");
   const deferredQuery = useDeferredValue(query);
   const canManage = canScope(identity, SCOPES.LANDING_PAGES_MANAGE);
-  const designer = designerFor(identity);
+  const designer = designerFor(identity, active);
   const filtered = filterLandingPages(rows, { query: deferredQuery, productId: "", status });
   const hasFilters = deferredQuery.trim() !== "" || status !== "all";
 

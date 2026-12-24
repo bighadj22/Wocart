@@ -11,6 +11,7 @@ import type { Env } from "@/types/env";
 import { SCOPES } from "../../../cod-shared/rbac/scopes";
 import { createOrder } from "../../../cod-shared/queries/orders";
 import { defineExtension } from "../../../cod-shared/extensions/passport";
+import { values } from "@/test-utils/extensions";
 import { extensionContext } from "./context";
 import { extensionData, type DataAuthor, type ExtensionDataError } from "./data";
 import { reserveCarrierShipment } from "../../../cod-shared/shipments/handoff";
@@ -92,11 +93,11 @@ describe("orders an extension reads", () => {
 
   it("are there only for an extension and member that may read orders", async () => {
     const member = (scopes: string[]) => ({ id: "u1", name: "Amina", email: "a@shop.dz", role: "staff" as const, scopes });
-    expect((await extensionContext({ passport: AFFILIATES, env: ENV(), origin: "dashboard", member: member([SCOPES.ORDERS_READ]) })).data?.orders).toBeTruthy();
-    expect("data" in (await extensionContext({ passport: AFFILIATES, env: ENV(), origin: "dashboard", member: member([SCOPES.PRODUCTS_READ]) }))).toBe(false);
-    expect("data" in (await extensionContext({ passport: AFFILIATES, env: ENV(), origin: "dashboard", member: member([SCOPES.ORDERS_READ_ASSIGNED]) }))).toBe(false);
-    expect("data" in (await extensionContext({ passport: { ...AFFILIATES, scopes: [SCOPES.PRODUCTS_READ] }, env: ENV(), origin: "dashboard", member: member(["*"]) }))).toBe(false);
-    expect((await extensionContext({ passport: AFFILIATES, env: ENV(), origin: "dashboard", member: null })).data?.orders).toBeTruthy();
+    expect((await extensionContext({ values: values(), passport: AFFILIATES, env: ENV(), origin: "dashboard", member: member([SCOPES.ORDERS_READ]) })).data?.orders).toBeTruthy();
+    expect("data" in (await extensionContext({ values: values(), passport: AFFILIATES, env: ENV(), origin: "dashboard", member: member([SCOPES.PRODUCTS_READ]) }))).toBe(false);
+    expect("data" in (await extensionContext({ values: values(), passport: AFFILIATES, env: ENV(), origin: "dashboard", member: member([SCOPES.ORDERS_READ_ASSIGNED]) }))).toBe(false);
+    expect((await extensionContext({ values: values(), passport: { ...AFFILIATES, scopes: [SCOPES.PRODUCTS_READ] }, env: ENV(), origin: "dashboard", member: member(["*"]) })).data?.orders).toBeUndefined();
+    expect((await extensionContext({ values: values(), passport: AFFILIATES, env: ENV(), origin: "dashboard", member: null })).data?.orders).toBeTruthy();
     expect(extensionData(d1.db, new Set([SCOPES.ORDERS_UPDATE]), BY)).toEqual({});
   });
 
@@ -180,10 +181,10 @@ describe("orders an extension changes", () => {
     await place("o6", T(6));
     await place("o7", T(7));
     const member = { id: "u2", name: "Yacine", email: "y@shop.dz", role: "staff" as const, scopes: [SCOPES.ORDERS_READ, SCOPES.ORDERS_UPDATE] };
-    const asMember = await extensionContext({ passport, env: ENV(), origin: "api", member });
+    const asMember = await extensionContext({ values: values(), passport, env: ENV(), origin: "api", member });
     expect((await asMember.data!.orders!.setStatus!((await orders().get("o6"))!, "confirmed")).ok).toBe(true);
     expect((await eventRows("o6")).at(-1)).toEqual({ type: "order.confirmed", actor_kind: "staff", actor_id: "u2", origin: "api", extension_key: "affiliates" });
-    const scheduled = await extensionContext({ passport, env: ENV(), origin: "schedule", member: null });
+    const scheduled = await extensionContext({ values: values(), passport, env: ENV(), origin: "schedule", member: null });
     expect((await scheduled.data!.orders!.setStatus!((await orders().get("o7"))!, "confirmed")).ok).toBe(true);
     expect((await eventRows("o7")).at(-1)).toEqual({ type: "order.confirmed", actor_kind: "system", actor_id: null, origin: "schedule", extension_key: "affiliates" });
   });
@@ -192,9 +193,9 @@ describe("orders an extension changes", () => {
     expect(orders().setStatus).toBeUndefined();
     const member = (scopes: string[]) => ({ id: "u1", name: "Amina", email: "a@shop.dz", role: "staff" as const, scopes });
     const passport = { ...AFFILIATES, scopes: [SCOPES.ORDERS_UPDATE] };
-    expect((await extensionContext({ passport, env: ENV(), origin: "dashboard", member: member([SCOPES.ORDERS_READ]) })).data?.orders?.setStatus).toBeUndefined();
-    expect((await extensionContext({ passport, env: ENV(), origin: "dashboard", member: member([SCOPES.ORDERS_READ, SCOPES.ORDERS_UPDATE]) })).data?.orders?.setStatus).toBeTypeOf("function");
-    expect((await extensionContext({ passport: AFFILIATES, env: ENV(), origin: "dashboard", member: member(["*"]) })).data?.orders?.setStatus).toBeUndefined();
+    expect((await extensionContext({ values: values(), passport, env: ENV(), origin: "dashboard", member: member([SCOPES.ORDERS_READ]) })).data?.orders?.setStatus).toBeUndefined();
+    expect((await extensionContext({ values: values(), passport, env: ENV(), origin: "dashboard", member: member([SCOPES.ORDERS_READ, SCOPES.ORDERS_UPDATE]) })).data?.orders?.setStatus).toBeTypeOf("function");
+    expect((await extensionContext({ values: values(), passport: AFFILIATES, env: ENV(), origin: "dashboard", member: member(["*"]) })).data?.orders?.setStatus).toBeUndefined();
   });
 
   it("refuse what is not the order as it was read, or not a status", async () => {

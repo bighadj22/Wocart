@@ -25,6 +25,7 @@ holds<AllTrue<Fits<typeof RealUi, typeof DeclaredUi>>>(true);
 holds<Equal<keyof typeof RealDashboard, keyof typeof DeclaredDashboard>>(true);
 holds<AllTrue<Fits<typeof RealDashboard, typeof DeclaredDashboard>>>(true);
 holds<Equal<RealDashboard.ExtensionRuntime, DeclaredDashboard.ExtensionRuntime>>(true);
+holds<Equal<RealDashboard.PanelProps, DeclaredDashboard.PanelProps>>(true);
 holds<Equal<RealUi.AlertTone, DeclaredUi.AlertTone>>(true);
 holds<Equal<RealUi.BadgeTone, DeclaredUi.BadgeTone>>(true);
 holds<Equal<RealUi.BadgeSize, DeclaredUi.BadgeSize>>(true);

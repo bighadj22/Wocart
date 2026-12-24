@@ -9,7 +9,8 @@ import { EXTENSION_LANGUAGES, defineExtension } from "../../../cod-shared/extens
 import { EXTENSIONS } from "./index";
 import { extensionsIntegration, lucideIconName, type ScreenGuard } from "./integration";
 import { browserList, extensionSources, generateExtension } from "./pages";
-import { checkDashboardExtensions, type DashboardExtension, type ExtensionLink, type ExtensionPage } from "./slots";
+import { PANEL_PLACES } from "../../../wocart-extension/src/dashboard";
+import { checkDashboardExtensions, type DashboardExtension, type ExtensionLink, type ExtensionPage, type ExtensionPanel } from "./slots";
 
 const words = (text: string) => ({ ar: `${text} (ar)`, en: text, fr: `${text} (fr)` });
 const passport = defineExtension({
@@ -111,6 +112,25 @@ describe("checkDashboardExtensions", () => {
   });
 });
 
+describe("an extension's panels", () => {
+  const panel: ExtensionPanel = { place: "order", title: words("Sales"), component: "/builds/reports/Sales.tsx", permission: "sales-reports:view" };
+  const withPanels = (...panels: ExtensionPanel[]) => checkDashboardExtensions([{ ...reports, panels }]);
+
+  it("join the pages the dashboard opens to them, two on each at most", () => {
+    expect(withPanels()).toEqual([]);
+    expect(withPanels(...PANEL_PLACES.flatMap((place) => [{ ...panel, place }, { ...panel, place, permission: "orders:read" }]))).toEqual([]);
+    expect(withPanels(panel, panel, panel)).toEqual(['Extension "sales-reports": it puts 3 panels on order; at most 2']);
+  });
+
+  it("are refused elsewhere, without a module, a permission or a title in every language", () => {
+    const where = 'Extension "sales-reports", panel on';
+    expect(withPanels({ ...panel, place: "settings" as never })).toEqual([`${where} settings: its place must be home, order, product, customer`]);
+    expect(withPanels({ ...panel, component: "/x/Sales.astro" })).toEqual([`${where} order: its component must be a .tsx, .jsx, .js or .mjs file`]);
+    expect(withPanels({ ...panel, permission: "other:view" })).toEqual([`${where} order: "other:view" is neither the platform's nor one this extension declares`]);
+    expect(withPanels({ ...panel, title: { ar: "", en: "Sales", fr: "Ventes" } })).toEqual([`${where} order: it has no ar title`]);
+  });
+});
+
 describe("the build", () => {
   const dashboard = new URL("../../", import.meta.url);
   const root = fileURLToPath(dashboard).replace(/\/$/, "");
@@ -193,6 +213,20 @@ describe("the build", () => {
     const { run, codegen } = setup([{ ...reports, sources: ["/builds/kit", "/builds/reports"] }, other]);
     await run();
     expect(readFileSync(join(codegen, "extensions.css"), "utf8")).toBe(extensionSources(["/builds/kit", "/builds/reports", "/builds/alerts"]));
+  });
+
+  it("guards a panel's imports, and gives the stylesheet its classes, as a screen's", async () => {
+    const guarded: string[] = [];
+    const folder = join(outside, "panel-package");
+    mkdirSync(join(folder, "src"), { recursive: true });
+    writeFileSync(join(folder, "package.json"), "{}");
+    const component = join(folder, "src", "Points.tsx");
+    const { injectRoute, run, codegen, updateConfig } = setup([{ passport, panels: [{ place: "customer", title: words("Points"), component, permission: "sales-reports:view" }] }], "/builds/extensions.ts", async (file) => (guarded.push(file), []));
+    await run();
+    expect(guarded).toEqual([component]);
+    expect(injectRoute).not.toHaveBeenCalled();
+    expect(readFileSync(join(codegen, "extensions.css"), "utf8")).toBe(extensionSources([folder]));
+    expect(updateConfig.mock.calls[0]![0].vite.server.fs.allow).toContain(folder);
   });
 
   it("lets the dev server read each extension's project beside the dashboard's own, and styles the package each screen is in", async () => {
@@ -324,17 +358,18 @@ describe("the browser's list of extensions", () => {
       { href: "/ext/sales-reports", label: { ...words("Reports"), de: "Berichte" }, icon: Package, permission: "sales-reports:view" },
       { href: "/ext/sales-reports/month", label: words("Month"), icon: NotebookPen, permission: "orders:read" },
     ],
+    panels: [{ place: "order", title: { ...words("Sales"), de: "Verkauf" }, component: "/builds/reports/Sales.tsx", permission: "sales-reports:view" }],
     sources: ["/builds/reports"],
   } as unknown as DashboardExtension;
 
-  it("is data and Lucide icons by name: no descriptor, screen path, source folder or passport field the browser does not show", () => {
+  it("is data, Lucide icons by name and each panel's code on demand: no descriptor, screen path, source folder or passport field the browser does not show", () => {
     const { text, refusals } = browserList([descriptor, { ...reports, passport: { ...passport, key: "plain", permissions: {} }, links: [] }], lucideIconName);
     expect(refusals).toEqual([]);
     expect(text).toBe(`import { NotebookPen, Package } from "lucide-react";
 
 export default [
-  { passport: {"key":"sales-reports","name":"Sales reports","permissions":{"view":{"ar":"See the reports (ar)","en":"See the reports","fr":"See the reports (fr)"}}}, links: [{ href: "/ext/sales-reports", label: {"ar":"Reports (ar)","en":"Reports","fr":"Reports (fr)"}, icon: Package, permission: "sales-reports:view" }, { href: "/ext/sales-reports/month", label: {"ar":"Month (ar)","en":"Month","fr":"Month (fr)"}, icon: NotebookPen, permission: "orders:read" }] },
-  { passport: {"key":"plain","name":"Sales reports","permissions":{}}, links: [] },
+  { passport: {"key":"sales-reports","name":"Sales reports","permissions":{"view":{"ar":"See the reports (ar)","en":"See the reports","fr":"See the reports (fr)"}}}, links: [{ href: "/ext/sales-reports", label: {"ar":"Reports (ar)","en":"Reports","fr":"Reports (fr)"}, icon: Package, permission: "sales-reports:view" }, { href: "/ext/sales-reports/month", label: {"ar":"Month (ar)","en":"Month","fr":"Month (fr)"}, icon: NotebookPen, permission: "orders:read" }], panels: [{ place: "order", title: {"ar":"Sales (ar)","en":"Sales","fr":"Sales (fr)"}, permission: "sales-reports:view", load: () => import("/builds/reports/Sales.tsx") }] },
+  { passport: {"key":"plain","name":"Sales reports","permissions":{}}, links: [], panels: [] },
 ];
 `);
   });

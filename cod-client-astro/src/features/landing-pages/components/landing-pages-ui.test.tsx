@@ -2,9 +2,10 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const seam = vi.hoisted(() => ({ apiFetch: vi.fn(), scopes: [] as string[], extensions: [] as unknown[] }));
+const seam = vi.hoisted(() => ({ apiFetch: vi.fn(), scopes: [] as string[], extensions: [] as unknown[], on: null as ReadonlySet<string> | null }));
 vi.mock("@/lib/api", () => ({ apiFetch: seam.apiFetch, ApiError: class extends Error {} }));
 vi.mock("#extensions", () => ({ default: seam.extensions }));
+vi.mock("@/extensions/active", () => ({ useActiveExtensions: () => seam.on }));
 vi.mock("@/features/auth/components/RequireAuth", () => ({
   RequireAuth: ({ children }: { children: React.ReactNode }) => children,
   useIdentity: () => ({ scopes: seam.scopes }),
@@ -37,6 +38,7 @@ let rows: LandingPageListItem[] | null;
 beforeEach(() => {
   seam.scopes = [...EVERYTHING];
   seam.extensions.splice(0, seam.extensions.length, STUDIO);
+  seam.on = new Set(["design"]);
   refusal = null;
   rows = null;
   page = {
@@ -212,6 +214,14 @@ describe("a landing page's own screen", () => {
   it("answers the address earlier versions gave it, as its own", async () => {
     await opened("/landing-pages/lp1/studio");
     expect(window.location.pathname).toBe("/landing-pages/lp1");
+  });
+
+  it("says who can turn Studio on when it is off", async () => {
+    seam.on = new Set();
+    await show(<LandingPageDetailApp landingPageId="lp1" />);
+    await until(() => words().includes("which is turned off"));
+    expect(links("Design in Studio")).toEqual([]);
+    expect(words()).not.toContain("npm run extensions");
   });
 
   it("says how to get Studio when the store has none, and who can give it when the member may not open it", async () => {

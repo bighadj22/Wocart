@@ -240,6 +240,10 @@
     "mcp.client_deleted": "A supprimé l'accès d'un agent IA",
     "extension.tools_enabled": "A ouvert les outils d'une extension aux agents IA",
     "extension.tools_disabled": "A fermé les outils d'une extension aux agents IA",
-    "order.refund_recorded": "A noté un remboursement"
+    "order.refund_recorded": "A noté un remboursement",
+    "extension.enabled": "A activé une extension",
+    "extension.disabled": "A désactivé une extension",
+    "extension.settings_saved": "A modifié les réglages d'une extension",
+    "extension.data_deleted": "A supprimé les données d'une extension"
   }
 }

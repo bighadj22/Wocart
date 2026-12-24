@@ -31,9 +31,9 @@ maintainer's own instructions are the approval for their work.
   `@wocart/storefront` and `@wocart/theme` from npm like any outside theme and
   has its own lockfile. Read `cod-astro/theme-00/AGENTS.md` before editing it.
 - `wocart-extension/` — `@wocart/extension`, the contract every extension
-  builds on (Apache-2.0, experimental 0.x), with its own lockfile. The
+  builds on (Apache-2.0, 1.x: only added to), with its own lockfile. The
   platform imports its source by relative path, as it imports `cod-shared`.
-  `examples/notes` is an extension built on the package alone.
+  `examples/` holds whole extensions built on the package alone.
 - `extensions/` — a store's own extensions, gitignored, with its own
   lockfile; managed only by `npm run extensions`.
 - `cod-docs/` — the developer site (Zudoku), in English, French and Arabic, with
@@ -62,7 +62,7 @@ npm run contribution:check          # repo root: the change's lane, and its migr
 npm run contribution:test           # after changing scripts/contribution
 
 cd wocart-extension && npm ci && npm run typecheck && npm test
-node wocart-extension/scripts/prove-notes.mjs   # notes built into the real server and dashboard
+node wocart-extension/scripts/prove-examples.mjs   # the examples built into the real server and dashboard
 npm run extensions -- add <package> | remove <key> | check | list
 node scripts/prove-extensions.mjs               # the command on real files, with real builds
 ```
@@ -133,7 +133,7 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   shoppers' pages (`no-validator-in-browser.test.ts`).
 - The dashboard reads data only through `src/lib/api.ts`; components never call
   `fetch`, and the dashboard never queries D1 for business data.
-- **Extensions join a build, never a running store** (experimental API).
+- **Extensions join a build, never a running store.**
   cod-server and the dashboard each import their list from `#extensions`,
   which is `src/extensions/none.ts` (empty) until `npm run extensions -- add`
   writes `extensions/server.ts` and `extensions/dashboard.ts`: the server
@@ -148,7 +148,9 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   (`cod-shared/extensions/passport.ts`) checked against `PLATFORM_VERSION`
   (`cod-shared/platform/version.ts`, set by each platform release), and adds
   only routes under `/api/ext/<key>/`, MCP tools named `<key>_…`, permissions
-  `<key>:<action>` and pages under `/ext/<key>/`, each gated by a permission.
+  `<key>:<action>` and pages under `/ext/<key>/`, each gated by a permission, plus panels in
+  the home, order, product and customer pages, event handlers, scheduled jobs
+  and storefront blocks.
   A page is a React screen in the `dashboard` or `full` frame: the build makes
   the page around it (sign-in, permission, its own Tailwind classes, read from
   the screen's package or the extension's `sources`). A screen imports only
@@ -167,7 +169,7 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   `cod-server/scripts/theme-store.mjs document`, into a local theme store's
   test data only.
 
-## Extensions (experimental)
+## Extensions
 
 - **The contract is written once**, in `wocart-extension/src`. `cod-shared`
   and the apps re-export it and add only the platform's facts (its scopes,
@@ -182,16 +184,34 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   which both deploys run first. React, react-dom and lucide-react are peers:
   one copy, the dashboard's.
 - **An extension reaches only what its passport declares** (scopes, hosts,
-  secrets, storage), with no team, sign-in or key scope ever; `GET
-  /api/extensions` and the Apps page show all of it. Secrets are
-  `EXT_<KEY>__<NAME>`; never print their values.
+  secrets, storage), and only the scopes in `EXTENSION_SCOPES`
+  (`cod-shared/extensions/access.ts`); `GET /api/extensions` and the Apps page
+  show all of it. Secrets are typed in the dashboard, kept encrypted, or set
+  as `EXT_<KEY>__<NAME>`, which wins; never print their values, and never hand
+  an extension what signs a member in.
+- **One gate** (`openExtension`, `cod-server/src/extensions/gate.ts`) stands
+  before every way into an extension's code: routes, tools, events, jobs,
+  storefront blocks. It is off until an admin agrees to its grants
+  (`extension_states`); one installed from npm under `@wocart/` is on. A new
+  way in opens the gate first, and a new kind of access is a new grant.
+- **Nothing waits for an extension.** Handlers, jobs and blocks run through
+  `inBackground` with a time limit and a budget of database trips and outside
+  calls; a failure is that extension's alone. Events go through the store's
+  own delivery queue as the Consumer `ext_<key>`.
+- **A storefront block is described, never HTML or script.**
+  `descriptionProblem` checks it on the server and the theme draws it; on a
+  shopper's call `ctx` only reads the store, and anything about one customer
+  needs `proof: "order"`.
+- **A change to the contract is proved by the examples:** they run on the real
+  store in `cod-server/src/extensions/examples.e2e.test.ts`, and
+  `prove-examples.mjs` builds them.
 - `npm run extensions -- check` runs in both `predeploy` scripts; never
   bypass it in a deploy. A link's icon is one of `lucide-react`'s (the
   browser list imports it by name).
 - `@wocart/extension` is on npm; the platform imports its source from
   `wocart-extension/`. A change to the contract is published as a new
   version before an extension can use it.
-- Removing an extension keeps its data.
+- Removing an extension keeps its data; an admin deletes it once it is off.
 
 ## Domain rules
 

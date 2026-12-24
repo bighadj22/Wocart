@@ -14,11 +14,33 @@ declare module "wocart:dashboard" {
     readonly dir: "rtl" | "ltr";
     /** Whether the member holds this permission (admins hold every one). */
     can(permission: string): boolean;
-    /** The store's API, signed in as the member. `path` starts with `/api/`; a failure throws `ApiError`. */
+    /** One of the extension's own routes, signed in as the member: `path` is `/api/ext/<key>` or under it. A failure throws `ApiError`. The store's data comes from its server code, through `ctx.data`. */
     api<T>(path: string, init?: RequestInit): Promise<T>;
   }
 
-  /** The runtime of the screen being shown; throws outside a screen the dashboard mounts on an extension page. */
+  /** What a panel's component is given: where it stands, and the record its page shows. */
+  export interface PanelProps {
+    readonly place: "home" | "order" | "product" | "customer";
+    /** The order's, product's or customer's id; null on the home page. */
+    readonly id: string | null;
+  }
+
+  /** A block an extension can show on the storefront, as an editor offers it. */
+  export interface StorefrontBlockChoice {
+    /** What a theme's `extensionBlock` field keeps: `<extension>/<block>`. */
+    readonly block: string;
+    /** The extension's name. */
+    readonly extension: string;
+    readonly label: { ar: string; en: string; fr: string };
+    readonly about: { ar: string; en: string; fr: string } | null;
+    /** It shows only on a page with a product. */
+    readonly needsProduct: boolean;
+  }
+
+  /** The storefront blocks of the extensions that are on in this store; null until they are known. */
+  export function useStorefrontBlocks(): readonly StorefrontBlockChoice[] | null;
+
+  /** The runtime of the screen being shown; throws outside a screen or panel the dashboard mounts. */
   export function useExtension(): ExtensionRuntime;
 
   /** What the store's API answered when a call failed: its status, and its error's code and category. */

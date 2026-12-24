@@ -71,7 +71,8 @@
     "meta_title_label": "Title",
     "meta_title_hint": "Empty: the product's name and the store's.",
     "meta_description_label": "Description",
-    "meta_description_hint": "Empty: the store's own description."
+    "meta_description_hint": "Empty: the store's own description.",
+    "studio_off": "Landing pages are designed in Studio, which is turned off. An admin can turn it on, under Apps, Extensions."
   },
   "tracking": {
     "card_title": "Meta pixel",

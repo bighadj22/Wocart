@@ -1,5 +1,5 @@
 ---
-description: What a Wocart store's owner sees of each extension — Apps → Extensions, a page per extension with everything it reaches, the switch for its AI tools, and Verified by Wocart.
+description: What a Wocart store's owner sees of each extension — what it asks for before it is turned on, its settings, keys and jobs, its AI tools, and Verified by Wocart.
 ---
 
 # What the owner sees
@@ -16,6 +16,7 @@ store, with its version, publisher and description. Each opens a page,
 - the outside hosts it calls;
 - its secrets, set or not, never the value;
 - the Media Library, when it declares it;
+- the blocks it shows on the storefront, and what it is told about;
 - its package: name, version, and where it was installed from.
 
 An extension that can see customers' or members' names, phone numbers,
@@ -24,6 +25,31 @@ store database **Whole database**. `GET /api/extensions` gives the same list.
 
 Write the passport so that each of these lines says what the extension
 needs and nothing more: it is what the owner reads before trusting it.
+
+## Turn it on
+
+A new extension does nothing until an admin turns it on. The page shows what
+it asks for (store data, outside services, blocks on the storefront, the
+whole database), and turning it on agrees to exactly that. When a new
+version asks for more, the extension is off until an admin agrees again; one
+that asks for the same or less keeps running. An extension verified by
+Wocart is on from the start.
+
+An admin can turn it off at any time. Its routes, pages, boxes, jobs,
+storefront blocks and AI tools stop at once, and what happens in the store
+meanwhile is not sent to it later. Its data, settings and keys are kept
+until an admin deletes them, with **Delete its data**, once it is off.
+
+## Settings, keys and jobs
+
+The same page holds the form of its [settings](/extensions/settings), a
+field for each of its [keys](/extensions/outside#secrets), and its
+[jobs](/extensions/background#schedules) with their last and next run.
+
+When an extension's event handler keeps failing for about three days, the
+store stops sending it events and says so here; **Start again** resumes from
+then on. An extension the store cannot prepare shows the reason to send to
+its developer. The rest of the store is not affected by either.
 
 ## AI agents
 

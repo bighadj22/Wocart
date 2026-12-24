@@ -208,7 +208,7 @@ describe("the Kind", () => {
   const consumer = (over: Partial<ConsumerRow>): ConsumerRow =>
     ({ id: "hook", kind: "webhook", settings: JSON.stringify({ url: URL_ }), signingSecret: SECRET, previousSigningSecret: null, secretRotatedAt: null, ...over }) as ConsumerRow;
   const attempt = (row: ConsumerRow, fetch: typeof globalThis.fetch, now = NOW) =>
-    webhook.deliver({ deliveryId: "d1", event, consumer: row, attempt: 1, now, db: null as never, fetch, env: null as never });
+    webhook.deliver({ deliveryId: "d1", event, consumer: row, attempt: 1, now, db: null as never, d1: null as never, fetch, env: null as never });
 
   it("sends the event as published to the Consumer's URL, by its id", async () => {
     const { fetch, sent } = endpoint(() => new Response("ok"));

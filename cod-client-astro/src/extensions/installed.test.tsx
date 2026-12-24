@@ -39,7 +39,15 @@ const session = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/session", () => session);
 const settings = vi.hoisted(() => ({ getStoreSummary: vi.fn() }));
-vi.mock("@/lib/api", () => ({ apiFetch: async () => ({ data: { notices: [], cursor: 0 } }) }));
+const on = vi.hoisted(() => ({ keys: ["sales-reports"] as string[] | null, asked: 0 }));
+vi.mock("@/lib/api", () => ({
+  apiFetch: async (path: string) => {
+    if (path !== "/api/extensions/active") return { data: { notices: [], cursor: 0 } };
+    on.asked += 1;
+    if (on.keys === null) throw new Error("offline");
+    return { data: on.keys };
+  },
+}));
 vi.mock("@/features/settings/api", () => settings);
 const apps = vi.hoisted(() => ({ listApps: vi.fn(), listBuiltInExtensions: vi.fn(), appRequest: vi.fn(), removeApp: vi.fn() }));
 vi.mock("@/features/apps/api", () => apps);
@@ -90,6 +98,24 @@ describe("the sidebar of a dashboard built with an extension", () => {
     expect(link()?.textContent).toContain("Reports (fr)");
   });
 
+  it("hides it from everyone while the extension is off, asks once for a page, and follows the owner's switch", async () => {
+    const { FrameSidebar } = await import("@/components/layout/frame");
+    const { refreshActiveExtensions } = await import("./active");
+    on.keys = [];
+    await act(async () => refreshActiveExtensions());
+    const asked = on.asked;
+    await render(<FrameSidebar />, member("admin", []));
+    expect(link()).toBeNull();
+    expect(on.asked).toBe(asked);
+    on.keys = ["sales-reports"];
+    await act(async () => refreshActiveExtensions());
+    expect(link()).not.toBeNull();
+    on.keys = null;
+    await act(async () => refreshActiveExtensions());
+    expect(link()).not.toBeNull();
+    on.keys = ["sales-reports"];
+  });
+
   it("hides it from a member without that permission", async () => {
     const { FrameSidebar } = await import("@/components/layout/frame");
     await render(<FrameSidebar />, member("staff", ["landing_pages:read"]));
@@ -112,6 +138,11 @@ describe("the Apps page", () => {
     access: { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false, media: null },
     routes: [],
     tools: [],
+    state: { standing: "on", grants: [], newGrants: [], problem: null, eventsStopped: false },
+    settings: [],
+    events: [],
+    schedules: [],
+    storefront: [],
   };
   const tab = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((node) => node.textContent?.startsWith(label));
   const row = () => host.querySelector('[data-extension="sales-reports"]');

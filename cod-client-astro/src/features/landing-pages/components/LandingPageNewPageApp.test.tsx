@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 const seam = vi.hoisted(() => ({ listProducts: vi.fn(), createLandingPage: vi.fn() }));
 vi.mock("@/features/products/api", () => ({ listProducts: seam.listProducts }));
 vi.mock("@/features/landing-pages/api", () => ({ createLandingPage: seam.createLandingPage }));
+vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 vi.mock("@/features/auth/components/RequireAuth", () => ({ RequireAuth: ({ children }: { children: React.ReactNode }) => children, useIdentity: () => ({}), canScope: () => true }));
 
 import { typeIn, until } from "@/test-utils/until";

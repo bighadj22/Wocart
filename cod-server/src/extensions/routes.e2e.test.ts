@@ -20,6 +20,7 @@ import { ALL_SCOPES } from "../../../cod-shared/rbac/scopes";
 import { assertServerExtensions, checkExtensionRoutes, mountExtensionRoutes, type ServerExtension } from "./slots";
 import { BODY_LIMITS, ExtensionError, checkRoutes, type ExtensionRoute } from "./routes";
 import type { RouteDefinition } from "@/lib/route-builder";
+import { turnOn } from "@/test-utils/extensions";
 import { extensionsRouter } from "@/endpoints/extensions/routes";
 
 const anotherCopy = `${new URL("../../../wocart-extension/src/routes.ts", import.meta.url).pathname}?another-copy`;
@@ -82,6 +83,7 @@ const ROUTES: ExtensionRoute[] = [
   route({ method: "GET", path: "/bad-code", handle: () => Promise.reject(new ExtensionError(422, "lower", "said in a code no one reads")) }),
   route({ method: "GET", path: "/unique", handle: async (_, ctx) => ({ body: await ctx.storage!.collection("elsewhere").get("x") }) }),
   route({ method: "GET", path: "/bad-id", handle: async (_, ctx) => ({ body: await ctx.data!.orders!.get("") }) }),
+  route({ method: "GET", path: "/headers", handle: (request) => ({ body: Object.fromEntries(request.headers) }) }),
   route({ method: "GET", path: "/odd-status", handle: () => ({ status: 99 }) }),
 ];
 
@@ -120,6 +122,7 @@ const stream = (bytes: number) =>
 
 beforeAll(async () => {
   d1 = await createTestD1();
+  await turnOn(d1.raw, { passport });
   env = { DB: d1.raw, BETTER_AUTH_URL: "https://admin.amel.shop", WORKER_SELF_URL: "https://api.amel.shop", MEDIA_DELIVERY: "direct", MEDIA_ORIGIN: "https://media.amel.shop", EXT_NOTES__TOKEN: TOKEN };
   await d1.db.insert(schema.stores).values({ id: "store-1", name: "Boutique Amel", domain: "amel.shop", lang: "ar", createdAt: T, updatedAt: T });
   await d1.db.insert(schema.users).values([
@@ -153,6 +156,11 @@ describe("a framework-free route", () => {
     expect((await call("/api/ext/notes/notes/n1", null)).status).toBe(401);
     expect((await call("/api/ext/notes/notes/n1", "cod_nour")).status).toBe(403);
     expect((await call("/api/ext/notes/notes/n1", "cod_sami", json('{"text":"hi"}'))).status).toBe(403);
+  });
+
+  it("never sees what signs the member in, whose own rights may be wider than its scopes", async () => {
+    const { body } = await call("/api/ext/notes/headers", "cod_owner", { headers: { "accept-language": "fr", cookie: "session=abc", "cf-access-jwt-assertion": "ey.access", "proxy-authorization": "Basic x" } });
+    expect(body).toEqual({ "accept-language": "fr" });
   });
 
   it("checks the permission before it reads a body", async () => {
@@ -271,7 +279,7 @@ describe("what the store lists as built in", () => {
       ],
       personalData: true,
       hosts: ["api.partner.dz", "*.cdn.partner.dz"],
-      secrets: [{ name: "TOKEN", label: words("The partner's token"), binding: "EXT_NOTES__TOKEN", set: true }],
+      secrets: [{ name: "TOKEN", label: words("The partner's token"), binding: "EXT_NOTES__TOKEN", set: true, byServer: true }],
       storage: [{ collection: "notes", indexes: [["order"], ["order", "createdAt"]], unique: [["ref"]] }],
       storeDb: false,
       media: null,

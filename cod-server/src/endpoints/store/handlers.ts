@@ -35,6 +35,7 @@ import {
 import { resolveStorefrontMenu } from "../../../../cod-shared/queries/menus";
 import { getStorefrontCollection } from "../../../../cod-shared/queries/collections";
 import { findShopperOrder } from "../../../../cod-shared/queries/store-order-status";
+import { SHOPPER_LIMIT_SECONDS, orderProofKeys, shopperMay } from "@/lib/shopper-limits";
 import { conversionEventId, resolveConversionForStage } from "@/lib/meta-conversions";
 import { repeatedPurchaseOf } from "../../../../cod-shared/orders/repeats";
 import { stores, orders } from "../../../../cod-shared/db/schema";
@@ -686,26 +687,11 @@ export async function validateCart(c: Context<AppContext>) {
 }
 
 
-/** Look-ups are limited per order and per shopper, so neither a phone nor an order number can be guessed. */
-async function limitOrderLookups(c: Context<AppContext>, orderNumber: string): Promise<void> {
-  const limiter = c.env.REVIEW_RATE_LIMITER;
-  if (!limiter) return;
-  const ip = storefrontClientIp(c);
-  const keys = [`order-status:${orderNumber.trim().toUpperCase()}`, ...(ip ? [`order-status-ip:${ip}`] : [])];
-  for (const key of keys) {
-    let allowed = true;
-    try {
-      allowed = (await limiter.limit({ key })).success;
-    } catch {
-      continue;
-    }
-    if (!allowed) throw new BusinessLogicError("Too many look-ups — try again in a minute", ERROR_CODES.ORDER_LOOKUP_RATE_LIMITED, { windowSeconds: 60 });
-  }
-}
-
 export async function getShopperOrderStatus(c: Context<AppContext>) {
   const { orderNumber, phone } = (c.req as any).valid("json") as { orderNumber: string; phone: string };
-  await limitOrderLookups(c, orderNumber);
+  if (!(await shopperMay(c, orderProofKeys(c, orderNumber)))) {
+    throw new BusinessLogicError("Too many look-ups — try again in a minute", ERROR_CODES.ORDER_LOOKUP_RATE_LIMITED, { windowSeconds: SHOPPER_LIMIT_SECONDS });
+  }
   const status = await findShopperOrder(getDb(c.env.DB), { orderNumber, phone });
   if (!status) throw new NotFoundError("Order");
   return c.json({ success: true, data: status }, 200);

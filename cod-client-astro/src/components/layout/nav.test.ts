@@ -1,5 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
+
 import { isCurrentPath } from "./nav";
 
 describe("the current page in the navigation", () => {

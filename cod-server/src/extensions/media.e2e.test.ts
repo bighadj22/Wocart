@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppContext } from "@/types";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
+import { turnOn } from "@/test-utils/extensions";
 import { TEST_MEDIA_VARS } from "@/test-utils/media";
 import { authMiddleware } from "@/middleware/auth";
 import { errorHandler } from "@/middleware/error";
@@ -132,6 +133,7 @@ async function upload(call: ReturnType<typeof store>, folder: UploadFolder = "la
 
 beforeAll(async () => {
   d1 = await createTestD1();
+  await turnOn(d1.raw, { passport: LOOKBOOK });
   await d1.db.insert(schema.stores).values({ id: "s1", name: "Boutique Amel", domain: "amel.shop", lang: "ar", createdAt: T, updatedAt: T });
   await d1.db.insert(schema.users).values(
     Object.keys(members).map((name) => ({ id: `u-${name}`, name, email: `${name}@amel.shop`, role: "staff" as const, status: "active" as const, apiKey: `key_${name}` })),

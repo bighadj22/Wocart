@@ -1,14 +1,16 @@
 # @wocart/extension
 
-The contract between a [Wocart](https://github.com/wocart) store and the
-extensions built into it. **Experimental (0.x):** it may change in any minor
-version until it is declared stable.
+The contract between a [Wocart](https://github.com/bighadj22/Wocart) store
+and the extensions built into it. From 1.0, a minor version only adds to it;
+a change that breaks an extension is a new major version.
 
 An extension is code a store's owner chooses to build into their store. It
-adds routes to the store's server, pages to its dashboard, and permissions
-given on the Team page. It reaches only what its passport declares: its own
-data, the store's data through the platform's scopes, the outside hosts it
-names, and the secrets it needs.
+adds routes to the store's server, pages and boxes to its dashboard, blocks to
+its storefront, and permissions given on the Team page; it can act when
+something happens in the store, or at a set time. It reaches only what its
+passport declares: its own data, the store's data through the platform's
+scopes, the outside hosts it names, and the secrets it needs. It does nothing
+until the store's owner has read what it asks for and turned it on.
 
 ```ts
 import { defineExtension, defineServerExtension, ExtensionError } from "@wocart/extension";
@@ -18,7 +20,7 @@ export const passport = defineExtension({
   name: "Notes",
   version: "0.1.0",
   publisher: "You",
-  platform: ">=10.3.0 <11.0.0",
+  platform: ">=10.12.0 <11.0.0",
   about: { ar: "…", en: "Notes on orders", fr: "…" },
   permissions: { view: { ar: "…", en: "See notes", fr: "…" } },
   storage: { notes: { indexes: ["orderId"] } },
@@ -55,8 +57,51 @@ contract, the dashboard's two modules (screens only), its own files and the
 packages in its `dependencies` or `peerDependencies`. Never the store's own
 code.
 
-A whole extension, its storage, routes and a dashboard page, is in the
-repository's `wocart-extension/examples/notes`.
+Whole extensions, written with this package alone and tested on the real
+store, are in the repository's `wocart-extension/examples`: `notes`,
+`loyalty`, `sheets-orders` and `size-guide`. The guides are at
+[docs.wocart.store/extensions](https://docs.wocart.store/extensions).
+
+## Settings, events, schedules and storefront blocks
+
+```ts
+export const passport = defineExtension({
+  key: "thanks",
+  // …
+  scopes: ["orders:read"],
+  settings: { words: { type: "text", label: { ar: "…", en: "What to say", fr: "…" } } },
+  storage: { delivered: {} },
+});
+
+export default defineServerExtension({
+  passport,
+  events: {
+    "shipment.delivered": (event, ctx) => ctx.storage!.collection("delivered").put(event.data.order.id, {}),
+  },
+  schedules: {
+    tidy: { every: "day", at: "03:00", run: async (_job, ctx) => { /* … */ } },
+  },
+  storefront: {
+    thanks: {
+      label: { ar: "…", en: "Thanks", fr: "…" },
+      render: (_request, ctx) => [{ type: "text", text: settingsOf(passport, ctx).words }],
+    },
+  },
+});
+```
+
+- **Settings**: the dashboard makes the form, the store checks each value, and
+  `ctx.settings` always holds every one. `settingsOf(passport, ctx)` types them.
+- **Events** come at least once and in any order, after the order is saved and
+  never on the shopper's request. The same event has the same `id`.
+- **Schedules** run every 5 minutes to every week, in Algeria's time. A job
+  with more to do returns `{ next }` and is called again.
+- **Storefront blocks** are described, never HTML or script: the store checks
+  the description and the theme draws it. A form's action with
+  `proof: "order"` runs only for a shopper who gives an order's number and
+  phone.
+- **Panels** (`defineDashboardExtension`'s `panels`) are boxes in the store's
+  own home, order, product and customer pages.
 
 ## Tools for AI agents
 

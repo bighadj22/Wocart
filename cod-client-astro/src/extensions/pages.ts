@@ -1,5 +1,5 @@
 /**
- * The page the build makes around each extension screen (experimental): the
+ * The page the build makes around each extension screen: the
  * chosen frame, sign-in and the page's permission, and the screen as one
  * React island. Written to Astro's codegen folder, never to the dashboard's
  * source. The screen's classes are built into the dashboard's own stylesheet
@@ -75,14 +75,15 @@ export function generateExtension(extension: DashboardExtension, files: Dashboar
 const labels = (label: Localized) => Object.fromEntries(EXTENSION_LANGUAGES.map((language) => [language, label[language]]));
 
 /**
- * The browser's `#extensions`: each extension's key, name, permissions and
- * sidebar links as data, the icons imported by name from the dashboard's
- * Lucide. Its descriptor never reaches the browser.
+ * The browser's `#extensions`: each extension's key, name, permissions,
+ * sidebar links and panels as data, the icons imported by name from the
+ * dashboard's Lucide and each panel's code loaded only when a page shows it.
+ * Its descriptor never reaches the browser.
  */
 export function browserList(extensions: readonly DashboardExtension[], iconName: (icon: unknown) => string | null): { text: string; refusals: string[] } {
   const refusals: string[] = [];
   const icons = new Set<string>();
-  const entries = extensions.map(({ passport, links = [] }) => {
+  const entries = extensions.map(({ passport, links = [], panels = [] }) => {
     const shown = links.map((link) => {
       const icon = iconName(link.icon);
       if (!icon) refusals.push(`Extension "${passport.key}", link ${link.href}: its icon must be one of lucide-react's icons`);
@@ -90,7 +91,8 @@ export function browserList(extensions: readonly DashboardExtension[], iconName:
       return `{ href: ${quoted(link.href)}, label: ${JSON.stringify(labels(link.label))}, icon: ${icon}, permission: ${quoted(link.permission)} }`;
     });
     const permissions = Object.fromEntries(Object.entries(passport.permissions).map(([action, label]) => [action, labels(label)]));
-    return `  { passport: ${JSON.stringify({ key: passport.key, name: passport.name, permissions })}, links: [${shown.join(", ")}] },\n`;
+    const boxes = panels.map((panel) => `{ place: ${quoted(panel.place)}, title: ${JSON.stringify(labels(panel.title))}, permission: ${quoted(panel.permission)}, load: () => import(${quoted(panel.component)}) }`);
+    return `  { passport: ${JSON.stringify({ key: passport.key, name: passport.name, permissions })}, links: [${shown.join(", ")}], panels: [${boxes.join(", ")}] },\n`;
   });
   const imports = icons.size > 0 ? `import { ${[...icons].sort().join(", ")} } from "lucide-react";\n\n` : "";
   return { text: `${imports}export default [\n${entries.join("")}];\n`, refusals };

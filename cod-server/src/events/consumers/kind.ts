@@ -21,6 +21,7 @@ export interface Attempt {
   now: Date;
   /** The store's database and fetch, counted against the invocation's budget. */
   db: AppDb;
+  d1: D1Database;
   fetch: typeof fetch;
   env: Env;
 }

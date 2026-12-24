@@ -1,5 +1,5 @@
 /**
- * An extension's server routes, framework-free (experimental). A route says
+ * An extension's server routes, framework-free. A route says
  * its method, path, the permission a member needs and the body it takes; its
  * `handle` gets the request and the extension's `ctx`, and answers
  * `{ status, body }` or a `Response`. The platform does the rest: sign-in,
@@ -30,6 +30,7 @@ export interface ExtensionRequest {
     readonly params: Readonly<Record<string, string>>;
     /** The query string, first value of each name. */
     readonly query: Readonly<Record<string, string>>;
+    /** Without what signed the caller in: `ctx` is what the route may do. */
     readonly headers: Headers;
     /** The JSON value (`body: "json"`, null when the request has no body), the bytes (`"bytes"`), or null (`"none"`). */
     readonly body: unknown;

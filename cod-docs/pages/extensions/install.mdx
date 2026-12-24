@@ -13,6 +13,7 @@ npm run extensions -- add <package, tarball or folder>
 npm run extensions -- check
 npm run extensions -- list
 npm run extensions -- remove <key or package>
+npm run extensions -- trust <package name>
 ```
 
 ## `add`
@@ -40,7 +41,14 @@ it again ([Quick start](/extensions/quickstart#5-change-it)).
 ## `remove`
 
 `remove` takes the extension out of the lists. **Its data stays** in the
-store's database.
+store's database until an admin [deletes it](/extensions/owner#turn-it-on).
+
+## `trust`
+
+An extension whose passport asks for the whole store database (`storeDb`)
+is refused unless it is verified by Wocart, or you trust it by name. Do it
+only for an extension you wrote, or whose code you read: it can read every
+customer, member and key in the database.
 
 ## Deploy
 
@@ -50,5 +58,5 @@ An extension joins a **build**, never a running store. After a change to
 `check` first and stops if it fails. The dashboard reads
 `extensions/dashboard.ts` whether it is built for Cloudflare or Vercel.
 
-Set each secret on the live API server first:
-[Secrets](/extensions/outside#on-the-live-store).
+Then an admin turns the extension on in the dashboard and fills in its keys:
+[What the owner sees](/extensions/owner#turn-it-on).

@@ -1,11 +1,12 @@
 /**
- * An extension's passport (experimental): what it is, who publishes it, the
+ * An extension's passport: what it is, who publishes it, the
  * platform versions it works with, the permissions it adds, and everything it
  * reaches beyond its own screens: its data, the store's data, outside hosts
  * and secrets. A store's build checks every passport against its platform
  * and refuses the store if one fails; `checkPassport` without a platform
  * gives an extension's author the same refusals that hold on every platform.
  */
+import { type SettingsDeclaration } from "./settings.js";
 import { type StorageDeclaration } from "./storage.js";
 /** The dashboard's languages: every label an extension shows is given in each. */
 export declare const EXTENSION_LANGUAGES: readonly ["ar", "en", "fr"];
@@ -30,8 +31,10 @@ export interface ExtensionPassport<Key extends string = string, Action extends s
     readonly scopes?: readonly string[];
     /** The outside hosts it calls; any other is refused. */
     readonly hosts?: readonly string[];
-    /** The secrets it needs, each with what it is for; read from `EXT_<KEY>__<NAME>`, never in code. */
+    /** The secrets it needs, each with what it is for: the owner types them in the extension's form, or the store's server sets `EXT_<KEY>__<NAME>`. Never in code. */
     readonly secrets?: Readonly<Record<string, Localized>>;
+    /** The choices the store's owner makes, in a form the dashboard builds; read as `ctx.settings`. */
+    readonly settings?: SettingsDeclaration;
     /** The whole store database: only for an extension Wocart trusts, and shown to the owner as such. */
     readonly storeDb?: true;
     /** The store's Media Library (`ctx.media`): its images, and uploads behind the permission `<key>:<upload>`. */
@@ -39,7 +42,11 @@ export interface ExtensionPassport<Key extends string = string, Action extends s
         readonly upload: NoInfer<Action>;
     };
 }
-export declare const defineExtension: <const Key extends string, const Action extends string>(passport: ExtensionPassport<Key, Action>) => ExtensionPassport<Key, Action>;
+export declare const defineExtension: <const Key extends string, const Action extends string, const Settings extends SettingsDeclaration = Record<never, never>>(passport: ExtensionPassport<Key, Action> & {
+    readonly settings?: Settings;
+}) => ExtensionPassport<Key, Action> & {
+    readonly settings?: Settings;
+};
 export declare const permissionsOf: (passport: ExtensionPassport) => string[];
 /** What a store's platform adds to the check: its version, the keys it keeps, and which scopes it gives. */
 export interface PlatformFacts {

@@ -200,6 +200,10 @@ export const ACTIONS = {
   /** Admin deleted a registered MCP client and revoked all its grants. */
   MCP_CLIENT_DELETED:      "mcp.client_deleted",
   /** Admin turned an extension's MCP tools on (for the tool list shown) or off. */
+  EXTENSION_ENABLED: "extension.enabled",
+  EXTENSION_DISABLED: "extension.disabled",
+  EXTENSION_SETTINGS_SAVED: "extension.settings_saved",
+  EXTENSION_DATA_DELETED: "extension.data_deleted",
   EXTENSION_TOOLS_ENABLED: "extension.tools_enabled",
   EXTENSION_TOOLS_DISABLED: "extension.tools_disabled",
 } as const;

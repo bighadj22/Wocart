@@ -1,5 +1,5 @@
 /**
- * An extension's server routes, framework-free (experimental). A route says
+ * An extension's server routes, framework-free. A route says
  * its method, path, the permission a member needs and the body it takes; its
  * `handle` gets the request and the extension's `ctx`, and answers
  * `{ status, body }` or a `Response`. The platform does the rest: sign-in,
@@ -20,6 +20,7 @@ import { ExtensionDataError } from "./data";
 import { extensionLibrary } from "./media";
 import { mediaAppError } from "@/lib/media";
 import { MediaError } from "../../../cod-shared/media/errors";
+import { closedMessage, openExtension, type BuiltExtension, type Opened } from "./gate";
 
 export {
   BODY_LIMITS,
@@ -101,14 +102,29 @@ export function mediaRelayRoute(passport: ExtensionPassport): RouteDefinition | 
   };
 }
 
+/** What the caller is told of an extension that did not open. */
+export const closedFailure = (passport: ExtensionPassport, opened: Exclude<Opened, { ok: true }>): ExtensionFailure =>
+  opened.standing === "on"
+    ? failure(503, ERROR_CODES.EXTENSION_NOT_READY, ERROR_CATEGORIES.SYSTEM, closedMessage(passport.name, opened))
+    : failure(409, ERROR_CODES.EXTENSION_OFF, ERROR_CATEGORIES.BUSINESS_LOGIC, closedMessage(passport.name, opened));
+
+/** A route of the platform's or of Wocart's own that belongs to an extension, behind the same gate as the extension's. */
+export const gated = (built: BuiltExtension, route: RouteDefinition): RouteDefinition => ({
+  ...route,
+  handler: async (c: Context<AppContext>) => {
+    const opened = await openExtension(built, c.env);
+    return opened.ok ? route.handler(c) : failureResponse(closedFailure(built.passport, opened));
+  },
+});
+
 /** What the caller is told of an error the extension's code threw, its secrets hidden; one the caller is not told about is logged, its secrets hidden too. */
-export function extensionFailure(passport: ExtensionPassport, env: Env, error: unknown, where: string): ExtensionFailure {
+export function extensionFailure(passport: ExtensionPassport, secrets: ReadonlyMap<string, string>, error: unknown, where: string): ExtensionFailure {
   const shaped = failureOf(error);
   if (shaped.status >= 500) {
     const detail = error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error);
-    console.error(`[extension ${passport.key}] ${where} failed: ${redactSecrets(passport, env, detail)}`);
+    console.error(`[extension ${passport.key}] ${where} failed: ${redactSecrets(secrets, detail)}`);
   }
-  return { ...shaped, message: redactSecrets(passport, env, shaped.message) };
+  return { ...shaped, message: redactSecrets(secrets, shaped.message) };
 }
 
 async function readBody(c: Context<AppContext>, mode: BodyMode, limit: number): Promise<{ ok: true; body: unknown } | { ok: false; failure: ExtensionFailure }> {
@@ -166,7 +182,7 @@ function replyOf(reply: ExtensionReply | Response): Response {
 
 /** One call of an extension's route, whoever makes it: the signed-in API or an agent's MCP tool. */
 export interface RouteCall {
-  readonly passport: ExtensionPassport;
+  readonly built: BuiltExtension;
   readonly route: ExtensionRoute;
   readonly env: Env;
   readonly member: ContextMember;
@@ -179,29 +195,43 @@ export interface RouteCall {
   readonly fetch?: typeof fetch;
 }
 
+/** Whatever signs the caller in stays with the platform: with it, an extension could call the store's API as the member, past its own scopes. */
+const SIGN_IN_HEADERS = ["authorization", "cookie", "x-api-key", "proxy-authorization", "cf-access-jwt-assertion"] as const;
+
+function headersFor(given: Headers): Headers {
+  const headers = new Headers(given);
+  for (const name of SIGN_IN_HEADERS) headers.delete(name);
+  return headers;
+}
+
 /**
- * Runs a route the platform has already let the caller reach: its `ctx` for
+ * Runs a route the platform has already let the caller reach: the extension
+ * opened (`gate.ts`), its `ctx` for
  * the member, the route's `handle`, its answer checked, and any error shaped
  * and its secrets hidden. The one path every caller of a route takes.
  */
 export async function runRoute(call: RouteCall): Promise<Response> {
-  const { passport, route, env, url } = call;
+  const { built, route, env, url } = call;
+  const { passport } = built;
+  const opened = await openExtension(built, env);
+  if (!opened.ok) return failureResponse(closedFailure(passport, opened));
+  const { values } = opened;
   try {
-    const ctx = await extensionContext({ passport, env, member: call.member, origin: call.origin, ...(call.fetch ? { fetch: call.fetch } : {}) });
+    const ctx = await extensionContext({ passport, env, member: call.member, origin: call.origin, values, holdsDatabase: built.holdsDatabase, ...(call.fetch ? { fetch: call.fetch } : {}) });
     const reply = await route.handle(
       Object.freeze({
         method: route.method,
         url,
         params: Object.freeze({ ...call.params }),
         query: Object.freeze(Object.fromEntries([...url.searchParams].reverse())),
-        headers: new Headers(call.headers),
+        headers: headersFor(call.headers),
         body: call.body,
       }),
       ctx,
     );
     return replyOf(reply);
   } catch (error) {
-    return failureResponse(extensionFailure(passport, env, error, `${route.method} ${route.path}`));
+    return failureResponse(extensionFailure(passport, values.secrets, error, `${route.method} ${route.path}`));
   }
 }
 
@@ -212,7 +242,8 @@ export const bodyLimit = (route: ExtensionRoute): number => {
 };
 
 /** The platform's route for one of an extension's: signed in, permission checked, body read, errors shaped and redacted. */
-export function platformRoute(passport: ExtensionPassport, route: ExtensionRoute, options: { fetch?: typeof fetch } = {}): RouteDefinition {
+export function platformRoute(built: BuiltExtension, route: ExtensionRoute, options: { fetch?: typeof fetch } = {}): RouteDefinition {
+  const { passport } = built;
   const mode = route.body ?? "none";
   const limit = bodyLimit(route);
   return {
@@ -230,16 +261,17 @@ export function platformRoute(passport: ExtensionPassport, route: ExtensionRoute
       200: { description: "The extension's answer", content: { "application/json": { schema: z.unknown() } } },
       400: { description: "The request was refused" },
       403: { description: "The member may not use this route" },
+      409: { description: "The extension is off in this store (EXTENSION_OFF)" },
       413: { description: "The body is too large" },
       500: { description: "The extension failed" },
-      503: { description: "The extension is not set up: a secret it needs is missing" },
+      503: { description: "The extension is not set up: a secret it needs is missing, or its data could not be prepared" },
     },
     handler: async (c: Context<AppContext>) => {
       const read = await readBody(c, mode, limit);
       if (!read.ok) return failureResponse(read.failure);
       const user = c.get("user");
       return runRoute({
-        passport,
+        built,
         route,
         env: c.env,
         member: { id: user.id, name: user.name, email: user.email, role: user.role, scopes: user.scopes },

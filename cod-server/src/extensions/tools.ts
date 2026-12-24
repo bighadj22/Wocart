@@ -1,10 +1,11 @@
 /**
- * Where an extension's MCP tools join the store (experimental). A tool runs
+ * Where an extension's MCP tools join the store. A tool runs
  * one of its extension's JSON routes (`@wocart/extension`'s `checkTools`), so
  * an agent never does more than the route lets the member it acts for do.
  *
  * An agent sees an extension's tool only when all of these hold, read afresh
  * for every request:
+ *   - the extension itself is on (`standingOf`);
  *   - the extension's tools are on (`toolsAreOn`): the owner turned them on
  *     for exactly this tool list, or the extension is verified and the owner
  *     did not turn them off;
@@ -20,9 +21,13 @@ import type { Env } from "@/types/env";
 import type { McpProps } from "@/mcp/props";
 import { hasPermission } from "../../../cod-shared/rbac/utils";
 import type { ExtensionPassport } from "../../../cod-shared/extensions/passport";
-import { verifiedBy, type ExtensionPackage } from "../../../cod-shared/extensions/verified";
+import type { ExtensionPackage } from "../../../cod-shared/extensions/verified";
 import { toolsAreOn, type ToolSetting } from "../../../cod-shared/extensions/tool-settings";
 import { checkTools, toolMcpName, toolRoute, toolsFingerprint, type ExtensionTool, type ToolObjectSchema } from "../../../wocart-extension/src/tools";
+import { standingOf, NO_STATE, type ExtensionState } from "../../../cod-shared/extensions/state";
+import type { EventHandlers } from "../../../wocart-extension/src/events";
+import type { ExtensionSchedules } from "../../../wocart-extension/src/schedules";
+import { builtExtension, type BuiltExtension } from "./gate";
 import { bodyLimit, runRoute, type ExtensionRoute } from "./routes";
 
 export { defineTool, type ExtensionTool, type ToolRisk } from "../../../wocart-extension/src/tools";
@@ -31,6 +36,8 @@ interface WithTools {
   readonly passport: ExtensionPassport;
   readonly routes?: readonly ExtensionRoute[];
   readonly tools?: readonly ExtensionTool[];
+  readonly events?: EventHandlers;
+  readonly schedules?: ExtensionSchedules;
 }
 
 /** The most of a route's answer an agent is given. */
@@ -85,6 +92,7 @@ export interface AgentTool {
 
 export interface PreparedExtension {
   readonly passport: ExtensionPassport;
+  readonly built: BuiltExtension;
   readonly tools: readonly AgentTool[];
   readonly fingerprint: () => Promise<string>;
 }
@@ -157,7 +165,8 @@ export async function answerOf(response: Response): Promise<ToolAnswer> {
 
 const issuesOf = (error: z.ZodError) => error.issues.map((issue) => `${issue.path.join(".") || "input"}: ${issue.message}`).join("; ");
 
-function prepareTool(passport: ExtensionPassport, routes: readonly ExtensionRoute[], tool: ExtensionTool): AgentTool {
+function prepareTool(built: BuiltExtension, routes: readonly ExtensionRoute[], tool: ExtensionTool): AgentTool {
+  const { passport } = built;
   const route = toolRoute(tool, routes);
   if (!route) throw new Error(`Extension "${passport.key}", tool ${tool.name}: its route is not one of the extension's`);
   const input = schemaOf(tool.input);
@@ -181,7 +190,7 @@ function prepareTool(passport: ExtensionPassport, routes: readonly ExtensionRout
       const text = JSON.stringify(parsed.data);
       if (new TextEncoder().encode(text).byteLength > limit) return { success: false, error: `The input is larger than ${limit} bytes` };
       const response = await runRoute({
-        passport,
+        built,
         route,
         env,
         member: memberOf(grant),
@@ -197,29 +206,32 @@ function prepareTool(passport: ExtensionPassport, routes: readonly ExtensionRout
 }
 
 /** Each extension's tools, ready to register, and the fingerprint its owner consents to (worked out on first use). */
-export function prepareExtensionTools(extensions: readonly WithTools[]): readonly PreparedExtension[] {
+export function prepareExtensionTools(extensions: readonly WithTools[], packages: ReadonlyMap<string, ExtensionPackage> = new Map()): readonly PreparedExtension[] {
   return extensions
     .filter(({ tools }) => (tools?.length ?? 0) > 0)
-    .map(({ passport, routes = [], tools = [] }) => ({
-      passport,
-      tools: tools.map((tool) => prepareTool(passport, routes, tool)),
-      fingerprint: once(() => toolsFingerprint(passport, routes, tools)),
-    }));
+    .map((extension) => {
+      const { passport, routes = [], tools = [] } = extension;
+      const built = builtExtension(extension, packages.get(passport.key));
+      return { passport, built, tools: tools.map((tool) => prepareTool(built, routes, tool)), fingerprint: once(() => toolsFingerprint(passport, routes, tools)) };
+    });
 }
 
 export interface ToolsForInput {
   readonly prepared: readonly PreparedExtension[];
   readonly settings: ReadonlyMap<string, ToolSetting>;
-  readonly packages: ReadonlyMap<string, ExtensionPackage>;
+  /** Each extension's own state: one that is off offers no tool. */
+  readonly states: ReadonlyMap<string, ExtensionState>;
   readonly grant: McpProps;
 }
 
 /** The extension tools this grant's agent may see and call now. */
-export async function agentToolsFor({ prepared, settings, packages, grant }: ToolsForInput): Promise<AgentTool[]> {
+export async function agentToolsFor({ prepared, settings, states, grant }: ToolsForInput): Promise<AgentTool[]> {
   const visible: AgentTool[] = [];
   for (const extension of prepared) {
+    const { verified, grants } = extension.built;
+    if (standingOf(states.get(extension.passport.key) ?? NO_STATE, verified, grants) !== "on") continue;
     const on = toolsAreOn({
-      verified: verifiedBy(packages.get(extension.passport.key)) !== null,
+      verified,
       setting: settings.get(extension.passport.key) ?? null,
       fingerprint: await extension.fingerprint(),
     });

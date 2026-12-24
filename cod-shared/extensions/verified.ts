@@ -1,5 +1,5 @@
 /**
- * Verified extensions (experimental). An extension is verified when it was
+ * Verified extensions. An extension is verified when it was
  * installed from the npm registry under the npm scope of a publisher the
  * platform lists here: only that publisher can publish under its scope, so
  * neither a passport's own words nor a package's name in a folder can claim it.
@@ -15,6 +15,8 @@ export interface ExtensionPackage {
   readonly name: string;
   readonly version: string;
   readonly source: PackageSource;
+  /** Whoever builds this store gave it the whole database by name: `npm run extensions -- trust <package>`. */
+  readonly trusted?: boolean;
 }
 
 /** The publisher that verified an extension's package, or null. */
@@ -22,3 +24,6 @@ export function verifiedBy(pkg: ExtensionPackage | null | undefined): string | n
   if (!pkg || pkg.source !== "registry") return null;
   return VERIFIED_PUBLISHERS.find((publisher) => pkg.name.startsWith(`${publisher.scope}/`))?.name ?? null;
 }
+
+/** Whether an extension may hold the whole store database: a verified one, or one whoever builds the store trusted by name. */
+export const mayHoldDatabase = (pkg: ExtensionPackage | null | undefined): boolean => verifiedBy(pkg) !== null || pkg?.trusted === true;

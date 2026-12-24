@@ -8,6 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
+import { turnOn } from "@/test-utils/extensions";
 import { apiAs } from "@/test-utils/api";
 import * as schema from "@/db/schema";
 import type { AuthUser } from "@/types";
@@ -114,6 +115,7 @@ let d1: TestD1;
 
 beforeAll(async () => {
   d1 = await createTestD1();
+  await turnOn(d1.raw, { passport: passport as never });
   await d1.db.insert(schema.stores).values({ id: "store-1", name: "Boutique Amel", domain: "amel.shop", lang: "ar", createdAt: T, updatedAt: T });
   await d1.db.insert(schema.users).values([
     { id: "u-owner", name: "Bilal", email: "bilal@shop.dz", role: "admin", status: "active", apiKey: "cod_owner" },
@@ -227,7 +229,7 @@ describe("an extension's MCP tool", () => {
 describe("a store built with an extension its passport check refuses", () => {
   it("does not start", async () => {
     vi.resetModules();
-    vi.doMock("#extensions", () => ({ default: [{ passport: { ...passport, platform: ">=11.0.0" } }] }));
+    vi.doMock("#extensions", () => ({ packages: [], default: [{ passport: { ...passport, platform: ">=11.0.0" } }] }));
     await expect(import("./index")).rejects.toThrow(/Extension "sales-reports": it works with platform >=11.0.0/);
   });
 });

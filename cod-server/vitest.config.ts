@@ -44,6 +44,7 @@ export default defineConfig({
       '@': resolve(__dirname, './src'),
       '@/db': resolve(__dirname, './src/db'),
       '@/types': resolve(__dirname, './src/types'),
+      '@wocart/extension': resolve(__dirname, '../wocart-extension/src/index.ts'),
       // Stub the Workers runtime module so @cloudflare/workers-oauth-provider
       // can load under Node in unit tests (see src/test-utils/cloudflare-workers.ts).
       'cloudflare:workers': resolve(__dirname, './src/test-utils/cloudflare-workers.ts'),

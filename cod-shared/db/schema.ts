@@ -2957,3 +2957,32 @@ export const extensionSettings = sqliteTable("extension_settings", {
   changedBy: text("changed_by").notNull(),
   changedAt: text("changed_at").notNull(),
 });
+
+// The owner's decision for each extension, its settings and secrets, and what
+// the platform prepared for it (migration 0106). Read and written only through
+// cod-shared/extensions/state.ts.
+export const extensionStates = sqliteTable("extension_states", {
+  extensionKey: text("extension_key").primaryKey(),
+  enabled: integer("enabled", { mode: "boolean" }),
+  agreed: text("agreed").notNull().default("[]"),
+  settings: text("settings").notNull().default("{}"),
+  secrets: text("secrets").notNull().default("{}"),
+  prepared: text("prepared"),
+  prepareAgainAt: text("prepare_again_at"),
+  problem: text("problem"),
+  changedBy: text("changed_by"),
+  changedAt: text("changed_at"),
+});
+
+export const extensionSchedules = sqliteTable("extension_schedules", {
+  extensionKey: text("extension_key").notNull(),
+  name: text("name").notNull(),
+  timing: text("timing").notNull(),
+  nextRunAt: text("next_run_at").notNull(),
+  leaseUntil: text("lease_until"),
+  resume: text("resume"),
+  attempts: integer("attempts").notNull().default(0),
+  lastStartedAt: text("last_started_at"),
+  lastFinishedAt: text("last_finished_at"),
+  lastError: text("last_error"),
+}, (t) => [primaryKey({ columns: [t.extensionKey, t.name] })]);

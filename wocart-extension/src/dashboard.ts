@@ -1,8 +1,8 @@
 /**
- * What an extension adds to the store's dashboard (experimental): pages under
+ * What an extension adds to the store's dashboard: pages under
  * `/ext/<key>/` that the build makes around each screen, sidebar links shown
- * only to members holding their permission, and its permissions on the Team
- * page. A screen imports only `wocart:dashboard` and `wocart:dashboard/ui`
+ * only to members holding their permission, panels inside the store's own
+ * order, product, customer and home pages, and its permissions on the Team page. A screen imports only `wocart:dashboard` and `wocart:dashboard/ui`
  * from the dashboard (typed by `@wocart/extension/client`). This descriptor
  * runs only in the build, in Node: the browser gets its links and
  * permissions as data.
@@ -34,11 +34,29 @@ export interface ExtensionLink {
   readonly permission: string;
 }
 
+/** The dashboard's pages a panel can join. */
+export const PANEL_PLACES = ["home", "order", "product", "customer"] as const;
+export type PanelPlace = (typeof PANEL_PLACES)[number];
+/** The most panels one extension puts on one page. */
+export const PANELS_PER_PLACE = 2;
+
+/** A box of the extension's inside one of the dashboard's pages, among the page's own cards. */
+export interface ExtensionPanel {
+  readonly place: PanelPlace;
+  /** The box's title. */
+  readonly title: Localized;
+  /** The absolute path of a module whose default export is a React component taking `PanelProps` (`wocart:dashboard`). It is loaded when the page is opened, and one that fails leaves the page as it was. */
+  readonly component: string;
+  /** Members without it do not see the box, and its code is not loaded. */
+  readonly permission: string;
+}
+
 export interface DashboardExtension {
   readonly passport: ExtensionPassport;
   readonly pages?: readonly ExtensionPage[];
   readonly links?: readonly ExtensionLink[];
-  /** Absolute folders whose files hold the Tailwind classes its screens use. Without it, the package each screen's file is in. */
+  readonly panels?: readonly ExtensionPanel[];
+  /** Absolute folders whose files hold the Tailwind classes its screens use. Without it, the package each screen's and panel's file is in. */
   readonly sources?: readonly string[];
 }
 
@@ -50,12 +68,12 @@ const SCOPE = /^[a-z][a-z0-9_-]*:[a-z][a-z0-9_]*$/;
 const under = (key: string, path: string) => path === `/ext/${key}` || path.startsWith(`/ext/${key}/`);
 
 /**
- * Every reason these pages and links are refused, each naming the extension;
+ * Every reason these pages, links and panels are refused, each naming the extension;
  * empty when they are accepted. With the platform's scopes, a permission must
  * be one of them or one the passport declares.
  */
 export function checkDashboard(extension: DashboardExtension, platformScopes?: readonly string[]): string[] {
-  const { passport, pages = [], links = [] } = extension;
+  const { passport, pages = [], links = [], panels = [] } = extension;
   const refusals: string[] = [];
   const name = `Extension "${passport.key}"`;
   const own = new Set(permissionsOf(passport));
@@ -77,6 +95,17 @@ export function checkDashboard(extension: DashboardExtension, platformScopes?: r
     if (!paths.has(link.href)) refusals.push(`${name}, link ${link.href}: it must point to one of this extension's pages`);
     if (!allowed(link.permission)) refusals.push(`${name}, link ${link.href}: "${link.permission}" is neither the platform's nor one this extension declares`);
     for (const language of EXTENSION_LANGUAGES.filter((language) => !link.label?.[language]?.trim())) refusals.push(`${name}, link ${link.href}: it has no ${language} label`);
+  }
+  for (const panel of panels) {
+    const where = `${name}, panel on ${panel.place}`;
+    if (!(PANEL_PLACES as readonly unknown[]).includes(panel.place)) refusals.push(`${where}: its place must be ${PANEL_PLACES.join(", ")}`);
+    if (typeof panel.component !== "string" || !COMPONENT.test(panel.component)) refusals.push(`${where}: its component must be a .tsx, .jsx, .js or .mjs file`);
+    if (!allowed(panel.permission)) refusals.push(`${where}: "${panel.permission}" is neither the platform's nor one this extension declares`);
+    for (const language of EXTENSION_LANGUAGES.filter((language) => !panel.title?.[language]?.trim())) refusals.push(`${where}: it has no ${language} title`);
+  }
+  for (const place of PANEL_PLACES) {
+    const count = panels.filter((panel) => panel.place === place).length;
+    if (count > PANELS_PER_PLACE) refusals.push(`${name}: it puts ${count} panels on ${place}; at most ${PANELS_PER_PLACE}`);
   }
   return refusals;
 }

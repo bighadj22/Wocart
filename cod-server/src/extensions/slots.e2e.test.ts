@@ -19,6 +19,7 @@ import { defineExtension } from "../../../cod-shared/extensions/passport";
 import { EXTENSIONS, PERMISSIONS } from "./index";
 import { assertServerExtensions, checkExtensionRoutes, checkServerExtensions, mountExtensionRoutes, permissionCatalog, type ServerExtension } from "./slots";
 import { extensionsRouter } from "@/endpoints/extensions/routes";
+import { turnOn } from "@/test-utils/extensions";
 
 const words = (text: string) => ({ ar: `${text} (ar)`, en: text, fr: `${text} (fr)` });
 const T = "2026-12-07T08:00:00.000Z";
@@ -76,6 +77,7 @@ beforeAll(async () => {
     { id: "s-lina", userId: "u-lina", scope: "sales-reports:view", grantedBy: "u-owner", grantedAt: T },
     { id: "s-nour", userId: "u-nour", scope: "orders:read", grantedBy: "u-owner", grantedAt: T },
   ]);
+  await turnOn(d1.raw, reports);
 }, 120_000);
 afterAll(async () => d1?.dispose());
 
@@ -171,11 +173,12 @@ describe("a route is refused before the server starts", () => {
 
 describe("what is built into the store", () => {
   it("lists each extension's name, version, publisher, platform range and permissions with their labels", async () => {
-    const res = await extensionsRouter([reports]).request("/");
+    const res = await extensionsRouter([reports]).request("/", {}, { DB: d1.raw });
     expect(await res.json()).toEqual({
       success: true,
       data: [
         {
+          state: { standing: "on", grants: [], newGrants: [], problem: null, eventsStopped: false },
           key: "sales-reports",
           name: "Sales reports",
           version: "1.2.0",
@@ -191,6 +194,9 @@ describe("what is built into the store", () => {
           access: { scopes: [], personalData: false, hosts: [], secrets: [], storage: [], storeDb: false, media: null },
           routes: [{ method: "GET", path: "/api/ext/sales-reports/summary", permission: "sales-reports:view" }],
           tools: [],
+          storefront: [], settings: [],
+          events: [],
+          schedules: [],
           mcp: null,
         },
       ],
@@ -203,7 +209,7 @@ describe("what is built into the store", () => {
       ["sales-reports", { name: "@wocart/sales-reports", version: "1.2.0", source: "registry" as const }],
       ["sales-twin", { name: "@wocart/sales-twin", version: "1.2.0", source: "folder" as const }],
     ]);
-    const res = await extensionsRouter([reports, twin], packages).request("/");
+    const res = await extensionsRouter([reports, twin], packages).request("/", {}, { DB: d1.raw });
     const data = ((await res.json()) as { data: { key: string; verifiedBy: string | null; package: unknown }[] }).data;
     expect(data.map(({ key, verifiedBy, package: pkg }) => ({ key, verifiedBy, pkg }))).toEqual([
       { key: "sales-reports", verifiedBy: "Wocart", pkg: { name: "@wocart/sales-reports", version: "1.2.0", source: "registry" } },

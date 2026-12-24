@@ -23,6 +23,8 @@ const seam = vi.hoisted(() => {
   return { ApiError, apiFetch: vi.fn() };
 });
 vi.mock("@/lib/api", () => seam);
+const on = vi.hoisted(() => ({ keys: null as ReadonlySet<string> | null }));
+vi.mock("../active", () => ({ useActiveExtensions: () => on.keys }));
 
 import { ApiError, useExtension, type ExtensionRuntime } from "./index";
 import { ExtensionRoot } from "./runtime";
@@ -60,6 +62,7 @@ async function open(identity: ReturnType<typeof member> | null, permission = "sa
 
 beforeEach(() => {
   window.localStorage.setItem("locale", "en");
+  on.keys = new Set(["sales-reports"]);
   seen = null;
   mounts = 0;
   host = document.createElement("div");
@@ -101,6 +104,25 @@ describe("an extension page", () => {
   it("leaves the way back to the sidebar on a dashboard page", async () => {
     await open(member("staff", ["orders:read"]), "sales-reports:view", "dashboard");
     expect(host.querySelector("a")).toBeNull();
+  });
+
+  it("never mounts the screen of an extension that is off, and leads whoever can turn it on to its page", async () => {
+    on.keys = new Set(["other"]);
+    await open(member("admin", []));
+    const off = () => host.querySelector('[data-extension-off="sales-reports"]');
+    expect([off()?.querySelector("h2")?.textContent, off()?.querySelector("a")?.getAttribute("href")]).toEqual(["This extension is off", "/apps/extensions/sales-reports"]);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await open(member("staff", ["sales-reports:view"]), "sales-reports:view", "full");
+    expect([off()?.querySelector("p")?.textContent, off()?.querySelector("a")?.getAttribute("href")]).toEqual(["An admin can turn it on.", "/"]);
+    expect(mounts).toBe(0);
+  });
+
+  it("waits while it is not known whether the extension is on", async () => {
+    on.keys = null;
+    await open(member("admin", []));
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(mounts).toBe(0);
   });
 
   it("holds the screen back until the server answers who is signed in", async () => {
@@ -160,12 +182,12 @@ describe("useExtension", () => {
 
   it("works only on an extension page", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(act(async () => root.render(<Screen />))).rejects.toThrow("useExtension() works only in a screen the dashboard mounts on an extension page");
+    await expect(act(async () => root.render(<Screen />))).rejects.toThrow("useExtension() works only in a screen or panel the dashboard mounts");
   });
 });
 
 describe("the screen's API", () => {
-  it("calls the store's API through the dashboard's client, signed in as the member", async () => {
+  it("calls the extension's own routes through the dashboard's client, signed in as the member", async () => {
     seam.apiFetch.mockResolvedValue({ success: true, data: { orders: 3 } });
     await open(member("staff", ["sales-reports:view"]));
     expect(await seen!.api("/api/ext/sales-reports/summary", { method: "POST" })).toEqual({ success: true, data: { orders: 3 } });
@@ -175,14 +197,24 @@ describe("the screen's API", () => {
   it("passes the API's refusal on as the ApiError the screen imports", async () => {
     seam.apiFetch.mockRejectedValue(new seam.ApiError("Not allowed", 403, "FORBIDDEN"));
     await open(member("staff", ["sales-reports:view"]));
-    const refusal = await seen!.api("/api/media").catch((error: unknown) => error);
+    const refusal = await seen!.api("/api/ext/sales-reports").catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(ApiError);
     expect(refusal).toMatchObject({ status: 403, code: "FORBIDDEN" });
   });
 
-  it.each([["https://evil.test/api/x"], ["//evil.test/api/x"], ["@evil.test/api/x"], ["api/ext/x"], ["/ext/x"], ["/apix/y"]])("refuses %s, so the sign-in never leaves the store's API", async (path) => {
+  it("keeps the query a route is given", async () => {
     await open(member("staff", ["sales-reports:view"]));
-    await expect(seen!.api(path)).rejects.toThrow(`An extension calls only the store's API: "${path}" must start with /api/`);
+    await seen!.api("/api/ext/sales-reports?month=12&q=a%20b");
+    expect(seam.apiFetch).toHaveBeenCalledWith("/api/ext/sales-reports?month=12&q=a%20b", undefined);
+  });
+
+  it.each([
+    ["https://evil.test/api/ext/sales-reports"], ["//evil.test/api/ext/sales-reports"], ["/\\evil.test/api/ext/sales-reports"], ["@evil.test/api/ext/sales-reports"], ["api/ext/sales-reports"],
+    ["/api/orders"], ["/api/team"], ["/api/extensions/sales-reports/state"], ["/api/ext/other/notes"], ["/api/ext/sales-reports-old"], ["/api/ext/sales-reports/../other/notes"],
+    ["/api/ext/sales-reports/../../orders"], ["/api/ext/sales-reports/%2e%2e/%2E%2E/orders"], ["/api/ext/sales-reports/..\\..\\orders"], ["/api/ext/sales-reports/\t../../orders"], ["/api/ext/x/../../orders?/api/ext/sales-reports/"],
+  ])("refuses %s: a screen reaches its own routes and nothing else of the store's, whoever is signed in", async (path) => {
+    await open(member("admin", []));
+    await expect(seen!.api(path)).rejects.toThrow(`"${path}" must be /api/ext/sales-reports or under it`);
     expect(seam.apiFetch).not.toHaveBeenCalled();
   });
 });

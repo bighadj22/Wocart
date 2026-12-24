@@ -238,6 +238,7 @@ async function capiDestinationFor(orderId: string): Promise<string | null> {
     consumer: {} as never,
     attempt: 1,
     now,
+    d1: null as never,
     db: harness.db,
     fetch,
     env: {} as never,
@@ -382,7 +383,7 @@ describe("the order tracking endpoint", () => {
     const outcome = await metaCapi.deliver({
       deliveryId: `delivery-${second.id}`,
       event: { seq: 1, id: `evt-${second.id}`, type: "order.created", version: 1, subjectType: "order", subjectId: second.id, orderId: second.id, actor: { kind: "shopper", id: null, name: null }, origin: "storefront", occurredAt: now.toISOString(), recordedAt: now.toISOString(), data: { order: JSON.parse(row!.order) } } as unknown as BusinessEvent,
-      consumer: {} as never, attempt: 1, now, db: harness.db, fetch, env: {} as never,
+      consumer: {} as never, attempt: 1, now, d1: null as never, db: harness.db, fetch, env: {} as never,
     });
     expect(outcome).toMatchObject({ kind: "skipped", reason: expect.stringContaining("A repeat of order") });
   });

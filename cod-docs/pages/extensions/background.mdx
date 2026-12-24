@@ -1,0 +1,86 @@
+---
+description: Run a Wocart extension's code when something happens in the store or at a set time — events delivered at least once, scheduled jobs, budgets and retries.
+---
+
+# Events and schedules
+
+Two ways to run code with nobody waiting. Neither runs on the shopper's
+request, so neither can slow an order or stop one. In both, `ctx.member` is
+null and `ctx` holds what the passport declares.
+
+```ts
+export default defineServerExtension({
+  passport,
+  events: {
+    "shipment.delivered": async (event, ctx) => { /* … */ },
+  },
+  schedules: {
+    send: { every: "5m", run: async (job, ctx) => { /* … */ } },
+  },
+});
+```
+
+## Events
+
+A handler receives what already happened: `id`, `sequence`, `type`,
+`occurredAt`, `actor`, and `data`, the order, parcel, review, stock or
+checkout as it was at that moment.
+
+| Events | Need the scope |
+| --- | --- |
+| `order.created`, `updated`, `confirmed`, `unreachable`, `preparing`, `ready`, `cancelled`, `paid`, `refunded`, `line_returned`, `deleted`, `assigned`, `unassigned`, `callback_scheduled`, `callback_cleared`, `callback_due` | `orders:read` |
+| `shipment.handed_off`, `out_for_delivery`, `delivery_failed`, `delivered`, `return_started`, `returned`, `cancelled`, `voided` | `orders:read` |
+| `review.submitted` | `orders:read` and `reviews:read` |
+| `stock.low` | `orders:read` and `products:read` |
+| `checkout.abandoned` | `abandoned_orders:read` |
+
+**An event comes at least once, in any order.** One whose handler failed
+comes again with the same `id`, for about three days. Write so that a second
+time changes nothing:
+
+- write under the event's id: `ctx.storage!.collection("log").put(event.id, …)`; or
+- take from the event only which order changed, and read the order as it
+  stands with `ctx.data.orders.get(id)`. Whatever order the events come in,
+  the last one leaves the right answer.
+
+A handler has 20 seconds, 50 trips to the database and 10 calls outside.
+What happened while the extension was off is not sent when it is turned on.
+A change the extension itself makes does not come back to it.
+
+## Schedules
+
+A job runs every `5m`, `15m`, `30m`, `1h`, `6h` or `12h`, every `day` at a
+time, or every `week` on a day:
+
+```ts
+schedules: {
+  report: { every: "day", at: "09:00", run },
+  summary: { every: "week", on: "sunday", at: "08:30", run },
+}
+```
+
+Times are Algeria's. The store wakes every five minutes and runs what is due,
+one job at a time, so a job starts a few minutes after its time.
+
+Each call has 25 seconds, 800 trips to the database and 40 calls outside.
+**A job with more to do works through a part** and returns `{ next }`, any
+JSON of at most 4 KB: it is called again with it as `job.next`, until it
+returns nothing. One that fails is tried again after 5, 15 and 60 minutes,
+from the part it was at, then waits for its next time. The extension's page
+in the dashboard shows the last error.
+
+At most 8 schedules.
+
+## Calling an outside service
+
+An event tells you at once, but a service that is down for an hour would
+fail every event of that hour. Keep the work, and send it from a job:
+
+1. The event's handler puts the order's id in a collection.
+2. A job every five minutes takes the oldest 50, reads them with
+   `ctx.data.orders.getMany(ids)`, and sends them in one call.
+3. It removes each with `compareAndDelete(id, revision)`, so an order that
+   changed meanwhile stays for the next run.
+
+The repository's `wocart-extension/examples/sheets-orders` is written this
+way.

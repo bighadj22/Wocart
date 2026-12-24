@@ -1,5 +1,5 @@
 /**
- * An extension's own data (experimental): JSON documents in collections it
+ * An extension's own data: JSON documents in collections it
  * declares, kept in the platform's `extension_data` table (migration 0094).
  *
  * The platform binds every collection to the extension's key, so an extension
@@ -112,6 +112,8 @@ export interface IndexSync {
   created: string[];
   dropped: string[];
   kept: string[];
+  /** No longer declared, but too young to drop: sync again after `STALE_INDEX_MS`. */
+  waiting: string[];
 }
 
 /**
@@ -152,7 +154,8 @@ export async function syncExtensionIndexes(d1: D1Database, key: string, storage:
     await d1.batch([d1.prepare(`DROP INDEX IF EXISTS ${checkedIndexName(name)}`), d1.prepare("DELETE FROM extension_indexes WHERE name = ?1").bind(name)]);
   }
   const dropped = stale.map((row) => row.name);
-  return { created, dropped, kept: [...wanted].filter((name) => !created.includes(name)) };
+  const waiting = existing.map((row) => row.name).filter((name) => !wanted.has(name) && !dropped.includes(name));
+  return { created, dropped, kept: [...wanted].filter((name) => !created.includes(name)), waiting };
 }
 
 const INDEX_NAME = /^extidx_[0-9a-f]{16}$/;

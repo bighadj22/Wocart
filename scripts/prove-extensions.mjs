@@ -290,6 +290,32 @@ try {
   expectRefused(cli("add", ownReact), "an extension with React as a dependency", "own-react: has react as a dependency; it must be a peer dependency");
   expectUnchanged(unchanged, "a refused own-react");
 
+  step("refuse the whole store database to an extension nobody vouched for; trust gives it, and removing the extension takes it back");
+  const keeper = packExtension("keeper", { exports: { "./server": "./server.js" } }, { "server.js": `import { defineExtension, defineServerExtension } from "@wocart/extension";\nexport default defineServerExtension({ passport: ${passport("keeper", ", storeDb: true")}, routes: [] });\n` });
+  unchanged = state();
+  expectRefused(cli("add", keeper), "an extension asking for the store's database", "npm run extensions -- trust", "keeper was not added");
+  expectUnchanged(unchanged, "a refused keeper");
+  expectRefused(cli("trust"), "trust without a name", "trust needs a package's name");
+  if (!expectOk(cli("trust", "keeper"), "trust keeper").includes("keeper may now hold the whole store database")) fail("trust did not say what it gives");
+  if (!expectOk(cli("add", keeper), "add keeper once trusted").includes("The store accepts its extensions.")) fail("a trusted keeper was refused");
+  const listed = JSON.parse(recorded() ?? "null");
+  if (listed.find((entry) => entry.name === "keeper")?.trusted !== true || listed.some((entry) => entry.name !== "keeper" && "trusted" in entry)) fail(`the list does not record who is trusted:\n${read(join(FOLDER, "server.ts"))}`);
+  expectOk(cli("remove", "keeper"), "remove keeper");
+  expectRefused(cli("add", keeper), "keeper again after it was removed", "npm run extensions -- trust");
+  console.log("  refused, trusted by name, and refused again once removed");
+
+  step("run extensions built with the contract from before 1.0, and refuse one from a newer contract than the store speaks");
+  const madeWith = (version) => {
+    const file = join(FOLDER, "node_modules", "@wocart", "extension", "package.json");
+    const original = read(file);
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(original), version }));
+    const result = cli("check");
+    writeFileSync(file, original);
+    return result;
+  };
+  for (const version of ["0.2.2", "1.0.0", "1.0.9"]) expectOk(madeWith(version), `check with contract ${version}`);
+  for (const version of ["0.1.0", "0.3.0", "1.1.0", "2.0.0"]) expectRefused(madeWith(version), `contract ${version}`, `built with @wocart/extension ${version}`);
+
   step("add an extension with secrets: accepted, with a note naming each unset secret (never a value)");
   const pinger = packExtension(
     "pinger",

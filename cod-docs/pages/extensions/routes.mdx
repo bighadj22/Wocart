@@ -42,7 +42,8 @@ The package exports `./server` to this file.
   256 KB by default and 1 MB with `maxBytes`; bytes 1 MB and 10 MB. `GET` and
   `DELETE` take none. A JSON route called with no body gets `null`.
 - `handle(request, ctx)` gets the method, URL, path parameters, query (first
-  value of each name), headers and body. It answers
+  value of each name), headers and body. What signs the member in (their token,
+  key or cookies) is left out of the headers: `ctx` is what the route may do. It answers
   `{ status?, body?, headers? }`, sent as JSON, or a `Response`.
 
 ## Errors

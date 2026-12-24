@@ -1,6 +1,6 @@
 /**
  * The store's Media Library, for an extension whose passport declares
- * `media` (experimental): the images a store keeps on its media host
+ * `media`: the images a store keeps on its media host
  * (ImageKit or R2), listed and uploaded as the dashboard does. A browser
  * sends the file itself, with the ticket `requestUpload` gives; a host that
  * relays is sent through a route the platform mounts for the extension,

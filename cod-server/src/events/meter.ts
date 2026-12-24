@@ -30,6 +30,8 @@ export const SCHEDULED_DRAIN_BUDGET: Cost = { external: 20, services: 300 };
 export interface Meter {
   /** The store's database, counted. */
   db: AppDb;
+  /** The same database as its binding, counted the same. */
+  d1: D1Database;
   /** fetch, counted. */
   fetch: typeof fetch;
   /** Whether a unit of work that may cost up to `cost` still fits. */
@@ -73,6 +75,7 @@ export function createMeter(d1: D1Database, budget: Cost = DRAIN_BUDGET, outboun
     spent.services += 1;
   });
   return {
+    d1: database,
     db: drizzle(database, { schema }) as unknown as AppDb,
     fetch: ((input, init) => {
       spent.external += 1;

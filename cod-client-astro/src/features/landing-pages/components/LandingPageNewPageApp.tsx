@@ -10,6 +10,7 @@ import { ProductThumbnail } from "@/features/products/components/ProductThumbnai
 import { formatMoneyValue } from "@/features/products/model";
 import type { Product } from "@/features/products/types";
 import { createLandingPage } from "@/features/landing-pages/api";
+import { useActiveExtensions } from "@/extensions/active";
 import { designerFor } from "@/features/landing-pages/designer";
 import { landingPageErrorMessage, landingPageHref } from "@/features/landing-pages/model";
 import { notify } from "@/lib/notify";
@@ -29,6 +30,7 @@ function Gated() {
   const locale = useLocale();
   const auth = useT("auth");
   const identity = useIdentity();
+  const active = useActiveExtensions();
   const [creatingId, setCreatingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -52,7 +54,7 @@ function Gated() {
         name: product.name,
         productId: product.id,
       });
-      const designer = designerFor(identity);
+      const designer = designerFor(identity, active);
       window.location.assign(designer.kind === "ready" ? designer.href(created.data.id) : landingPageHref(created.data.id));
     } catch (cause) {
       const message = landingPageErrorMessage(cause, t);

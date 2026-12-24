@@ -1,0 +1,24 @@
+{
+  "name": "wocart-extension-loyalty",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An example Wocart extension: points for delivered orders, a box on the customer's page, and a storefront block where a shopper proves an order to see theirs.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./server": "./src/server.ts",
+    "./dashboard": "./src/dashboard.ts"
+  },
+  "dependencies": {
+    "@wocart/extension": "^1.0.0"
+  },
+  "peerDependencies": {
+    "lucide-react": ">=1.0.0",
+    "react": ">=19"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "typescript": "6.0.3"
+  }
+}

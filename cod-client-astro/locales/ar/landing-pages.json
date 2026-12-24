@@ -71,7 +71,8 @@
     "meta_title_label": "العنوان",
     "meta_title_hint": "إن تُرك فارغًا: اسم المنتج واسم المتجر.",
     "meta_description_label": "الوصف",
-    "meta_description_hint": "إن تُرك فارغًا: وصف المتجر."
+    "meta_description_hint": "إن تُرك فارغًا: وصف المتجر.",
+    "studio_off": "تُصمَّم صفحات الهبوط في Studio، وهو معطّل. يمكن للمسؤول تفعيله من التطبيقات ثم الإضافات."
   },
   "tracking": {
     "card_title": "بيكسل Meta",

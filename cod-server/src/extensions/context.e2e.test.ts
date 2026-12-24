@@ -9,6 +9,9 @@ import type { Env } from "@/types/env";
 import { SCOPES } from "../../../cod-shared/rbac/scopes";
 import { defineExtension, type ExtensionPassport } from "../../../cod-shared/extensions/passport";
 import { syncExtensionIndexes } from "../../../cod-shared/extensions/storage";
+import { NO_STATE } from "../../../cod-shared/extensions/state";
+import { ownerSecrets } from "./gate";
+import { values } from "@/test-utils/extensions";
 import { extensionContext, redactSecrets, type ContextMember, type ExtensionAccessError } from "./context";
 
 let d1: TestD1;
@@ -50,8 +53,8 @@ const code = async (promise: Promise<unknown>) => {
   }
   return "resolved";
 };
-const contextOf = (passport: ExtensionPassport, member: ContextMember | null = agent, extra: Record<string, string> = {}, send?: typeof fetch) =>
-  extensionContext({ passport, env: ENV(extra), member, origin: "dashboard", ...(send ? { fetch: send } : {}) });
+const contextOf = async (passport: ExtensionPassport, member: ContextMember | null = agent, extra: Record<string, string> = {}, send?: typeof fetch, holdsDatabase = true) =>
+  extensionContext({ passport, env: ENV(extra), member, origin: "dashboard", holdsDatabase, values: { ...values(), secrets: await ownerSecrets(passport, ENV(extra), NO_STATE) }, ...(send ? { fetch: send } : {}) });
 
 beforeAll(async () => {
   d1 = await createTestD1();
@@ -66,12 +69,13 @@ afterAll(async () => {
 describe("an extension's ctx", () => {
   it("holds only what its passport opens: no storage, secret, fetch or database it did not declare", async () => {
     const bare = await contextOf(BARE);
-    expect(Object.keys(bare).sort()).toEqual(["extension", "member", "scopes", "store", "urls"]);
+    expect(Object.keys(bare).sort()).toEqual(["extension", "member", "scopes", "settings", "store", "urls"]);
     for (const part of ["storage", "secret", "fetch", "db"]) expect(part in bare).toBe(false);
     expect(bare.scopes).toEqual([]);
     const full = await contextOf(FULL);
-    expect(Object.keys(full).sort()).toEqual(["data", "db", "extension", "fetch", "member", "scopes", "secret", "storage", "store", "urls"]);
+    expect(Object.keys(full).sort()).toEqual(["data", "db", "extension", "fetch", "member", "scopes", "secret", "settings", "storage", "store", "urls"]);
     expect(full.db).toBe(d1.raw);
+    expect("db" in (await contextOf(FULL, agent, {}, undefined, false))).toBe(false);
   });
 
   it("says which store, extension and addresses it runs with", async () => {
@@ -128,14 +132,18 @@ describe("its secrets", () => {
 
   it("names where to set a missing secret, never a value", async () => {
     const ctx = await contextOf(FULL, agent, { EXT_AFFILIATES__CHARGILY_KEY: "" });
-    expect(() => ctx.secret!("CHARGILY_KEY")).toThrow(/its secret "CHARGILY_KEY" is not set; set EXT_AFFILIATES__CHARGILY_KEY$/);
+    expect(() => ctx.secret!("CHARGILY_KEY")).toThrow(/its secret "CHARGILY_KEY" is not set; type it on the extension's page, or set EXT_AFFILIATES__CHARGILY_KEY$/);
   });
 
-  it("are hidden in anything it reports", () => {
+  it("are hidden in anything it reports", async () => {
     const env = ENV({ EXT_AFFILIATES__CHARGILY_KEY: "live-key-123456", EXT_AFFILIATES__SHORT: "abc", EXT_OTHER__KEY: "other-secret-value" });
     const text = "failed with live-key-123456 at live-key-123456/x; abc; platform-secret-value; other-secret-value";
-    expect(redactSecrets(FULL, env, text)).toBe("failed with [secret] at [secret]/x; abc; platform-secret-value; other-secret-value");
-    expect(redactSecrets(BARE, env, text)).toBe(text);
+    expect(redactSecrets(await ownerSecrets(FULL, env, NO_STATE), text)).toBe("failed with [secret] at [secret]/x; abc; platform-secret-value; other-secret-value");
+    expect(redactSecrets(await ownerSecrets(BARE, env, NO_STATE), text)).toBe(text);
+  });
+
+  it("are hidden whole when one begins like another", () => {
+    expect(redactSecrets(new Map([["SHORT", "sk_live"], ["LONG", "sk_live_123456"]]), "refused sk_live_123456, then sk_live")).toBe("refused [secret], then [secret]");
   });
 });
 
