@@ -312,6 +312,65 @@ describe("ZR Express", () => {
     const res = await app.request("/webhooks/zr_express", { method: "POST", body, headers: await svixHeaders("x1", body, `whsec_${btoa("wrong")}`) }, env(), ctx());
     expect(res.status).toBe(401);
   });
+
+  it("records PascalCase Svix state and situation updates", async () => {
+    const id = await shipmentAt("ozp", "zr", { carrierParcelId: "uuid-pascal", trackingNumber: "02-PASCAL-ZR" });
+    const postPascal = async (payload: Record<string, unknown>, msgId: string) => {
+      const body = JSON.stringify(payload);
+      const res = await app.request("/webhooks/zr_express", { method: "POST", body, headers: { "Content-Type": "application/json", ...(await svixHeaders(msgId, body)) } }, env(), ctx());
+      await drained();
+      return res;
+    };
+
+    const stateRes = await postPascal({
+      EventType: "parcel.state.updated",
+      OccurredAt: "2026-10-14T08:11:44.6692526+00:00",
+      Data: {
+        Id: "uuid-pascal",
+        TrackingNumber: "02-PASCAL-ZR",
+        ExternalId: "ORD-ozp",
+        State: { Name: "sortie_en_livraison", Description: "Sortie en livraison" },
+      },
+    }, "msg-pascal-state");
+    expect(stateRes.status).toBe(200);
+
+    const situationRes = await postPascal({
+      EventType: "parcel.state.situation.created",
+      OccurredAt: "2026-10-14T12:01:54.4718394+00:00",
+      Data: {
+        Id: "uuid-pascal",
+        TrackingNumber: "02-PASCAL-ZR",
+        ExternalId: "ORD-ozp",
+        Situation: { Name: "Reporté à une date ultérieure", Slug: "reporter_a_une_date_ulterieure" },
+      },
+    }, "msg-pascal-situation");
+    expect(situationRes.status).toBe(200);
+
+    const rows = await inbox();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.eventId === "msg-pascal-state")).toMatchObject({
+      eventType: "parcel.state.updated",
+      result: "ok",
+      shipmentId: id,
+      tracking: "02-PASCAL-ZR",
+    });
+    expect(rows.find((r) => r.eventId === "msg-pascal-situation")).toMatchObject({
+      eventType: "parcel.state.situation.created",
+      result: "ok",
+      shipmentId: id,
+      tracking: "02-PASCAL-ZR",
+    });
+
+    expect((await shipment(id))!.outForDeliveryAt).toBe("2026-10-14T08:11:44.669Z");
+    const recorded = await events(id);
+    expect(recorded).toHaveLength(2);
+    expect(recorded.map((e) => [e.vocabulary, e.providerStatus])).toEqual(
+      expect.arrayContaining([
+        ["state", "sortie_en_livraison"],
+        ["situation", "Reporté à une date ultérieure"],
+      ]),
+    );
+  });
 });
 
 // ─── Conversions ─────────────────────────────────────────────────────────────

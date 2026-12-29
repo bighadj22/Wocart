@@ -341,6 +341,119 @@ describe("webhook", () => {
   it("refuses an unreadable time", () => {
     expect(() => zrWebhook.read(envelope("parcel.state.updated", { id: PARCEL, state: { name: "livre" } }, "soon"))).toThrow(CarrierError);
   });
+
+  it("extracts EventType from PascalCase Svix payloads", () => {
+    const stateEnv = zrWebhook.split(
+      JSON.stringify({ EventType: "parcel.state.updated", OccurredAt: "2026-12-28T08:11:44.6692526+00:00", Data: {} }),
+      headers,
+    )[0];
+    const situationEnv = zrWebhook.split(
+      JSON.stringify({ EventType: "parcel.state.situation.created", OccurredAt: "2026-12-28T12:01:54.4718394+00:00", Data: {} }),
+      headers,
+    )[0];
+    expect(stateEnv).toMatchObject({ eventId: "msg_1", eventType: "parcel.state.updated" });
+    expect(situationEnv).toMatchObject({ eventId: "msg_1", eventType: "parcel.state.situation.created" });
+  });
+
+  it("reads PascalCase state update payloads with 7-digit fractional timestamps", () => {
+    const pascalEnvelope = zrWebhook.split(
+      JSON.stringify({
+        EventType: "parcel.state.updated",
+        OccurredAt: "2026-12-28T08:11:44.6692526+00:00",
+        Data: {
+          Id: PARCEL,
+          TrackingNumber: "02-TEST0001-ZR",
+          ExternalId: "ORD-TEST-1",
+          State: { Name: "sortie_en_livraison", Description: "Sortie en livraison" },
+        },
+      }),
+      headers,
+    )[0];
+    expect(zrWebhook.read(pascalEnvelope)).toEqual({
+      kind: "update",
+      update: {
+        match: { carrierParcelId: PARCEL, trackingNumber: "02-TEST0001-ZR", reference: "ORD-TEST-1" },
+        status: { vocabulary: "state", value: "sortie_en_livraison", label: "Sortie en livraison" },
+        reason: null,
+        occurredAt: "2026-12-28T08:11:44.669Z",
+        raw: expect.anything(),
+      },
+    });
+  });
+
+  it("reads PascalCase situation created payloads", () => {
+    const pascalEnvelope = zrWebhook.split(
+      JSON.stringify({
+        EventType: "parcel.state.situation.created",
+        OccurredAt: "2026-12-28T12:01:54.4718394+00:00",
+        Data: {
+          Id: PARCEL,
+          TrackingNumber: "02-TEST0001-ZR",
+          Situation: { Name: "Reporté à une date ultérieure", Slug: "reporter_a_une_date_ulterieure" },
+        },
+      }),
+      headers,
+    )[0];
+    expect(zrWebhook.read(pascalEnvelope)).toMatchObject({
+      kind: "update",
+      update: {
+        match: { carrierParcelId: PARCEL, trackingNumber: "02-TEST0001-ZR" },
+        status: { vocabulary: "situation", value: "Reporté à une date ultérieure" },
+        reason: "Reporté à une date ultérieure",
+        occurredAt: "2026-12-28T12:01:54.471Z",
+      },
+    });
+  });
+
+  it("reads PascalCase return flag updates and prefers OriginalParcelId", () => {
+    const returnOn = zrWebhook.split(
+      JSON.stringify({
+        EventType: "parcel.isReturn.updated",
+        OccurredAt: "2026-12-28T10:00:00+00:00",
+        Data: { Id: "return-p", OriginalParcelId: PARCEL, IsReturn: true },
+      }),
+      headers,
+    )[0];
+    const returnOff = zrWebhook.split(
+      JSON.stringify({
+        EventType: "parcel.isReturn.updated",
+        OccurredAt: "2026-12-28T10:00:00+00:00",
+        Data: { Id: PARCEL, IsReturn: false },
+      }),
+      headers,
+    )[0];
+    expect(zrWebhook.read(returnOn)).toMatchObject({
+      kind: "update",
+      update: {
+        match: { carrierParcelId: PARCEL },
+        status: { vocabulary: "event", value: "isReturn:true" },
+      },
+    });
+    expect(zrWebhook.read(returnOff).kind).toBe("ignored");
+  });
+
+  it("falls back to payload EventType when replaying an envelope stored as unknown", () => {
+    const reading = zrWebhook.read({
+      eventId: "msg_legacy",
+      eventType: "unknown",
+      payload: JSON.stringify({
+        EventType: "parcel.state.updated",
+        OccurredAt: "2026-12-28T08:11:44.6692526+00:00",
+        Data: {
+          Id: PARCEL,
+          TrackingNumber: "02-TEST0001-ZR",
+          State: { Name: "livre", Description: "Livré" },
+        },
+      }),
+    });
+    expect(reading).toMatchObject({
+      kind: "update",
+      update: {
+        match: { carrierParcelId: PARCEL, trackingNumber: "02-TEST0001-ZR" },
+        status: { vocabulary: "state", value: "livre", label: "Livré" },
+      },
+    });
+  });
 });
 
 describe("interpretation", () => {
