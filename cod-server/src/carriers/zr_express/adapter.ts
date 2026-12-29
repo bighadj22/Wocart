@@ -454,11 +454,16 @@ export class ZrExpressCarrier implements CarrierAdapter {
   readonly webhook: CarrierWebhook = zrWebhook;
 }
 
-interface ZrWebhookPayload {
-  eventType?: string;
-  occurredAt?: string;
-  data?: Record<string, unknown>;
-}
+type ZrRecord = Record<string, unknown>;
+
+const asRecord = (v: unknown): ZrRecord =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as ZrRecord) : {};
+
+const field = (obj: ZrRecord, camel: string, pascal: string): unknown =>
+  obj[camel] ?? obj[pascal];
+
+const nonEmptyText = (v: unknown) =>
+  typeof v === "string" && v ? v : undefined;
 
 /**
  * ZR webhooks are delivered by Svix: one event per request, idempotency key in
@@ -470,47 +475,58 @@ export const zrWebhook: CarrierWebhook = {
   },
 
   split(rawBody, headers): InboxEnvelope[] {
-    const payload = JSON.parse(rawBody) as ZrWebhookPayload;
+    const payload = asRecord(JSON.parse(rawBody));
     const eventId = headers.get("svix-id");
     if (!eventId) throw new CarrierError("zr_express", "rejected", "ZR Express webhook without svix-id");
-    return [{ eventId, eventType: payload.eventType ?? "unknown", payload: rawBody }];
+    return [{ eventId, eventType: nonEmptyText(field(payload, "eventType", "EventType")) ?? "unknown", payload: rawBody }];
   },
 
   read(envelope): WebhookReading {
-    const payload = JSON.parse(envelope.payload) as ZrWebhookPayload;
-    const data = payload.data ?? {};
-    const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+    const payload = asRecord(JSON.parse(envelope.payload));
+    const data = asRecord(field(payload, "data", "Data"));
     // A return can be its own parcel; its updates belong to the original one.
-    const carrierParcelId = text(data.originalParcelId) ?? text(data.id);
-    const match = { carrierParcelId, trackingNumber: text(data.trackingNumber), reference: text(data.externalId) };
+    const carrierParcelId = nonEmptyText(field(data, "originalParcelId", "OriginalParcelId")) ?? nonEmptyText(field(data, "id", "Id"));
+    const match = {
+      carrierParcelId,
+      trackingNumber: nonEmptyText(field(data, "trackingNumber", "TrackingNumber")),
+      reference: nonEmptyText(field(data, "externalId", "ExternalId")),
+    };
     if (!match.carrierParcelId && !match.trackingNumber && !match.reference) return { kind: "ignored", reason: "no parcel identity in event" };
+
+    const eventType =
+      envelope.eventType && envelope.eventType !== "unknown"
+        ? envelope.eventType
+        : (nonEmptyText(field(payload, "eventType", "EventType")) ?? envelope.eventType);
 
     let status: CarrierStatus;
     let reason: string | null = null;
-    switch (envelope.eventType) {
+    switch (eventType) {
       case "parcel.state.updated": {
-        const state = (data.state ?? {}) as { name?: unknown; description?: unknown };
-        if (!text(state.name)) return { kind: "ignored", reason: "state without a name" };
-        status = { vocabulary: "state", value: text(state.name)!, label: text(state.description) ?? null };
+        const state = asRecord(field(data, "state", "State"));
+        const name = nonEmptyText(field(state, "name", "Name"));
+        if (!name) return { kind: "ignored", reason: "state without a name" };
+        status = { vocabulary: "state", value: name, label: nonEmptyText(field(state, "description", "Description")) ?? null };
         break;
       }
       case "parcel.isReturn.updated":
-        if (data.isReturn !== true) return { kind: "ignored", reason: "return flag cleared" };
+        if (field(data, "isReturn", "IsReturn") !== true) return { kind: "ignored", reason: "return flag cleared" };
         status = { vocabulary: "event", value: "isReturn:true" };
         break;
       case "parcel.state.situation.created": {
-        const situation = (data.situation ?? {}) as { name?: unknown };
-        if (!text(situation.name)) return { kind: "ignored", reason: "situation without a name" };
-        status = { vocabulary: "situation", value: text(situation.name)! };
-        reason = text(situation.name)!;
+        const situation = asRecord(field(data, "situation", "Situation"));
+        const name = nonEmptyText(field(situation, "name", "Name"));
+        if (!name) return { kind: "ignored", reason: "situation without a name" };
+        status = { vocabulary: "situation", value: name };
+        reason = name;
         break;
       }
       default:
-        return { kind: "ignored", reason: `event type ${envelope.eventType}` };
+        return { kind: "ignored", reason: `event type ${eventType}` };
     }
 
-    const occurredAt = carrierInstant(payload.occurredAt);
-    if (!occurredAt) throw new CarrierError("zr_express", "rejected", `Unreadable occurredAt "${payload.occurredAt}" in event ${envelope.eventId}`);
+    const rawOccurredAt = field(payload, "occurredAt", "OccurredAt");
+    const occurredAt = carrierInstant(typeof rawOccurredAt === "string" ? rawOccurredAt : undefined);
+    if (!occurredAt) throw new CarrierError("zr_express", "rejected", `Unreadable occurredAt "${rawOccurredAt}" in event ${envelope.eventId}`);
     return { kind: "update", update: { match, status, reason, occurredAt, raw: payload } };
   },
 };
