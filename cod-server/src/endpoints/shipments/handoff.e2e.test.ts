@@ -172,6 +172,17 @@ describe("the parcel the carrier receives", () => {
     expect(sent("large").endsWith("— ORD-large")).toBe(true);
   });
 
+  it("includes variant labels and quantities on the carrier parcel label", async () => {
+    await seedOrder({ id: "variants", lines: [] });
+    await d1.db.insert(schema.orderProducts).values([
+      { id: "lv1", orderId: "variants", productId: "p1", variantId: "v1", productName: "Thobe", variantLabel: "Olive / XL", quantity: 1, pricePerUnit: 3700, lineTotal: 3700, createdAt: T0 },
+      { id: "lv2", orderId: "variants", productId: "p1", variantId: "v2", productName: "Thobe", variantLabel: "Blue / L", quantity: 2, pricePerUnit: 3700, lineTotal: 7400, createdAt: T0 },
+    ]);
+    await handOff("variants");
+    const sent = server.requests.find((r) => r.path === CREATE && r.searchParams.get("reference") === "ORD-variants")!.searchParams.get("produit")!;
+    expect(sent).toBe("Thobe (Olive / XL), 2× Thobe (Blue / L) — ORD-variants");
+  });
+
   it("an unweighed basket is weighed from its variants", async () => {
     await d1.db.insert(schema.productVariants).values([
       { id: "v1", productId: "p1", variations: "{}", price: 1500, sku: "V1", weightKg: 0.4, createdAt: T0, updatedAt: T0 },
