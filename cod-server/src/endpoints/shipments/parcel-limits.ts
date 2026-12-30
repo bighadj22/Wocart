@@ -32,6 +32,27 @@ export function exceedsAmountCeiling(
   return limits.maxAmount != null && amount > limits.maxAmount;
 }
 
+export interface ParcelOrderLine {
+  productName: string;
+  variantLabel: string | null;
+  quantity: number;
+}
+
+/**
+ * Format a single order line for carrier parcel labels so packers can read
+ * the exact product, variant (size/color), and quantity directly off the
+ * printed Yalidine/EcoTrack/Noest/ZR label without looking the order back up.
+ */
+export function formatOrderLineForParcel(line: ParcelOrderLine): string {
+  const name = (line.productName ?? "").trim();
+  if (!name) return "";
+  const variant = (line.variantLabel ?? "").trim();
+  const qtyPrefix = line.quantity > 1 ? `${line.quantity}× ` : "";
+  return variant && variant !== "Default Title"
+    ? `${qtyPrefix}${name} (${variant})`
+    : `${qtyPrefix}${name}`;
+}
+
 /**
  * Build the carrier's product-description string, never losing the order
  * number.

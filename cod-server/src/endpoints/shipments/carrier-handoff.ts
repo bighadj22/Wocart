@@ -50,7 +50,13 @@ import {
   type CarrierReservationRefusal,
 } from "../../../../cod-shared/shipments/handoff";
 import type { ShipmentEventSource } from "../../../../cod-shared/shipments/model";
-import { buildProductDescription, DEFAULT_MAX_DESCRIPTION, exceedsAmountCeiling, sumParcelWeight } from "./parcel-limits";
+import {
+  buildProductDescription,
+  DEFAULT_MAX_DESCRIPTION,
+  exceedsAmountCeiling,
+  formatOrderLineForParcel,
+  sumParcelWeight,
+} from "./parcel-limits";
 
 export type DeliveryCompanyRow = typeof deliveryCompanies.$inferSelect;
 type DeliveryType = "home" | "stop_desk";
@@ -141,7 +147,7 @@ interface Prepared {
   cost: ReturnType<typeof costAt>;
 }
 
-type OrderLine = { productName: string; variantId: string | null; quantity: number };
+type OrderLine = { productName: string; variantId: string | null; variantLabel: string | null; quantity: number };
 
 interface HandoffData {
   orders: Map<string, OrderRow>;
@@ -176,7 +182,13 @@ async function loadHandoffData(db: AppDb, company: DeliveryCompanyRow, orderIds:
       .from(orders)
       .where(inArray(orders.id, orderIds)),
     db
-      .select({ orderId: orderProducts.orderId, productName: orderProducts.productName, variantId: orderProducts.variantId, quantity: orderProducts.quantity })
+      .select({
+        orderId: orderProducts.orderId,
+        productName: orderProducts.productName,
+        variantId: orderProducts.variantId,
+        variantLabel: orderProducts.variantLabel,
+        quantity: orderProducts.quantity,
+      })
       .from(orderProducts)
       .where(inArray(orderProducts.orderId, orderIds)),
     db.select({ orderId: shipments.orderId }).from(shipments).where(inArray(shipments.orderId, orderIds)),
@@ -306,7 +318,7 @@ function prepare(
       amount,
       ...worthOf(order),
       productDescription: buildProductDescription(
-        lines.map((l) => l.productName),
+        lines.map(formatOrderLineForParcel),
         order.orderNumber,
         caps.limits.maxDescription ?? DEFAULT_MAX_DESCRIPTION,
       ),

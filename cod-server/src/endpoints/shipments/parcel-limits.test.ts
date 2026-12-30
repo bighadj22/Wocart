@@ -8,7 +8,7 @@
 
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
-import { exceedsAmountCeiling, buildProductDescription, sumParcelWeight } from "./parcel-limits";
+import { exceedsAmountCeiling, buildProductDescription, formatOrderLineForParcel, sumParcelWeight } from "./parcel-limits";
 import { YALIDINE_CAPABILITIES } from "@/carriers/yalidine/adapter";
 import { ZR_CAPABILITIES } from "@/carriers/zr_express/adapter";
 
@@ -109,6 +109,39 @@ describe("buildProductDescription", () => {
           ).toBeLessThanOrEqual(max);
         },
       ),
+    );
+  });
+});
+
+// ─── Parcel order line formatting ─────────────────────────────────────────────
+
+describe("formatOrderLineForParcel", () => {
+  it("appends the variant label in parentheses", () => {
+    expect(
+      formatOrderLineForParcel({ productName: "Qamis", variantLabel: "Blue / XXL", quantity: 1 }),
+    ).toBe("Qamis (Blue / XXL)");
+  });
+
+  it("prefixes quantity when greater than 1", () => {
+    expect(
+      formatOrderLineForParcel({ productName: "Qamis", variantLabel: "Blue / XL", quantity: 2 }),
+    ).toBe("2× Qamis (Blue / XL)");
+  });
+
+  it("omits null, blank, and Default Title variants", () => {
+    expect(formatOrderLineForParcel({ productName: "Perfume", variantLabel: null, quantity: 1 })).toBe("Perfume");
+    expect(formatOrderLineForParcel({ productName: "Perfume", variantLabel: "   ", quantity: 1 })).toBe("Perfume");
+    expect(formatOrderLineForParcel({ productName: "Perfume", variantLabel: "Default Title", quantity: 1 })).toBe("Perfume");
+  });
+
+  it("keeps distinct variants of the same product separate in buildProductDescription", () => {
+    const labels = [
+      { productName: "Thobe", variantLabel: "Olive / XL", quantity: 1 },
+      { productName: "Thobe", variantLabel: "Blue / L", quantity: 2 },
+    ].map(formatOrderLineForParcel);
+
+    expect(buildProductDescription(labels, "ORD-20260101-0001", 255)).toBe(
+      "Thobe (Olive / XL), 2× Thobe (Blue / L) — ORD-20260101-0001",
     );
   });
 });
